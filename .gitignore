@@ -1,0 +1,15 @@
+# Godot
+.godot/
+build/
+export_credentials.cfg
+# Never publish: assets whose licence bans redistribution
+assets/private/
+# Local downloads, logs, screenshots
+.tools/
+screenshots/
+*.log
+*.tmp
+# Secrets
+.env*
+*.pem
+*.key

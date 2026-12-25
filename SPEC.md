@@ -1,0 +1,199 @@
+# SPEC: arcade hockey game (no name yet)
+
+What the game is. Build order is in `INSTRUCTIONS.md`. Working rules are in `CLAUDE.md`.
+
+Items marked **[default]** were not chosen by Ben. They are starting values, so change them freely if playtesting says so.
+
+## 1. The game in one line
+
+EA NHL-style hockey on PC, pushed further: real passing, shooting and refs, but hits can shatter the glass, dump a guy over the bench, or get you thrown in the box with a slow-motion replay of exactly what you did.
+
+- **Main reference:** EA's NHL series ("Chell"). When this spec doesn't cover something, do what NHL does.
+- **Other reference:** the old Wii-era MLB game where you could truck the catcher at home plate.
+- **Players:** Ben and Zach, each on his own PC, usually in different houses. Maybe Steam or Epic later.
+
+## 2. What decides whether this lives
+
+The MVP has to be **a good, solid hockey game that is fun to play**: skating, puck physics, passing, shooting and scoring that feel close to NHL. If that isn't fun, the project gets scrapped. Glass, fights, injuries and the rest come only after the core passes that test.
+
+## 3. Hard constraints
+
+- **$0.** Free tools, free assets, no paid servers, no paid licences. Money is only on the table if the game really heads to Steam or Epic.
+- **AI builds everything.** Ben does not want to do editor work by hand.
+- **No real NHL teams, players, logos or names,** and nothing copied from EA's games (code, art, audio, menus). Match how it plays, not its assets.
+- Platform: Windows PC. Keyboard and mouse first. Controller later.
+
+## 4. Match rules
+
+| Rule | Value |
+|---|---|
+| Skaters per side | 3-on-3 plus goalies for the MVP. 5-on-5 later. Team size is a setting in data, never hard-coded |
+| Periods | 3 periods of 4 minutes by default, adjustable |
+| Tie | 3-on-3 sudden-death overtime, then a shootout |
+| Overtime length | 1.5x the period length by default (4-minute periods give 6 minutes), adjustable |
+| Shootout | 3 rounds each, then sudden death **[default]** |
+| Goalies | Always AI |
+| Clock | Stops on whistles **[default]** |
+| Offside and icing | On in Sim, off in Arcade, each with its own toggle **[default]** |
+
+## 5. Presets and sliders
+
+One ruleset with sliders. The two modes are just saved slider positions, not separate code.
+
+| Slider | Sim | Arcade |
+|---|---|---|
+| Hit power | Medium | High |
+| Glass break chance | Rare | Common |
+| Over-the-boards chance | Rare | Common |
+| Ref strictness | High | Low |
+| Injury chance | Low | Medium |
+| Goalie knockback from hard shots | Rare | Common |
+| Game speed | 1.0 | 1.1 |
+
+The big moments **can happen in both presets**. Sim only makes them rarer. The numbers behind the words are **[default]** and need tuning.
+
+## 6. Camera
+
+End-to-end. The camera sits behind and above your own net's end, and you attack **up** the screen, like NHL's default. Never a side or broadcast view during play.
+
+- It follows the puck up and down the ice with light smoothing and shows the passing options ahead.
+- Online versus, each player sees his own team attacking up the screen.
+- Teams swap ends each period in the rules, but the view always flips so you still attack up **[default]**.
+
+## 7. Controls
+
+Keyboard and mouse, all rebindable. Layout is **[default]**.
+
+| Input | With the puck | Without the puck |
+|---|---|---|
+| WASD | Skate | Skate |
+| Shift | Sprint (drains stamina) | Sprint |
+| Mouse | Aim passes and shots | Aim checks and pokes |
+| Left click | Tap for a wrist shot, hold and release for a slap shot | Body check |
+| Right click | Pass toward the cursor, hold for harder | Switch player |
+| Space | Deke | Poke check |
+| E | Saucer pass | Stick lift |
+| F | Protect the puck | Start or accept a fight (after the MVP) |
+| Holding left click as a pass arrives | One-timer | |
+
+**Shooting:** aim with the cursor and click. In the attacking zone the cursor picks a spot on the net. A pull-back-and-flick option like NHL's skill stick can be added later as a setting.
+
+**Player switching:** works like NHL.
+- When you pass, you control the receiver.
+- On defence, the switch button gives you the skater closest to the puck.
+- In co-op, each human takes whoever is closest, and two humans can never hold the same skater.
+
+## 8. How it should feel
+
+Build these first and tune them the longest.
+
+**Skating**
+- Momentum matters. Quick starts, wide turns at top speed, hard stops with ice spray.
+- Slightly slower with the puck. Sprint is a short burst, not a default.
+
+**Puck**
+- Slides far on ice, comes off the boards at believable angles, can be lifted, bounced, deflected and lost.
+- Rebounds stay live. Posts ring and kick the puck out.
+- Carrying it is a loose attachment to the stick, so it can be poked, knocked off by a hit or fumbled.
+
+**Passing**
+- Goes where the cursor points, with light aim assist toward an open teammate.
+- Leads a moving receiver. Can be picked off if a defender is in the lane.
+- Crisp. A pass across the ice should feel instant enough to set up a one-timer.
+
+**Shooting**
+- Wrist: quick and accurate. Slap: slow wind-up, hard, less accurate.
+- Accuracy drops with distance, bad angles, pressure and being off balance.
+- One-timers across the crease are the best way to beat a goalie.
+
+**Goalies**
+- Cut down the angle, track the puck with a small reaction delay, and slide side to side.
+- Beaten by lateral movement, screens, deflections, rebounds and good placement. Not by luck, and not by one repeatable cheap shot.
+
+**Hitting**
+- Outcome depends on closing speed, angle and whether the target saw it coming.
+- Basic body checks that knock a player off the puck are in the MVP. The wild stuff comes later.
+
+### Starting numbers [default]
+
+Rink 60.96 x 25.91 m, corner radius 8.53 m, goal lines 3.35 m from the end boards, blue lines 22.86 m from the end boards. Net 1.83 x 1.22 m. Skating about 8.5 m/s cruising and 11 m/s sprinting. Passes 16 to 24 m/s. Wrist shots 24 to 32 m/s, slap shots 32 to 42 m/s.
+
+Sizes can be cheated for fun or readability, for example a bigger puck or a smaller rink for 3-on-3.
+
+## 9. AI
+
+- Teammates get open, go to the net, cover for you and backcheck.
+- Opponents forecheck, cover passing lanes, and pass and shoot like a team instead of all chasing the puck.
+- Levels: **Rookie, Pro, All-Star**. They change reaction time, decisions and goalie quality. They must not cheat with impossible speed.
+
+## 10. The arcade layer (after the core is proven)
+
+**Big hits**
+- Shatter the glass.
+- Send a player over the boards or into the bench.
+- Knock a carrier flat, like trucking the catcher.
+- Ragdoll on the biggest ones.
+
+**Dirty plays**
+- Cross-checks (including up high), slashes, trips and late hits, as things you can choose to do.
+
+**Refs and penalties**
+- Real refs. Minor 2 minutes, major 5 **[default]**, scaled down to suit short periods.
+- Power plays with real manpower changes. In 3-on-3, the team on the power play adds a skater, making it 4-on-3 **[default]**.
+- Ref strictness decides what gets called.
+
+**Injuries**
+- A big enough hit can put a player out for the rest of the game. A bench player replaces him.
+
+**Fights**
+- Drop the gloves, both players must accept, simple punch, block and grab controls. Both get 5 minutes. The winner's team gets a stamina boost **[default]**.
+
+**Over-the-top shots**
+- A huge slap shot can knock the goalie back into the net or smash the glass.
+- **No power-up shots.** No flaming pucks or special meters. It is all exaggerated physics.
+
+**Replays**
+- Pop up on their own after goals, huge hits and obvious penalties, in slow motion from a dramatic angle, with a skip button.
+- Online, a replay ends early only when both players skip **[default]**.
+
+## 11. Teams and players
+
+- A set of made-up teams with their own names, colours and rosters. Start with 8 **[default]**.
+- Create your own player: name, number, look, and a skill build.
+- Created players can be used in local and online games.
+
+## 12. Modes
+
+**First**
+1. Local: one human against the AI.
+2. Online versus: Ben against Zach.
+3. Online co-op: Ben and Zach against the AI.
+
+**Later:** 5-on-5, Be a Pro, season or franchise, ranked, unlocks, controller support, commentary.
+
+## 13. Online
+
+- One player hosts from inside the game and the other joins. No server to pay for.
+- They will be in different houses, so home routers are in the way. The connection method must be free and must be proven with a real two-house test. See `INSTRUCTIONS.md`, milestone 5.
+- The host runs the real game. The joining player's own skater must still respond instantly on his screen.
+- Target: feels good at 60 ms ping and stays playable at 120 ms **[default]**.
+- If someone drops, the AI takes over his spot **[default]**.
+
+## 14. Look and sound
+
+- Mostly realistic proportions, like NHL. Going more stylized is fine wherever realism looks bad or takes too long.
+- One consistent style beats a mix of mismatched free assets.
+- Free models, animations and sounds from anywhere, as long as the licence allows use in a game that might be sold. Track every one in `ASSETS.md`.
+- Sound: skates, sticks, puck on boards, posts, hits, glass, goal horn, whistle, a crowd that reacts.
+- No commentary in version 1.
+
+## 15. Not in the MVP
+
+5-on-5, fights, injuries, glass breaking, players over the boards, penalties, player creator, full replays, controller support, commentary, Be a Pro, ranked, franchise, Steam or Epic release.
+
+## 16. Still undecided
+
+- The name.
+- Whether 3-on-3 or 5-on-5 is the main mode long term. Decide after playing 3-on-3.
+- Whether to add the flick-style shot.
+- Line changes: none in the MVP. The bench only matters once injuries exist.
