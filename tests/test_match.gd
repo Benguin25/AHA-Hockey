@@ -102,7 +102,7 @@ func test_shooting_an_empty_net_scores_and_play_restarts() -> void:
 	check(sim.score == [1, 0], "score %s" % [sim.score])
 	for i: int in int(sim.tuning.goal_pause * 60.0):
 		sim.tick(one(SkaterInput.new()))
-	check(sim.goal_timer == 0.0 and absf(sim.puck.pos.z) < 0.01, "puck did not come back to centre")
+	check(sim.dead_timer == 0.0 and absf(sim.puck.pos.z) < 0.01, "puck did not come back to centre")
 
 
 func test_holding_the_button_before_getting_the_puck_does_not_shoot() -> void:

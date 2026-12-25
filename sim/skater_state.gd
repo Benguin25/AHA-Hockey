@@ -17,6 +17,21 @@ var stopping: bool = false
 var windup: float = 0.0
 var shoot_was_down: bool = false
 var pickup_wait: float = 0.0
+## Seconds the pass button has been held with the puck.
+var pass_charge: float = 0.0
+var pass_was_down: bool = false
+var saucer_was_down: bool = false
+var deke_was_down: bool = false
+## Seconds left in the current deke, and until the next one is allowed.
+var deke_left: float = 0.0
+var deke_wait: float = 0.0
+## -1 left, +1 right.
+var deke_side: float = 1.0
+var protecting: bool = false
+## Direction to the nearest opponent, for protecting the puck.
+var threat_angle: float = 0.0
+## Stick back, waiting to hit a pass first time.
+var one_timer_ready: bool = false
 
 
 func facing_dir() -> Vector2:
@@ -37,3 +52,13 @@ func copy_from(other: SkaterState) -> void:
 	windup = other.windup
 	shoot_was_down = other.shoot_was_down
 	pickup_wait = other.pickup_wait
+	pass_charge = other.pass_charge
+	pass_was_down = other.pass_was_down
+	saucer_was_down = other.saucer_was_down
+	deke_was_down = other.deke_was_down
+	deke_left = other.deke_left
+	deke_wait = other.deke_wait
+	deke_side = other.deke_side
+	protecting = other.protecting
+	threat_angle = other.threat_angle
+	one_timer_ready = other.one_timer_ready

@@ -8,3 +8,4 @@ extends Resource
 @export var line_spacing: float
 ## How far behind centre each team starts.
 @export var start_back: float
+@export var goalies: bool

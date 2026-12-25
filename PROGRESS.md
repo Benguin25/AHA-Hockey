@@ -3,8 +3,9 @@
 ## Where things stand
 
 - **Milestone 0 (setup): done.** Tests, screenshot tool and Windows export work.
-- **Milestone 1 (skating and the puck): built, waiting for Ben's playtest.**
-- **Next:** Ben's notes on feel, then milestone 2 (passing, goalies, one-timers).
+- **Milestone 1 (skating and the puck): done.**
+- **Milestone 2 (passing, goalies, one-timers): done, waiting for Ben's playtest.**
+- **Next:** milestone 3 (full game against the AI).
 
 ## Commands
 

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AiTuning" format=3]
+
+[ext_resource type="Script" path="res://sim/ai_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+spot_interval = 0.4
+weight_open = 1.0
+weight_lane = 1.2
+weight_threat = 1.5
+weight_ahead = 0.6
+weight_spread = 1.2
+weight_travel = 0.7
+open_distance = 5.0
+spread_distance = 7.0
+longest_pass = 20.0
+safety_gap = 7.0
+lane_reach = 2.5
+arrive_distance = 2.5
+sprint_distance = 9.0
+sprint_stamina = 0.35

@@ -1,16 +1,18 @@
 extends SceneTree
 ## Headless test runner: runs every tests/test_*.gd, or just the files named
-## after "--". Exit code 1 on any failure.
+## after "--" ("test_x.gd", or "test_x.gd:test_method" for a single one). Exit code 1 on any failure.
 
 
 func _initialize() -> void:
 	var failed: int = 0
 	var count: int = 0
-	var only: PackedStringArray = OS.get_cmdline_user_args()
+	var only: Dictionary[String, String] = {}
+	for arg: String in OS.get_cmdline_user_args():
+		only[arg.get_slice(":", 0)] = arg.get_slice(":", 1) if ":" in arg else ""
 	for file: String in DirAccess.get_files_at("res://tests"):
 		if not file.begins_with("test_") or not file.ends_with(".gd") or file == "test_case.gd":
 			continue
-		if not only.is_empty() and file not in only:
+		if not only.is_empty() and not only.has(file):
 			continue
 		var script: GDScript = load("res://tests/" + file) as GDScript
 		if script == null or not script.can_instantiate():
@@ -19,7 +21,7 @@ func _initialize() -> void:
 			continue
 		for method: Dictionary in script.get_script_method_list():
 			var method_name: String = method["name"]
-			if not method_name.begins_with("test_"):
+			if not method_name.begins_with("test_") or only.get(file, "") not in ["", method_name]:
 				continue
 			var case: TestCase = script.new() as TestCase
 			var started: int = Time.get_ticks_msec()

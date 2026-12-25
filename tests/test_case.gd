@@ -4,6 +4,7 @@ extends RefCounted
 
 const SIM_TUNING := "res://tuning/sim.tres"
 const RINK := "res://tuning/rink.tres"
+const SOLO := "res://tests/solo.tres"
 const PRACTICE := "res://tuning/practice.tres"
 
 var failures: Array[String] = []
@@ -23,9 +24,17 @@ func rink() -> RinkSpec:
 
 
 func new_sim(seed_value: int = 1) -> MatchSim:
-	return MatchSim.new(rink(), tuning(), load(PRACTICE) as MatchConfig, seed_value)
+	return MatchSim.new(rink(), tuning(), load(SOLO) as MatchConfig, seed_value)
 
 
 func one(input: SkaterInput) -> Array[SkaterInput]:
 	var inputs: Array[SkaterInput] = [input]
 	return inputs
+
+
+## Three skaters against goalies, all driven by the inputs you pass in.
+func practice_sim(seed_value: int = 1) -> MatchSim:
+	var pro: AiLevel = load("res://tuning/ai_pro.tres") as AiLevel
+	var levels: Array[AiLevel] = [pro, pro]
+	return MatchSim.new(rink(), tuning(), load(PRACTICE) as MatchConfig, seed_value, levels,
+		load("res://tuning/ai.tres") as AiTuning)

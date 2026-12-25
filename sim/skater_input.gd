@@ -8,6 +8,16 @@ var move := Vector2.ZERO
 ## World point being aimed at. A height above the ice asks for a lifted shot.
 var aim := Vector3.ZERO
 var sprint: bool = false
+## With the puck: tap for a wrist shot, hold for a slap shot. Held while a pass
+## arrives: one-timer.
 var shoot: bool = false
+## With the puck: pass on release, harder the longer it was held.
+var pass_puck: bool = false
+## With the puck: saucer pass.
+var saucer: bool = false
+## With the puck: deke.
+var deke: bool = false
+## With the puck: keep it away from the nearest opponent.
+var protect: bool = false
 ## Practice helper: drop a fresh puck on this skater's stick.
 var call_puck: bool = false

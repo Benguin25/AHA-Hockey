@@ -15,9 +15,11 @@ var _arms: Array[MeshInstance3D] = []
 var _stride: float = 0.0
 var _roll: float = 0.0
 var _last_heading: float = 0.0
+var _you: MeshInstance3D
+var _target: MeshInstance3D
 
 
-func build(team: int, is_local: bool) -> void:
+func build(team: int) -> void:
 	var jersey: StandardMaterial3D = Materials.flat(TEAM_COLOURS[team % TEAM_COLOURS.size()])
 	var white: StandardMaterial3D = Materials.flat(Color(0.95, 0.95, 0.97))
 	var dark: StandardMaterial3D = Materials.flat(Color(0.10, 0.11, 0.14))
@@ -49,11 +51,23 @@ func build(team: int, is_local: bool) -> void:
 	_shaft = Materials.add(self, Materials.cylinder(0.022, 1.0), wood)
 	_blade = Materials.add(self, Materials.box(Vector3(0.05, 0.09, 0.34)), dark)
 
-	if is_local:
-		var ring: MeshInstance3D = Materials.add(self, Materials.ring(0.62, 0.70),
-			Materials.marker(Color(0.10, 0.75, 0.35, 0.8)), Vector3(0, 0.012, 0))
-		ring.scale.y = 0.05
-		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_you = _ground_ring(0.62, 0.74, Color(0.10, 0.80, 0.35, 0.9))
+	_target = _ground_ring(0.50, 0.56, Color(1.0, 0.80, 0.10, 0.9))
+
+
+func _ground_ring(inner: float, outer: float, colour: Color) -> MeshInstance3D:
+	var ring: MeshInstance3D = Materials.add(self, Materials.ring(inner, outer),
+		Materials.marker(colour), Vector3(0, 0.012, 0))
+	ring.scale.y = 0.05
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.visible = false
+	return ring
+
+
+## Green ring: this is you. Yellow ring: a pass now would go here.
+func show_marks(is_you: bool, is_target: bool) -> void:
+	_you.visible = is_you
+	_target.visible = is_target
 
 
 func show_state(before: SkaterState, now: SkaterState, blend: float, t: SimTuning, dt: float) -> void:
@@ -88,6 +102,8 @@ func _pose_stick(stick_angle: float, now: SkaterState, t: SimTuning) -> void:
 	var reach := Vector3(t.stick_side, 0.05, -t.stick_reach)
 	var tip: Vector3 = reach.rotated(Vector3.UP, -stick_angle)
 	var charge: float = Shooting.slap_charge(now, t) if Shooting.is_slap(now, t) else 0.0
+	if now.one_timer_ready:
+		charge = 0.7
 	if charge > 0.0:
 		# Pull the blade up and back for the slap shot.
 		tip = tip.lerp(Vector3(t.stick_side + 0.75, 1.25, 0.75), sqrt(charge))

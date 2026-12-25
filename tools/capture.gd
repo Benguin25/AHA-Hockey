@@ -23,79 +23,76 @@ func _ready() -> void:
 func _play() -> void:
 	# The window sends its own mouse event on opening, so point after that.
 	await _wait(0.5)
-	_point(Vector2(960, 300))
-	await _wait(0.2)
-	await _shot("01_start")
+	await _practice()
+	await _tuning_panel()
+	print("fps %d" % Engine.get_frames_per_second())
+	get_tree().quit()
 
+
+## Skate in with two teammates, pass, one-timer, then a shot of our own.
+func _practice() -> void:
+	_point(Vector2(960, 300))
+	_tap(KEY_R)
 	_hold([KEY_W])
 	await _wait(1.0)
-	await _shot("02_carrying")
-	_hold([KEY_W, KEY_SHIFT, KEY_D])
-	await _wait(0.5)
-	await _shot("03_turning")
-	_hold([KEY_W, KEY_A])
-	await _until_past(-14.0)
-
-	# Wrist shot, top left.
-	_aim_at_net(Vector2(-0.6, 0.9))
-	await _wait(0.1)
-	await _shot("04_aiming")
-	_aim_at_net(Vector2(-0.6, 0.9))
+	await _shot("01_practice")
+	await _until_past(-12.0)
+	for i: int in 3:
+		_hold([])
+		await _wait(0.5)
+		_point_at_mate()
+		await _wait(0.1)
+		await _shot("02_pass_aim_%d" % i)
+		_point_at_mate()
+		_click(true, MOUSE_BUTTON_RIGHT)
+		await _wait(0.1)
+		_click(false, MOUSE_BUTTON_RIGHT)
+		await _wait(0.03)
+		_aim_at_net(Vector2(-0.6 if i % 2 == 0 else 0.6, 0.8))
+		_click(true)
+		await _wait(0.15)
+		await _shot("03_one_timer_ready_%d" % i)
+		await _wait(0.45)
+		await _shot("04_one_timer_hit_%d" % i)
+		_click(false)
+		await _wait(2.5)
+		_tap(KEY_R)
+		await _wait(0.3)
+	_hold([KEY_W])
+	_tap(KEY_R)
+	await _wait(0.4)
+	_tap(KEY_SPACE)
+	await _wait(0.2)
+	await _shot("05_deke")
+	_hold([])
+	_aim_at_net(Vector2(0.6, 0.9))
 	_click(true)
 	await _wait(0.05)
-	_aim_at_net(Vector2(-0.6, 0.9))
 	_click(false)
-	await _wait(0.25)
-	await _shot("05_wrist_shot")
-	await _wait(0.5)
-	await _shot("06_after_shot")
-	_hold([])
-	await _wait(3.2)
-
-	# Slap shot, from a few strides back.
-	_hold([KEY_S])
-	while _main.sim.skaters[0].pos.y < -12.0:
-		await get_tree().physics_frame
-	_hold([KEY_W])
-	await _wait(0.5)
-	_hold([])
-	_tap(KEY_R)
-	_aim_at_net(Vector2(0.5, 0.3))
 	await _wait(0.2)
-	_aim_at_net(Vector2(0.5, 0.3))
-	_click(true)
-	await _wait(0.7)
-	await _shot("07_slap_windup")
-	_aim_at_net(Vector2(0.5, 0.3))
-	_click(false)
-	await _wait(0.6)
-	await _shot("08_after_slap")
+	await _shot("06_shot")
+	await _wait(0.4)
+	await _shot("07_after_shot")
 
-	await _wait(2.0)
-	print("fps while playing: %d" % Engine.get_frames_per_second())
-	# Back to our own end, into the corner boards.
-	_hold([KEY_S, KEY_SHIFT])
-	await _wait(3.0)
-	_tap(KEY_R)
-	await _shot("09_heading_back")
-	_hold([KEY_S])
-	await _wait(4.0)
-	await _shot("10_own_end")
-	_hold([])
 
+func _point_at_mate() -> void:
+	var best: SkaterState = null
+	for s: SkaterState in _main.sim.skaters:
+		if s.id != _main.seat.skater and s.team == 0 and (best == null or s.pos.y < best.pos.y):
+			best = s
+	_point(_main.camera.unproject_position(Vector3(best.pos.x, 0, best.pos.y)))
+
+
+func _tuning_panel() -> void:
 	_tap(KEY_F1)
 	await _wait(0.4)
-	await _shot("11_tuning_panel")
 	await _drag_first_slider()
-	await _shot("12_slider_moved")
+	await _shot("20_tuning_panel")
 	# Undo puts the saved values back, so this Save changes no numbers.
 	await _press("Undo unsaved changes")
 	print("cruise_speed after undo: %f" % _main.sim.tuning.cruise_speed)
 	await _press("Save to file")
-	await _shot("13_saved")
-	print("score %s, goals %d, shots %d, fps %d" % [_main.sim.score, _main.hud.goals, _main.hud.shots,
-		Engine.get_frames_per_second()])
-	get_tree().quit()
+	_tap(KEY_F1)
 
 
 func _drag_first_slider() -> void:
@@ -123,7 +120,7 @@ func _press(text: String) -> void:
 
 func _until_past(z: float) -> void:
 	for i: int in 600:
-		if _main.sim.skaters[0].pos.y < z:
+		if _main.sim.skaters[_main.seat.skater].pos.y < z:
 			return
 		await get_tree().physics_frame
 
@@ -135,7 +132,7 @@ func _wait(seconds: float) -> void:
 func _shot(file: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(_out + file + ".png")
-	var s: SkaterState = _main.sim.skaters[0]
+	var s: SkaterState = _main.sim.skaters[_main.seat.skater]
 	print("%s: skater %s %.1f m/s, puck %s carrier %d, score %s" % [
 		file, s.pos, s.vel.length(), _main.sim.puck.pos, _main.sim.puck.carrier, _main.sim.score])
 
@@ -163,9 +160,9 @@ func _key(key: Key, pressed: bool) -> void:
 	Input.parse_input_event(event)
 
 
-func _click(pressed: bool) -> void:
+func _click(pressed: bool, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
 	var event := InputEventMouseButton.new()
-	event.button_index = MOUSE_BUTTON_LEFT
+	event.button_index = button
 	event.pressed = pressed
 	event.position = _cursor
 	event.global_position = _cursor

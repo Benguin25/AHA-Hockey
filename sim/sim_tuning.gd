@@ -84,6 +84,82 @@ extends Resource
 ## Share of power lost when shooting straight behind you.
 @export_range(0, 1, 0.01) var twisted_power_loss: float
 
+@export_group("Passing")
+@export_range(8, 40, 0.5) var pass_speed_min: float
+@export_range(8, 45, 0.5) var pass_speed_max: float
+## Holding the button this long gives the hardest pass.
+@export_range(0.1, 1.5, 0.01) var pass_full_time: float
+## A teammate within this many degrees of the cursor gets the pass.
+@export_range(0, 90, 1) var pass_assist_angle: float
+@export_range(0, 8, 0.05) var pass_error: float
+@export_range(6, 30, 0.5) var saucer_speed: float
+## Share of the distance a saucer pass flies before it lands.
+@export_range(0.1, 1, 0.01) var saucer_flight: float
+@export_range(0.2, 3, 0.05) var saucer_max_height: float
+## Fast pucks not meant for you are only caught this close to the blade.
+@export_range(0.1, 1.5, 0.05) var intercept_radius: float
+@export_range(1, 30, 0.5) var intercept_speed: float
+## The player a pass is meant for can take it this fast.
+@export_range(10, 60, 1) var receive_max_speed: float
+## How strongly a human is steered onto a pass meant for him.
+@export_range(0, 1, 0.01) var receive_assist: float
+
+@export_group("One-timers")
+@export_range(15, 60, 0.5) var one_timer_speed: float
+@export_range(0, 8, 0.05) var one_timer_error: float
+
+@export_group("Dekes and protecting")
+@export_range(0.1, 1, 0.01) var deke_time: float
+@export_range(0.1, 3, 0.05) var deke_cooldown: float
+## How far to the side the stick swings.
+@export_range(0, 120, 1) var deke_swing: float
+@export_range(90, 2000, 10) var deke_swing_rate: float
+## Sideways speed gained.
+@export_range(0, 8, 0.1) var deke_push: float
+@export_range(0.3, 1, 0.01) var protect_speed_factor: float
+@export_range(0, 150, 1) var protect_swing: float
+
+@export_group("Goalie position")
+## How far out of the net he comes for a distant puck, and for a close one.
+@export_range(0.2, 4, 0.05) var goalie_out_far: float
+@export_range(0.2, 3, 0.05) var goalie_out_near: float
+## He never comes out more than this share of the way to the puck.
+@export_range(0.1, 0.9, 0.01) var goalie_out_share: float
+## A puck this far away counts as distant.
+@export_range(3, 30, 0.5) var goalie_far_distance: float
+@export_range(1, 60, 0.5) var goalie_acceleration: float
+@export_range(90, 1440, 10) var goalie_turn_rate: float
+## Side to side speed kept while down.
+@export_range(0.1, 1, 0.01) var goalie_down_speed_factor: float
+## Drops into the butterfly when a puck is this close.
+@export_range(0, 8, 0.1) var goalie_block_distance: float
+@export_range(0.05, 1, 0.01) var goalie_drop_time: float
+@export_range(0.05, 2, 0.01) var goalie_recover_time: float
+## Seconds between small changes in how well he is lined up.
+@export_range(0.1, 5, 0.1) var goalie_settle_time: float
+## Slower pucks than this are not treated as shots.
+@export_range(1, 30, 0.5) var goalie_threat_speed: float
+
+@export_group("Goalie size and saves")
+@export_range(0.1, 0.6, 0.01) var goalie_body_radius: float
+@export_range(0.5, 1.8, 0.01) var goalie_body_height: float
+@export_range(0.05, 0.4, 0.01) var goalie_pad_radius: float
+@export_range(0.1, 1, 0.01) var goalie_stand_width: float
+@export_range(0.1, 1.2, 0.01) var goalie_drop_width: float
+@export_range(0.05, 0.4, 0.01) var goalie_hand_radius: float
+@export_range(0.1, 1, 0.01) var goalie_hand_out: float
+@export_range(0.1, 1.2, 0.01) var goalie_hand_height: float
+## Hand height when down.
+@export_range(0.1, 1.2, 0.01) var goalie_hand_height_down: float
+@export_range(0.3, 1.6, 0.01) var goalie_reach: float
+@export_range(0, 1, 0.01) var goalie_bounce: float
+@export_range(0, 1, 0.01) var goalie_slide: float
+@export_range(0, 1, 0.01) var glove_catch_chance: float
+@export_range(0, 1, 0.01) var body_hold_chance: float
+@export_range(0.3, 3, 0.05) var cover_reach: float
+@export_range(0.5, 15, 0.1) var cover_max_speed: float
+@export_range(0, 2, 0.05) var cover_time: float
+
 @export_group("Sizes")
 @export_range(0.03, 0.2, 0.005) var puck_radius: float
 @export_range(0.01, 0.1, 0.005) var puck_half_height: float
@@ -92,3 +168,4 @@ extends Resource
 
 @export_group("Flow")
 @export_range(0.5, 6, 0.1) var goal_pause: float
+@export_range(0.5, 6, 0.1) var freeze_pause: float

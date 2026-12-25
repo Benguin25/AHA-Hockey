@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AiLevel" format=3]
+
+[ext_resource type="Script" path="res://sim/ai_level.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Pro"
+goalie_reaction = 0.165
+goalie_speed = 4.2
+goalie_hand_speed = 4.0
+goalie_read_error = 0.1
+goalie_position_error = 0.17
+goalie_screen_delay = 0.08

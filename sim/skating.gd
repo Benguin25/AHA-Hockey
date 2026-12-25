@@ -16,6 +16,8 @@ static func step(s: SkaterState, input: SkaterInput, puck: PuckState, t: SimTuni
 		top *= t.carry_speed_factor
 	if s.windup > t.slap_hold_time:
 		top *= t.windup_speed_factor
+	if s.protecting:
+		top *= t.protect_speed_factor
 
 	s.stopping = false
 	var speed: float = s.vel.length()
@@ -66,7 +68,7 @@ static func _push(s: SkaterState, wish: Vector2, top: float, t: SimTuning, dt: f
 
 static func _turn_body(s: SkaterState, wish: Vector2, input: SkaterInput, t: SimTuning, dt: float) -> void:
 	var look: Vector2 = wish
-	if s.windup > 0.0:
+	if s.windup > 0.0 or s.one_timer_ready:
 		look = Vector2(input.aim.x, input.aim.z) - s.pos
 	elif s.vel.length() > STANDING_SPEED and not s.stopping:
 		look = s.vel
@@ -78,6 +80,16 @@ static func _turn_body(s: SkaterState, wish: Vector2, input: SkaterInput, t: Sim
 ## With the puck the stick follows the cursor. Without it, the stick reaches for
 ## a loose puck nearby, so where you happen to aim never makes you miss it.
 static func _swing_stick(s: SkaterState, input: SkaterInput, puck: PuckState, t: SimTuning, dt: float) -> void:
+	var rate: float = deg_to_rad(t.stick_swing_rate) * dt
+	if s.deke_left > 0.0:
+		s.stick_angle = move_toward(s.stick_angle, deg_to_rad(t.deke_swing) * s.deke_side,
+			deg_to_rad(t.deke_swing_rate) * dt)
+		return
+	if s.protecting:
+		# Put the body between the puck and the nearest opponent.
+		var side: float = -signf(angle_difference(s.facing, s.threat_angle))
+		s.stick_angle = move_toward(s.stick_angle, deg_to_rad(t.protect_swing) * side, rate)
+		return
 	var limit: float = deg_to_rad(t.stick_swing)
 	var reach: Vector2 = Vector2(input.aim.x, input.aim.z) - s.pos
 	if puck.carrier != s.id:
@@ -88,7 +100,7 @@ static func _swing_stick(s: SkaterState, input: SkaterInput, puck: PuckState, t:
 	var target: float = 0.0
 	if reach.length() > 0.1:
 		target = clampf(angle_difference(s.facing, reach.angle()), -limit, limit)
-	s.stick_angle = move_toward(s.stick_angle, target, deg_to_rad(t.stick_swing_rate) * dt)
+	s.stick_angle = move_toward(s.stick_angle, target, rate)
 
 
 ## Where the blade sits on the ice.
@@ -133,6 +145,33 @@ static func _collide_net(s: SkaterState, rink: RinkSpec, t: SimTuning, end: floa
 	var push: Vector2 = away.normalized()
 	s.pos += push * depth
 	return _stop_into(s, -push)
+
+
+static func collide_goalie(s: SkaterState, g: GoalieState, t: SimTuning) -> float:
+	var away: Vector2 = s.pos - g.pos
+	var overlap: float = t.skater_radius + t.goalie_body_radius - away.length()
+	if overlap <= 0.0 or away.length() < 0.0001:
+		return 0.0
+	s.pos += away.normalized() * overlap
+	return _stop_into(s, -away.normalized())
+
+
+## Two skaters cannot share a spot. They share the speed between them instead.
+## Returns how fast they came together.
+static func collide_pair(a: SkaterState, b: SkaterState, t: SimTuning) -> float:
+	var away: Vector2 = b.pos - a.pos
+	var overlap: float = t.skater_radius * 2.0 - away.length()
+	if overlap <= 0.0:
+		return 0.0
+	var n: Vector2 = away.normalized() if away.length() > 0.0001 else Vector2.RIGHT
+	a.pos -= n * overlap * 0.5
+	b.pos += n * overlap * 0.5
+	var closing: float = (a.vel - b.vel).dot(n)
+	if closing <= 0.0:
+		return 0.0
+	a.vel -= n * closing * 0.5
+	b.vel += n * closing * 0.5
+	return closing
 
 
 ## Removes speed going into a surface and returns how much there was.

@@ -4,7 +4,8 @@
 
 [resource]
 script = ExtResource("1")
-skaters_team_0 = 1
+skaters_team_0 = 3
 skaters_team_1 = 0
 line_spacing = 6.0
 start_back = 4.0
+goalies = true

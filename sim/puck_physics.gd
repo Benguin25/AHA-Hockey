@@ -22,7 +22,8 @@ func _init(rink: RinkSpec, tuning: SimTuning) -> void:
 	_t = tuning
 
 
-func move(p: PuckState, dt: float, tick: int, blockers: Array[SkaterState] = []) -> void:
+func move(p: PuckState, dt: float, tick: int, blockers: Array[SkaterState] = [],
+		goalies: Array[GoalieState] = []) -> void:
 	hits.clear()
 	goal_end = 0
 	var distance: float = p.vel.length() * dt
@@ -34,6 +35,8 @@ func move(p: PuckState, dt: float, tick: int, blockers: Array[SkaterState] = [])
 		_fly(p, h)
 		_hit_nets(p, before, tick)
 		_hit_bodies(p, blockers)
+		for g: GoalieState in goalies:
+			_hit_goalie(p, g, tick)
 		_hit_boards(p, tick)
 		var end: int = _inside_net(p.pos)
 		if end != 0 and not in_net and goal_end == 0:
@@ -102,6 +105,28 @@ func _hit_bodies(p: PuckState, blockers: Array[SkaterState]) -> void:
 			relative -= n * into * (1.0 + _t.body_bounce)
 			p.vel.x = relative.x + s.vel.x
 			p.vel.z = relative.y + s.vel.y
+
+
+## The goalie is a handful of capsules: body, pads and two arms.
+func _hit_goalie(p: PuckState, g: GoalieState, tick: int) -> void:
+	if p.flat_pos().distance_squared_to(g.pos) > GoalieState.MAX_SPAN:
+		return
+	for part: GoalieState.Part in g.parts:
+		var axis: Vector3 = Geometry3D.get_closest_point_to_segment(p.pos, part.a, part.b)
+		var away: Vector3 = p.pos - axis
+		var reach: float = part.radius + _t.puck_radius
+		if away.length_squared() >= reach * reach or away.length_squared() < 0.000001:
+			continue
+		var n: Vector3 = away.normalized()
+		var going_in: bool = _rink.in_net_mouth(_rink.crossing(p.pos, p.vel, g.end, _t.gravity))
+		p.pos = axis + n * reach
+		p.pos.y = maxf(p.pos.y, _t.puck_half_height)
+		var into: float = p.vel.dot(n)
+		if into >= 0.0:
+			continue
+		p.vel = (p.vel - n * into) * _t.goalie_slide - n * into * _t.goalie_bounce
+		hits.append(SimEvent.new(SimEvent.SAVE if going_in else SimEvent.GOALIE_TOUCH,
+			tick, p.pos, p.carrier, -into, part.name, g.team))
 
 
 func _hit_nets(p: PuckState, before: Vector3, tick: int) -> void:

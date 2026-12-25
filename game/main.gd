@@ -4,17 +4,19 @@ extends Node3D
 
 const SIM_FILE := "sim.tres"
 const CAMERA_FILE := "camera.tres"
-const LOCAL_SKATER: int = 0
+const HUMAN_TEAM: int = 0
 
 var sim: MatchSim
 var panel: TuningPanel
 var hud: Hud
 var camera: CameraRig
+var seat: HumanSeat
 
 var _sim_tuning: SimTuning
 var _camera_tuning: CameraTuning
 var _input: LocalInput
 var _skater_views: Array[SkaterView] = []
+var _goalie_views: Array[GoalieView] = []
 var _puck_view: PuckView
 var _aim_marker: MeshInstance3D
 var _before_skaters: Array[SkaterState] = []
@@ -28,15 +30,25 @@ func _ready() -> void:
 	_camera_tuning = TuningStore.load_tuning(CAMERA_FILE) as CameraTuning
 	var rink: RinkSpec = load("res://tuning/rink.tres") as RinkSpec
 	var config: MatchConfig = load("res://tuning/practice.tres") as MatchConfig
-	sim = MatchSim.new(rink, _sim_tuning, config, int(Time.get_unix_time_from_system()))
+	var pro: AiLevel = load("res://tuning/ai_pro.tres") as AiLevel
+	var levels: Array[AiLevel] = [pro, pro]
+	sim = MatchSim.new(rink, _sim_tuning, config, int(Time.get_unix_time_from_system()), levels,
+		load("res://tuning/ai.tres") as AiTuning)
+	seat = HumanSeat.new(HUMAN_TEAM, 0)
+	seat.switch_player(sim)
 
 	_build_world(rink)
 	for s: SkaterState in sim.skaters:
 		var view := SkaterView.new()
 		add_child(view)
-		view.build(s.team, s.id == LOCAL_SKATER)
+		view.build(s.team)
 		_skater_views.append(view)
 		_before_skaters.append(SkaterState.new())
+	for g: GoalieState in sim.goalies:
+		var view := GoalieView.new()
+		add_child(view)
+		view.build(g.team, _sim_tuning)
+		_goalie_views.append(view)
 	_puck_view = PuckView.new()
 	add_child(_puck_view)
 	_puck_view.build(_sim_tuning)
@@ -44,7 +56,7 @@ func _ready() -> void:
 
 	camera = CameraRig.new()
 	add_child(camera)
-	camera.setup(_camera_tuning, _attack_dir(), sim.skaters[LOCAL_SKATER].pos)
+	camera.setup(_camera_tuning, _attack_dir(), sim.skaters[seat.skater].pos)
 	_input = LocalInput.new()
 	add_child(_input)
 	hud = Hud.new()
@@ -61,9 +73,13 @@ func _ready() -> void:
 func _physics_process(_delta: float) -> void:
 	_remember()
 	var inputs: Array[SkaterInput] = []
-	for s: SkaterState in sim.skaters:
-		inputs.append(_input.read(_aim_point(), _attack_dir()) if s.id == LOCAL_SKATER else SkaterInput.new())
+	inputs.resize(sim.skaters.size())
+	if _input.take_switch():
+		seat.switch_player(sim)
+	inputs[seat.skater] = _input.read(_aim_point(), _attack_dir())
+	seat.assist(inputs[seat.skater], sim)
 	sim.tick(inputs)
+	seat.follow_play(sim)
 	for e: SimEvent in sim.events:
 		hud.on_event(e, _sim_tuning)
 		if e.type == SimEvent.PUCK_RESET:
@@ -75,12 +91,23 @@ func _process(delta: float) -> void:
 	var blend: float = Engine.get_physics_interpolation_fraction()
 	for i: int in _skater_views.size():
 		_skater_views[i].show_state(_before_skaters[i], sim.skaters[i], blend, _sim_tuning, delta)
+	_mark_skaters()
+	for i: int in _goalie_views.size():
+		_goalie_views[i].show_state(sim.goalies[i], _sim_tuning)
 	_puck_view.show_state(_before_puck, sim.puck, blend)
-	var me: SkaterState = sim.skaters[LOCAL_SKATER]
+	var me: SkaterState = sim.skaters[seat.skater]
 	camera.follow(_before_puck.pos.lerp(sim.puck.pos, blend), sim.puck.vel,
-		_before_skaters[LOCAL_SKATER].pos.lerp(me.pos, blend), delta)
+		_before_skaters[seat.skater].pos.lerp(me.pos, blend), delta)
 	hud.show_state(me, _sim_tuning, delta)
 	_aim_marker.position = _aim_point() + Vector3(0, 0.03, 0)
+
+
+func _mark_skaters() -> void:
+	var target: SkaterState = null
+	if sim.puck.carrier == seat.skater:
+		target = Passing.pick_receiver(sim, sim.skaters[seat.skater], _aim_point())
+	for i: int in _skater_views.size():
+		_skater_views[i].show_marks(i == seat.skater, target != null and target.id == i)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -108,12 +135,12 @@ func _update_mouse() -> void:
 
 
 func _attack_dir() -> float:
-	return MatchSim.attack_dir(sim.skaters[LOCAL_SKATER].team)
+	return MatchSim.attack_dir(HUMAN_TEAM)
 
 
 func _aim_point() -> Vector3:
 	return Aiming.world_point(camera, _input.cursor,
-		sim.skaters[LOCAL_SKATER].pos, _attack_dir(), sim.rink, _camera_tuning)
+		sim.skaters[seat.skater].pos, _attack_dir(), sim.rink, _camera_tuning)
 
 
 func _remember() -> void:

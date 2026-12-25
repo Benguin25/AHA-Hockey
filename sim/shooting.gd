@@ -12,7 +12,11 @@ static func slap_charge(s: SkaterState, t: SimTuning) -> float:
 	return clampf(inverse_lerp(t.slap_hold_time, t.slap_full_time, s.windup), 0.0, 1.0)
 
 
-static func release(s: SkaterState, from: Vector3, aim: Vector3, t: SimTuning,
+static func kind_of(s: SkaterState, t: SimTuning) -> String:
+	return "slap" if is_slap(s, t) else "wrist"
+
+
+static func release(s: SkaterState, from: Vector3, aim: Vector3, kind: String, t: SimTuning,
 		rng: RandomNumberGenerator) -> Vector3:
 	var flat := Vector2(aim.x - from.x, aim.z - from.z)
 	if flat.length() < 0.5:
@@ -23,7 +27,10 @@ static func release(s: SkaterState, from: Vector3, aim: Vector3, t: SimTuning,
 
 	var speed: float
 	var error: float
-	if is_slap(s, t):
+	if kind == "one_timer":
+		speed = t.one_timer_speed
+		error = t.one_timer_error
+	elif kind == "slap":
 		speed = lerpf(t.slap_speed_min, t.slap_speed_max, slap_charge(s, t))
 		error = t.slap_error
 	else:

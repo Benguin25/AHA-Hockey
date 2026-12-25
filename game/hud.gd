@@ -37,7 +37,8 @@ func build() -> void:
 	_stamina_fill = _stamina.get_theme_stylebox("fill") as StyleBoxFlat
 
 	var help: Label = _label(18, Vector2.ZERO)
-	help.text = "WASD skate   Shift sprint   Mouse aim   Click wrist shot, hold for slap shot   R get a puck   F1 tuning   Esc free mouse   F11 window"
+	help.text = "WASD skate   Shift sprint   Left click shoot (hold: slap)   Right click pass (hold: harder)   Hold left as a pass arrives: one-timer\nSpace deke   E saucer pass   F protect   R get a puck   F1 tuning   Esc free mouse   F11 window"
+	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	help.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	help.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -55,11 +56,13 @@ func on_event(e: SimEvent, t: SimTuning) -> void:
 	match e.type:
 		SimEvent.SHOT:
 			shots += 1
-			_refresh_score("   Last shot %s, %d km/h" % [e.detail, roundi(e.power * 3.6)])
+			_refresh_score("   Last shot %s, %d km/h" % [e.detail.replace("_", "-"), roundi(e.power * 3.6)])
 		SimEvent.GOAL:
 			goals += 1
 			_say("GOAL!", t.goal_pause)
 			_refresh_score("")
+		SimEvent.SAVE:
+			_say("SAVE!", MESSAGE_TIME * 0.5)
 		SimEvent.POST:
 			_say("POST!", MESSAGE_TIME)
 

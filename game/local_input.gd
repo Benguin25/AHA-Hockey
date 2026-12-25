@@ -9,6 +9,9 @@ const BINDINGS: Dictionary[StringName, Array] = {
 	&"skate_left": [KEY_A, KEY_LEFT],
 	&"skate_right": [KEY_D, KEY_RIGHT],
 	&"sprint": [KEY_SHIFT],
+	&"stick_move": [KEY_SPACE],
+	&"stick_lift": [KEY_E],
+	&"protect": [KEY_F],
 	&"call_puck": [KEY_R],
 	&"tuning_panel": [KEY_F1],
 	&"fullscreen": [KEY_F11],
@@ -22,6 +25,11 @@ var _shoot_down: bool = false
 ## Remembers a click so quick it starts and ends between two ticks.
 var _shoot_pressed: bool = false
 var _call_pressed: bool = false
+var _pass_down: bool = false
+var _pass_pressed: bool = false
+var _move_pressed: bool = false
+var _lift_pressed: bool = false
+var _switch_pressed: bool = false
 
 
 func _ready() -> void:
@@ -44,8 +52,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	if click != null and click.button_index == MOUSE_BUTTON_LEFT and click.pressed:
 		_shoot_down = true
 		_shoot_pressed = true
+	elif click != null and click.button_index == MOUSE_BUTTON_RIGHT and click.pressed:
+		_pass_down = true
+		_pass_pressed = true
+		_switch_pressed = true
 	elif event.is_action_pressed(&"call_puck"):
 		_call_pressed = true
+	elif event.is_action_pressed(&"stick_move"):
+		_move_pressed = true
+	elif event.is_action_pressed(&"stick_lift"):
+		_lift_pressed = true
 
 
 func _input(event: InputEvent) -> void:
@@ -56,11 +72,21 @@ func _input(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
 	if click != null and click.button_index == MOUSE_BUTTON_LEFT and not click.pressed:
 		_shoot_down = false
+	if click != null and click.button_index == MOUSE_BUTTON_RIGHT and not click.pressed:
+		_pass_down = false
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_shoot_down = false
+		_pass_down = false
+
+
+## True once per press of the switch button.
+func take_switch() -> bool:
+	var pressed: bool = _switch_pressed
+	_switch_pressed = false
+	return pressed
 
 
 ## Keys are relative to the attack direction, so W always skates up the screen.
@@ -71,7 +97,14 @@ func read(aim: Vector3, attack_dir: float) -> SkaterInput:
 	input.aim = aim
 	input.sprint = Input.is_action_pressed(&"sprint")
 	input.shoot = _shoot_down or _shoot_pressed
+	input.pass_puck = _pass_down or _pass_pressed
+	input.deke = Input.is_action_pressed(&"stick_move") or _move_pressed
+	input.saucer = Input.is_action_pressed(&"stick_lift") or _lift_pressed
+	input.protect = Input.is_action_pressed(&"protect")
 	input.call_puck = _call_pressed
+	_pass_pressed = false
+	_move_pressed = false
+	_lift_pressed = false
 	_shoot_pressed = false
 	_call_pressed = false
 	return input

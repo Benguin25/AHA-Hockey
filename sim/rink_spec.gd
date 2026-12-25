@@ -38,6 +38,22 @@ func blue_line_z() -> float:
 	return length * 0.5 - blue_line_from_end
 
 
+## Where a moving puck will cross a goal line (end is -1 or +1). INF if it is not
+## heading there.
+func crossing(pos: Vector3, vel: Vector3, end: float, gravity: float) -> Vector3:
+	var gap: float = goal_line_z() * end - pos.z
+	if vel.z * end < 0.1 or gap * end < 0.0:
+		return Vector3.INF
+	var time: float = gap / vel.z
+	var height: float = pos.y + vel.y * time - 0.5 * gravity * time * time
+	return Vector3(pos.x + vel.x * time, maxf(height, 0.0), goal_line_z() * end)
+
+
+## True when a point on the goal line is between the posts and under the bar.
+func in_net_mouth(p: Vector3) -> bool:
+	return p.is_finite() and absf(p.x) < net_width * 0.5 and p.y < net_height
+
+
 ## Signed distance from a point (x, z) to the boards. Negative means inside.
 func boards_distance(p: Vector2) -> float:
 	var q: Vector2 = _corner_offset(p)
