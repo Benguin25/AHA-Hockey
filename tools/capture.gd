@@ -23,7 +23,14 @@ func _ready() -> void:
 func _play() -> void:
 	# The window sends its own mouse event on opening, so point after that.
 	await _wait(0.5)
+	await _shot("00_start_screen")
+	_tap(KEY_4)
+	await _wait(0.2)
 	await _practice()
+	_tap(KEY_F2)
+	await _wait(0.1)
+	_tap(KEY_2)
+	await _game()
 	await _tuning_panel()
 	print("fps %d" % Engine.get_frames_per_second())
 	get_tree().quit()
@@ -75,6 +82,48 @@ func _practice() -> void:
 	await _shot("07_after_shot")
 
 
+## A faceoff, then a stretch of real play where we chase, check, pass and shoot.
+func _game() -> void:
+	_hold([])
+	await _wait(0.4)
+	await _shot("08_faceoff")
+	while _main.sim.phase == MatchSim.Phase.FACEOFF:
+		if _main.sim.faceoff_timer < -0.05:
+			_click(true)
+			_click(false)
+		await get_tree().physics_frame
+	await _shot("09_after_draw")
+	for i: int in 45:
+		var sim: MatchSim = _main.sim
+		var me: SkaterState = sim.skaters[_main.seat.skater]
+		var mine: bool = sim.puck.carrier == me.id
+		var to: Vector2 = (Vector2(0, -20) if mine else sim.puck.flat_pos()) - me.pos
+		var keys: Array[Key] = []
+		if absf(to.x) > 1.0:
+			keys.append(KEY_D if to.x > 0.0 else KEY_A)
+		if absf(to.y) > 1.0:
+			keys.append(KEY_S if to.y > 0.0 else KEY_W)
+		_hold(keys)
+		if mine and me.pos.y < -14.0:
+			_aim_at_net(Vector2(0.6, 0.8))
+			_click(true)
+			await _wait(0.05)
+			_click(false)
+		elif mine and i % 4 == 0:
+			_point_at_mate()
+			_click(true, MOUSE_BUTTON_RIGHT)
+			await _wait(0.05)
+			_click(false, MOUSE_BUTTON_RIGHT)
+		elif not mine and to.length() < 3.5:
+			_tap(KEY_SPACE if i % 2 == 0 else KEY_E)
+			_click(true)
+			_click(false)
+		await _wait(0.4)
+		if i % 5 == 0:
+			await _shot("1%d_game" % (i / 5))
+	_hold([])
+
+
 func _point_at_mate() -> void:
 	var best: SkaterState = null
 	for s: SkaterState in _main.sim.skaters:
@@ -93,6 +142,8 @@ func _tuning_panel() -> void:
 	print("cruise_speed after undo: %f" % _main.sim.tuning.cruise_speed)
 	await _press("Save to file")
 	_tap(KEY_F1)
+	print("team 0 stats: shots %s passes %s/%s hits %s" % [_main.stats.shots, _main.stats.passes_done,
+		_main.stats.passes, _main.stats.hits])
 
 
 func _drag_first_slider() -> void:

@@ -8,6 +8,8 @@ extends Resource
 @export_range(0, 5, 0.05) var weight_open: float
 @export_range(0, 5, 0.05) var weight_lane: float
 @export_range(0, 5, 0.05) var weight_threat: float
+## Seeing more net than this (radians) is no better, so nobody camps in the crease.
+@export_range(0.05, 1, 0.01) var enough_net: float
 @export_range(0, 5, 0.05) var weight_ahead: float
 @export_range(0, 5, 0.05) var weight_spread: float
 ## Cost of a spot that is far to skate to.
@@ -28,3 +30,55 @@ extends Resource
 ## Further than this from where he wants to be, he sprints.
 @export_range(1, 30, 0.5) var sprint_distance: float
 @export_range(0, 1, 0.01) var sprint_stamina: float
+
+@export_group("With the puck")
+## How far ahead he pictures himself when choosing where to skate.
+@export_range(1, 15, 0.5) var look_ahead: float
+## Pull of the slot compared with everything else.
+@export_range(0, 1, 0.01) var slot_pull: float
+## Best spot to attack from, measured out from the goal line.
+@export_range(1, 15, 0.5) var slot_distance: float
+@export_range(0, 1, 0.01) var danger_cost: float
+@export_range(0.5, 10, 0.1) var danger_distance: float
+@export_range(0, 1, 0.01) var boards_cost: float
+@export_range(0, 1, 0.01) var turn_cost: float
+## How much a goalie caught out of place is worth.
+@export_range(0, 1, 0.01) var open_net_value: float
+@export_range(0, 1, 0.01) var one_timer_value: float
+## Cost of a pass that gets picked off.
+@export_range(0, 1, 0.01) var turnover_cost: float
+## Chances worse than this are not worth a shot.
+@export_range(0, 1, 0.005) var shot_threshold: float
+## How much a chance counts when deciding to shoot now.
+@export_range(0, 6, 0.1) var shot_eagerness: float
+## Share of the current position's value a shot keeps, through rebounds.
+@export_range(0, 1, 0.01) var shot_keeps: float
+@export_range(0, 20, 0.5) var slap_distance: float
+@export_range(0, 10, 0.1) var slap_room: float
+@export_range(0.1, 1.5, 0.01) var slap_hold: float
+## Holds the puck at least this long after a pass before giving it away again.
+@export_range(0, 3, 0.05) var settle_time: float
+@export_range(0, 6, 0.1) var protect_distance: float
+
+@export_group("Without the puck")
+## Stays this far on the net side of the puck carrier until it is time to go.
+@export_range(0, 6, 0.1) var pressure_gap: float
+@export_range(0.5, 8, 0.1) var engage_distance: float
+## Distance to his man near his own net, and far from it.
+@export_range(0.3, 6, 0.1) var mark_near: float
+@export_range(0.3, 15, 0.1) var mark_far: float
+## Sprints back to his man when this far from where he should be.
+@export_range(0.5, 15, 0.1) var mark_sprint_distance: float
+## Shades this far from his man towards the puck.
+@export_range(0, 5, 0.1) var mark_shade: float
+## Head start needed to treat a loose puck as ours.
+@export_range(0, 2, 0.05) var race_margin: float
+@export_range(0.5, 5, 0.1) var check_distance: float
+## Seconds added to a defender on the wrong side of the carrier, so a teammate
+## between him and the net takes over.
+@export_range(0, 4, 0.05) var beaten_cost: float
+## The last defender backs up ahead of the puck, this share of the way to his
+## net, until play gets within guard_zone of it.
+@export_range(0.1, 0.9, 0.01) var guard_share: float
+@export_range(1, 20, 0.5) var guard_gap_max: float
+@export_range(2, 30, 0.5) var guard_zone: float

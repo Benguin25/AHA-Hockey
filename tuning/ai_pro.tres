@@ -5,8 +5,21 @@
 [resource]
 script = ExtResource("1")
 title = "Pro"
+think_time = 0.28
+judgement_error = 0.05
+shot_aim_error = 0.25
+one_timer_chance = 0.6
+poke_rate = 1.2
+lift_rate = 0.5
+check_rate = 0.9
+deke_rate = 0.8
+cover_gap = 1.1
+read_time = 0.35
+faceoff_reaction = 0.26
 goalie_reaction = 0.165
-goalie_speed = 4.2
+goalie_anticipation = 0.7
+goalie_poke_rate = 2.0
+goalie_speed = 6.0
 goalie_hand_speed = 4.0
 goalie_read_error = 0.1
 goalie_position_error = 0.17

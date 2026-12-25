@@ -19,6 +19,8 @@ func follow_play(sim: MatchSim) -> void:
 			skater = e.other
 		elif e.type == SimEvent.PICKUP and e.team == team:
 			skater = e.skater
+		elif e.type == SimEvent.FACEOFF_SET:
+			skater = sim.centre_of(team).id
 
 
 ## The switch button: whoever is closest to the puck, or the next closest if

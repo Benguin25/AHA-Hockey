@@ -42,6 +42,8 @@ extends Resource
 @export_range(0, 180, 1) var stick_seek_swing: float
 @export_range(2, 60, 1) var carry_tightness: float
 @export_range(0.2, 3, 0.05) var lose_distance: float
+## Fastest a puck slides away when a carrier loses it.
+@export_range(0, 20, 0.5) var fumble_speed: float
 @export_range(0.2, 2.5, 0.05) var pickup_radius: float
 @export_range(2, 60, 1) var pickup_max_speed: float
 @export_range(0, 2, 0.05) var pickup_height: float
@@ -77,6 +79,9 @@ extends Resource
 @export_range(0, 8, 0.05) var slap_error: float
 ## Added when shooting at top speed.
 @export_range(0, 8, 0.05) var moving_error: float
+## Added with an opponent right on you, fading out at pressure_distance.
+@export_range(0, 8, 0.05) var pressure_error: float
+@export_range(0.5, 6, 0.1) var pressure_distance: float
 ## Shots within this many degrees of straight ahead have no twist penalty.
 @export_range(0, 170, 1) var free_shot_angle: float
 ## Added when shooting straight behind you.
@@ -119,6 +124,45 @@ extends Resource
 @export_range(0.3, 1, 0.01) var protect_speed_factor: float
 @export_range(0, 150, 1) var protect_swing: float
 
+@export_group("Body checks")
+@export_range(0.1, 1, 0.01) var check_time: float
+@export_range(0.1, 4, 0.05) var check_cooldown: float
+## Extra speed from the lunge.
+@export_range(0, 10, 0.1) var check_burst: float
+## The lunge homes in on an opponent this close.
+@export_range(0, 6, 0.1) var check_assist_range: float
+## Slower contact than this is just a bump.
+@export_range(0, 10, 0.1) var check_min_speed: float
+## Hits this hard put a player on the ice.
+@export_range(2, 25, 0.1) var knock_down_force: float
+@export_range(0, 1, 0.01) var blind_side_bonus: float
+@export_range(0.2, 1, 0.01) var protect_hit_factor: float
+@export_range(0.1, 3, 0.05) var stagger_time: float
+@export_range(0.1, 5, 0.05) var down_time: float
+@export_range(0, 5, 0.05) var steady_time: float
+@export_range(0, 20, 0.5) var stun_friction: float
+## Share of the hit's speed the victim is thrown with.
+@export_range(0, 1.5, 0.01) var hit_push: float
+## Colliding with an opponent this fast without a check still costs the puck.
+@export_range(1, 25, 0.1) var contact_lose_speed: float
+
+@export_group("Poke checks and stick lifts")
+@export_range(0.05, 1, 0.01) var poke_time: float
+@export_range(0.1, 4, 0.05) var poke_cooldown: float
+@export_range(0, 2, 0.05) var poke_reach: float
+@export_range(0.1, 1.5, 0.05) var poke_radius: float
+@export_range(0, 1, 0.01) var poke_chance: float
+@export_range(0, 15, 0.1) var poke_speed: float
+@export_range(0.1, 4, 0.05) var lift_cooldown: float
+@export_range(0.5, 4, 0.05) var lift_range: float
+@export_range(0, 1, 0.01) var lift_chance: float
+@export_range(0.1, 2, 0.05) var lift_time: float
+## Protecting or deking multiplies the chance of losing the puck by this.
+@export_range(0, 1, 0.01) var protect_steal_factor: float
+@export_range(0, 1, 0.01) var deke_steal_factor: float
+## After losing the puck to a stick, wait this long to take it back.
+@export_range(0, 2, 0.05) var stripped_wait: float
+
 @export_group("Goalie position")
 ## How far out of the net he comes for a distant puck, and for a close one.
 @export_range(0.2, 4, 0.05) var goalie_out_far: float
@@ -156,6 +200,7 @@ extends Resource
 @export_range(0, 1, 0.01) var goalie_slide: float
 @export_range(0, 1, 0.01) var glove_catch_chance: float
 @export_range(0, 1, 0.01) var body_hold_chance: float
+@export_range(0.3, 3, 0.05) var goalie_poke_reach: float
 @export_range(0.3, 3, 0.05) var cover_reach: float
 @export_range(0.5, 15, 0.1) var cover_max_speed: float
 @export_range(0, 2, 0.05) var cover_time: float
@@ -169,3 +214,20 @@ extends Resource
 @export_group("Flow")
 @export_range(0.5, 6, 0.1) var goal_pause: float
 @export_range(0.5, 6, 0.1) var freeze_pause: float
+## Time between the end of a period and the next one.
+@export_range(0.5, 10, 0.1) var period_pause: float
+@export_range(0, 1, 0.01) var whistle_stamina: float
+## A loose puck nobody can reach is whistled dead after this long.
+@export_range(0.2, 5, 0.1) var stuck_time: float
+
+@export_group("Faceoffs")
+## The puck drops at a random moment between these.
+@export_range(0.2, 4, 0.05) var faceoff_wait_min: float
+@export_range(0.2, 5, 0.05) var faceoff_wait_max: float
+## Pressing before the drop locks you out for this long after it.
+@export_range(0, 2, 0.05) var faceoff_jump_penalty: float
+## Nobody pressed for this long: it is a coin flip.
+@export_range(0.1, 3, 0.05) var faceoff_patience: float
+@export_range(2, 25, 0.5) var faceoff_speed: float
+@export_range(0, 45, 1) var faceoff_error: float
+@export_range(0.8, 3, 0.05) var faceoff_gap: float

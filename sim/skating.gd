@@ -7,6 +7,12 @@ const STANDING_SPEED: float = 1.0
 
 
 static func step(s: SkaterState, input: SkaterInput, puck: PuckState, t: SimTuning, dt: float) -> void:
+	if s.stun_left > 0.0:
+		s.vel = s.vel.move_toward(Vector2.ZERO, t.stun_friction * dt)
+		s.stopping = false
+		s.sprinting = false
+		s.pos += s.vel * dt
+		return
 	var has_puck: bool = puck.carrier == s.id
 	var wish: Vector2 = input.move.limit_length(1.0)
 	_update_stamina(s, input.sprint and wish.length() > 0.1, t, dt)
@@ -95,6 +101,10 @@ static func _swing_stick(s: SkaterState, input: SkaterInput, puck: PuckState, t:
 	if puck.carrier != s.id:
 		limit = deg_to_rad(t.stick_seek_swing)
 		reach = puck.flat_pos() - s.pos
+		if s.poke_left > 0.0:
+			# A poke goes for the puck, whoever has it.
+			s.stick_angle = clampf(angle_difference(s.facing, reach.angle()), -limit, limit)
+			return
 		if puck.carrier != PuckState.NOBODY or reach.length() > t.stick_seek_range:
 			reach = Vector2.ZERO
 	var target: float = 0.0
@@ -103,10 +113,14 @@ static func _swing_stick(s: SkaterState, input: SkaterInput, puck: PuckState, t:
 	s.stick_angle = move_toward(s.stick_angle, target, rate)
 
 
+static func reach_of(s: SkaterState, t: SimTuning) -> float:
+	return t.stick_reach + (t.poke_reach if s.poke_left > 0.0 else 0.0)
+
+
 ## Where the blade sits on the ice.
 static func blade(s: SkaterState, t: SimTuning) -> Vector2:
 	var forward: Vector2 = Vector2.from_angle(s.facing + s.stick_angle)
-	return s.pos + forward * t.stick_reach + forward.orthogonal() * -t.stick_side
+	return s.pos + forward * reach_of(s, t) + forward.orthogonal() * -t.stick_side
 
 
 ## Keeps the skater inside the boards and out of the nets.

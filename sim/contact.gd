@@ -1,0 +1,143 @@
+class_name Contact
+extends RefCounted
+## Everything one player does to another: body checks, poke checks, stick lifts.
+
+
+## Runs the timers and starts whatever the buttons ask for.
+static func start_moves(sim: MatchSim, s: SkaterState, input: SkaterInput) -> void:
+	var t: SimTuning = sim.tuning
+	var dt: float = MatchSim.DT
+	s.check_left = maxf(s.check_left - dt, 0.0)
+	s.check_wait = maxf(s.check_wait - dt, 0.0)
+	s.poke_left = maxf(s.poke_left - dt, 0.0)
+	s.poke_wait = maxf(s.poke_wait - dt, 0.0)
+	s.lift_wait = maxf(s.lift_wait - dt, 0.0)
+	s.lifted_left = maxf(s.lifted_left - dt, 0.0)
+	s.steady_left = maxf(s.steady_left - dt, 0.0)
+	if s.stun_left > 0.0:
+		s.stun_left = maxf(s.stun_left - dt, 0.0)
+		if s.stun_left == 0.0:
+			s.down = false
+			s.steady_left = t.steady_time
+		return
+	if sim.puck.carrier == s.id or sim.phase != MatchSim.Phase.PLAY:
+		return
+	if s.poke_left > 0.0 and not s.poke_used:
+		_try_poke(sim, s)
+	# While your own team has the puck, the shoot button means one-timer.
+	if input.shoot and not s.shoot_was_down and s.check_wait == 0.0 and sim.team_in_control() != s.team:
+		_lunge(sim, s, input)
+	if input.deke and not s.deke_was_down and s.poke_wait == 0.0:
+		s.poke_left = t.poke_time
+		s.poke_wait = t.poke_time + t.poke_cooldown
+		s.poke_used = false
+	if input.saucer and not s.saucer_was_down and s.lift_wait == 0.0:
+		_lift(sim, s)
+
+
+static func _lunge(sim: MatchSim, s: SkaterState, input: SkaterInput) -> void:
+	var t: SimTuning = sim.tuning
+	var way: Vector2 = s.vel.normalized() if s.vel.length() > 1.0 else s.facing_dir()
+	var best: float = t.check_assist_range
+	for foe: SkaterState in sim.skaters:
+		if foe.team == s.team or foe.down:
+			continue
+		# Lead him a little, and only home in on someone you are roughly aiming at.
+		var to_foe: Vector2 = foe.pos + (foe.vel - s.vel) * t.check_time * 0.4 - s.pos
+		var aimed: bool = to_foe.dot(Vector2(input.aim.x, input.aim.z) - s.pos) > 0.0 or to_foe.dot(way) > 0.0
+		if aimed and foe.pos.distance_to(s.pos) < best:
+			best = foe.pos.distance_to(s.pos)
+			way = to_foe.normalized()
+	s.vel = (s.vel + way * t.check_burst).limit_length(t.sprint_speed + t.check_burst * 0.5)
+	s.check_left = t.check_time
+	s.check_wait = t.check_time + t.check_cooldown
+
+
+## Two opponents ran into each other at this closing speed.
+static func collide(sim: MatchSim, a: SkaterState, b: SkaterState, closing: float) -> void:
+	var t: SimTuning = sim.tuning
+	var a_checks: bool = a.check_left > 0.0 and a.stun_left == 0.0
+	var b_checks: bool = b.check_left > 0.0 and b.stun_left == 0.0
+	if closing > t.check_min_speed and (a_checks or b_checks):
+		# If both are checking, the one bringing more speed wins.
+		var towards_b: float = a.vel.dot(b.pos - a.pos) + b.vel.dot(b.pos - a.pos)
+		if a_checks and (not b_checks or towards_b >= 0.0):
+			_hit(sim, a, b, closing)
+		else:
+			_hit(sim, b, a, closing)
+	elif closing > t.contact_lose_speed:
+		for s: SkaterState in [a, b]:
+			if sim.puck.carrier == s.id:
+				sim.lose_puck(s)
+
+
+static func _hit(sim: MatchSim, hitter: SkaterState, victim: SkaterState, closing: float) -> void:
+	var t: SimTuning = sim.tuning
+	hitter.check_left = 0.0
+	if victim.steady_left > 0.0 or victim.stun_left > 0.0:
+		return
+	var way: Vector2 = (victim.pos - hitter.pos).normalized()
+	var force: float = closing
+	# He never saw it coming.
+	force *= 1.0 + t.blind_side_bonus * clampf(way.dot(victim.facing_dir()), 0.0, 1.0)
+	if victim.protecting:
+		force *= t.protect_hit_factor
+	if sim.puck.carrier == victim.id:
+		sim.lose_puck(victim)
+	victim.down = force > t.knock_down_force
+	victim.stun_left = t.down_time if victim.down else t.stagger_time
+	victim.vel += way * force * t.hit_push
+	victim.check_left = 0.0
+	victim.poke_left = 0.0
+	sim.emit(SimEvent.HIT, sim.on_ice(victim.pos), hitter.id, force, "down" if victim.down else "stagger",
+		hitter.team, victim.id)
+
+
+static func _try_poke(sim: MatchSim, s: SkaterState) -> void:
+	var t: SimTuning = sim.tuning
+	if sim.puck.carrier == PuckState.NOBODY:
+		return
+	var foe: SkaterState = sim.skaters[sim.puck.carrier]
+	var puck: Vector2 = sim.puck.flat_pos()
+	# Anywhere along the stick counts, not just the tip.
+	var touch: Vector2 = Geometry2D.get_closest_point_to_segment(puck, s.pos, Skating.blade(s, t))
+	if foe.team == s.team or touch.distance_to(puck) > t.poke_radius:
+		return
+	s.poke_used = true
+	if _body_in_the_way(s.pos, puck, foe, t) or sim.rng.randf() > t.poke_chance * _steal_factor(foe, t):
+		sim.emit(SimEvent.POKE, sim.puck.pos, s.id, 0.0, "missed", s.team, foe.id)
+		return
+	sim.lose_puck(foe)
+	foe.pickup_wait = t.stripped_wait
+	var way: Vector2 = (puck - s.pos).normalized().rotated(sim.rng.randf_range(-1.0, 1.0))
+	var speed: Vector2 = foe.vel * 0.3 + way * t.poke_speed
+	sim.puck.vel = Vector3(speed.x, 0.0, speed.y)
+	sim.emit(SimEvent.POKE, sim.puck.pos, s.id, t.poke_speed, "won", s.team, foe.id)
+
+
+## Lifts the stick of the nearest opponent in reach. The carrier loses the puck,
+## anyone else just cannot play it for a moment.
+static func _lift(sim: MatchSim, s: SkaterState) -> void:
+	var t: SimTuning = sim.tuning
+	var foe: SkaterState = IceSense.nearest_opponent(sim, s.pos, s.team)
+	s.lift_wait = t.lift_cooldown
+	if foe == null or foe.pos.distance_to(s.pos) > t.lift_range:
+		return
+	if sim.rng.randf() > t.lift_chance * _steal_factor(foe, t):
+		sim.emit(SimEvent.STICK_LIFT, sim.on_ice(foe.pos), s.id, 0.0, "missed", s.team, foe.id)
+		return
+	foe.lifted_left = t.lift_time
+	if sim.puck.carrier == foe.id:
+		sim.lose_puck(foe)
+		foe.pickup_wait = t.stripped_wait
+	sim.emit(SimEvent.STICK_LIFT, sim.on_ice(foe.pos), s.id, 0.0, "won", s.team, foe.id)
+
+
+static func _steal_factor(foe: SkaterState, t: SimTuning) -> float:
+	if foe.deke_left > 0.0:
+		return t.deke_steal_factor
+	return t.protect_steal_factor if foe.protecting else 1.0
+
+
+static func _body_in_the_way(from: Vector2, puck: Vector2, foe: SkaterState, t: SimTuning) -> bool:
+	return Geometry2D.get_closest_point_to_segment(foe.pos, from, puck).distance_to(foe.pos) < t.skater_radius * 0.8

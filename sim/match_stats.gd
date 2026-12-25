@@ -1,0 +1,110 @@
+class_name MatchStats
+extends RefCounted
+## Counts what happened in a match by listening to its events.
+
+## A goal this soon after a save or post is a rebound.
+const REBOUND_TIME: float = 2.5
+
+var shots: Array[int] = [0, 0]
+## Shots that were saved or went in.
+var on_goal: Array[int] = [0, 0]
+var saves: Array[int] = [0, 0]
+var passes: Array[int] = [0, 0]
+var passes_done: Array[int] = [0, 0]
+var hits: Array[int] = [0, 0]
+var knock_downs: Array[int] = [0, 0]
+var faceoffs: Array[int] = [0, 0]
+var steals: Array[int] = [0, 0]
+var freezes: int = 0
+var one_timers: int = 0
+## One entry per goal: how it was scored.
+var goals: Array[Dictionary] = []
+## Longest time in seconds the puck did not move during play.
+var longest_still: float = 0.0
+var bad_numbers: int = 0
+
+var _still: float = 0.0
+var _shot: Dictionary = {}
+var _last_stop_tick: int = -100000
+
+
+func update(sim: MatchSim) -> void:
+	for e: SimEvent in sim.events:
+		_count(e, sim)
+	if sim.phase == MatchSim.Phase.PLAY and sim.puck.vel.length() < 0.05:
+		_still += MatchSim.DT
+		longest_still = maxf(longest_still, _still)
+	else:
+		_still = 0.0
+	if not sim.puck.pos.is_finite() or not sim.puck.vel.is_finite():
+		bad_numbers += 1
+	for s: SkaterState in sim.skaters:
+		if not s.pos.is_finite() or not s.vel.is_finite():
+			bad_numbers += 1
+
+
+func _count(e: SimEvent, sim: MatchSim) -> void:
+	match e.type:
+		SimEvent.SHOT:
+			shots[e.team] += 1
+			if e.detail == "one_timer":
+				one_timers += 1
+			_remember_shot(e, sim)
+		SimEvent.SAVE:
+			saves[e.team] += 1
+			on_goal[1 - e.team] += 1
+			_last_stop_tick = e.tick
+		SimEvent.GOALIE_TOUCH, SimEvent.POST:
+			_last_stop_tick = e.tick
+		SimEvent.GOAL:
+			on_goal[e.team] += 1
+			_add_goal(e, sim)
+		SimEvent.PASS:
+			if e.other >= 0:
+				passes[e.team] += 1
+			_shot = {}
+		SimEvent.PASS_DONE:
+			passes_done[e.team] += 1
+		SimEvent.PICKUP:
+			_shot = {}
+		SimEvent.HIT:
+			hits[e.team] += 1
+			if e.detail == "down":
+				knock_downs[e.team] += 1
+		SimEvent.POKE, SimEvent.STICK_LIFT:
+			if e.detail == "won":
+				steals[e.team] += 1
+		SimEvent.FACEOFF_WON:
+			faceoffs[e.team] += 1
+			_last_stop_tick = -100000
+		SimEvent.FREEZE:
+			freezes += 1
+
+
+func _remember_shot(e: SimEvent, sim: MatchSim) -> void:
+	var net := Vector2(0.0, sim.rink.goal_line_z() * MatchSim.attack_dir(e.team))
+	var from := Vector2(e.pos.x, e.pos.z)
+	_shot = {
+		"kind": e.detail,
+		"team": e.team,
+		"distance": from.distance_to(net),
+		"angle": rad_to_deg(absf((from - net).angle_to(-net))),
+		"rebound": (e.tick - _last_stop_tick) * MatchSim.DT < REBOUND_TIME,
+		"off_line": 0.0,
+	}
+	if not sim.goalies.is_empty():
+		var g: GoalieState = sim.goalies[1 - e.team]
+		var path := Vector2(sim.puck.vel.x, sim.puck.vel.z).normalized() * from.distance_to(net)
+		_shot["off_line"] = Geometry2D.get_closest_point_to_segment(g.pos, from, from + path).distance_to(g.pos)
+
+
+func _add_goal(e: SimEvent, sim: MatchSim) -> void:
+	var goal: Dictionary = _shot.duplicate()
+	if goal.is_empty() or goal["team"] != e.team:
+		# Carried in, a pass that went in, or off a defender.
+		goal = {"kind": "no_shot", "distance": 0.0, "angle": 0.0, "rebound": false, "off_line": 0.0}
+	goal["team"] = e.team
+	goal["deflected"] = goal["kind"] != "no_shot" and _last_stop_tick > e.tick - 60 and not goal["rebound"]
+	goal["period"] = sim.period
+	goal["clock"] = sim.clock
+	goals.append(goal)

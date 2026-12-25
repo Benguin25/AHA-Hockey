@@ -16,7 +16,7 @@ static func kind_of(s: SkaterState, t: SimTuning) -> String:
 	return "slap" if is_slap(s, t) else "wrist"
 
 
-static func release(s: SkaterState, from: Vector3, aim: Vector3, kind: String, t: SimTuning,
+static func release(s: SkaterState, from: Vector3, aim: Vector3, kind: String, pressure: float, t: SimTuning,
 		rng: RandomNumberGenerator) -> Vector3:
 	var flat := Vector2(aim.x - from.x, aim.z - from.z)
 	if flat.length() < 0.5:
@@ -38,7 +38,7 @@ static func release(s: SkaterState, from: Vector3, aim: Vector3, kind: String, t
 		var drive: float = clampf(s.vel.dot(flat.normalized()) / t.cruise_speed, 0.0, 1.0)
 		speed = lerpf(t.wrist_speed_min, t.wrist_speed_max, drive)
 		error = t.wrist_error
-	error += t.moving_error * pace + t.twisted_error * twist
+	error += t.moving_error * pace + t.twisted_error * twist + t.pressure_error * pressure
 	speed *= 1.0 - t.twisted_power_loss * twist
 
 	var loft: float = loft_for(flat.length(), aim.y - from.y, speed, t)

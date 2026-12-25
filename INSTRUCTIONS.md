@@ -111,6 +111,7 @@ Every one has to work online and obey the sliders. Physics for show can look dif
 ## 8. Looks and sound
 
 - Pick one art direction with Ben from two or three screenshots before replacing anything.
+- Start from the "Look reference" in `SPEC.md` section 14.
 - Player models, hockey animations, arena, crowd, lighting, full sound set.
 - Mixamo covers general human movement. It has little or no real skating or stickhandling, so expect to build skating from code-driven animation on top of free clips.
 - Hold 60 frames a second at 1080p on Ben's and Zach's PCs.

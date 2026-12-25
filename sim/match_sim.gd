@@ -19,27 +19,45 @@ var plans: Array[TeamPlan] = []
 var puck := PuckState.new()
 ## Goals for team 0 and team 1.
 var score: Array[int] = [0, 0]
-## Seconds until play restarts after a goal or a frozen puck. 0 during play.
+enum Phase { PLAY, DEAD, FACEOFF, OVER }
+
+var config: MatchConfig
+var phase: Phase = Phase.PLAY
+## Seconds until play restarts after a goal or whistle. 0 during play.
 var dead_timer: float = 0.0
+## 1 to config.periods. Overtime is one more than that.
+var period: int = 1
+## Seconds left in the period.
+var clock: float = 0.0
+## Where the next faceoff is.
+var faceoff_spot := Vector2.ZERO
+## Counts down to the drop, then goes negative until someone wins it.
+var faceoff_timer: float = 0.0
 ## Team whose goalie is holding the puck, or -1.
 var held_by: int = -1
 ## Everything that happened during the last tick.
 var events: Array[SimEvent] = []
 
-var _rng := RandomNumberGenerator.new()
+## Remembered answers for IceSense.meet_puck.
+var meet_tick: Array[int] = []
+var meet_spot: Array[Vector3] = []
+var rng := RandomNumberGenerator.new()
 var _physics: PuckPhysics
 var _brains: Array[SkaterBrain] = []
 ## A shot is on its way and has not been counted as a save yet.
 var _shot_live: bool = false
+var _period_over: bool = false
+var _stuck_clock: float = 0.0
 
 
-func _init(p_rink: RinkSpec, p_tuning: SimTuning, config: MatchConfig, seed_value: int,
+func _init(p_rink: RinkSpec, p_tuning: SimTuning, p_config: MatchConfig, seed_value: int,
 		p_levels: Array[AiLevel] = [], p_ai: AiTuning = null) -> void:
 	rink = p_rink
 	tuning = p_tuning
+	config = p_config
 	levels = p_levels
 	ai = p_ai
-	_rng.seed = seed_value
+	rng.seed = seed_value
 	_physics = PuckPhysics.new(rink, tuning)
 	_add_team(0, config.skaters_team_0, config)
 	_add_team(1, config.skaters_team_1, config)
@@ -54,6 +72,31 @@ func _init(p_rink: RinkSpec, p_tuning: SimTuning, config: MatchConfig, seed_valu
 	_reset_puck()
 	for g: GoalieState in goalies:
 		GoalieBrain.reset(g, self)
+	if config.periods > 0:
+		clock = config.period_seconds
+		emit(SimEvent.PERIOD_START, puck.pos, -1, float(period))
+		_set_faceoff(Vector2.ZERO)
+
+
+func is_overtime() -> bool:
+	return config.periods > 0 and period > config.periods
+
+
+## First on each team takes the faceoffs.
+func centre_of(team: int) -> SkaterState:
+	for s: SkaterState in skaters:
+		if s.team == team:
+			return s
+	return null
+
+
+## The team with the puck, or with a pass on its way, or -1.
+func team_in_control() -> int:
+	if puck.carrier != PuckState.NOBODY:
+		return skaters[puck.carrier].team
+	if puck.pass_from != PuckState.NOBODY:
+		return skaters[puck.pass_from].team
+	return -1
 
 
 ## Which way a team shoots: -1 is up the screen.
@@ -69,15 +112,20 @@ func tick(given: Array[SkaterInput]) -> void:
 	var inputs: Array[SkaterInput] = _fill_inputs(given)
 
 	for g: GoalieState in goalies:
-		GoalieBrain.step(g, self, levels[g.team], _rng)
-	for s: SkaterState in skaters:
-		_move_skater(s, inputs[s.id])
-	_separate_skaters()
+		GoalieBrain.step(g, self, levels[g.team], rng)
+	if phase != Phase.FACEOFF:
+		for s: SkaterState in skaters:
+			_move_skater(s, inputs[s.id])
+		_separate_skaters()
 
-	if dead_timer > 0.0:
-		_wait_for_restart()
-	else:
-		_play(inputs)
+	match phase:
+		Phase.PLAY:
+			_play(inputs)
+			_run_clock()
+		Phase.DEAD:
+			_wait_for_restart()
+		Phase.FACEOFF:
+			_hold_faceoff(inputs)
 
 	for s: SkaterState in skaters:
 		s.shoot_was_down = inputs[s.id].shoot
@@ -103,25 +151,26 @@ func _move_skater(s: SkaterState, input: SkaterInput) -> void:
 	s.pickup_wait = maxf(s.pickup_wait - DT, 0.0)
 	s.deke_wait = maxf(s.deke_wait - DT, 0.0)
 	s.deke_left = maxf(s.deke_left - DT, 0.0) if has_puck else 0.0
-	s.one_timer_ready = input.shoot and _pass_coming_to(s)
+	s.one_timer_ready = input.shoot and pass_coming_to(s) and s.stun_left == 0.0
+	Contact.start_moves(self, s, input)
 	s.protecting = has_puck and input.protect and s.windup == 0.0
 	if s.protecting:
 		var threat: SkaterState = IceSense.nearest_opponent(self, s.pos, s.team)
 		s.threat_angle = (threat.pos - s.pos).angle() if threat != null else s.facing
-	if has_puck and input.deke and not s.deke_was_down and s.deke_wait == 0.0 and s.windup == 0.0:
+	if has_puck and s.stun_left == 0.0 and input.deke and not s.deke_was_down and s.deke_wait == 0.0 and s.windup == 0.0:
 		_start_deke(s, input)
 
 	var was_stopping: bool = s.stopping
 	Skating.step(s, input, puck, tuning, DT)
 	if s.stopping and not was_stopping:
-		_emit(SimEvent.HARD_STOP, _on_ice(s.pos), s.id, s.vel.length())
+		emit(SimEvent.HARD_STOP, on_ice(s.pos), s.id, s.vel.length())
 	var impact: float = Skating.collide(s, rink, tuning)
 	for g: GoalieState in goalies:
 		impact = maxf(impact, Skating.collide_goalie(s, g, tuning))
 	if impact > tuning.bump_lose_speed:
-		_emit(SimEvent.BUMP, _on_ice(s.pos), s.id, impact)
+		emit(SimEvent.BUMP, on_ice(s.pos), s.id, impact)
 		if has_puck and puck.carrier == s.id:
-			_lose_puck(s)
+			lose_puck(s)
 
 
 ## A quick pull of the puck to the other side, with a small jump that way.
@@ -133,16 +182,20 @@ func _start_deke(s: SkaterState, input: SkaterInput) -> void:
 	s.deke_left = tuning.deke_time
 	s.deke_wait = tuning.deke_time + tuning.deke_cooldown
 	s.vel += right * s.deke_side * tuning.deke_push
-	_emit(SimEvent.DEKE, puck.pos, s.id)
+	emit(SimEvent.DEKE, puck.pos, s.id)
 
 
 func _separate_skaters() -> void:
 	for i: int in skaters.size():
 		for j: int in range(i + 1, skaters.size()):
-			Skating.collide_pair(skaters[i], skaters[j], tuning)
+			var a: SkaterState = skaters[i]
+			var b: SkaterState = skaters[j]
+			var closing: float = Skating.collide_pair(a, b, tuning)
+			if closing > 0.0 and a.team != b.team and phase == Phase.PLAY:
+				Contact.collide(self, a, b, closing)
 
 
-func _pass_coming_to(s: SkaterState) -> bool:
+func pass_coming_to(s: SkaterState) -> bool:
 	return (puck.carrier == PuckState.NOBODY and puck.pass_from != PuckState.NOBODY
 		and puck.pass_from != s.id and skaters[puck.pass_from].team == s.team)
 
@@ -158,9 +211,122 @@ func _wait_for_restart() -> void:
 		s.windup = 0.0
 		s.pass_charge = 0.0
 	dead_timer -= DT
-	if dead_timer <= 0.0:
-		dead_timer = 0.0
+	if dead_timer > 0.0:
+		return
+	dead_timer = 0.0
+	if config.periods == 0:
+		phase = Phase.PLAY
 		_reset_puck()
+	elif _is_decided():
+		phase = Phase.OVER
+		emit(SimEvent.GAME_END, puck.pos)
+	else:
+		if _period_over:
+			_period_over = false
+			period += 1
+			clock = config.period_seconds * (config.overtime_factor if is_overtime() else 1.0)
+			faceoff_spot = Vector2.ZERO
+			emit(SimEvent.PERIOD_START, puck.pos, -1, float(period))
+		_set_faceoff(faceoff_spot)
+
+
+## After the last period a lead wins, and any overtime goal ends it. Overtime
+## without a goal is a tie until there is a shootout.
+func _is_decided() -> bool:
+	if is_overtime():
+		return _period_over or score[0] != score[1]
+	return _period_over and period == config.periods and (score[0] != score[1] or config.overtime_factor <= 0.0)
+
+
+func _stop_play(seconds: float, spot: Vector2) -> void:
+	phase = Phase.DEAD
+	dead_timer = seconds
+	faceoff_spot = spot
+	_stuck_clock = 0.0
+	_shot_live = false
+	puck.clear_pass()
+
+
+func _run_clock() -> void:
+	if phase != Phase.PLAY or config.periods == 0:
+		return
+	clock = maxf(clock - DT, 0.0)
+	if clock == 0.0:
+		_period_over = true
+		if puck.carrier != PuckState.NOBODY:
+			release_puck(skaters[puck.carrier])
+		_stop_play(tuning.period_pause, Vector2.ZERO)
+		emit(SimEvent.PERIOD_END, puck.pos, -1, float(period))
+
+
+## Lines everyone up around a dot and waits for the drop.
+func _set_faceoff(spot: Vector2) -> void:
+	phase = Phase.FACEOFF
+	faceoff_spot = spot
+	faceoff_timer = rng.randf_range(tuning.faceoff_wait_min, tuning.faceoff_wait_max)
+	var lined_up: Array[int] = [0, 0]
+	for s: SkaterState in skaters:
+		var place: int = lined_up[s.team]
+		lined_up[s.team] += 1
+		var side: float = 1.0 if place % 2 == 1 else -1.0
+		var offset := Vector2(side * config.line_spacing * ceilf(place / 2.0),
+			tuning.faceoff_gap if place == 0 else config.start_back)
+		s.pos = spot + offset * Vector2(1.0, -attack_dir(s.team))
+		var over: float = rink.boards_distance(s.pos) + tuning.skater_radius
+		if over > 0.0:
+			s.pos -= rink.boards_normal(s.pos) * over
+		s.stand_ready(Vector2(0.0, attack_dir(s.team)).angle())
+		s.stamina = minf(s.stamina + tuning.whistle_stamina, 1.0)
+		s.winded = false
+	_reset_puck()
+	puck.pos = on_ice(spot)
+	for g: GoalieState in goalies:
+		GoalieBrain.reset(g, self)
+	emit(SimEvent.FACEOFF_SET, puck.pos)
+
+
+## The first centre to press shoot or pass after the drop wins it back to a
+## teammate. Pressing early locks you out for a moment.
+func _hold_faceoff(inputs: Array[SkaterInput]) -> void:
+	var dropped_before: bool = faceoff_timer <= 0.0
+	faceoff_timer -= DT
+	if faceoff_timer <= 0.0 and not dropped_before:
+		emit(SimEvent.FACEOFF_DROP, puck.pos)
+	var winners: Array[SkaterState] = []
+	for team: int in 2:
+		var s: SkaterState = centre_of(team)
+		if s == null:
+			continue
+		s.pickup_wait = maxf(s.pickup_wait - DT, 0.0)
+		var input: SkaterInput = inputs[s.id]
+		var pressed: bool = (input.shoot and not s.shoot_was_down) or (input.pass_puck and not s.pass_was_down)
+		if pressed and faceoff_timer > 0.0:
+			s.pickup_wait = faceoff_timer + tuning.faceoff_jump_penalty
+		elif pressed and s.pickup_wait == 0.0:
+			winners.append(s)
+		elif faceoff_timer < -tuning.faceoff_patience:
+			winners.append(s)
+	if not winners.is_empty():
+		_win_faceoff(winners[rng.randi_range(0, winners.size() - 1)])
+
+
+func _win_faceoff(s: SkaterState) -> void:
+	var back: Vector2 = Vector2(0.0, -attack_dir(s.team))
+	var target: Vector2 = s.pos + back * config.start_back
+	var best: float = INF
+	for mate: SkaterState in skaters:
+		if mate.team == s.team and mate.id != s.id and mate.pos.distance_to(s.pos) < best:
+			best = mate.pos.distance_to(s.pos)
+			target = mate.pos
+	var way: Vector2 = (target - puck.flat_pos()).normalized()
+	way = way.rotated(deg_to_rad(rng.randfn(0.0, tuning.faceoff_error))) * tuning.faceoff_speed
+	puck.vel = Vector3(way.x, 0.0, way.y)
+	puck.last_touch = s.id
+	for team: int in 2:
+		if centre_of(team) != null:
+			centre_of(team).pickup_wait = tuning.stripped_wait
+	phase = Phase.PLAY
+	emit(SimEvent.FACEOFF_WON, puck.pos, s.id, 0.0, "", s.team)
 
 
 func _play(inputs: Array[SkaterInput]) -> void:
@@ -179,7 +345,19 @@ func _play(inputs: Array[SkaterInput]) -> void:
 	if _physics.goal_end != 0:
 		_score_goal(_physics.goal_end)
 	else:
+		_goalie_poke()
 		_goalie_hold()
+	_whistle_stuck_puck()
+
+
+## A puck resting on top of the net can never be played.
+func _whistle_stuck_puck() -> void:
+	var stuck: bool = (phase == Phase.PLAY and puck.carrier == PuckState.NOBODY
+		and puck.vel.length() < 1.0 and puck.pos.y > tuning.pickup_height)
+	_stuck_clock = _stuck_clock + DT if stuck else 0.0
+	if _stuck_clock > tuning.stuck_time:
+		_stop_play(tuning.freeze_pause, rink.nearest_dot(puck.flat_pos()))
+		emit(SimEvent.WHISTLE, puck.pos)
 
 
 func _update_shot(s: SkaterState, input: SkaterInput) -> void:
@@ -195,11 +373,13 @@ func _update_shot(s: SkaterState, input: SkaterInput) -> void:
 
 
 func _shoot(s: SkaterState, aim: Vector3, kind: String) -> void:
-	_release_puck(s)
-	puck.vel = Shooting.release(s, puck.pos, aim, kind, tuning, _rng)
+	var gap: float = IceSense.opponent_gap(self, s.pos, s.team)
+	var pressure: float = clampf(1.0 - gap / tuning.pressure_distance, 0.0, 1.0)
+	release_puck(s)
+	puck.vel = Shooting.release(s, puck.pos, aim, kind, pressure, tuning, rng)
 	s.windup = 0.0
 	_shot_live = true
-	_emit(SimEvent.SHOT, puck.pos, s.id, puck.vel.length(), kind, s.team)
+	emit(SimEvent.SHOT, puck.pos, s.id, puck.vel.length(), kind, s.team)
 
 
 func _update_pass(s: SkaterState, input: SkaterInput) -> void:
@@ -220,12 +400,12 @@ func _pass(s: SkaterState, aim: Vector3, speed: float, saucer: bool) -> void:
 	var target := Vector2(aim.x, aim.z)
 	if mate != null:
 		target = Passing.lead(puck.flat_pos(), mate, speed, self)
-	_release_puck(s)
+	release_puck(s)
 	s.pass_charge = 0.0
-	puck.vel = Passing.release(puck.pos, target, speed, saucer, tuning, _rng)
+	puck.vel = Passing.release(puck.pos, target, speed, saucer, tuning, rng)
 	puck.pass_from = s.id
 	puck.pass_target = mate.id if mate != null else PuckState.NOBODY
-	_emit(SimEvent.PASS, puck.pos, s.id, speed, "saucer" if saucer else "pass", s.team, puck.pass_target)
+	emit(SimEvent.PASS, puck.pos, s.id, speed, "saucer" if saucer else "pass", s.team, puck.pass_target)
 
 
 func _move_loose_puck() -> void:
@@ -253,9 +433,17 @@ func _move_carried_puck() -> void:
 	var s: SkaterState = skaters[puck.carrier]
 	var chase: Vector2 = s.vel + (Skating.blade(s, tuning) - puck.flat_pos()) * tuning.carry_tightness
 	puck.vel = Vector3(chase.x, puck.vel.y, chase.y)
+	var before: Vector3 = puck.pos
 	_physics.move(puck, DT, tick_count, [], goalies)
+	if _physics.goal_end != 0 and float(_physics.goal_end) == -attack_dir(s.team):
+		# Nobody drags the puck into his own net. It stops on the line instead.
+		_physics.goal_end = 0
+		puck.pos = before
+		lose_puck(s)
+		puck.vel = Vector3.ZERO
+		return
 	if puck.flat_pos().distance_to(Skating.blade(s, tuning)) > tuning.lose_distance:
-		_lose_puck(s)
+		lose_puck(s)
 
 
 func _try_pickup(before: Vector2, inputs: Array[SkaterInput]) -> void:
@@ -266,7 +454,7 @@ func _try_pickup(before: Vector2, inputs: Array[SkaterInput]) -> void:
 	var best_spot := Vector2.ZERO
 	var speed := Vector2(puck.vel.x, puck.vel.z)
 	for s: SkaterState in skaters:
-		if s.pickup_wait > 0.0:
+		if s.pickup_wait > 0.0 or s.stun_left > 0.0 or s.lifted_left > 0.0:
 			continue
 		var meant: bool = puck.pass_target == s.id
 		var closing: float = (speed - s.vel).length()
@@ -279,7 +467,7 @@ func _try_pickup(before: Vector2, inputs: Array[SkaterInput]) -> void:
 		# The whole path this tick counts, so a crisp pass never skips a stick.
 		var spot: Vector2 = Geometry2D.get_closest_point_to_segment(blade, before, puck.flat_pos())
 		var gap: float = spot.distance_to(blade)
-		if gap < minf(best_gap, reach) and not _net_between(spot, s.pos):
+		if gap < minf(best_gap, reach) and not rink.net_between(spot, s.pos):
 			best_gap = gap
 			best = s
 			best_spot = spot
@@ -298,11 +486,34 @@ func _take_puck(s: SkaterState, input: SkaterInput) -> void:
 	puck.last_touch = s.id
 	puck.clear_pass()
 	_shot_live = false
-	_emit(SimEvent.PICKUP, puck.pos, s.id, 0.0, "", s.team)
+	emit(SimEvent.PICKUP, puck.pos, s.id, 0.0, "", s.team)
 	if completed:
-		_emit(SimEvent.PASS_DONE, puck.pos, from, 0.0, "", s.team, s.id)
+		emit(SimEvent.PASS_DONE, puck.pos, from, 0.0, "", s.team, s.id)
 	if one_timer:
 		_shoot(s, input.aim, "one_timer")
+
+
+## In tight, the goalie jabs at a puck an opponent is carrying.
+func _goalie_poke() -> void:
+	if puck.carrier == PuckState.NOBODY:
+		return
+	var foe: SkaterState = skaters[puck.carrier]
+	for g: GoalieState in goalies:
+		if g.team == foe.team or absf(puck.pos.z) > rink.goal_line_z():
+			continue
+		if puck.flat_pos().distance_to(g.pos) > tuning.goalie_poke_reach or g.pos.y * puck.pos.z < 0.0:
+			continue
+		var chance: float = levels[g.team].goalie_poke_rate * DT
+		if foe.deke_left > 0.0:
+			chance *= tuning.deke_steal_factor
+		if rng.randf() < chance:
+			var way: Vector2 = (puck.flat_pos() - g.pos).normalized().rotated(rng.randf_range(-0.8, 0.8))
+			# Never towards his own goal line.
+			way = Vector2(way.x, -absf(way.y) * g.end)
+			lose_puck(foe)
+			foe.pickup_wait = tuning.stripped_wait
+			puck.vel = Vector3(way.x, 0.0, way.y) * tuning.poke_speed
+			emit(SimEvent.POKE, puck.pos, -1, tuning.poke_speed, "won", g.team, foe.id)
 
 
 ## Glove saves, smothered shots and covering loose pucks.
@@ -315,7 +526,7 @@ func _goalie_hold() -> void:
 			chance = tuning.glove_catch_chance
 		elif hit.detail == "body":
 			chance = tuning.body_hold_chance
-		if _rng.randf() < chance:
+		if rng.randf() < chance:
 			_freeze(goalies[hit.team])
 			return
 	for g: GoalieState in goalies:
@@ -333,26 +544,11 @@ func _goalie_hold() -> void:
 func _freeze(g: GoalieState) -> void:
 	held_by = g.team
 	g.cover_clock = 0.0
-	puck.clear_pass()
-	dead_timer = tuning.freeze_pause
-	_emit(SimEvent.FREEZE, puck.pos, -1, 0.0, "", g.team)
+	_stop_play(tuning.freeze_pause, rink.nearest_dot(Vector2(g.pos.x if absf(g.pos.x) > 0.05 else 0.1, g.pos.y)))
+	emit(SimEvent.FREEZE, puck.pos, -1, 0.0, "", g.team)
 
 
-## True when a net's side or back wall separates two points on the ice.
-func _net_between(a: Vector2, b: Vector2) -> bool:
-	var x: float = rink.net_width * 0.5 + rink.post_radius
-	for end: float in [-1.0, 1.0]:
-		var front: float = rink.goal_line_z() * end
-		var back: float = front + rink.net_depth * end
-		var corners: Array[Vector2] = [
-			Vector2(-x, front), Vector2(-x, back), Vector2(x, back), Vector2(x, front)]
-		for i: int in 3:
-			if Geometry2D.segment_intersects_segment(a, b, corners[i], corners[i + 1]) != null:
-				return true
-	return false
-
-
-func _release_puck(s: SkaterState) -> void:
+func release_puck(s: SkaterState) -> void:
 	puck.carrier = PuckState.NOBODY
 	puck.last_touch = s.id
 	s.pickup_wait = tuning.pickup_cooldown
@@ -361,40 +557,40 @@ func _release_puck(s: SkaterState) -> void:
 	_shot_live = false
 
 
-func _lose_puck(s: SkaterState) -> void:
-	_release_puck(s)
+func lose_puck(s: SkaterState) -> void:
+	release_puck(s)
 	s.windup = 0.0
 	s.pass_charge = 0.0
-	_emit(SimEvent.PUCK_LOST, puck.pos, s.id)
+	s.protecting = false
+	puck.vel = puck.vel.limit_length(tuning.fumble_speed)
+	emit(SimEvent.PUCK_LOST, puck.pos, s.id)
 
 
 func _give_puck(s: SkaterState) -> void:
 	var spot: Vector2 = Skating.blade(s, tuning)
 	# Keep it on the ice side of the boards and in front of the skater's chest.
-	if rink.boards_distance(spot) > -tuning.puck_radius or _net_between(spot, s.pos):
+	if rink.boards_distance(spot) > -tuning.puck_radius or rink.net_between(spot, s.pos):
 		spot = s.pos
-	puck.pos = _on_ice(spot)
+	puck.pos = on_ice(spot)
 	puck.vel = Vector3.ZERO
 	puck.carrier = s.id
 	puck.last_touch = s.id
 	s.pickup_wait = 0.0
 	puck.clear_pass()
-	_emit(SimEvent.PUCK_RESET, puck.pos, s.id)
+	emit(SimEvent.PUCK_RESET, puck.pos, s.id)
 
 
 func _score_goal(end: int) -> void:
 	var team: int = 0 if attack_dir(0) == float(end) else 1
 	score[team] += 1
 	if puck.carrier != PuckState.NOBODY:
-		_release_puck(skaters[puck.carrier])
-	puck.clear_pass()
-	_shot_live = false
-	dead_timer = tuning.goal_pause
-	_emit(SimEvent.GOAL, puck.pos, puck.last_touch, puck.vel.length(), "", team)
+		release_puck(skaters[puck.carrier])
+	_stop_play(tuning.goal_pause, Vector2.ZERO)
+	emit(SimEvent.GOAL, puck.pos, puck.last_touch, puck.vel.length(), "", team)
 
 
 func _reset_puck() -> void:
-	puck.pos = _on_ice(Vector2.ZERO)
+	puck.pos = on_ice(Vector2.ZERO)
 	puck.vel = Vector3.ZERO
 	puck.carrier = PuckState.NOBODY
 	puck.last_touch = PuckState.NOBODY
@@ -403,7 +599,7 @@ func _reset_puck() -> void:
 	_shot_live = false
 	for g: GoalieState in goalies:
 		g.forget(puck)
-	_emit(SimEvent.PUCK_RESET, puck.pos)
+	emit(SimEvent.PUCK_RESET, puck.pos)
 
 
 func _add_team(team: int, count: int, config: MatchConfig) -> void:
@@ -416,12 +612,14 @@ func _add_team(team: int, count: int, config: MatchConfig) -> void:
 		s.facing = Vector2(0.0, attack_dir(team)).angle()
 		skaters.append(s)
 		_brains.append(SkaterBrain.new())
+		meet_tick.append(-1)
+		meet_spot.append(Vector3.ZERO)
 
 
-func _on_ice(p: Vector2) -> Vector3:
+func on_ice(p: Vector2) -> Vector3:
 	return Vector3(p.x, tuning.puck_half_height, p.y)
 
 
-func _emit(type: StringName, pos: Vector3, skater: int = -1, power: float = 0.0, detail: String = "",
+func emit(type: StringName, pos: Vector3, skater: int = -1, power: float = 0.0, detail: String = "",
 		team: int = -1, other: int = -1) -> void:
 	events.append(SimEvent.new(type, tick_count, pos, skater, power, detail, team, other))

@@ -187,6 +187,31 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 - Sound: skates, sticks, puck on boards, posts, hits, glass, goal horn, whistle, a crowd that reacts.
 - No commentary in version 1.
 
+### Look reference (loose guide, from Ben)
+
+Ben shared an NHL 25 screenshot as roughly how the camera, graphics and on-ice previews should look. Use it for direction, not as something to copy: no real logos, names, sponsors, fonts or art. It is on Ben's PC only, at `assets/private/reference/nhl25-look.jpg` (git-ignored, because this repo is public).
+
+**Camera**
+- High and steep behind the play, looking down the ice. In the attacking zone, everything from outside the blue line to the end boards fits on screen.
+- The net sits near the top of the screen. Players are small enough that all of them and both faceoff circles are visible at once.
+
+**On-ice previews**
+- A see-through red cone from the puck to the net shows where a shot would go. It is wide at the net end, so it also shows how accurate the shot is.
+- A small target marker on the net shows the exact aim spot.
+- A ring under your player, with a curved stamina bar on its lower edge and his name below it.
+- The goalie has a small curved bar under him too.
+- Short, faint button hints float near the player when a special move is available.
+- Zone pressure in the screenshot is a large ring painted on the ice. Ben has not asked for that mechanic. It only shows the style: game information drawn on the ice instead of in menus.
+
+**Graphics**
+- Bright, slightly grey ice with skate scratches, snow, and soft reflections of the arena lights.
+- Realistic player proportions, big jersey numbers and soft shadows. One team in dark jerseys and one in white, so they read instantly.
+- White boards with a yellow kick plate, clear glass, and a full crowd and benches close behind it.
+- A ref on the ice (needed from milestone 6).
+
+**Scoreboard**
+- Compact, in the top left: team colours, short team names, score, shots on goal, clock and period in one strip.
+
 ## 15. Not in the MVP
 
 5-on-5, fights, injuries, glass breaking, players over the boards, penalties, player creator, full replays, controller support, commentary, Be a Pro, ranked, franchise, Steam or Epic release.

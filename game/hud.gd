@@ -1,18 +1,21 @@
 class_name Hud
 extends CanvasLayer
-## Stamina, shot power, goal count and short messages.
+## Scoreboard, stamina, shot power and short messages.
 
 const MESSAGE_TIME: float = 1.4
 
-var goals: int = 0
-var shots: int = 0
+const TEAM_NAMES: Array[String] = ["BLUE", "RED"]
 
 var _score: Label
+var _level: String = ""
+var _practice: bool = false
 var _message: Label
 var _stamina: ProgressBar
 var _stamina_fill: StyleBoxFlat
 var _power: ProgressBar
 var _message_left: float = 0.0
+## Showing something small news must not replace.
+var _message_kept: bool = false
 var _help: Label
 
 
@@ -36,54 +39,77 @@ func build() -> void:
 	_stamina = _bar(bars, "SPRINT", Color(0.20, 0.80, 0.40))
 	_stamina_fill = _stamina.get_theme_stylebox("fill") as StyleBoxFlat
 
-	var help: Label = _label(18, Vector2.ZERO)
-	help.text = "WASD skate   Shift sprint   Left click shoot (hold: slap)   Right click pass (hold: harder)   Hold left as a pass arrives: one-timer\nSpace deke   E saucer pass   F protect   R get a puck   F1 tuning   Esc free mouse   F11 window"
-	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	help.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	help.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	help.offset_right = -28
-	help.offset_bottom = -24
-	_help = help
-	_refresh_score("")
+	_help = _label(18, Vector2.ZERO)
+	_help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_help.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_help.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_help.offset_right = -28
+	_help.offset_bottom = -24
+	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+
+func new_match(level: String, practice: bool) -> void:
+	_level = level
+	_practice = practice
+	_message_left = 0.0
 
 
 func show_help(on: bool) -> void:
 	_help.visible = on
 
 
-func on_event(e: SimEvent, t: SimTuning) -> void:
+func on_event(e: SimEvent, sim: MatchSim) -> void:
 	match e.type:
-		SimEvent.SHOT:
-			shots += 1
-			_refresh_score("   Last shot %s, %d km/h" % [e.detail.replace("_", "-"), roundi(e.power * 3.6)])
 		SimEvent.GOAL:
-			goals += 1
-			_say("GOAL!", t.goal_pause)
-			_refresh_score("")
+			_say("GOAL!" if e.team == 0 else "THEY SCORE", sim.tuning.goal_pause, true)
 		SimEvent.SAVE:
 			_say("SAVE!", MESSAGE_TIME * 0.5)
 		SimEvent.POST:
-			_say("POST!", MESSAGE_TIME)
+			_say("POST!", MESSAGE_TIME * 0.5)
+		SimEvent.HIT:
+			if e.detail == "down":
+				_say("BIG HIT!", MESSAGE_TIME * 0.5)
+		SimEvent.FREEZE, SimEvent.WHISTLE:
+			_say("WHISTLE", sim.tuning.freeze_pause)
+		SimEvent.FACEOFF_SET:
+			_say("FACEOFF", sim.tuning.faceoff_wait_max, true)
+		SimEvent.FACEOFF_DROP:
+			_say("CLICK!", sim.tuning.faceoff_patience, true)
+		SimEvent.FACEOFF_WON:
+			_say("DRAW WON" if e.team == 0 else "DRAW LOST", MESSAGE_TIME * 0.5, true)
+		SimEvent.PERIOD_END:
+			_say("END OF " + _period_name(sim), sim.tuning.period_pause, true)
 
 
-func show_state(s: SkaterState, t: SimTuning, dt: float) -> void:
+static func _period_name(sim: MatchSim) -> String:
+	return "OT" if sim.is_overtime() else ["1ST", "2ND", "3RD"][sim.period - 1] if sim.period <= 3 else "%dTH" % sim.period
+
+
+func show_state(s: SkaterState, sim: MatchSim, stats: MatchStats, dt: float) -> void:
+	if _practice:
+		_score.text = "PRACTICE   Goals %d   Shots on goal %d" % [sim.score[0], stats.on_goal[0]]
+	else:
+		var seconds: int = ceili(sim.clock)
+		_score.text = "%s %d   %s %d    SOG %d-%d    %d:%02d  %s\nvs %s" % [
+			TEAM_NAMES[0], sim.score[0], TEAM_NAMES[1], sim.score[1], stats.on_goal[0], stats.on_goal[1],
+			seconds / 60, seconds % 60, _period_name(sim), _level]
+	var attacking: bool = sim.team_in_control() == s.team
+	_help.text = ("Left click shoot   Right click pass   Space deke   E saucer   F protect" if attacking
+		else "Left click check   Right click switch   Space poke   E stick lift")
+	_help.text += "\n%sF1 tuning   F2 pause / new game   F3 resume" % ("R get a puck   " if _practice else "")
 	_stamina.value = s.stamina
 	_stamina_fill.bg_color = Color(0.85, 0.20, 0.15) if s.winded else Color(0.20, 0.80, 0.40)
-	_power.value = Shooting.slap_charge(s, t)
+	_power.value = Shooting.slap_charge(s, sim.tuning)
 	_message_left -= dt
 	_message.visible = _message_left > 0.0
 
 
-func _refresh_score(extra: String) -> void:
-	_score.text = "Goals %d   Shots %d%s" % [goals, shots, extra]
-
-
-func _say(text: String, seconds: float) -> void:
-	if _message_left > 0.0 and _message.text == "GOAL!":
+func _say(text: String, seconds: float, important: bool = false) -> void:
+	if _message_left > 0.0 and _message_kept and not important:
 		return
 	_message.text = text
 	_message_left = seconds
+	_message_kept = important
 
 
 func _label(size: int, at: Vector2) -> Label:

@@ -9,13 +9,13 @@ var move := Vector2.ZERO
 var aim := Vector3.ZERO
 var sprint: bool = false
 ## With the puck: tap for a wrist shot, hold for a slap shot. Held while a pass
-## arrives: one-timer.
+## arrives: one-timer. Without the puck: body check.
 var shoot: bool = false
 ## With the puck: pass on release, harder the longer it was held.
 var pass_puck: bool = false
-## With the puck: saucer pass.
+## With the puck: saucer pass. Without: stick lift.
 var saucer: bool = false
-## With the puck: deke.
+## With the puck: deke. Without: poke check.
 var deke: bool = false
 ## With the puck: keep it away from the nearest opponent.
 var protect: bool = false

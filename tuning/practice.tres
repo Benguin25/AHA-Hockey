@@ -9,3 +9,6 @@ skaters_team_1 = 0
 line_spacing = 6.0
 start_back = 4.0
 goalies = true
+periods = 0
+period_seconds = 0.0
+overtime_factor = 0.0

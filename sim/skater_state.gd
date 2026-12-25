@@ -32,10 +32,46 @@ var protecting: bool = false
 var threat_angle: float = 0.0
 ## Stick back, waiting to hit a pass first time.
 var one_timer_ready: bool = false
+## Seconds left in the lunge of a body check, and until the next one.
+var check_left: float = 0.0
+var check_wait: float = 0.0
+var poke_left: float = 0.0
+var poke_wait: float = 0.0
+## One poke gets one try at the puck.
+var poke_used: bool = false
+var lift_wait: float = 0.0
+## His stick is being held up: he cannot play the puck.
+var lifted_left: float = 0.0
+## Knocked off balance: no control for this long.
+var stun_left: float = 0.0
+## Flat on the ice rather than just staggered.
+var down: bool = false
+## After getting up, he cannot be knocked over again for this long.
+var steady_left: float = 0.0
 
 
 func facing_dir() -> Vector2:
 	return Vector2.from_angle(facing)
+
+
+## Clears every move in progress and stands still, for a faceoff.
+func stand_ready(p_facing: float) -> void:
+	vel = Vector2.ZERO
+	facing = p_facing
+	stick_angle = 0.0
+	sprinting = false
+	stopping = false
+	windup = 0.0
+	pass_charge = 0.0
+	deke_left = 0.0
+	protecting = false
+	one_timer_ready = false
+	check_left = 0.0
+	poke_left = 0.0
+	lifted_left = 0.0
+	stun_left = 0.0
+	down = false
+	pickup_wait = 0.0
 
 
 func copy_from(other: SkaterState) -> void:
@@ -62,3 +98,13 @@ func copy_from(other: SkaterState) -> void:
 	protecting = other.protecting
 	threat_angle = other.threat_angle
 	one_timer_ready = other.one_timer_ready
+	check_left = other.check_left
+	check_wait = other.check_wait
+	poke_left = other.poke_left
+	poke_wait = other.poke_wait
+	lift_wait = other.lift_wait
+	lifted_left = other.lifted_left
+	stun_left = other.stun_left
+	steady_left = other.steady_left
+	poke_used = other.poke_used
+	down = other.down

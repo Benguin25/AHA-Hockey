@@ -3,7 +3,7 @@ extends RefCounted
 ## Hands out one job per skater so a team does not all chase the puck. Works for
 ## any team size, and counts humans like everyone else.
 
-enum Job { NONE, CARRY, RECEIVE, CHASE, SUPPORT, SAFETY }
+enum Job { NONE, CARRY, RECEIVE, CHASE, SUPPORT, SAFETY, PRESSURE, MARK, GUARD }
 
 const ACROSS: Array[float] = [-9.0, -5.5, -2.0, 2.0, 5.5, 9.0]
 const AHEAD: Array[float] = [-6.0, -1.0, 4.0, 9.0, 14.0]
@@ -11,8 +11,13 @@ const AHEAD: Array[float] = [-6.0, -1.0, 4.0, 9.0, 14.0]
 var team: int
 var jobs: Dictionary[int, Job] = {}
 var spots: Dictionary[int, Vector2] = {}
+## Who each marker is covering.
+var marks: Dictionary[int, int] = {}
 
 var _wait: float = 0.0
+var _attacking: bool = true
+## Seconds until a change of possession sinks in.
+var _notice: float = 0.0
 
 
 func _init(p_team: int) -> void:
@@ -28,16 +33,50 @@ func update(sim: MatchSim) -> void:
 	if mine.is_empty():
 		return
 	var lead: SkaterState = _lead(sim, mine)
-	if _wait > 0.0 and jobs.get(lead.id, Job.NONE) != Job.SUPPORT and jobs.has(lead.id):
-		return
-	_wait = sim.ai.spot_interval
-	mine.erase(lead)
-	jobs[lead.id] = Job.CHASE
+	var attacking: bool = _should_attack(sim, lead)
+	if attacking != _attacking:
+		_notice += MatchSim.DT
+		if _notice > sim.levels[team].read_time:
+			_attacking = attacking
+			_notice = 0.0
+			_wait = 0.0
+	else:
+		_notice = 0.0
+	var foe_has_it: bool = sim.team_in_control() == 1 - team
+	# The one on the puck reacts at once. The rest re-think now and then.
+	if _wait <= 0.0 or not _is_on_puck(lead.id):
+		_wait = sim.ai.spot_interval
+		mine.erase(lead)
+		if _attacking or not _has_opponents(sim):
+			_attack(sim, mine)
+		else:
+			_defend(sim, mine)
 	if sim.puck.carrier == lead.id:
 		jobs[lead.id] = Job.CARRY
 	elif sim.puck.pass_target == lead.id:
 		jobs[lead.id] = Job.RECEIVE
-	_attack(sim, mine)
+	else:
+		jobs[lead.id] = Job.PRESSURE if foe_has_it else Job.CHASE
+
+
+func _is_on_puck(id: int) -> bool:
+	return jobs.get(id, Job.NONE) in [Job.CARRY, Job.RECEIVE, Job.CHASE, Job.PRESSURE]
+
+
+func _has_opponents(sim: MatchSim) -> bool:
+	return sim.centre_of(1 - team) != null
+
+
+## Attack when we have it, or will clearly win the race to a loose puck.
+func _should_attack(sim: MatchSim, lead: SkaterState) -> bool:
+	var control: int = sim.team_in_control()
+	if control >= 0:
+		return control == team
+	var theirs: float = INF
+	for s: SkaterState in sim.skaters:
+		if s.team != team:
+			theirs = minf(theirs, IceSense.meet_puck(sim, s).y)
+	return IceSense.meet_puck(sim, lead).y + sim.ai.race_margin < theirs
 
 
 ## Whoever has the puck, is about to, or is closest to it.
@@ -51,6 +90,16 @@ func _lead(sim: MatchSim, mine: Array[SkaterState]) -> SkaterState:
 		var time: float = IceSense.meet_puck(sim, s).y
 		if s.id == sim.puck.last_touch and s.pickup_wait > 0.0:
 			time += s.pickup_wait
+		if s.stun_left > 0.0:
+			time += s.stun_left
+		if sim.team_in_control() == 1 - team:
+			# Chasing from behind is slower than meeting him from the net side.
+			var net := Vector2(0.0, -sim.rink.goal_line_z() * MatchSim.attack_dir(team))
+			var puck: Vector2 = sim.puck.flat_pos()
+			if s.pos.distance_to(net) > puck.distance_to(net):
+				time += sim.ai.beaten_cost
+		if jobs.get(s.id, Job.NONE) in [Job.CHASE, Job.PRESSURE]:
+			time -= 0.25  # Do not keep swapping between two who are equally close.
 		if time < best_time:
 			best_time = time
 			best = s
@@ -93,7 +142,7 @@ func _best_spot(sim: MatchSim, s: SkaterState, safety: bool, taken: Array[Vector
 			score -= maxf(pass_length / t.longest_pass - 1.0, 0.0) * 3.0
 			score -= t.weight_travel * spot.distance_to(s.pos) / t.longest_pass
 			if not safety:
-				score += t.weight_threat * IceSense.shot_view(sim, spot, team) * 2.0
+				score += t.weight_threat * minf(IceSense.shot_view(sim, spot, team) / t.enough_net, 1.0)
 				score += t.weight_ahead * clampf(ahead / 14.0, -1.0, 1.0)
 			score -= t.weight_spread * maxf(1.0 - pass_length / t.spread_distance, 0.0)
 			for other: Vector2 in taken:
@@ -102,3 +151,32 @@ func _best_spot(sim: MatchSim, s: SkaterState, safety: bool, taken: Array[Vector
 				best_score = score
 				best = spot
 	return best
+
+
+## One guards the way to the net until play is deep. Everyone else takes a man,
+## the most dangerous one first.
+func _defend(sim: MatchSim, others: Array[SkaterState]) -> void:
+	marks.clear()
+	var net := Vector2(0.0, -sim.rink.goal_line_z() * MatchSim.attack_dir(team))
+	var by_net := func(a: SkaterState, b: SkaterState) -> bool:
+		return a.pos.distance_to(net) < b.pos.distance_to(net)
+	if sim.puck.flat_pos().distance_to(net) > sim.ai.guard_zone and not others.is_empty():
+		others.sort_custom(by_net)
+		jobs[others.pop_front().id] = Job.GUARD
+	var foes: Array[SkaterState] = []
+	for s: SkaterState in sim.skaters:
+		if s.team != team and s.id != sim.puck.carrier and s.id != sim.puck.pass_target:
+			foes.append(s)
+	foes.sort_custom(by_net)
+	for foe: SkaterState in foes:
+		if others.is_empty():
+			return
+		var best: SkaterState = others[0]
+		for s: SkaterState in others:
+			if s.pos.distance_to(foe.pos) < best.pos.distance_to(foe.pos):
+				best = s
+		others.erase(best)
+		jobs[best.id] = Job.MARK
+		marks[best.id] = foe.id
+	for s: SkaterState in others:
+		jobs[s.id] = Job.GUARD

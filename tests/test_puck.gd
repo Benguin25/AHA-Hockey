@@ -106,3 +106,28 @@ func test_board_bounce_mirrors_the_angle() -> void:
 	for i: int in 30:
 		physics.move(p, MatchSim.DT, i)
 	check(p.vel.x < -5.0 and p.vel.z < -8.0, "bounced to %s" % p.vel)
+
+
+func test_a_body_cannot_squeeze_the_puck_through_the_netting() -> void:
+	var t: SimTuning = tuning()
+	var r: RinkSpec = rink()
+	var physics := PuckPhysics.new(r, t)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 10
+	for i: int in 1500:
+		# Puck resting against the back or side, skater pushing into it.
+		var p := PuckState.new()
+		var back: bool = i % 2 == 0
+		var side: float = 1.0 if i % 4 < 2 else -1.0
+		p.pos = Vector3(rng.randf_range(-0.8, 0.8), t.puck_half_height, r.goal_line_z() + r.net_depth + 0.07)
+		var push := Vector2(0, -1)
+		if not back:
+			p.pos = Vector3((r.net_width * 0.5 + 0.12) * side, t.puck_half_height, r.goal_line_z() + rng.randf_range(0.2, 0.9))
+			push = Vector2(-side, 0)
+		var s := SkaterState.new()
+		s.pos = p.flat_pos() - push.rotated(rng.randf_range(-0.6, 0.6)) * rng.randf_range(0.5, 0.8)
+		s.vel = push * rng.randf_range(1.0, 10.0)
+		for k: int in 12:
+			s.pos += s.vel * MatchSim.DT
+			physics.move(p, MatchSim.DT, k, [s] as Array[SkaterState])
+			check(physics.goal_end == 0, "squeezed in, try %d" % i)

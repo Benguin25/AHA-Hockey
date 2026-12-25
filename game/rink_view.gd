@@ -29,7 +29,7 @@ func _build_ice(rink: RinkSpec) -> void:
 	material.set_shader_parameter("circle_r", rink.circle_radius)
 	material.set_shader_parameter("dot_x", rink.dot_from_centre)
 	material.set_shader_parameter("end_dot_z", rink.goal_line_z() - rink.end_dot_from_goal_line)
-	material.set_shader_parameter("neutral_dot_z", rink.blue_line_z() - 1.52)
+	material.set_shader_parameter("neutral_dot_z", rink.blue_line_z() - rink.neutral_dot_from_blue_line)
 	material.set_shader_parameter("crease_r", rink.crease_radius)
 	Materials.add(self, mesh, material)
 

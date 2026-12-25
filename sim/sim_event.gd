@@ -22,6 +22,17 @@ const SAVE := &"save"
 const GOALIE_TOUCH := &"goalie_touch"
 const FREEZE := &"freeze"
 const DEKE := &"deke"
+const POKE := &"poke"
+const STICK_LIFT := &"stick_lift"
+const HIT := &"hit"
+## Players are lined up, the puck was dropped, and who won it.
+const FACEOFF_SET := &"faceoff_set"
+const FACEOFF_DROP := &"faceoff_drop"
+const FACEOFF_WON := &"faceoff_won"
+const WHISTLE := &"whistle"
+const PERIOD_START := &"period_start"
+const PERIOD_END := &"period_end"
+const GAME_END := &"game_end"
 
 var type: StringName
 var tick: int

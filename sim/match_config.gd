@@ -9,3 +9,8 @@ extends Resource
 ## How far behind centre each team starts.
 @export var start_back: float
 @export var goalies: bool
+## 0 periods is practice: no clock, no faceoffs.
+@export var periods: int
+@export var period_seconds: float
+## Overtime is this many times the period length. 0 turns it off.
+@export var overtime_factor: float

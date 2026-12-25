@@ -15,6 +15,8 @@ var _arms: Array[MeshInstance3D] = []
 var _stride: float = 0.0
 var _roll: float = 0.0
 var _last_heading: float = 0.0
+## 0 upright, 1 flat on the ice.
+var _fall: float = 0.0
 var _you: MeshInstance3D
 var _target: MeshInstance3D
 
@@ -93,13 +95,20 @@ func show_state(before: SkaterState, now: SkaterState, blend: float, t: SimTunin
 	_last_heading = heading
 	var roll: float = clampf(-turn_rate * speed * 0.012, -MAX_LEAN, MAX_LEAN)
 	_roll = lerpf(_roll, roll, 1.0 - exp(-8.0 * dt))
+	_fall = move_toward(_fall, 1.0 if now.down else 0.35 if now.stun_left > 0.0 else 0.0, dt * 5.0)
+	_lean.position.y = 0.15 * _fall
 	_lean.rotation = Vector3(0.25 if now.stopping else -0.10 * clampf(speed / t.sprint_speed, 0.0, 1.0), 0.0, _roll)
+	_lean.rotation.x += _fall * PI * 0.45
+	_shaft.visible = _fall < 0.5
+	_blade.visible = _fall < 0.5
+	for arm: MeshInstance3D in _arms:
+		arm.visible = _fall < 0.5
 
 	_pose_stick(lerpf(before.stick_angle, now.stick_angle, blend), now, t)
 
 
 func _pose_stick(stick_angle: float, now: SkaterState, t: SimTuning) -> void:
-	var reach := Vector3(t.stick_side, 0.05, -t.stick_reach)
+	var reach := Vector3(t.stick_side, 0.05, -Skating.reach_of(now, t))
 	var tip: Vector3 = reach.rotated(Vector3.UP, -stick_angle)
 	var charge: float = Shooting.slap_charge(now, t) if Shooting.is_slap(now, t) else 0.0
 	if now.one_timer_ready:

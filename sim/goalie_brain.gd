@@ -7,6 +7,8 @@ extends RefCounted
 const SCREEN_WIDTH: float = 0.45
 ## How firmly he steers to his spot.
 const STEER: float = 9.0
+## He judges the puck's direction over this many ticks.
+const READ_TICKS: int = 4
 
 
 static func step(g: GoalieState, sim: MatchSim, level: AiLevel, rng: RandomNumberGenerator) -> void:
@@ -30,7 +32,11 @@ static func step(g: GoalieState, sim: MatchSim, level: AiLevel, rng: RandomNumbe
 	if g.drift_wait <= 0.0:
 		g.drift_wait = t.goalie_settle_time
 		g.drift = rng.randfn(0.0, level.goalie_position_error)
-	var want: Vector2 = _spot(g, flat, sim.rink, t) + g.right() * g.drift
+	# Play where the puck is going, not where he last saw it.
+	var before: Vector3 = g.seen_pos(sim.tick_count, delay + READ_TICKS)
+	var drift: Vector2 = (flat - Vector2(before.x, before.z)) / (READ_TICKS * dt)
+	var guess: Vector2 = flat + drift.limit_length(t.pass_speed_max) * late * level.goalie_anticipation
+	var want: Vector2 = _spot(g, guess, sim.rink, t) + g.right() * g.drift
 	var hand_goal: Array[Vector2] = _rest_hands(g, t)
 	var go_down: bool = close
 	if shot:
@@ -44,7 +50,7 @@ static func step(g: GoalieState, sim: MatchSim, level: AiLevel, rng: RandomNumbe
 	var top: float = level.goalie_speed * lerpf(1.0, t.goalie_down_speed_factor, g.drop)
 	g.vel = g.vel.move_toward(((want - g.pos) * STEER).limit_length(top), t.goalie_acceleration * dt)
 	g.pos += g.vel * dt
-	_turn(g, flat, t, dt)
+	_turn(g, guess, t, dt)
 	g.drop = move_toward(g.drop, 1.0 if go_down else 0.0,
 		dt / (t.goalie_drop_time if go_down else t.goalie_recover_time))
 	for i: int in 2:

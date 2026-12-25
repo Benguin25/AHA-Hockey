@@ -8,6 +8,8 @@ const STEPS_PER_RADIUS: float = 2.0
 const SETTLE_SPEED: float = 0.6
 ## Positions are stored in 32 bits, so "on the ice" needs a little slack.
 const ICE_SLACK: float = 0.0001
+## Safety margin when deciding what is too far away to touch.
+const SLACK: float = 0.5
 
 var hits: Array[SimEvent] = []
 ## Set when the puck fully crosses a goal line: -1 or +1 for which end.
@@ -30,14 +32,32 @@ func move(p: PuckState, dt: float, tick: int, blockers: Array[SkaterState] = [],
 	var steps: int = maxi(1, ceili(distance * STEPS_PER_RADIUS / _t.puck_radius))
 	var h: float = dt / float(steps)
 	var in_net: bool = _inside_net(p.pos) != 0
+	# Only test what the puck could possibly touch this tick.
+	var reach: float = distance + _t.puck_radius
+	var near_boards: bool = _rink.boards_distance(p.flat_pos()) + reach > -SLACK
+	var near_net: bool = absf(p.pos.z) + reach > _rink.goal_line_z() - SLACK
+	var bodies: Array[SkaterState] = []
+	for s: SkaterState in blockers:
+		if s.pos.distance_to(p.flat_pos()) < reach + _t.skater_radius + SLACK:
+			bodies.append(s)
+	var close_goalies: Array[GoalieState] = []
+	for g: GoalieState in goalies:
+		if g.pos.distance_squared_to(p.flat_pos()) < pow(reach + sqrt(GoalieState.MAX_SPAN) + SLACK, 2.0):
+			close_goalies.append(g)
 	for i: int in steps:
 		var before: Vector3 = p.pos
 		_fly(p, h)
-		_hit_nets(p, before, tick)
-		_hit_bodies(p, blockers)
-		for g: GoalieState in goalies:
+		if not bodies.is_empty():
+			_hit_bodies(p, bodies)
+		for g: GoalieState in close_goalies:
 			_hit_goalie(p, g, tick)
-		_hit_boards(p, tick)
+		if near_net:
+			_hit_nets(p, before, tick)
+			_stop_squeeze(p, before)
+		if near_boards:
+			_hit_boards(p, tick)
+		if not near_net:
+			continue
 		var end: int = _inside_net(p.pos)
 		if end != 0 and not in_net and goal_end == 0:
 			goal_end = end
@@ -178,6 +198,16 @@ func _hit_nets(p: PuckState, before: Vector3, tick: int) -> void:
 		var s: float = -1.0 if before.y < top else 1.0
 		p.pos.y = top + s * r
 		_bounce(p, Vector3(0.0, s, 0.0), _t.net_bounce, 1.0 - _t.net_bounce, SimEvent.NET, tick)
+
+
+## Players can shove the puck further than one step. That must never carry it
+## through the netting.
+func _stop_squeeze(p: PuckState, before: Vector3) -> void:
+	if minf(before.y, p.pos.y) > _rink.net_height:
+		return
+	if _rink.net_between(Vector2(before.x, before.z), p.flat_pos()):
+		p.pos = before
+		p.vel = Vector3.ZERO
 
 
 ## Reflects the puck off a surface with normal n and records the hit.

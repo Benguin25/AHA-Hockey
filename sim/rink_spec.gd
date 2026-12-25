@@ -19,6 +19,8 @@ extends Resource
 @export var end_dot_from_goal_line: float
 @export var dot_from_centre: float
 @export var crease_radius: float
+## Neutral zone faceoff dots, measured from the blue line.
+@export var neutral_dot_from_blue_line: float
 
 
 func half_length() -> float:
@@ -38,6 +40,17 @@ func blue_line_z() -> float:
 	return length * 0.5 - blue_line_from_end
 
 
+## The faceoff dot closest to a point.
+func nearest_dot(p: Vector2) -> Vector2:
+	var best := Vector2.ZERO
+	for z: float in [goal_line_z() - end_dot_from_goal_line, blue_line_z() - neutral_dot_from_blue_line]:
+		for side: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+			var dot: Vector2 = Vector2(dot_from_centre, z) * side
+			if dot.distance_to(p) < best.distance_to(p):
+				best = dot
+	return best
+
+
 ## Where a moving puck will cross a goal line (end is -1 or +1). INF if it is not
 ## heading there.
 func crossing(pos: Vector3, vel: Vector3, end: float, gravity: float) -> Vector3:
@@ -52,6 +65,22 @@ func crossing(pos: Vector3, vel: Vector3, end: float, gravity: float) -> Vector3
 ## True when a point on the goal line is between the posts and under the bar.
 func in_net_mouth(p: Vector3) -> bool:
 	return p.is_finite() and absf(p.x) < net_width * 0.5 and p.y < net_height
+
+
+## True when a net's side or back wall separates two points on the ice.
+func net_between(a: Vector2, b: Vector2) -> bool:
+	if maxf(absf(a.y), absf(b.y)) < goal_line_z():
+		return false
+	var x: float = net_width * 0.5 + post_radius
+	for end: float in [-1.0, 1.0]:
+		var front: float = goal_line_z() * end
+		var back: float = front + net_depth * end
+		var corners: Array[Vector2] = [
+			Vector2(-x, front), Vector2(-x, back), Vector2(x, back), Vector2(x, front)]
+		for i: int in 3:
+			if Geometry2D.segment_intersects_segment(a, b, corners[i], corners[i + 1]) != null:
+				return true
+	return false
 
 
 ## Signed distance from a point (x, z) to the boards. Negative means inside.

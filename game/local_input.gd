@@ -14,6 +14,8 @@ const BINDINGS: Dictionary[StringName, Array] = {
 	&"protect": [KEY_F],
 	&"call_puck": [KEY_R],
 	&"tuning_panel": [KEY_F1],
+	&"new_game": [KEY_F2],
+	&"resume": [KEY_F3],
 	&"fullscreen": [KEY_F11],
 	&"free_mouse": [KEY_ESCAPE],
 }
