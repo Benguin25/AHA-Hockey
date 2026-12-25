@@ -1,0 +1,108 @@
+extends TestCase
+
+
+## Fires a shot and returns what decided it: a goal, iron, boards or glass.
+## Netting does not decide anything, so a puck that brushes it plays on.
+func _shoot(physics: PuckPhysics, from: Vector3, target: Vector3, speed: float, t: SimTuning) -> StringName:
+	var p := PuckState.new()
+	p.pos = from
+	var flat := Vector2(target.x - from.x, target.z - from.z)
+	var loft: float = Shooting.loft_for(flat.length(), target.y - from.y, speed, t)
+	var dir: Vector2 = flat.normalized() * cos(loft) * speed
+	p.vel = Vector3(dir.x, sin(loft) * speed, dir.y)
+	for i: int in 240:
+		physics.move(p, MatchSim.DT, i)
+		if physics.goal_end != 0:
+			return SimEvent.GOAL
+		for hit: SimEvent in physics.hits:
+			if hit.type != SimEvent.NET:
+				return hit.type
+	return &"nothing"
+
+
+func test_fast_shots_at_the_net_always_go_in_or_hit_iron() -> void:
+	var t: SimTuning = tuning()
+	var r: RinkSpec = rink()
+	var physics := PuckPhysics.new(r, t)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var goals: int = 0
+	var posts: int = 0
+	for i: int in 3000:
+		var end: float = -1.0 if i % 2 == 0 else 1.0
+		var from := Vector3(rng.randf_range(-9, 9), t.puck_half_height, end * rng.randf_range(4, 25))
+		# Anywhere across the opening, including right on the iron.
+		var target := Vector3(
+			rng.randf_range(-r.net_width * 0.5, r.net_width * 0.5),
+			rng.randf_range(t.puck_half_height, r.net_height),
+			end * r.goal_line_z())
+		var first: StringName = _shoot(physics, from, target, rng.randf_range(25, 80), t)
+		if first == SimEvent.GOAL:
+			goals += 1
+		elif first == SimEvent.POST:
+			posts += 1
+		else:
+			check(false, "shot from %s at %s gave %s" % [from, target, first])
+	check(goals > 1500 and posts > 50, "goals %d, posts %d" % [goals, posts])
+
+
+func test_shots_outside_the_net_never_score() -> void:
+	var t: SimTuning = tuning()
+	var r: RinkSpec = rink()
+	var physics := PuckPhysics.new(r, t)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8
+	var gap: float = r.post_radius * 2.0 + t.puck_radius * 2.0
+	for i: int in 1500:
+		var from := Vector3(rng.randf_range(-9, 9), t.puck_half_height, -rng.randf_range(4, 25))
+		var target := Vector3(0, 0, -r.goal_line_z())
+		if i % 2 == 0:
+			target.x = (r.net_width * 0.5 + gap + rng.randf_range(0, 2)) * (1.0 if i % 4 == 0 else -1.0)
+			target.y = rng.randf_range(t.puck_half_height, 1.0)
+		else:
+			target.x = rng.randf_range(-0.9, 0.9)
+			target.y = r.net_height + gap + rng.randf_range(0, 1)
+		var result: StringName = _shoot(physics, from, target, rng.randf_range(25, 80), t)
+		check(result != SimEvent.GOAL, "wide shot scored: %s at %s" % [from, target])
+
+
+func test_puck_cannot_enter_through_the_netting() -> void:
+	var t: SimTuning = tuning()
+	var r: RinkSpec = rink()
+	var physics := PuckPhysics.new(r, t)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	for i: int in 3000:
+		# From behind or beside the net, straight at its middle.
+		var p := PuckState.new()
+		var angle: float = rng.randf_range(0.05, PI - 0.05)
+		var middle := Vector3(rng.randf_range(-0.5, 0.5), rng.randf_range(0.05, 1.0), r.goal_line_z() + 0.5)
+		p.pos = middle + Vector3(cos(angle) * 2.5, 0.0, sin(angle) * 2.5)
+		p.pos.y = t.puck_half_height if i % 2 == 0 else rng.randf_range(0.1, 3.0)
+		p.vel = (middle - p.pos).normalized() * rng.randf_range(5, 80)
+		for k: int in 12:
+			physics.move(p, MatchSim.DT, k)
+			check(physics.goal_end == 0, "went in through the netting, try %d" % i)
+
+
+func test_puck_slides_far_then_stops() -> void:
+	var t: SimTuning = tuning()
+	var physics := PuckPhysics.new(rink(), t)
+	var p := PuckState.new()
+	p.pos = Vector3(0, t.puck_half_height, 25)
+	p.vel = Vector3(0, 0, -10)
+	for i: int in 60 * 30:
+		physics.move(p, MatchSim.DT, i)
+	check(p.pos.z < -5.0, "a 10 m/s puck only reached z %f" % p.pos.z)
+	check(p.vel.length() == 0.0, "still moving after 30 s")
+
+
+func test_board_bounce_mirrors_the_angle() -> void:
+	var t: SimTuning = tuning()
+	var physics := PuckPhysics.new(rink(), t)
+	var p := PuckState.new()
+	p.pos = Vector3(8, t.puck_half_height, 0)
+	p.vel = Vector3(15, 0, -15)
+	for i: int in 30:
+		physics.move(p, MatchSim.DT, i)
+	check(p.vel.x < -5.0 and p.vel.z < -8.0, "bounced to %s" % p.vel)

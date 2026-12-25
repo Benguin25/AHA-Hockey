@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CameraTuning" format=3]
+
+[ext_resource type="Script" path="res://game/camera_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+height = 8.5
+distance = 11.5
+look_ahead = 7.0
+field_of_view = 52.0
+follow_speed = 5.0
+side_follow = 0.7
+puck_pull = 2.5
+lead_time = 0.25
+furthest_back = 38.0
+net_aim_assist = 2.2

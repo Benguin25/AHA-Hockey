@@ -1,0 +1,13 @@
+class_name SkaterInput
+extends RefCounted
+## One tick of intent for one skater. Local human, remote human and AI all fill
+## in this same struct, and the sim cannot tell which it was.
+
+## Desired direction on the ice (x across, y = z along). Length 0 to 1.
+var move := Vector2.ZERO
+## World point being aimed at. A height above the ice asks for a lifted shot.
+var aim := Vector3.ZERO
+var sprint: bool = false
+var shoot: bool = false
+## Practice helper: drop a fresh puck on this skater's stick.
+var call_puck: bool = false

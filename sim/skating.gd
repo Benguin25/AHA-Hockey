@@ -1,0 +1,144 @@
+class_name Skating
+extends RefCounted
+## Skater movement: momentum, turning, stopping, sprint, stamina and collisions
+## with the boards and nets.
+
+const STANDING_SPEED: float = 1.0
+
+
+static func step(s: SkaterState, input: SkaterInput, puck: PuckState, t: SimTuning, dt: float) -> void:
+	var has_puck: bool = puck.carrier == s.id
+	var wish: Vector2 = input.move.limit_length(1.0)
+	_update_stamina(s, input.sprint and wish.length() > 0.1, t, dt)
+
+	var top: float = t.sprint_speed if s.sprinting else t.cruise_speed
+	if has_puck:
+		top *= t.carry_speed_factor
+	if s.windup > t.slap_hold_time:
+		top *= t.windup_speed_factor
+
+	s.stopping = false
+	var speed: float = s.vel.length()
+	if wish.length() < 0.1:
+		s.vel = s.vel.move_toward(Vector2.ZERO, t.glide_friction * dt)
+	elif speed > STANDING_SPEED and absf(s.vel.angle_to(wish)) > deg_to_rad(t.hard_stop_angle):
+		s.stopping = true
+		s.vel = s.vel.move_toward(Vector2.ZERO, t.stop_deceleration * dt)
+	else:
+		_push(s, wish, top, t, dt)
+
+	_turn_body(s, wish, input, t, dt)
+	_swing_stick(s, input, puck, t, dt)
+	s.pos += s.vel * dt
+
+
+static func _update_stamina(s: SkaterState, wants_sprint: bool, t: SimTuning, dt: float) -> void:
+	s.sprinting = wants_sprint and not s.winded and s.stamina > 0.0
+	if s.sprinting:
+		s.stamina = maxf(s.stamina - dt / t.stamina_seconds, 0.0)
+		if s.stamina == 0.0:
+			s.winded = true
+	else:
+		s.stamina = minf(s.stamina + dt / t.stamina_refill_seconds, 1.0)
+		if s.stamina >= t.stamina_recover_level:
+			s.winded = false
+
+
+static func _push(s: SkaterState, wish: Vector2, top: float, t: SimTuning, dt: float) -> void:
+	var accel: float = t.acceleration * (t.sprint_accel_factor if s.sprinting else 1.0)
+	var speed: float = s.vel.length()
+	if speed <= STANDING_SPEED:
+		s.vel += wish * accel * dt
+		return
+	# Swing the travel direction round. The faster you go, the wider the arc.
+	var pace: float = clampf(speed / t.sprint_speed, 0.0, 1.0)
+	var max_turn: float = deg_to_rad(lerpf(t.turn_rate_slow, t.turn_rate_fast, pace)) * dt
+	var turn: float = clampf(s.vel.angle_to(wish), -max_turn, max_turn)
+	speed *= maxf(1.0 - t.turn_speed_loss * absf(turn) / (PI * 0.5), 0.0)
+	var target: float = top * wish.length()
+	if speed < target:
+		var push: float = accel * lerpf(1.0, t.top_end_accel, clampf(speed / top, 0.0, 1.0))
+		speed = minf(speed + push * dt, target)
+	else:
+		speed = maxf(speed - (t.glide_friction + accel * t.top_end_accel) * dt, target)
+	s.vel = s.vel.normalized().rotated(turn) * speed
+
+
+static func _turn_body(s: SkaterState, wish: Vector2, input: SkaterInput, t: SimTuning, dt: float) -> void:
+	var look: Vector2 = wish
+	if s.windup > 0.0:
+		look = Vector2(input.aim.x, input.aim.z) - s.pos
+	elif s.vel.length() > STANDING_SPEED and not s.stopping:
+		look = s.vel
+	if look.length() < 0.1:
+		return
+	s.facing = rotate_toward(s.facing, look.angle(), deg_to_rad(t.body_turn_rate) * dt)
+
+
+## With the puck the stick follows the cursor. Without it, the stick reaches for
+## a loose puck nearby, so where you happen to aim never makes you miss it.
+static func _swing_stick(s: SkaterState, input: SkaterInput, puck: PuckState, t: SimTuning, dt: float) -> void:
+	var limit: float = deg_to_rad(t.stick_swing)
+	var reach: Vector2 = Vector2(input.aim.x, input.aim.z) - s.pos
+	if puck.carrier != s.id:
+		limit = deg_to_rad(t.stick_seek_swing)
+		reach = puck.flat_pos() - s.pos
+		if puck.carrier != PuckState.NOBODY or reach.length() > t.stick_seek_range:
+			reach = Vector2.ZERO
+	var target: float = 0.0
+	if reach.length() > 0.1:
+		target = clampf(angle_difference(s.facing, reach.angle()), -limit, limit)
+	s.stick_angle = move_toward(s.stick_angle, target, deg_to_rad(t.stick_swing_rate) * dt)
+
+
+## Where the blade sits on the ice.
+static func blade(s: SkaterState, t: SimTuning) -> Vector2:
+	var forward: Vector2 = Vector2.from_angle(s.facing + s.stick_angle)
+	return s.pos + forward * t.stick_reach + forward.orthogonal() * -t.stick_side
+
+
+## Keeps the skater inside the boards and out of the nets.
+## Returns how hard (m/s) they hit something, or 0.
+static func collide(s: SkaterState, rink: RinkSpec, t: SimTuning) -> float:
+	var impact: float = 0.0
+	for end: float in [-1.0, 1.0]:
+		impact = maxf(impact, _collide_net(s, rink, t, end))
+	var gap: float = rink.boards_distance(s.pos) + t.skater_radius
+	if gap > 0.0:
+		var out: Vector2 = rink.boards_normal(s.pos)
+		s.pos -= out * gap
+		impact = maxf(impact, _stop_into(s, out))
+	return impact
+
+
+static func _collide_net(s: SkaterState, rink: RinkSpec, t: SimTuning, end: float) -> float:
+	var front: float = rink.goal_line_z() * end
+	var half := Vector2(rink.net_width * 0.5 + rink.post_radius * 2.0, rink.net_depth * 0.5)
+	var centre := Vector2(0.0, front + end * half.y)
+	var local: Vector2 = s.pos - centre
+	var nearest: Vector2 = local.clamp(-half, half)
+	var away: Vector2 = local - nearest
+	var depth: float = t.skater_radius - away.length()
+	if depth <= 0.0:
+		return 0.0
+	if away.length() < 0.0001:
+		# Centre is inside the net: leave by the shortest side.
+		var over: Vector2 = half - local.abs()
+		if over.x < over.y:
+			away = Vector2(-1.0 if local.x < 0.0 else 1.0, 0.0)
+			depth = over.x + t.skater_radius
+		else:
+			away = Vector2(0.0, -1.0 if local.y < 0.0 else 1.0)
+			depth = over.y + t.skater_radius
+	var push: Vector2 = away.normalized()
+	s.pos += push * depth
+	return _stop_into(s, -push)
+
+
+## Removes speed going into a surface and returns how much there was.
+static func _stop_into(s: SkaterState, into: Vector2) -> float:
+	var speed: float = s.vel.dot(into)
+	if speed <= 0.0:
+		return 0.0
+	s.vel -= into * speed
+	return speed
