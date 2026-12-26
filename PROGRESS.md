@@ -15,6 +15,17 @@
 - **Ben's feedback on 0.6.0 (smoother hits, fights during play, faceoffs, real-looking players): built, waiting for Ben to play it.** Version 0.7.0, protocol 7. See "Version 0.7.0" below.
 - **Order from here:** Ben's feedback, the two-house test for 5, then teams, created players, and the Sim and Arcade presets with sliders (rest of 6, and 9). After that, Be a Pro.
 
+## Next version: agreed with Ben, not built yet
+
+- **Penalty replays:** one for every penalty, showing the foul, its name and who did it. Today hooking, high sticks and interference are left out, any bigger moment wins, and it is dropped after 15 s.
+- **Goalie with the puck (Ben):** no instant whistle. Right click passes. If you do not pass within a few seconds he covers it and play stops. He very rarely gets stripped or makes a bad pass.
+- **Glass repair (Ben):** nobody on the ice but the crew. About 6 s, and a click skips all of it (online both have to skip).
+- **Celly (Ben):** you pick it yourself after you score.
+- **Animations (Ben: all of them):** glass crew, cellies and fights, smoother.
+- Suggested by Claude, Ben has not objected: players passing through each other, limbs snapping on sharp turns and pokes, helmets off in fights and fighters shown in the box, fight name bars on the same side as the men, All-Star against Rookie less lopsided.
+
+**Mixamo trial:** `tools/mocap_clip.gd` puts a Mixamo FBX on our skeleton. `tools/mocap_look.tscn` films it next to today's animation. Only a trial, the game does not use it. Before it goes in: the raw files cannot be in this public repo, so a copy without `assets/private/mixamo/` must fall back to the code-made moves. That folder has a `.gdignore`, so an export needs its own way to pack them. Some of the FBX files also hold an empty "Take 001", so use `mixamo_com`.
+
 ## Commands
 
 | What | How |
@@ -34,6 +45,7 @@
 | Time replays in two real copies online, no window (Linux) | `tools/stops_check.sh online none` (or `one`, `both` for who skips) |
 | Build `build\AHAHockey.exe` | `powershell -ExecutionPolicy Bypass -File tools\export.ps1` |
 | Look screenshots with close-ups, plus drawing speed | `godot --path . --windowed --resolution 1920x1080 res://tools/look.tscn -- name 3` |
+| Film the Mixamo trial (needs `assets/private/mixamo`, see `ASSETS.md`) | `godot --path . --windowed --resolution 1280x720 res://tools/mocap_look.tscn -- celly` (or `fight`, `fight_now`) |
 | Rebuild models (needs numpy, and the MakeHuman files from `ASSETS.md` in `.tools/mh`) | `python tools\models\skater.py`, also `goalie.py`, `stick.py`, `fans.py` |
 | Rebuild the six faces, or the jersey creases | `python tools\models\faces.py`, `python tools\models\cloth.py` |
 | Pictures of the six men, their faces, backs and a goalie | `godot --path . --windowed --resolution 1920x1080 res://tools/people_look.tscn` |
