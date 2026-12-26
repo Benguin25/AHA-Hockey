@@ -70,6 +70,7 @@ var _hint: Control
 var _hint_key: Label
 var _hint_text: Label
 var _hint_at: int = 0
+var _lesson: Control
 var _hint_time: float = 0.0
 var _root: Control
 
@@ -106,6 +107,7 @@ func new_match(practice: bool) -> void:
 	UiKit.plate(_hint, Rect2(-470, 0, 940, 62), UiKit.DARK)
 	_hint_key = UiKit.placed(_hint, "", 36, Rect2(-450, 0, 230, 62), UiKit.GOLD, UiKit.HEAVY)
 	_hint_text = UiKit.placed(_hint, "", 32, Rect2(-210, 0, 650, 62), Color.WHITE, UiKit.LIGHT, HORIZONTAL_ALIGNMENT_LEFT)
+	_lesson = _group(Vector2.ZERO)
 	_banner = _group(Vector2.ZERO)
 	_break = _group(Vector2.ZERO)
 	_title = _group(Vector2.ZERO)
@@ -304,6 +306,35 @@ func _teach(sim: MatchSim, s: SkaterState, dt: float) -> void:
 		_hint_time = 0.0
 		if _hint_at == TUTORIAL.size():
 			tutorial = false
+
+
+## The tutorial's card: which lesson, what to press, and how it is going.
+func show_lesson(t: Tutorial) -> void:
+	const WIDE: float = 1000.0
+	_practice_line.visible = false
+	_clear(_lesson)
+	var l: Lesson = t.lesson()
+	var rows: int = l.keys.size() if l != null else 1
+	var tall: float = 64.0 + rows * 46.0 + 46.0
+	_lesson.position = Vector2(_middle() - WIDE * 0.5, _bottom() - tall - 24.0)
+	UiKit.plate(_lesson, Rect2(0, 0, WIDE, tall), UiKit.DARK, 0.0)
+	UiKit.plate(_lesson, Rect2(0, 0, 10, tall), UiKit.ICE, 0.0)
+	UiKit.placed(_lesson, l.title if l != null else "THAT'S EVERY MOVE", 46, Rect2(36, 6, 640, 58), Color.WHITE, UiKit.HEAVY,
+		HORIZONTAL_ALIGNMENT_LEFT)
+	if l != null:
+		UiKit.placed(_lesson, "%d OF %d" % [t.at + 1, t.plan.lessons.size()], 32, Rect2(WIDE - 230, 6, 200, 58), UiKit.SOFT,
+			UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	for i: int in rows:
+		var y: float = 64.0 + i * 46.0
+		UiKit.placed(_lesson, l.keys[i] if l != null else "PRACTICE", 34, Rect2(36, y, 220, 44), UiKit.GOLD, UiKit.HEAVY,
+			HORIZONTAL_ALIGNMENT_LEFT)
+		UiKit.placed(_lesson, l.words[i] if l != null else "is in the menu to try them all together", 34, Rect2(256, y, 720, 44),
+			Color.WHITE, UiKit.LIGHT, HORIZONTAL_ALIGNMENT_LEFT)
+	UiKit.placed(_lesson, "TAB  SKIP          R  START AGAIN          ESC  QUIT" if l != null else "TAB  MAIN MENU", 26,
+		Rect2(36, tall - 42.0, 900, 34), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
+	if t.note != "":
+		UiKit.plate(_lesson, Rect2(0, -66, WIDE, 56), UiKit.GOLD if t.praise else UiKit.DARK, 0.0)
+		UiKit.placed(_lesson, t.note, 38, Rect2(0, -66, WIDE, 56), UiKit.DARK if t.praise else Color.WHITE, UiKit.HEAVY)
 
 
 func taught() -> bool:

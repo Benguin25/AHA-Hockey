@@ -1,0 +1,212 @@
+[gd_resource type="Resource" script_class="LessonPlan" format=3]
+
+[ext_resource type="Script" path="res://game/lesson_plan.gd" id="1"]
+[ext_resource type="Script" path="res://game/lesson.gd" id="2"]
+
+[sub_resource type="Resource" id="skate"]
+script = ExtResource("2")
+title = "SKATE"
+keys = PackedStringArray("W A S D", "SHIFT")
+words = PackedStringArray("Skate around", "Hold it to sprint")
+goal = &"skate"
+places = PackedVector2Array(0, 8, -8, 14, 8, 14, 0, -20)
+you = 0
+holder = 0
+faceoff = false
+foe_path = PackedVector2Array()
+foe_speed = 0.0
+foe_chases = false
+
+[sub_resource type="Resource" id="pass"]
+script = ExtResource("2")
+title = "PASS"
+keys = PackedStringArray("MOUSE", "RIGHT CLICK")
+words = PackedStringArray("Point at a teammate", "Pass. Hold it for a harder one")
+goal = &"pass"
+places = PackedVector2Array(0, 4, -7, -4, 7, -4, 0, -20)
+you = 0
+holder = 0
+faceoff = false
+foe_path = PackedVector2Array()
+foe_speed = 0.0
+foe_chases = false
+
+[sub_resource type="Resource" id="shot"]
+script = ExtResource("2")
+title = "SHOOT"
+keys = PackedStringArray("MOUSE", "LEFT CLICK")
+words = PackedStringArray("Point at a corner of the net", "Quick wrist shot")
+goal = &"shot"
+places = PackedVector2Array(2, -16, -8, -10, 8, -8, -9, 0)
+you = 0
+holder = 0
+faceoff = false
+foe_path = PackedVector2Array()
+foe_speed = 0.0
+foe_chases = false
+
+[sub_resource type="Resource" id="slap"]
+script = ExtResource("2")
+title = "SLAP SHOT"
+keys = PackedStringArray("LEFT CLICK")
+words = PackedStringArray("Hold it to wind up, let go to blast it")
+goal = &"slap"
+places = PackedVector2Array(0, -13, -8, -9, 8, -9, -9, 0)
+you = 0
+holder = 0
+faceoff = false
+foe_path = PackedVector2Array()
+foe_speed = 0.0
+foe_chases = false
+
+[sub_resource type="Resource" id="one_timer"]
+script = ExtResource("2")
+title = "ONE-TIMER"
+keys = PackedStringArray("RIGHT CLICK", "LEFT CLICK")
+words = PackedStringArray("Pass across to your teammate", "Hold it before the puck gets there")
+goal = &"one_timer"
+places = PackedVector2Array(-6, -19, 6, -20, 0, -8, -9, 0)
+you = 0
+holder = 0
+faceoff = false
+foe_path = PackedVector2Array()
+foe_speed = 0.0
+foe_chases = false
+
+[sub_resource type="Resource" id="one_touch"]
+script = ExtResource("2")
+title = "ONE-TOUCH PASS"
+keys = PackedStringArray("RIGHT CLICK", "RIGHT CLICK")
+words = PackedStringArray("Pass to a teammate", "Again, before the puck gets there")
+goal = &"one_touch"
+places = PackedVector2Array(-7, -12, 7, -14, 0, -20, -9, 2)
+you = 0
+holder = 0
+faceoff = false
+foe_path = PackedVector2Array()
+foe_speed = 0.0
+foe_chases = false
+
+[sub_resource type="Resource" id="saucer"]
+script = ExtResource("2")
+title = "SAUCER PASS"
+keys = PackedStringArray("MOUSE", "E")
+words = PackedStringArray("Point past him at your teammate", "Float the puck over his stick")
+goal = &"saucer"
+places = PackedVector2Array(-8, -4, 8, -4, 0, 8, -2, -5.15)
+you = 0
+holder = 0
+faceoff = false
+foe_path = PackedVector2Array()
+foe_speed = 0.0
+foe_chases = false
+
+[sub_resource type="Resource" id="deke"]
+script = ExtResource("2")
+title = "DEKE"
+keys = PackedStringArray("W", "SPACE")
+words = PackedStringArray("Skate at him", "Pull the puck to the other side")
+goal = &"deke"
+places = PackedVector2Array(0, 6, -9, 12, 9, 12, 0, -5)
+you = 0
+holder = 0
+faceoff = false
+foe_path = PackedVector2Array()
+foe_speed = 0.0
+foe_chases = false
+
+[sub_resource type="Resource" id="protect"]
+script = ExtResource("2")
+title = "PROTECT THE PUCK"
+keys = PackedStringArray("F")
+words = PackedStringArray("Hold it to keep your body between him and the puck")
+goal = &"protect"
+places = PackedVector2Array(0, 2, -9, 10, 9, 10, 4, -4)
+you = 0
+holder = 0
+faceoff = false
+foe_path = PackedVector2Array()
+foe_speed = 0.55
+foe_chases = true
+
+[sub_resource type="Resource" id="faceoff"]
+script = ExtResource("2")
+title = "FACEOFF"
+keys = PackedStringArray("LEFT CLICK")
+words = PackedStringArray("The moment the puck drops. Too early locks you out")
+goal = &"faceoff"
+places = PackedVector2Array(0, 2, -6, 4, 6, 4, 0, -2)
+you = 0
+holder = -1
+faceoff = true
+foe_path = PackedVector2Array()
+foe_speed = 0.0
+foe_chases = false
+
+[sub_resource type="Resource" id="switch"]
+script = ExtResource("2")
+title = "SWITCH PLAYER"
+keys = PackedStringArray("RIGHT CLICK")
+words = PackedStringArray("Take over the teammate closest to the puck")
+goal = &"switch"
+places = PackedVector2Array(-2, -7, 4, 12, -7, 17, 0, 4)
+you = 0
+holder = 3
+faceoff = false
+foe_path = PackedVector2Array(-3, 4, 3, 4)
+foe_speed = 0.25
+foe_chases = false
+
+[sub_resource type="Resource" id="check"]
+script = ExtResource("2")
+title = "BODY CHECK"
+keys = PackedStringArray("W A S D", "LEFT CLICK")
+words = PackedStringArray("Skate at the puck carrier", "Hit him when you are close")
+goal = &"check"
+places = PackedVector2Array(6, 1, -9, 17, 9, 17, -5, -2)
+you = 0
+holder = 3
+faceoff = false
+foe_path = PackedVector2Array(3, -2, -5, -2)
+foe_speed = 0.35
+foe_chases = false
+
+[sub_resource type="Resource" id="poke"]
+script = ExtResource("2")
+title = "POKE CHECK"
+keys = PackedStringArray("W A S D", "SPACE")
+words = PackedStringArray("Get within a stick of him", "Jab the puck away")
+goal = &"poke"
+places = PackedVector2Array(5, 1, -9, 17, 9, 17, -4, -2)
+you = 0
+holder = 3
+faceoff = false
+foe_path = PackedVector2Array(3, -2, -5, -2)
+foe_speed = 0.22
+foe_chases = false
+
+[sub_resource type="Resource" id="lift"]
+script = ExtResource("2")
+title = "STICK LIFT"
+keys = PackedStringArray("W A S D", "E")
+words = PackedStringArray("Get right beside him", "Lift his stick to steal the puck")
+goal = &"lift"
+places = PackedVector2Array(5, 1, -9, 17, 9, 17, -4, -2)
+you = 0
+holder = 3
+faceoff = false
+foe_path = PackedVector2Array(3, -2, -5, -2)
+foe_speed = 0.22
+foe_chases = false
+
+[resource]
+script = ExtResource("1")
+lessons = Array[ExtResource("2")]([SubResource("skate"), SubResource("pass"), SubResource("shot"), SubResource("slap"), SubResource("one_timer"), SubResource("one_touch"), SubResource("saucer"), SubResource("deke"), SubResource("protect"), SubResource("faceoff"), SubResource("switch"), SubResource("check"), SubResource("poke"), SubResource("lift")])
+done_pause = 2.0
+retry_pause = 1.6
+lost_puck_time = 2.5
+note_time = 4.0
+sprint_time = 0.7
+protect_time = 1.2
+deke_range = 5.0
+chase_gap = 1.5

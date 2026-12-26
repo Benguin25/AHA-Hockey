@@ -13,6 +13,7 @@ const BINDINGS: Dictionary[StringName, Array] = {
 	&"stick_lift": [KEY_E],
 	&"protect": [KEY_F],
 	&"call_puck": [KEY_R],
+	&"skip_lesson": [KEY_TAB],
 	&"tuning_panel": [KEY_F1],
 	&"fullscreen": [KEY_F11],
 	&"pause": [KEY_ESCAPE],

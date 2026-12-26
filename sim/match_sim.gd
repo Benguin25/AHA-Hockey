@@ -215,6 +215,41 @@ func pass_coming_to(s: SkaterState) -> bool:
 		and puck.pass_from != s.id and skaters[puck.pass_from].team == s.team)
 
 
+## Puts everyone somewhere, standing and rested, with play going on. The puck
+## starts with one of them, or at centre ice.
+func arrange(places: PackedVector2Array, holder: int) -> void:
+	phase = Phase.PLAY
+	dead_timer = 0.0
+	_stuck_clock = 0.0
+	for s: SkaterState in skaters:
+		s.pos = places[s.id]
+		_rest(s)
+	_reset_puck()
+	if holder != PuckState.NOBODY:
+		_give_puck(skaters[holder])
+	for g: GoalieState in goalies:
+		GoalieBrain.reset(g, self)
+
+
+## The same for a faceoff.
+func arrange_faceoff(spot: Vector2) -> void:
+	dead_timer = 0.0
+	for s: SkaterState in skaters:
+		_rest(s)
+	_set_faceoff(spot)
+
+
+func _rest(s: SkaterState) -> void:
+	s.stand_ready(Vector2(0.0, attack_dir(s.team)).angle())
+	s.stamina = 1.0
+	s.winded = false
+	s.deke_wait = 0.0
+	s.check_wait = 0.0
+	s.poke_wait = 0.0
+	s.lift_wait = 0.0
+	s.steady_left = 0.0
+
+
 func _wait_for_restart() -> void:
 	if held_by >= 0:
 		var g: GoalieState = goalies[held_by]

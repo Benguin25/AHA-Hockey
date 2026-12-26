@@ -5,6 +5,7 @@ extends CanvasLayer
 
 signal play_chosen
 signal practice_chosen
+signal tutorial_chosen
 signal resumed
 signal quit_to_menu
 signal clicked
@@ -149,6 +150,7 @@ func _build_main() -> void:
 	var column: VBoxContainer = _column(page, 450)
 	_first[Page.MAIN] = _button(column, "PLAY", func() -> void: _show(Page.TEAMS), 54)
 	_button(column, "PLAY ONLINE", func() -> void: _show(Page.ONLINE))
+	_button(column, "TUTORIAL", func() -> void: tutorial_chosen.emit())
 	_button(column, "PRACTICE", func() -> void: practice_chosen.emit())
 	_button(column, "SETTINGS", func() -> void: _show(Page.SETTINGS))
 	_button(column, "CONTROLS", func() -> void: _show(Page.CONTROLS))

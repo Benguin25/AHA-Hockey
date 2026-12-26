@@ -9,6 +9,7 @@
 - **Milestone 4 (feel, sound, animation, menu): done.** Ben played it: skating, passing, shooting and physics are good. Keep the game.
 - **Milestone 8 (looks and sound): built, waiting for Ben to play it.** Full arena with a crowd that reacts, new ice and nets, new animation, camera shots, menus and HUD, graphics levels, all new sound.
 - **Milestone 5 (online): built and tested on one PC. Not proven between two houses yet**, so it is not tagged as finished. Versus and co-op both work.
+- **Tutorial (Ben asked for it): built, waiting for Ben to play it.** 14 playable lessons from TUTORIAL in the main menu. Every one can be skipped.
 - **Order from here:** finish 5 with the two-house test, then 6 (rules and refs), 7 (arcade layer), 9 (teams and created players).
 
 ## Commands
@@ -21,6 +22,7 @@
 | Screenshots (real game, fake keys and mouse) | `powershell -ExecutionPolicy Bypass -File tools\screenshots.ps1` |
 | Make the sounds again (needs Python with numpy) | `python tools\make_sounds.py` |
 | Two real copies playing each other on this PC, with fake ping. Pictures in `screenshots\online` | `powershell -ExecutionPolicy Bypass -File tools\online_check.ps1 -Mode versus -Ping 120 -Leaver friend` (or `coop`, and `host` or `crash`) |
+| Play the whole tutorial with fake keys and mouse (about a minute). Pictures in `screenshots` | `godot --path . --windowed --resolution 1920x1080 res://tools/tutorial_check.tscn` |
 | Build `build\AHAHockey.exe` | `powershell -ExecutionPolicy Bypass -File tools\export.ps1` |
 | Look screenshots with close-ups, plus drawing speed | `godot --path . --windowed --resolution 1920x1080 res://tools/look.tscn -- name 3` |
 | Rebuild models (needs numpy, and the MakeHuman files from `ASSETS.md` in `.tools/mh`) | `python tools\models\skater.py`, also `goalie.py`, `stick.py`, `fans.py` |
@@ -29,6 +31,8 @@
 ## Waiting on Ben
 
 - **Two-house test with Zach:** one full versus game and one full co-op game. Both need the same `AHAHockey.exe`. Write down what the host screen says about the router and the ping shown top right.
+- **Same-house test with his brother:** host and join as normal, no Tailscale needed. If Windows asks about network access, allow it. Never tried between two real PCs yet.
+- **Play the tutorial** and say which lessons are confusing or too easy.
 - **Play it** and say what looks or sounds wrong. The sound most of all: nobody on this side can hear.
 - **The name** is AHA Hockey. No game called exactly that turned up on Steam. The closest is "Amanaha Hockey". A US college conference also uses the letters AHA (from memory, not checked). Look into both before selling anything.
 
@@ -76,6 +80,15 @@
 - Camera (Ben asked for it): follows the puck 88%, your skater 12% (`puck_share`). Your skater only holds the view back when the puck is over 5 m further up the ice than he is, and the puck always wins if both cannot fit. It stops short of the far boards so the whole attacking zone stays in view.
 - `tuning/*.tres` holds every value and the scripts hold none. A new ranged value in `sim_tuning.gd` or `camera_tuning.gd` appears in the F1 panel by itself.
 - F1 Save writes to `tuning/` when started with `play.bat`. The exported exe cannot write inside itself, so it saves its own copy in Godot's user folder. That copy then wins over new values shipped in later builds.
+
+## Tutorial
+
+- Ben's calls: all the moves, not dwelling on the basics, each done once with a skip, started only from the menu, no online page.
+- `data/tutorial.tres` holds the lessons (words, starting spots, what the opponent does) and their timings. `game/tutorial.gd` runs them and decides what counts. A new lesson that reuses an existing goal needs no code.
+- The other players get plain inputs from the tutorial, not the AI, so they wait for you. The opponents' goalie is Rookie.
+- Poke check and stick lift keep their normal chance to fail, so they can take a few tries. The card says so.
+- `MatchSim.arrange` puts everyone in place for a lesson. No gameplay value changed.
+- The five tips in your first real game are unchanged.
 
 ## Online (milestone 5)
 
@@ -153,6 +166,8 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 
 ## Later (ideas, not built)
 
+- Easier hosting in one house: the game finds the other PC by itself, no invite (Ben asked if it was possible, not for it to be built).
+- A how-to-host page (Ben: later).
 - Rejoining a game after losing the connection.
 - Getting through routers without Tailscale (hole punching or Steam).
 - Changing the controls in the menu.

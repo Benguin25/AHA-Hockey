@@ -25,6 +25,8 @@ var roof: RoofView
 var light: ArenaLight
 var shots: CameraShots
 var online: Online
+## Null unless the tutorial is running.
+var lessons: Tutorial
 
 var _sim_tuning: SimTuning
 var _camera_tuning: CameraTuning
@@ -88,6 +90,7 @@ func _ready() -> void:
 	menu.build(settings)
 	menu.play_chosen.connect(func() -> void: start(false, true))
 	menu.practice_chosen.connect(func() -> void: start(true))
+	menu.tutorial_chosen.connect(start_tutorial)
 	menu.resumed.connect(_resume)
 	menu.clicked.connect(func() -> void: sounds.play("click", 0.6))
 	menu.quit_to_menu.connect(_open_main_menu)
@@ -195,6 +198,30 @@ func start(practice: bool, intro: bool = false) -> void:
 	hud.tutorial = not practice and not settings.taught
 
 
+## Playable lessons, one move at a time.
+func start_tutorial() -> void:
+	online.close()
+	_kit = settings.team
+	_open_match(_new_sim(load("res://tuning/tutorial.tres") as MatchConfig, [_level(1), _level(0)], _sim_tuning), true, false)
+	lessons = Tutorial.new(load("res://data/tutorial.tres") as LessonPlan, sim, seat)
+	lessons.changed.connect(func() -> void: hud.show_lesson(lessons))
+	lessons.placed.connect(_on_lesson_placed)
+	lessons.lesson_done.connect(func() -> void: sounds.play("claps", 0.5))
+	lessons.finished.connect(_open_main_menu)
+	lessons.begin()
+
+
+## Everyone was moved, so nothing should be drawn sliding there.
+func _on_lesson_placed() -> void:
+	_remember()
+	effects.clear_trail()
+	for i: int in sim.goalies.size():
+		_goalie_views[i].remember(sim.goalies[i])
+		_goalie_views[i].feel(0.0)
+	camera.setup(_camera_tuning, _attack_dir(), sim.puck.flat_pos())
+	_input.forget()
+
+
 ## The real game runs here, and the friend gets told about it.
 func _start_as_host() -> void:
 	if not online.connected() or online.host == null:
@@ -253,6 +280,7 @@ func _role() -> Menu.Role:
 
 func _open_match(p_sim: MatchSim, practice: bool, intro: bool) -> void:
 	_demo = false
+	lessons = null
 	_until_goal_shot = 0.0
 	_friend_seat = null
 	if _built_for != _kit:
@@ -374,7 +402,14 @@ func _physics_process(_delta: float) -> void:
 	if order != null:
 		inputs[_friend_seat.skater] = order.input()
 		_friend_seat.assist(inputs[_friend_seat.skater], sim)
+	if lessons != null:
+		if inputs[seat.skater].call_puck:
+			inputs[seat.skater].call_puck = false
+			lessons.restart()
+		lessons.fill(inputs)
 	_step(inputs)
+	if lessons != null:
+		lessons.watch()
 
 
 ## Both games start together, and one pause stops both.
@@ -577,7 +612,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if any and not menu.visible and (shots.showing == CameraShots.Show.INTRO or shots.showing == CameraShots.Show.GOAL):
 		_skip_shot()
 		return
-	if event.is_action_pressed(&"tuning_panel"):
+	if lessons != null and not menu.visible and event.is_action_pressed(&"skip_lesson"):
+		lessons.skip()
+	elif event.is_action_pressed(&"tuning_panel"):
 		panel.visible = not panel.visible
 		_update_mouse()
 	elif event.is_action_pressed(&"pause"):

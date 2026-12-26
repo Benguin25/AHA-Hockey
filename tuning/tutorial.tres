@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="MatchConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sim/match_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+skaters_team_0 = 3
+skaters_team_1 = 1
+line_spacing = 6.0
+start_back = 4.0
+goalies = true
+periods = 0
+period_seconds = 0.0
+overtime_factor = 0.0
