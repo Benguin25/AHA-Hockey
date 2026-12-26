@@ -17,6 +17,9 @@ var knock_downs: Array[int] = [0, 0]
 var faceoffs: Array[int] = [0, 0]
 var steals: Array[int] = [0, 0]
 var freezes: int = 0
+## Times a goalie caught or picked one up, and times he passed it on.
+var holds: int = 0
+var goalie_passes: int = 0
 var one_timers: int = 0
 ## Pucks that jumped off a stick: fumbled passes, and other people's passes tipped.
 var bobbles: int = 0
@@ -60,9 +63,9 @@ func update(sim: MatchSim) -> void:
 			var team: int = sim.skaters[sim.puck.carrier].team
 			possessions += int(team != _owner_team)
 			_owner_team = team
-		elif sim.puck.pass_from == PuckState.NOBODY:
+		elif sim.puck.pass_team < 0 and sim.held_by < 0:
 			loose_time += MatchSim.DT
-	if sim.phase == MatchSim.Phase.PLAY and sim.puck.vel.length() < 0.05:
+	if sim.phase == MatchSim.Phase.PLAY and sim.held_by < 0 and sim.puck.vel.length() < 0.05:
 		_still += MatchSim.DT
 		longest_still = maxf(longest_still, _still)
 	else:
@@ -109,7 +112,10 @@ func _count(e: SimEvent, sim: MatchSim) -> void:
 		SimEvent.SOLO_DONE:
 			solo_tries[e.team] += 1
 			solo_goals[e.team] += int(e.detail == "scored")
+		SimEvent.GOALIE_HOLD:
+			holds += 1
 		SimEvent.PASS:
+			goalie_passes += int(e.skater < 0)
 			if e.other >= 0:
 				passes[e.team] += 1
 			_shot = {}

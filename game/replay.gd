@@ -33,6 +33,7 @@ class Frame:
 	var skaters: Array[SkaterState] = []
 	var goalies: Array[GoalieState] = []
 	var puck := PuckState.new()
+	var held_by: int = -1
 	var events: Array[SimEvent] = []
 
 	func _init(sim: MatchSim, p_events: Array[SimEvent]) -> void:
@@ -45,6 +46,7 @@ class Frame:
 			copy.copy_from(g)
 			goalies.append(copy)
 		puck.copy_from(sim.puck)
+		held_by = sim.held_by
 		events = p_events.duplicate()
 
 
@@ -236,6 +238,6 @@ func _load(i: int) -> void:
 		GoalieBrain.place_parts(stage.goalies[g.team], stage.tuning)
 	stage.puck.copy_from(f.puck)
 	stage.phase = MatchSim.Phase.PLAY
-	stage.held_by = -1
+	stage.held_by = f.held_by
 	stage.events = f.events
 	stage.count_players()

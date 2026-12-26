@@ -22,6 +22,7 @@ func _send(seed_value: int, speed: float, meant: bool, at_body: bool = false) ->
 	sim.puck.vel = Vector3(-speed, 0, 0) if at_body else Vector3(0, 0, speed)
 	if meant:
 		sim.puck.pass_from = 1
+		sim.puck.pass_team = 0
 		sim.puck.pass_target = 0
 	var inputs: Array[SkaterInput] = _blank(sim)
 	for i: int in 60:
@@ -107,3 +108,21 @@ func test_a_poke_leaves_the_puck_loose_for_both() -> void:
 					check(k - loose >= int(sim.tuning.stripped_wait * 60.0) - 1, "taken %d ticks after the poke" % (k - loose))
 					loose = -1
 	check(won > 10, "only %d pokes worked" % won)
+
+
+func test_a_puck_against_the_back_of_the_net_is_fetched_from_anywhere() -> void:
+	for from: Vector2 in [Vector2(-1.6, 27.6), Vector2(1.6, 28.6), Vector2(-3, 20), Vector2(0.2, 25), Vector2(-1.7, 29.4)]:
+		var sim: MatchSim = match_sim(2)
+		var places := PackedVector2Array()
+		for s: SkaterState in sim.skaters:
+			places.append(Vector2(-6.0 + s.id * 2.0, -20.0))
+		sim.arrange(places, PuckState.NOBODY)
+		sim.skaters[0].pos = from
+		sim.puck.pos = Vector3(0.18, sim.tuning.puck_half_height, 28.28)
+		var inputs: Array[SkaterInput] = _blank(sim)
+		inputs[0] = null
+		var ticks: int = 0
+		while sim.puck.carrier != 0 and ticks < 240:
+			sim.tick(inputs)
+			ticks += 1
+		check(ticks < 240, "from %s he never got it" % from)

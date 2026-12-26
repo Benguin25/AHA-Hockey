@@ -300,6 +300,19 @@ extends Resource
 @export_range(0.3, 3, 0.05) var cover_reach: float
 @export_range(0.5, 15, 0.1) var cover_max_speed: float
 @export_range(0, 2, 0.05) var cover_time: float
+## He has this long to pass before he covers it, and the puck leaves this far in front of him.
+@export_range(0.5, 6, 0.1) var goalie_hold_time: float
+@export_range(0.5, 2, 0.05) var goalie_let_go: float
+## The computer's goalie: seconds between looks, how close an opponent makes him
+## cover it, and the room a pass needs.
+@export_range(0.1, 2, 0.05) var goalie_look_time: float
+@export_range(0, 6, 0.1) var goalie_cover_gap: float
+@export_range(0, 5, 0.1) var goalie_pass_room: float
+## How often his pass goes wrong, by how many degrees, and how often a poke at his glove works.
+@export_range(0, 0.5, 0.01) var goalie_bad_pass_chance: float
+@export_range(0, 60, 1) var goalie_bad_pass_angle: float
+@export_range(0, 0.5, 0.01) var goalie_strip_chance: float
+@export_range(0.5, 4, 0.1) var goalie_strip_reach: float
 
 @export_group("Sizes")
 @export_range(0.03, 0.2, 0.005) var puck_radius: float

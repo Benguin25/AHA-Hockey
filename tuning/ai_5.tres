@@ -44,6 +44,7 @@ slap_hold = 0.5
 settle_time = 1.0
 protect_distance = 1.8
 pressure_gap = 2.0
+forecheck_gap = 3.5
 engage_distance = 4.0
 contain_far = 4.0
 contain_near = 2.2

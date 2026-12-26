@@ -280,6 +280,7 @@ func _place_puck(ahead: MatchSim, me: int, playing: bool, shifts: Array[Vector2]
 		there.clear_pass()
 	elif here.carrier == PuckState.NOBODY and playing:
 		there.pass_from = here.pass_from
+		there.pass_team = here.pass_team
 		there.pass_target = here.pass_target
 	var slide := Vector3(_slide[me].x, 0.0, _slide[me].y) if there.carrier == me else Vector3.ZERO
 	there.pos = there.pos.lerp(here.pos + slide, _puck_mine)

@@ -61,6 +61,7 @@ static func write(p: Packet, sim: MatchSim, seat_ids: Array[int], used: int, pla
 		p.put_vel(sim.puck.vel[axis])
 	for id: int in [sim.puck.carrier, sim.puck.last_touch, sim.puck.pass_from, sim.puck.pass_target]:
 		p.put_i8(id)
+	p.put_i8(sim.puck.pass_team)
 	for s: SkaterState in sim.skaters:
 		_write_skater(p, s)
 	for g: GoalieState in sim.goalies:
@@ -71,6 +72,8 @@ static func write(p: Packet, sim: MatchSim, seat_ids: Array[int], used: int, pla
 		p.put_half(g.drop)
 		p.put_half(g.cover_clock)
 		p.put_half(g.knocked_left)
+		p.put_half(g.hold_clock)
+		p.put_half(g.pass_charge)
 		p.put_flat(g.hands[0])
 		p.put_flat(g.hands[1])
 	_write_calls(p, sim)
@@ -238,6 +241,7 @@ static func read(p: Packet, side: Side, tuning: SimTuning) -> Snapshot:
 		speed[axis] = p.get_vel()
 	for i: int in 4:
 		ids.append(p.get_i8())
+	var passing: int = p.get_i8()
 	n.skaters.resize(side.count())
 	for i: int in side.count():
 		var s: SkaterState = _read_skater(p, side)
@@ -256,6 +260,8 @@ static func read(p: Packet, side: Side, tuning: SimTuning) -> Snapshot:
 		g.drop = clampf(p.get_half(), 0.0, 1.0)
 		g.cover_clock = p.get_half()
 		g.knocked_left = p.get_half()
+		g.hold_clock = p.get_half()
+		g.pass_charge = p.get_half()
 		g.hands[0] = p.get_flat()
 		g.hands[1] = p.get_flat()
 		GoalieBrain.place_parts(g, tuning)
@@ -264,7 +270,7 @@ static func read(p: Packet, side: Side, tuning: SimTuning) -> Snapshot:
 	for id: int in ids:
 		if id < -1 or id >= side.count():
 			p.bad = true
-	if p.bad or raw_phase >= MatchSim.Phase.size() or n.held_by < -1 or n.held_by > 1 or n.period < 1:
+	if p.bad or raw_phase >= MatchSim.Phase.size() or n.held_by < -1 or n.held_by > 1 or passing < -1 or passing > 1 or n.period < 1:
 		return null
 	n.phase = raw_phase as MatchSim.Phase
 	if n.phase == MatchSim.Phase.FIGHT and n.fight == null:
@@ -276,6 +282,7 @@ static func read(p: Packet, side: Side, tuning: SimTuning) -> Snapshot:
 	n.puck.last_touch = side.skater(ids[3])
 	n.puck.pass_from = side.skater(ids[4])
 	n.puck.pass_target = side.skater(ids[5])
+	n.puck.pass_team = side.team(passing)
 	return n
 
 

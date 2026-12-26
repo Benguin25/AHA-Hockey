@@ -45,14 +45,19 @@ func update(sim: MatchSim) -> void:
 		_notice = 0.0
 	var foe_has_it: bool = sim.team_in_control() == 1 - team
 	# The one on the puck reacts at once. The rest re-think now and then.
-	if _wait <= 0.0 or not _is_on_puck(lead.id):
+	if _wait <= 0.0 or (sim.held_by != team and not _is_on_puck(lead.id)):
 		_wait = sim.ai.spot_interval
 		mine.erase(lead)
 		if _attacking or not _has_opponents(sim):
 			_attack(sim, mine)
 		else:
 			_defend(sim, mine)
-	if sim.puck.carrier == lead.id:
+	if sim.held_by == team:
+		# Our goalie has it, so everybody gets open.
+		if _wait == sim.ai.spot_interval:
+			mine.append(lead)
+			_attack(sim, mine)
+	elif sim.puck.carrier == lead.id:
 		jobs[lead.id] = Job.CARRY
 	elif sim.puck.pass_target == lead.id:
 		jobs[lead.id] = Job.RECEIVE

@@ -119,6 +119,12 @@ static func route(sim: MatchSim, from: Vector2, to: Vector2) -> Vector2:
 	var back := Vector2(wide * side, depth + body + 0.2)
 	var first: Vector2 = front if a.y < depth * 0.5 else back
 	var second: Vector2 = back if a.y < depth * 0.5 else front
+	if b.y > depth and absf(b.x) < half:
+		# It lies against the back of the net: along behind it, or round the back corner first.
+		if a.y > depth:
+			return Vector2(to.x, (line + depth + body) * end)
+		if absf(a.x) > half - 0.1:
+			return Vector2(back.x, (back.y + line) * end)
 	# Beside the net already: carry on to the far corner.
 	var next: Vector2 = second if absf(a.x) > half - 0.1 and a.x * side > 0.0 else first
 	return Vector2(next.x, (next.y + line) * end)

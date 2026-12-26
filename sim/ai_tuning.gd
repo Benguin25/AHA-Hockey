@@ -72,6 +72,8 @@ extends Resource
 @export_group("Without the puck")
 ## Stays this far on the net side of the puck carrier until it is time to go.
 @export_range(0, 6, 0.1) var pressure_gap: float
+## How far he stays from a goalie who has the puck.
+@export_range(1, 10, 0.1) var forecheck_gap: float
 @export_range(0.5, 8, 0.1) var engage_distance: float
 ## While he is being patient he backs off to this far, far from his net and close to it.
 @export_range(0, 8, 0.1) var contain_far: float

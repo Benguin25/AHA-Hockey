@@ -168,7 +168,7 @@ func on_event(e: SimEvent, our_team: int) -> void:
 			play("pass", 0.55, 0.05, e.pos)
 		SimEvent.PASS_DONE:
 			play("catch", 0.6, 0.05, e.pos)
-		SimEvent.PICKUP:
+		SimEvent.PICKUP, SimEvent.GOALIE_HOLD:
 			play("catch", 0.3, 0.05, e.pos)
 		SimEvent.TOUCH:
 			play("stick", 0.25 + _by_power(e.power, 8.0, 30.0) * 0.4, 0.08, e.pos)

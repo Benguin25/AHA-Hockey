@@ -43,7 +43,7 @@ static func _play(seed_value: int, levels: Array[AiLevel]) -> Dictionary:
 		"shots": stats.shots, "on_goal": stats.on_goal, "saves": stats.saves,
 		"passes": stats.passes, "passes_done": stats.passes_done, "hits": stats.hits,
 		"knock_downs": stats.knock_downs, "steals": stats.steals, "faceoffs": stats.faceoffs,
-		"freezes": stats.freezes, "one_timers": stats.one_timers,
+		"freezes": stats.freezes, "holds": stats.holds, "goalie_passes": stats.goalie_passes, "one_timers": stats.one_timers,
 		"bobbles": stats.bobbles, "deflections": stats.deflections, "body_hits": stats.body_hits, "still": stats.longest_still,
 		"offsides": stats.offsides, "icings": stats.icings, "penalties": stats.penalties, "power_play_goals": stats.power_play_goals, "short_goals": stats.short_goals,
 		"kinds": stats.penalty_kinds, "moments": stats.moments, "solo_tries": stats.solo_tries, "solo_goals": stats.solo_goals, "shootout": sim.shootout != null,

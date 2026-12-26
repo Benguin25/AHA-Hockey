@@ -25,6 +25,8 @@ const PASS_DONE := &"pass_done"
 const SAVE := &"save"
 ## The puck hit the goalie but was not going in.
 const GOALIE_TOUCH := &"goalie_touch"
+## He has it and play goes on, and then he covered it for a whistle.
+const GOALIE_HOLD := &"goalie_hold"
 const FREEZE := &"freeze"
 const DEKE := &"deke"
 const POKE := &"poke"

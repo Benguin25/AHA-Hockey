@@ -27,7 +27,7 @@ static func share(a: HumanSeat, b: HumanSeat, sim: MatchSim) -> void:
 ## Call after every sim tick. With two humans, the first one first.
 func follow_play(sim: MatchSim) -> void:
 	for e: SimEvent in sim.events:
-		if e.type == SimEvent.PASS and e.skater == skater and e.other >= 0 and not _is_mates(e.other):
+		if e.type == SimEvent.PASS and (e.skater == skater or (e.skater < 0 and e.team == team and (mate == null or first))) and e.other >= 0 and not _is_mates(e.other):
 			skater = e.other
 		elif e.type == SimEvent.PICKUP and e.team == team and not _is_mates(e.skater) and _should_take(e.skater, sim):
 			skater = e.skater
@@ -85,6 +85,9 @@ func switch_player(sim: MatchSim) -> void:
 	if sim.fight != null and sim.fight.stage != Fight.Stage.OFFER and sim.fight.side_of(skater) >= 0:
 		return
 	if sim.puck.carrier == skater or sim.puck.pass_target == skater:
+		return
+	# With our goalie holding it, the button is his pass.
+	if sim.phase == MatchSim.Phase.PLAY and sim.held_by == team:
 		return
 	skater = _closest(sim, skater)
 

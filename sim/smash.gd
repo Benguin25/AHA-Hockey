@@ -21,7 +21,7 @@ static func step(sim: MatchSim) -> void:
 	if sim.hurt_team >= 0:
 		# Play goes on until his own team has the puck.
 		sim.hurt_wait -= MatchSim.DT
-		if sim.hurt_wait <= 0.0 and sim.puck.carrier != PuckState.NOBODY and sim.skaters[sim.puck.carrier].team == sim.hurt_team:
+		if sim.hurt_wait <= 0.0 and sim.team_with_puck() == sim.hurt_team:
 			sim.blow(sim.tuning.trouble_pause, sim.rink.nearest_dot(sim.puck.flat_pos()), "injury")
 			return
 	if sim.trouble_left > 0.0:

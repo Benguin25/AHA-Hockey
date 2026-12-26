@@ -5,13 +5,18 @@ extends RefCounted
 
 ## The teammate closest to where the cursor points, or null for open ice.
 static func pick_receiver(sim: MatchSim, from: SkaterState, aim: Vector3) -> SkaterState:
-	var want: Vector2 = Vector2(aim.x, aim.z) - from.pos
+	return pick(sim, from.pos, from.team, from.id, aim)
+
+
+## The same from any spot, leaving out one man.
+static func pick(sim: MatchSim, from: Vector2, team: int, but: int, aim: Vector3) -> SkaterState:
+	var want: Vector2 = Vector2(aim.x, aim.z) - from
 	var best: SkaterState = null
 	var best_angle: float = deg_to_rad(sim.tuning.pass_assist_angle)
 	for mate: SkaterState in sim.active:
-		if mate.team != from.team or mate.id == from.id:
+		if mate.team != team or mate.id == but:
 			continue
-		var angle: float = absf(want.angle_to(mate.pos - from.pos))
+		var angle: float = absf(want.angle_to(mate.pos - from))
 		if angle < best_angle:
 			best_angle = angle
 			best = mate

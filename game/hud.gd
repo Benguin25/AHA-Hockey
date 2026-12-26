@@ -7,6 +7,7 @@ const CALL_TIME: float = 0.8
 const BANNER_TIME: float = 3.2
 const FIGHT_WIDE: float = 480.0
 const OFFER_WIDE: float = 640.0
+const HOLD_WIDE: float = 660.0
 ## What to call a stop, if it is not just a whistle.
 const WHISTLES: Dictionary[String, String] = {"offside": "OFFSIDE", "icing": "ICING", "glass": "BROKEN GLASS", "injury": "INJURY", "fight": "GLOVES OFF"}
 const TUTORIAL: Array[Array] = [
@@ -46,6 +47,8 @@ var waiting_for: String = ""
 var _ping_text: Label
 var _wait: Control
 var _notice: String = ""
+var _hold: Control
+var _hold_time: Panel
 var _notice_left: float = 0.0
 var _wait_text: Label
 
@@ -103,6 +106,14 @@ func build() -> void:
 	_root.add_child(_marker)
 
 
+## Our goalie has the puck: what to press, and how long until he covers it.
+func _show_hold(sim: MatchSim) -> void:
+	_hold.visible = sim.held_by == 0 and sim.phase == MatchSim.Phase.PLAY
+	if _hold.visible:
+		_hold.position = Vector2(_middle(), _bottom() - 200.0)
+		_hold_time.size.x = maxf(HOLD_WIDE * clampf(1.0 - sim.goalies[0].hold_clock / sim.tuning.goalie_hold_time, 0.0, 1.0), 1.0)
+
+
 ## Everything with team colours on it is drawn again for each match.
 func new_match(practice: bool) -> void:
 	_practice = practice
@@ -137,6 +148,11 @@ func new_match(practice: bool) -> void:
 	_tries_shown = -1
 	_fight = _group(Vector2.ZERO)
 	_fight_shown = ""
+	_hold = _group(Vector2.ZERO)
+	UiKit.plate(_hold, Rect2(-HOLD_WIDE * 0.5 - 16, 0, HOLD_WIDE + 32, 76), UiKit.DARK)
+	UiKit.placed(_hold, "YOUR GOALIE HAS IT.  RIGHT CLICK TO PASS", 36, Rect2(-HOLD_WIDE * 0.5, 0, HOLD_WIDE, 54), UiKit.GOLD, UiKit.HEAVY)
+	_hold_time = UiKit.plate(_hold, Rect2(-HOLD_WIDE * 0.5, 56, HOLD_WIDE, 10), UiKit.GOLD)
+	_hold.visible = false
 	_replay = _group(Vector2(60, 44))
 	UiKit.plate(_replay, Rect2(0, 0, 230, 64), UiKit.DARK)
 	UiKit.plate(_replay, Rect2(-8, 0, 14, 64), UiKit.GOLD)
@@ -289,6 +305,7 @@ func show_state(s: SkaterState, sim: MatchSim, stats: MatchStats, over_head: Vec
 	_marker.charge = Shooting.slap_charge(s, sim.tuning)
 	_marker.tint = UiKit.ICE if s.stamina > 0.0 else UiKit.SOFT
 	_marker.queue_redraw()
+	_show_hold(sim)
 	_teach(sim, s, dt)
 
 

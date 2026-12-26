@@ -209,7 +209,7 @@ static func act(e: SimEvent, sim: MatchSim, views: Array[SkaterView]) -> void:
 	match e.type:
 		SimEvent.SHOT:
 			views[e.skater].play(&"wrist" if e.detail == "wrist" else &"slap", sim.skaters[e.skater].facing, way)
-		SimEvent.PASS:
+		SimEvent.PASS when e.skater >= 0:
 			views[e.skater].play(&"saucer" if e.detail == "saucer" else &"pass", sim.skaters[e.skater].facing, way)
 		SimEvent.FACEOFF_WON:
 			views[e.skater].play(&"pass", sim.skaters[e.skater].facing, way)

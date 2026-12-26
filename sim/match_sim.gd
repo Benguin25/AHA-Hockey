@@ -35,7 +35,7 @@ var clock: float = 0.0
 var faceoff_spot := Vector2.ZERO
 ## Counts down to the drop, then goes negative until someone wins it.
 var faceoff_timer: float = 0.0
-## Team whose goalie is holding the puck, or -1.
+## Team whose goalie is holding the puck, or -1. During play he can still pass it.
 var held_by: int = -1
 var ref := Referee.new()
 ## Someone is alone against the goalie. Null the rest of the time.
@@ -148,9 +148,14 @@ func roster_of(team: int) -> int:
 func team_in_control() -> int:
 	if puck.carrier != PuckState.NOBODY:
 		return skaters[puck.carrier].team
-	if puck.pass_from != PuckState.NOBODY:
-		return skaters[puck.pass_from].team
-	return -1
+	if phase == Phase.PLAY and held_by >= 0:
+		return held_by
+	return puck.pass_team
+
+
+## The team that has the puck on a stick or in a glove, or -1.
+func team_with_puck() -> int:
+	return skaters[puck.carrier].team if puck.carrier != PuckState.NOBODY else held_by if phase == Phase.PLAY else -1
 
 
 ## Which way a team shoots: -1 is up the screen.
@@ -283,8 +288,7 @@ func _separate_skaters() -> void:
 
 
 func pass_coming_to(s: SkaterState) -> bool:
-	return (puck.carrier == PuckState.NOBODY and puck.pass_from != PuckState.NOBODY
-		and puck.pass_from != s.id and skaters[puck.pass_from].team == s.team)
+	return puck.carrier == PuckState.NOBODY and puck.pass_from != s.id and puck.pass_team == s.team
 
 
 ## Puts everyone somewhere, standing and rested, with play going on. The puck
@@ -612,6 +616,11 @@ func _win_faceoff(s: SkaterState) -> void:
 
 
 func _play(inputs: Array[SkaterInput]) -> void:
+	if held_by >= 0:
+		GoalieHold.step(self, inputs)
+		if held_by >= 0:
+			_rest_puck()
+		return
 	for s: SkaterState in active:
 		if inputs[s.id].call_puck:
 			_give_puck(s)
@@ -685,6 +694,7 @@ func _pass(s: SkaterState, aim: Vector3, speed: float, saucer: bool) -> void:
 	s.pass_charge = 0.0
 	puck.vel = Passing.release(puck.pos, target, speed, saucer, tuning, rng)
 	puck.pass_from = s.id
+	puck.pass_team = s.team
 	puck.pass_target = mate.id if mate != null else PuckState.NOBODY
 	emit(SimEvent.PASS, puck.pos, s.id, speed, "saucer" if saucer else "pass", s.team, puck.pass_target)
 
@@ -726,7 +736,7 @@ func _report_hits() -> void:
 func _drop_off(s: SkaterState) -> void:
 	s.fumble_left = tuning.body_drop_wait
 	puck.last_touch = s.id
-	if puck.pass_from != PuckState.NOBODY and skaters[puck.pass_from].team != s.team:
+	if puck.pass_team != s.team:
 		puck.clear_pass()
 
 
@@ -862,7 +872,7 @@ func _knock_off_stick(s: SkaterState, spot: Vector2) -> void:
 
 func _take_puck(s: SkaterState, input: SkaterInput) -> void:
 	var from: int = puck.pass_from
-	var completed: bool = from != PuckState.NOBODY and from != s.id and skaters[from].team == s.team
+	var completed: bool = pass_coming_to(s)
 	var one_timer: bool = completed and ((input.shoot and s.shoot_was_down) or s.early_shot > 0.0)
 	var one_touch: bool = completed and s.early_pass > 0.0
 	s.early_shot = 0.0
@@ -915,7 +925,7 @@ func _goalie_hold() -> void:
 		elif hit.detail == "body":
 			chance = tuning.body_hold_chance
 		if rng.randf() < chance:
-			_freeze(goalies[hit.team])
+			_catch(goalies[hit.team])
 			return
 	for g: GoalieState in goalies:
 		var reachable: bool = (puck.carrier == PuckState.NOBODY and g.knocked_left == 0.0
@@ -925,17 +935,26 @@ func _goalie_hold() -> void:
 			and puck.vel.length() < tuning.cover_max_speed)
 		g.cover_clock = g.cover_clock + DT if reachable else 0.0
 		if g.cover_clock > tuning.cover_time:
-			_freeze(g)
+			_catch(g)
 			return
 
 
-func _freeze(g: GoalieState) -> void:
+## He has it. In a match he may pass it on.
+func _catch(g: GoalieState) -> void:
+	g.cover_clock = 0.0
 	if solo != null:
 		held_by = g.team
 		_end_solo(false)
-		return
-	held_by = g.team
-	g.cover_clock = 0.0
+	elif config.periods > 0 and count_of(g.team) > 0:
+		_shot_live = false
+		GoalieHold.start(self, g)
+	else:
+		held_by = g.team
+		cover(g)
+
+
+## Down on top of it, and the whistle goes.
+func cover(g: GoalieState) -> void:
 	_stop_play(tuning.freeze_pause, rink.nearest_dot(Vector2(g.pos.x if absf(g.pos.x) > 0.05 else 0.1, g.pos.y)))
 	emit(SimEvent.FREEZE, puck.pos, -1, 0.0, "", g.team)
 	Fight.maybe_offer(self)
@@ -964,6 +983,7 @@ func _give_puck(s: SkaterState) -> void:
 	# Keep it on the ice side of the boards and in front of the skater's chest.
 	if rink.boards_distance(spot) > -tuning.puck_radius or rink.net_between(spot, s.pos):
 		spot = s.pos
+	held_by = -1
 	puck.pos = on_ice(spot)
 	puck.vel = Vector3.ZERO
 	puck.carrier = s.id

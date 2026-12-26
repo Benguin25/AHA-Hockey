@@ -63,6 +63,7 @@ func think(sim: MatchSim, s: SkaterState) -> SkaterInput:
 			_guard(input, sim, s)
 	if sim.puck.pass_from == PuckState.NOBODY:
 		_pass_seen = PuckState.NOBODY
+		_will_one_time = false
 	return input
 
 
@@ -293,6 +294,11 @@ func _pressure(input: SkaterInput, sim: MatchSim, s: SkaterState) -> void:
 	var level: AiLevel = sim.levels[s.team]
 	var ai: AiTuning = sim.ai
 	var puck: Vector2 = sim.puck.flat_pos()
+	if sim.held_by >= 0:
+		# Their goalie has it: close enough to bother him, not on top of him.
+		_go(input, sim, s, puck.move_toward(Vector2.ZERO, ai.forecheck_gap))
+		input.aim = Vector3(puck.x, 0.0, puck.y)
+		return
 	if sim.puck.carrier == PuckState.NOBODY:
 		_go_to_puck(input, sim, s)
 		return

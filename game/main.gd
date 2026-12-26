@@ -880,6 +880,9 @@ func _mark_skaters() -> void:
 	var target: SkaterState = null
 	if sim.puck.carrier == seat.skater:
 		target = Passing.pick_receiver(sim, sim.skaters[seat.skater], _aim_point())
+	elif sim.held_by == HUMAN_TEAM and sim.phase == MatchSim.Phase.PLAY:
+		var at: Vector3 = _aim_point()
+		target = Passing.pick(sim, sim.goalies[HUMAN_TEAM].pos, HUMAN_TEAM, PuckState.NOBODY, at)
 	# In co-op, your friend has a ring too.
 	var friend: int = seat.mate.skater if seat.mate != null else -1
 	for i: int in _skater_views.size():

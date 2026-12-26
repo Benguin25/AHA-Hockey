@@ -58,6 +58,12 @@ static func print_report(files: PackedStringArray) -> bool:
 	print("  per team per game: %.1f shots, %.1f on goal, %.1f passes, %.1f hits (%.1f knock-downs), %.1f steals" % [
 		totals["shots"] / n / 2, totals["on_goal"] / n / 2, totals["passes"] / n / 2,
 		totals["hits"] / n / 2, totals["knock_downs"] / n / 2, totals["steals"] / n / 2])
+	var holds: float = 0.0
+	var passed_on: float = 0.0
+	for g: Dictionary in games:
+		holds += g["holds"]
+		passed_on += g["goalie_passes"]
+	print("  per game: goalies held it %.1f times and passed %.1f" % [holds / n, passed_on / n])
 	print("  per game: %.1f freezes, %.1f one-timers.  bad numbers %d, unfinished %d" % [
 		freezes / n, one_timers / n, bad, unfinished])
 	var loose: Array[float] = [0.0, 0.0, 0.0]

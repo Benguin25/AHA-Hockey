@@ -33,6 +33,12 @@ var parts: Array[Part] = [
 	Part.new("body"), Part.new("pads"), Part.new("glove"), Part.new("blocker")]
 ## Seconds a loose puck has been within reach.
 var cover_clock: float = 0.0
+## Seconds he has had the puck in his glove, how long a pass has been held, and where it goes.
+var hold_clock: float = 0.0
+var pass_charge: float = 0.0
+var pass_aim := Vector2.ZERO
+## The AI: until he looks for somebody again.
+var look_wait: float = 0.0
 ## True once he has read the current shot, with how wrong he read it.
 var reading: bool = false
 var read_error := Vector2.ZERO
@@ -94,3 +100,5 @@ func copy_from(other: GoalieState) -> void:
 	drop = other.drop
 	hands = other.hands.duplicate()
 	knocked_left = other.knocked_left
+	hold_clock = other.hold_clock
+	pass_charge = other.pass_charge

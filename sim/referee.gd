@@ -163,7 +163,7 @@ func step(sim: MatchSim) -> void:
 	var both: bool = false
 	for p: Penalty in delayed:
 		both = both or p.team != delayed[0].team
-	if both or (sim.puck.carrier != PuckState.NOBODY and sim.skaters[sim.puck.carrier].team == delayed[0].team):
+	if both or sim.team_with_puck() == delayed[0].team:
 		var side: float = signf(sim.puck.pos.x) if absf(sim.puck.pos.x) > 0.05 else 1.0
 		var spot := Vector2(side * 0.1, -MatchSim.attack_dir(delayed[0].team) * sim.rink.goal_line_z())
 		sim.blow(sim.tuning.penalty_pause, sim.rink.nearest_dot(spot), "penalty")
