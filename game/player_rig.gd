@@ -5,6 +5,8 @@ extends RefCounted
 
 ## Where the shaft runs through a closed glove, in hand space (see tools/models/skater.py).
 const GRIP := Vector3(0.0, -0.034, 0.078)
+## As far as an open hand bends back from the arm.
+const WRIST_FOLD: float = 1.0
 ## How many different men there are, and the skin of each for bare hands (see tools/models/faces.py).
 const TONES: Array[Color] = [Color8(205, 156, 130), Color8(222, 172, 148), Color8(182, 130, 100), Color8(134, 92, 69), Color8(206, 160, 126), Color8(218, 164, 140)]
 
@@ -16,6 +18,7 @@ var rest: Dictionary[StringName, Vector3] = {}
 var paint: ShaderMaterial
 ## Which of the men he is.
 var face: int = 0
+var body: MeshInstance3D
 var _heads: Array[MeshInstance3D] = []
 var _bone: Dictionary[StringName, int] = {}
 
@@ -42,7 +45,6 @@ func _init(parent: Node3D, file: String, team: TeamData, player: int, p_face: in
 	KitPrint.put_on(paint, parent, team, player)
 	# The pose can reach well outside the resting shape.
 	var room := AABB(Vector3(-2, -0.2, -2), Vector3(4, 3.4, 4))
-	var body: MeshInstance3D
 	for node: Node in skeleton.find_children("*", "MeshInstance3D", true, false):
 		var mesh: MeshInstance3D = node as MeshInstance3D
 		mesh.custom_aabb = room
@@ -63,6 +65,13 @@ func be(who: int) -> void:
 		_heads[i].visible = i == face % _heads.size()
 		if _heads[i].visible:
 			_heads[i].set_surface_override_material(0, _skin(i))
+
+
+## Off in a fight, and after some hits.
+func wear_helmet(on: bool) -> void:
+	paint.set_shader_parameter("bare_head", 0.0 if on else 1.0)
+	if body.mesh.get_surface_count() > 1:
+		body.set_surface_override_material(1, Materials.visor() if on else Materials.unseen())
 
 
 static func _skin(which: int) -> ShaderMaterial:
@@ -96,6 +105,26 @@ func blend_from(old: Array[Transform3D], amount: float) -> void:
 		skeleton.set_bone_global_pose(i, now[i].interpolate_with(old[i], amount))
 
 
+## Lays a captured movement over the pose. Travel 0 keeps him on the spot, and turn
+## faces him another way. Part says how much of each bone it takes, all of it if empty.
+func play_clip(move: Mocap, time: float, amount: float = 1.0, travel: float = 0.0, turn: float = 0.0, part: PackedFloat32Array = []) -> void:
+	var round := Quaternion(Vector3.UP, turn)
+	var places: Array[Vector3] = []
+	var turned: Array[Basis] = []
+	var start: Vector3 = move.hips[0]
+	var hip: Vector3 = move.hip(time)
+	hip = round * Vector3((hip.x - start.x) * travel, hip.y, (hip.z - start.z) * travel) + Vector3(0, 0, rest[&"hips"].z)
+	for i: int in Mocap.BONES.size():
+		var bone: StringName = Mocap.BONES[i]
+		var w: float = amount if part.is_empty() else amount * part[i]
+		var now: Transform3D = skeleton.get_bone_global_pose(_bone[bone])
+		turned.append(Basis(now.basis.get_rotation_quaternion().slerp(round * move.turn(i, time), w)))
+		var up: int = Mocap.PARENTS[i]
+		places.append(now.origin.lerp(hip, w) if up < 0 else places[up] + turned[up] * offset(Mocap.BONES[up], bone))
+	for i: int in places.size():
+		set_bone(Mocap.BONES[i], turned[i], places[i])
+
+
 func pose_of(bone: StringName) -> Basis:
 	return skeleton.get_bone_global_pose(_bone[bone]).basis
 
@@ -112,13 +141,13 @@ func grip(i: int, chest: Transform3D, at: Vector3, to_blade: Vector3) -> Transfo
 	var fore := StringName("forearm" + word)
 	var hand := StringName("hand" + word)
 	var shoulder: Vector3 = chest * (rest[upper] - rest[&"chest"])
-	var rest_hand: Basis = _hand_frame(rest[hand] - rest[fore], Vector3(-0.25 * side, 0.45, -1.0), side)
+	var rest_hand: Basis = hand_frame(rest[hand] - rest[fore], Vector3(-0.25 * side, 0.45, -1.0), side)
 	var pole: Vector3 = chest.basis * Vector3(side * 0.9, -0.45, 0.75)
 	var fingers: Vector3 = at - shoulder
 	var turn := Basis.IDENTITY
 	var wrist: Vector3 = at
 	for pass_number: int in 3:
-		var frame: Basis = _hand_frame(fingers, to_blade, side, true)
+		var frame: Basis = hand_frame(fingers, to_blade, side, true)
 		turn = frame * rest_hand.transposed()
 		wrist = at - frame * GRIP
 		var elbow: Vector3 = joint(shoulder, wrist, rest[upper].distance_to(rest[fore]), rest[fore].distance_to(rest[hand]), pole)
@@ -163,14 +192,19 @@ func open_hand(i: int, chest: Transform3D, at: Vector3, palm: Vector3) -> void:
 	var wrist: Vector3 = at - way * 0.10
 	pose_limb(upper, fore, hand, shoulder, wrist, pole, Vector3(side * 0.9, -0.45, 0.75))
 	var fingers: Vector3 = (Vector3(side * 0.55, 0.75, -0.25)).normalized()
+	# A wrist only folds so far, or his sleeve comes through the glove.
+	var along: Vector3 = (wrist - place_of(fore)).normalized()
+	var fold: float = along.angle_to(fingers)
+	if fold > WRIST_FOLD:
+		fingers = along.slerp(fingers, WRIST_FOLD / fold)
 	var back: Vector3 = (-palm + fingers * fingers.dot(palm)).normalized()
 	var frame := Basis(back.cross(fingers) * side, back, fingers)
-	var rest_hand: Basis = _hand_frame(rest[hand] - rest[fore], Vector3(-0.25 * side, 0.45, -1.0), side)
+	var rest_hand: Basis = hand_frame(rest[hand] - rest[fore], Vector3(-0.25 * side, 0.45, -1.0), side)
 	set_bone(hand, frame * rest_hand.transposed(), wrist)
 
 
 ## Columns: thumb side, back of the hand, along the fingers.
-static func _hand_frame(fingers: Vector3, thumb: Vector3, side: float, thumb_first: bool = false) -> Basis:
+static func hand_frame(fingers: Vector3, thumb: Vector3, side: float, thumb_first: bool = false) -> Basis:
 	var f: Vector3 = fingers.normalized()
 	var s: Vector3 = thumb.normalized()
 	if thumb_first:

@@ -61,6 +61,11 @@ var played: Array[bool] = []
 ## Off for five minutes after a fight, and out for the game, by team and roster spot.
 var sitting: Array[Fight.Sitting] = []
 var unfit: Array[Vector2i] = []
+## Who scored, until the next faceoff, or -1. Then what he does (Celly.Kind), and
+## seconds since the goal.
+var star: int = -1
+var celly: int = 0
+var celly_clock: float = 0.0
 ## Everything that happened during the last tick.
 var events: Array[SimEvent] = []
 
@@ -180,6 +185,9 @@ func tick(given: Array[SkaterInput]) -> void:
 		for s: SkaterState in skaters:
 			if fight.side_of(s.id) < 0:
 				inputs[s.id] = SkaterInput.new()
+	var cheering: bool = Celly.is_on(self)
+	if cheering:
+		Celly.steer(self, inputs)
 
 	for g: GoalieState in goalies:
 		GoalieBrain.step(g, self, levels[g.team], rng)
@@ -187,6 +195,8 @@ func tick(given: Array[SkaterInput]) -> void:
 		for s: SkaterState in active:
 			if phase != Phase.FIGHT or fight.side_of(s.id) < 0:
 				_move_skater(s, inputs[s.id])
+		if cheering:
+			Celly.settle(self)
 		_separate_skaters()
 		Smash.step(self)
 
@@ -297,6 +307,7 @@ func pass_coming_to(s: SkaterState) -> bool:
 ## starts with one of them, or at centre ice.
 func arrange(places: PackedVector2Array, holder: int) -> void:
 	phase = Phase.PLAY
+	star = -1
 	dead_timer = 0.0
 	_stuck_clock = 0.0
 	for s: SkaterState in skaters:
@@ -397,6 +408,7 @@ func _next_try() -> void:
 
 ## Clears the ice for one man and puts the puck on his stick at centre.
 func _start_solo(shooter: int, for_shootout: bool) -> void:
+	star = -1
 	solo = Solo.new(shooter, for_shootout, tuning.solo_wait)
 	glass_out = false
 	ice_clear = false
@@ -452,7 +464,9 @@ func _end_solo(scored: bool) -> void:
 		emit(SimEvent.GOAL, puck.pos, was.shooter, puck.vel.length(), "shootout" if was.shootout else "penalty_shot", team)
 	var side: float = 1.0 if puck.pos.x >= 0.0 else -1.0
 	var corner: Vector2 = rink.nearest_dot(Vector2(side * 0.1, attack_dir(team) * rink.goal_line_z()))
-	_stop_play(tuning.goal_pause if scored else tuning.solo_pause, Vector2.ZERO if scored else corner)
+	_stop_play(_goal_time() if scored else tuning.solo_pause, Vector2.ZERO if scored else corner)
+	if scored:
+		Celly.begin(self, team)
 	if was.shootout:
 		shootout.tries[team].append(int(scored))
 		if shootout.winner() >= 0:
@@ -524,6 +538,7 @@ func _run_clock() -> void:
 ## Everyone skates in to his place round a dot, and then waits for the drop.
 func _set_faceoff(spot: Vector2) -> void:
 	phase = Phase.FACEOFF
+	star = -1
 	faceoff_spot = spot
 	faceoff_timer = rng.randf_range(tuning.faceoff_wait_min, tuning.faceoff_wait_max)
 	glass_out = false
@@ -1032,7 +1047,13 @@ func _score_goal(end: int) -> void:
 	if puck.carrier != PuckState.NOBODY:
 		release_puck(skaters[puck.carrier])
 	emit(SimEvent.GOAL, puck.pos, puck.last_touch, puck.vel.length(), "", team)
-	_stop_play(tuning.goal_pause, Vector2.ZERO)
+	_stop_play(_goal_time(), Vector2.ZERO)
+	Celly.begin(self, team)
+
+
+## Long enough for the celebration. Practice goes straight on.
+func _goal_time() -> float:
+	return tuning.goal_pause + (tuning.celly_time if config.periods > 0 else 0.0)
 
 
 func _reset_puck() -> void:

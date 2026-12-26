@@ -50,6 +50,21 @@ func _play() -> void:
 		_idle[0].pass_puck = false
 		for close: Vector3 in [Vector3(2.4, 1.5, -2.6)]:
 			await _film("goalie_pass_close", 8, 3, Vector3(sim.goalies[0].pos.x, 0.8, sim.goalies[0].pos.y), close)
+		# The same again up close: holding it, winding up, and covering it.
+		_scatter(sim)
+		GoalieHold.start(sim, sim.goalies[0])
+		_main._tell_everyone(sim.events.duplicate())
+		var by_him := Vector3(sim.goalies[0].pos.x, 0.7, sim.goalies[0].pos.y)
+		await _film("goalie_hold_close", 4, 12, by_him, Vector3(1.4, 1.0, -2.4))
+		_idle[0].pass_puck = true
+		await _film("goalie_wind_close", 4, 4, by_him, Vector3(1.4, 1.0, -2.4))
+		_idle[0].pass_puck = false
+		_scatter(sim)
+		GoalieHold.start(sim, sim.goalies[0])
+		for i: int in 10:
+			_tick()
+		sim.cover(sim.goalies[0])
+		await _film("goalie_cover_close", 8, 6, by_him, Vector3(1.4, 1.0, -2.4))
 	if only.is_empty() or "penalty" in only:
 		_scatter(sim)
 		sim.skaters[3].pos = sim.skaters[0].pos + Vector2(0.9, -0.3)

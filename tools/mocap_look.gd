@@ -120,7 +120,7 @@ func _fight_now() -> void:
 ## The stick runs through his closed top glove.
 func _hold_stick(view: SkaterView) -> void:
 	var rig: PlayerRig = view._rig
-	var frame: Basis = PlayerRig._hand_frame(rig.rest[&"hand_L"] - rig.rest[&"forearm_L"], Vector3(0.25, 0.45, -1.0), -1.0)
+	var frame: Basis = PlayerRig.hand_frame(rig.rest[&"hand_L"] - rig.rest[&"forearm_L"], Vector3(0.25, 0.45, -1.0), -1.0)
 	var hand: Transform3D = Transform3D(rig.pose_of(&"hand_L"), rig.place_of(&"hand_L")) * Transform3D(frame, Vector3.ZERO)
 	var up: Vector3 = -hand.basis.x.normalized()
 	var start: Vector3 = hand * PlayerRig.GRIP - up * (SkaterView.SHAFT_LENGTH - 0.12)

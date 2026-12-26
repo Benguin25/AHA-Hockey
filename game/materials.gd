@@ -84,6 +84,11 @@ static func visor() -> StandardMaterial3D:
 	return m
 
 
+## For a part that is not there right now.
+static func unseen() -> StandardMaterial3D:
+	return flat(Color(0, 0, 0, 0))
+
+
 ## Takes its colour from the mesh.
 static func painted(roughness: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

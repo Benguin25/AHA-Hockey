@@ -13,6 +13,8 @@ uniform vec3 glove_colour : source_color = vec3(0.03, 0.05, 0.12);
 // Officials: black and white stripes, and an orange armband on the referee.
 uniform float stripes = 0.0;
 uniform float armband = 0.0;
+// 1 leaves out his helmet and its strap.
+uniform float bare_head = 0.0;
 // Name and number for the back, and the crest for the front.
 uniform sampler2D back_print : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D crest : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -51,6 +53,9 @@ vec4 relief(sampler2D page, vec3 p, vec3 faces, float size) {
 void fragment() {
 	vec3 p = vec3(UV.x, UV.y, UV2.x);
 	int part = int(UV2.y + 0.5);
+	if (bare_head > 0.5 && (part == 6 || part == 9)) {
+		discard;
+	}
 	vec3 m = vec3(abs(p.x), p.yz);
 	vec3 c = main_colour;
 	float rough = 0.86;

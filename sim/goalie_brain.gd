@@ -18,8 +18,8 @@ static func step(g: GoalieState, sim: MatchSim, level: AiLevel, rng: RandomNumbe
 	if g.knocked_left > 0.0:
 		Smash.slide_goalie(sim, g)
 		return
-	if sim.held_by == g.team and sim.phase == MatchSim.Phase.PLAY:
-		_hold_it(g, t, dt)
+	if sim.held_by == g.team and sim.phase != MatchSim.Phase.FACEOFF:
+		_hold_it(g, t, dt, sim.phase != MatchSim.Phase.PLAY)
 		return
 	var late: float = level.goalie_reaction + (level.goalie_screen_delay if g.screened else 0.0)
 	var delay: int = roundi(late / dt)
@@ -66,12 +66,13 @@ static func step(g: GoalieState, sim: MatchSim, level: AiLevel, rng: RandomNumbe
 	place_parts(g, t)
 
 
-## Up on his feet with the puck in his glove, looking for somebody.
-static func _hold_it(g: GoalieState, t: SimTuning, dt: float) -> void:
+## Up on his feet with the puck in his glove, looking for somebody. Down on top
+## of it once he has covered it.
+static func _hold_it(g: GoalieState, t: SimTuning, dt: float, covered: bool) -> void:
 	g.vel = g.vel.move_toward(Vector2.ZERO, t.goalie_acceleration * dt)
 	g.pos += g.vel * dt
 	g.reading = false
-	g.drop = move_toward(g.drop, 0.0, dt / t.goalie_recover_time)
+	g.drop = move_toward(g.drop, 1.0 if covered else 0.0, dt / (t.goalie_drop_time if covered else t.goalie_recover_time))
 	_turn(g, g.pass_aim if g.pass_charge > 0.0 else Vector2.ZERO, t, dt)
 	var rest: Array[Vector2] = _rest_hands(g, t)
 	for i: int in 2:

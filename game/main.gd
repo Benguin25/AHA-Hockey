@@ -49,6 +49,7 @@ var _world: Node3D
 var _built_for: int = -1
 var _built_rink: RinkSpec
 var officials: Officials
+var box_men: BoxMen
 ## The computer plays both sides behind the main menu.
 var _demo: bool = false
 ## Who the goal and final shots follow, and seconds until the goal shot starts.
@@ -196,7 +197,9 @@ func _start_demo() -> void:
 ## Hands the picture to another camera, or back to the play camera.
 func _cut_to(show: CameraShots.Show) -> void:
 	# Two games have to run at the same speed.
-	Engine.time_scale = CameraShots.GOAL_SPEED if show == CameraShots.Show.GOAL and not online.connected() else 1.0
+	Engine.time_scale = CameraShots.GOAL_SPEED if show == CameraShots.Show.GOAL and not online.connected() and sim.celly == Celly.Kind.NONE else 1.0
+	if show != CameraShots.Show.GOAL:
+		hud.ask_celly(false)
 	var playing: bool = show == CameraShots.Show.NONE
 	if playing:
 		shots.finish()
@@ -426,6 +429,8 @@ func _build_players() -> void:
 	officials.build()
 	officials.visible = sim.config.periods > 0
 	officials.place(sim)
+	box_men = BoxMen.new()
+	_players.add_child(box_men)
 	_crew = GlassCrew.new()
 	_players.add_child(_crew)
 	_crew.build(sim.rink)
@@ -729,6 +734,7 @@ func _tell_everyone(events: Array[SimEvent]) -> void:
 		_goalie_views[i].remember(sim.goalies[i])
 	effects.track_puck(sim.puck)
 	officials.step(sim)
+	box_men.step(sim)
 
 
 ## Animation, snow and camera shake for something that just happened.
@@ -752,6 +758,8 @@ func _show_event(e: SimEvent) -> void:
 				_watch_fight(e)
 		SimEvent.FIGHT_OVER:
 			benches.cheer(e.team)
+			for id: int in [e.skater, e.other]:
+				box_men.sit(sim.skaters[id], _skater_views[id].face(), e.power)
 		SimEvent.GLASS_BREAK, SimEvent.OVER_BOARDS:
 			if e.type == SimEvent.OVER_BOARDS:
 				effects.burst(e.pos, 1.0)
@@ -770,8 +778,22 @@ func _show_event(e: SimEvent) -> void:
 			if not _demo and sim.config.periods > 0 and e.detail != "shootout":
 				_until_goal_shot = CameraShots.GOAL_DELAY
 			benches.cheer(e.team)
+			if not _demo and sim.star >= 0 and e.team == HUMAN_TEAM:
+				hud.ask_celly(true)
 			for i: int in _goalie_views.size():
 				_goalie_views[i].feel(1.0 if sim.goalies[i].team == e.team else -1.0)
+		SimEvent.PASS:
+			if e.skater < 0 and e.team >= 0:
+				_goalie_views[e.team].throw_it()
+		SimEvent.PENALTY:
+			officials.call_out(e.detail)
+		SimEvent.WHISTLE:
+			if e.detail in ["offside", "icing"]:
+				officials.call_out(e.detail)
+		SimEvent.CELLY:
+			hud.ask_celly(false)
+			# The slow part is over: dancing looks best at full speed.
+			Engine.time_scale = 1.0
 		SimEvent.PERIOD_START:
 			rink_view.marks.clean()
 		SimEvent.FACEOFF_SET, SimEvent.PUCK_RESET:
@@ -811,16 +833,24 @@ func _process(delta: float) -> void:
 	var blend: float = Engine.get_physics_interpolation_fraction()
 	var puck_at: Vector3 = _draw_play(sim, blend, delta)
 	_mend(delta)
+	box_men.show_state(delta)
 	var me: SkaterState = sim.skaters[seat.skater]
 	camera.follow(puck_at, sim.puck.vel,
 		_before_skaters[seat.skater].pos.lerp(me.pos, blend) if me.place == SkaterState.Place.ICE else sim.puck.flat_pos(), delta)
 	camera.frame_faceoff(sim.phase == MatchSim.Phase.FACEOFF and sim.faceoff_timer > 0.0, delta)
+	if shots.showing == CameraShots.Show.FIGHT and sim.fight != null:
+		shots.turn_with(sim.fight.angle)
 	if shots.showing != CameraShots.Show.NONE:
 		var star: Vector3 = _skater_views[_star].position
 		var near: bool = shots.showing == CameraShots.Show.GOAL or shots.showing == CameraShots.Show.FINAL
 		if not shots.advance(delta, star if near else _fight_spot if shots.showing == CameraShots.Show.FIGHT else puck_at):
 			_cut_to(CameraShots.Show.NONE)
-	hud.show_fight(me.id, sim)
+		elif shots.showing == CameraShots.Show.GOAL:
+			# His teammates skate past the camera on their way to him.
+			for i: int in _skater_views.size():
+				if i != _star and _skater_views[i].position.distance_to(shots.position) < SkaterView.TOO_CLOSE:
+					_skater_views[i].visible = false
+	hud.show_fight(me.id, sim, shots.second_on_right())
 	hud.show_state(me, sim, stats, camera.unproject_position(_skater_views[seat.skater].position + Vector3(0, 2.15, 0)), delta)
 	if hud.taught() and not settings.taught:
 		settings.taught = true
@@ -848,7 +878,11 @@ func _draw_play(shown: MatchSim, blend: float, delta: float) -> Vector3:
 	_mark_skaters()
 	for i: int in _goalie_views.size():
 		_goalie_views[i].holding = shown.held_by == i
+		_goalie_views[i].covering = shown.held_by == i and shown.phase != MatchSim.Phase.PLAY
 		_goalie_views[i].show_state(blend, puck_at, delta)
+		if shown.held_by == i and shown.phase != MatchSim.Phase.FACEOFF:
+			var glove: Vector3 = _goalie_views[i].in_glove()
+			puck_at = Vector3(glove.x, maxf(glove.y - 0.05, shown.tuning.puck_half_height), glove.z)
 	var held: bool = shown.puck.carrier != PuckState.NOBODY
 	_puck_view.show_state(puck_at + (_skater_views[shown.puck.carrier].puck_sway if held else Vector3.ZERO))
 	effects.draw_trail(puck_at)

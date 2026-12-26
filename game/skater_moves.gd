@@ -221,6 +221,18 @@ static func _make() -> void:
 		&"free": [[0.0, 1.0]],
 		&"palm": [[0.0, Vector3(0.3, 0.0, -0.4)], [0.3, Vector3(0.66, 0.24, -0.08)], [1.0, Vector3(0.66, 0.16, -0.06)], [1.7, Vector3(0.64, 0.30, -0.1)]],
 	})
+	# Bent over with the stick across his knees.
+	_made[&"bent"] = Move.new(99.0, 0.7, 0.2, 0.0, {
+		&"chest": [[0.0, Vector3(1.12, 0, 0)]],
+		&"pelvis": [[0.0, Vector3(0.75, 0, 0)]],
+		&"head": [[0.0, Vector3(0.55, 0.0, 0)]],
+		&"hip": [[0.0, Vector3(0, 0.80, 0.26)]],
+		&"grip": [[0.0, Vector3(-0.34, -0.40, 0.02)]],
+		&"tip": [[0.0, Vector3(0.88, 0.62, -0.42)]],
+		&"hands_apart": [[0.0, 0.62]],
+		&"foot_l": [[0.0, Vector3(-0.22, 0, 0.02)]],
+		&"foot_r": [[0.0, Vector3(0.22, 0, 0.02)]],
+	})
 	_made[&"slump"] = Move.new(99.0, 0.7, 0.2, 0.0, {
 		&"chest": [[0.0, Vector3(1.0, 0, 0)]],
 		&"head": [[0.0, Vector3(0.75, 0.1, 0)]],

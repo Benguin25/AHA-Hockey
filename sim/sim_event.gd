@@ -67,6 +67,8 @@ const FIGHT_START := &"fight_start"
 const FIGHT_OVER := &"fight_over"
 ## "landed", "blocked", "grab" or "missed". Power is how much it hurt.
 const PUNCH := &"punch"
+## The scorer starts celebrating. Power is which one: Celly.Kind.
+const CELLY := &"celly"
 
 var type: StringName
 var tick: int

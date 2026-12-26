@@ -38,6 +38,9 @@ var shot_for: int = -1
 var solo: Solo
 var shootout: Shootout
 var fight: Fight
+var star: int = -1
+var celly: int = 0
+var celly_clock: float = 0.0
 
 
 static func write(p: Packet, sim: MatchSim, seat_ids: Array[int], used: int, placed: int) -> void:
@@ -90,6 +93,9 @@ static func _write_calls(p: Packet, sim: MatchSim) -> void:
 			p.put_half(list[i].length)
 			p.put_half(list[i].left)
 	p.put_i8(sim.ref.shot_for)
+	p.put_i8(sim.star)
+	p.put_u8(sim.celly)
+	p.put_half(sim.celly_clock)
 	p.put_u8(int(sim.solo != null) | int(sim.shootout != null) << 1 | int(sim.fight != null) << 2)
 	if sim.solo != null:
 		p.put_i8(sim.solo.shooter)
@@ -164,10 +170,15 @@ static func _read_calls(p: Packet, side: Side, n: Snapshot) -> void:
 			made.left = left
 			list.append(made)
 	n.shot_for = p.get_i8()
+	n.star = p.get_i8()
+	n.celly = mini(p.get_u8(), Celly.COUNT)
+	n.celly_clock = p.get_half()
 	var what: int = p.get_u8()
-	if n.shot_for < -1 or n.shot_for >= side.count():
+	if n.shot_for < -1 or n.shot_for >= side.count() or n.star < -1 or n.star >= side.count():
 		p.bad = true
+		return
 	n.shot_for = side.skater(n.shot_for)
+	n.star = side.skater(n.star)
 	if what & 1:
 		var shooter: int = p.get_i8()
 		n.solo = Solo.new(side.skater(shooter), p.get_u8() == 1, p.get_half())
@@ -330,6 +341,9 @@ func load_into(sim: MatchSim) -> void:
 	sim.ref.delayed = _copies(delayed)
 	sim.ref.shot_for = shot_for
 	sim.shootout = shootout
+	sim.star = star
+	sim.celly = celly
+	sim.celly_clock = celly_clock
 	# Only the host's referee stops play for broken glass or an injury.
 	sim.trouble_left = 0.0
 	sim.hurt_team = -1

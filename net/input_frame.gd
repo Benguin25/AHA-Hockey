@@ -14,6 +14,8 @@ var aim := Vector3.ZERO
 var sprint: bool = false
 var protect: bool = false
 var backward: bool = false
+## Which celebration he asks for, 0 to 4.
+var celly: int = 0
 ## In the order of Press: is it down now.
 var down: Array[bool] = [false, false, false, false, false, false]
 var counts: Array[int] = [0, 0, 0, 0, 0, 0, 0]
@@ -29,6 +31,7 @@ static func take(input: SkaterInput, switched: bool, last: InputFrame) -> InputF
 	f.sprint = input.sprint
 	f.protect = input.protect
 	f.backward = input.backward
+	f.celly = input.celly
 	f.down = [input.shoot, input.pass_puck, input.saucer, input.deke, input.toe_drag, input.spin]
 	f.counts = last.counts.duplicate()
 	for i: int in f.down.size():
@@ -50,6 +53,7 @@ func write(p: Packet, side: Side) -> void:
 	var bits: int = int(sprint) | int(protect) << 1 | int(backward) << 2
 	for i: int in down.size():
 		bits |= int(down[i]) << (3 + i)
+	bits |= celly << 9
 	p.put_u16(bits)
 	for i: int in PRESSES:
 		p.put_u8(counts[i])
@@ -68,6 +72,7 @@ static func read(p: Packet, p_number: int) -> InputFrame:
 	f.sprint = bits & 1 != 0
 	f.protect = bits & 2 != 0
 	f.backward = bits & 4 != 0
+	f.celly = mini(bits >> 9 & 7, Celly.COUNT)
 	for i: int in f.down.size():
 		f.down[i] = bits >> (3 + i) & 1 != 0
 	for i: int in PRESSES:

@@ -1,6 +1,6 @@
 class_name MocapClip
 extends RefCounted
-## A Mixamo FBX put onto our 17 bones. On trial: only tools/mocap_look.gd uses it.
+## A Mixamo FBX put onto our 17 bones, for tools/bake_mocap.gd.
 ## Turns are carried over bone by bone, measured from both resting poses, and the
 ## hips move in proportion to the length of the legs.
 
@@ -19,6 +19,9 @@ var node: Node3D
 var _player: AnimationPlayer
 var _bones: Skeleton3D
 var _title: StringName
+var _found: Dictionary[String, int] = {}
+## Where he stands and is at rest never changes, so it is worked out once.
+var _resting: Dictionary[String, Transform3D] = {}
 
 
 func _init(file: String, parent: Node) -> void:
@@ -40,18 +43,26 @@ func _init(file: String, parent: Node) -> void:
 
 
 func _index(theirs: String) -> int:
+	if _found.has(theirs):
+		return _found[theirs]
 	for i: int in _bones.get_bone_count():
 		if _bones.get_bone_name(i).trim_prefix("mixamorig").trim_prefix("_").trim_prefix(":") == theirs:
+			_found[theirs] = i
 			return i
 	push_error("No bone " + theirs)
 	return -1
 
 
 func _at(theirs: String, resting: bool) -> Transform3D:
+	if resting and _resting.has(theirs):
+		return _resting[theirs]
 	var i: int = _index(theirs)
 	var pose: Transform3D = _bones.get_bone_global_rest(i) if resting else _bones.get_bone_global_pose(i)
 	pose = _bones.global_transform * pose
-	return Transform3D(AROUND * pose.basis.orthonormalized(), AROUND * pose.origin)
+	pose = Transform3D(AROUND * pose.basis.orthonormalized(), AROUND * pose.origin)
+	if resting:
+		_resting[theirs] = pose
+	return pose
 
 
 ## Puts the whole man in the pose at this moment.

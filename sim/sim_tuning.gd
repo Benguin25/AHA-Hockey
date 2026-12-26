@@ -322,6 +322,15 @@ extends Resource
 
 @export_group("Flow")
 @export_range(0.5, 6, 0.1) var goal_pause: float
+## Added to that in a real match, for the celebration.
+@export_range(0, 8, 0.1) var celly_time: float
+## He has this long to pick one before it is picked for him.
+@export_range(0.2, 3, 0.05) var celly_wait: float
+## How far from him his teammates stop, and how hard he slows down.
+@export_range(0.8, 3, 0.05) var celly_gap: float
+@export_range(1, 20, 0.5) var celly_brake: float
+## Degrees a second he turns to face the crowd.
+@export_range(90, 2000, 10) var celly_turn: float
 @export_range(0.5, 6, 0.1) var freeze_pause: float
 ## Time between the end of a period and the next one.
 @export_range(0.5, 10, 0.1) var period_pause: float

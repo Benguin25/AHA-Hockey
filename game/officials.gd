@@ -20,6 +20,12 @@ const CARRIED := Vector2(0.42, 0.98)
 var _views: Array[OfficialView] = []
 var _now: Array[SkaterState] = []
 var _before: Array[SkaterState] = []
+## The call the referee is showing, and how much longer.
+var _call: String = ""
+var _call_left: float = 0.0
+## Seconds he shows it, after he has let the whistle go.
+const CALL_TIME: float = 2.6
+const CALL_AFTER: float = 0.25
 
 
 func build() -> void:
@@ -43,8 +49,15 @@ func place(sim: MatchSim) -> void:
 		_before[i].copy_from(_now[i])
 
 
+## The referee turns to everybody and shows what it was for.
+func call_out(what: String) -> void:
+	_call = what
+	_call_left = CALL_TIME + CALL_AFTER
+
+
 ## Once per tick.
 func step(sim: MatchSim) -> void:
+	_call_left = maxf(_call_left - MatchSim.DT, 0.0) if sim.phase == MatchSim.Phase.DEAD else 0.0
 	for i: int in 2:
 		var man: SkaterState = _now[i]
 		_before[i].copy_from(man)
@@ -65,6 +78,13 @@ func step(sim: MatchSim) -> void:
 		var look: Vector2 = man.vel if man.vel.length() > 4.5 else _watched(i, sim) - man.pos
 		man.facing = rotate_toward(man.facing, look.angle(), 5.0 * MatchSim.DT)
 		man.backskating = man.vel.length() > 0.6 and man.vel.dot(man.facing_dir()) < 0.0
+		var shows: bool = i == 0 and _call_left > 0.0 and _call_left < CALL_TIME
+		if shows:
+			# He stops for it, and looks down the ice to where the picture is from.
+			man.vel = man.vel.move_toward(Vector2.ZERO, PUSH * 2.0 * MatchSim.DT)
+			man.facing = rotate_toward(man.facing, PI * 0.5, 9.0 * MatchSim.DT)
+			man.backskating = false
+		_views[i].signal_for = _call if shows else ""
 		_views[i].stoop = 1.0 if dropping and man.pos.distance_to(post) < 0.6 and sim.faceoff_timer > -0.25 else 0.0
 		_views[i].arm_up = i == 0 and not sim.ref.delayed.is_empty()
 

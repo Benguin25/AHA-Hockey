@@ -27,6 +27,7 @@ func _run() -> void:
 		views.append(view)
 		before.append(SkaterState.new())
 	var scene := SkaterView.Scene.new()
+	scene.rink = sim.rink
 	var none: Array[SkaterInput] = []
 	none.resize(sim.skaters.size())
 	var on_ice: int = 0
@@ -51,6 +52,7 @@ func _run() -> void:
 		scene.puck = sim.puck.pos
 		scene.puck_vel = sim.puck.vel
 		scene.carrier = sim.puck.carrier
+		scene.fight = sim.fight
 		scene.faceoff = sim.phase == MatchSim.Phase.FACEOFF
 		for i: int in views.size():
 			var view: SkaterView = views[i]

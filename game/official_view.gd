@@ -11,6 +11,11 @@ var _stooped: float = 0.0
 ## Where each hand is in the world, and how much it is really there.
 var hands: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var held: Array[float] = [0.0, 0.0]
+## The call he is showing, and for how long he has been.
+var signal_for: String = ""
+var _signal_time: float = 0.0
+var _signalling: float = 0.0
+var _last_signal: String = ""
 
 
 func build_official(which: int) -> void:
@@ -34,6 +39,7 @@ func stooped() -> float:
 
 func _lay_moves(now: SkaterState, t: SimTuning, dt: float) -> void:
 	super._lay_moves(now, t, dt)
+	_pose_signal(dt)
 	_stooped = _ease(_stooped, stoop, 7.0, dt)
 	if _stooped > 0.01:
 		_pose.pull(&"hip", Vector3(0.0, 0.80, 0.20), _stooped)
@@ -42,6 +48,60 @@ func _lay_moves(now: SkaterState, t: SimTuning, dt: float) -> void:
 		_pose.pull(&"head", Vector3(0.10, 0.0, 0.0), _stooped)
 		_pose.pull(&"foot_l", Vector3(-0.27, 0.0, 0.02), _stooped)
 		_pose.pull(&"foot_r", Vector3(0.27, 0.0, 0.02), _stooped)
+
+
+## Where both hands are for a call, from the chest, and how far he bends for it.
+## Beat runs from 0 to 1 and back, twice a second or so.
+static func sign_of(call: String, time: float) -> Array:
+	var beat: float = 0.5 - 0.5 * cos(time * 11.0)
+	var round: float = time * 9.0
+	match call:
+		"hooking", "holding":
+			# Tugs something in to his belly.
+			return [Vector3(-0.13, -0.10, lerpf(-0.52, -0.22, beat)), Vector3(0.13, -0.10, lerpf(-0.52, -0.22, beat)), 0.12]
+		"tripping", "trip":
+			# Chops at his own leg.
+			return [Vector3(-0.30, -0.40, -0.10), Vector3(0.24, lerpf(-0.50, -0.78, beat), lerpf(-0.42, -0.20, beat)), 0.62]
+		"high_stick":
+			# Two fists on a stick by his head.
+			return [Vector3(0.10, 0.24 + 0.05 * beat, -0.30), Vector3(0.14, 0.42 + 0.05 * beat, -0.26), 0.0]
+		"interference":
+			# Arms crossed in front of him.
+			return [Vector3(0.20, 0.04, -0.30), Vector3(-0.20, 0.08, -0.34), 0.0]
+		"boarding":
+			# A fist into the open hand.
+			return [Vector3(-0.06, 0.02, -0.38), Vector3(lerpf(0.34, 0.03, beat), 0.02, -0.38), 0.0]
+		"charging":
+			# Fists rolling round each other.
+			return [Vector3(-0.08, 0.02 + 0.13 * sin(round), -0.36 + 0.13 * cos(round)), Vector3(0.08, 0.02 - 0.13 * sin(round), -0.36 - 0.13 * cos(round)), 0.0]
+		"cross_checking":
+			# Both fists out and back.
+			return [Vector3(-0.17, 0.05, lerpf(-0.24, -0.58, beat)), Vector3(0.17, 0.05, lerpf(-0.24, -0.58, beat)), 0.0]
+		"slashing":
+			# The edge of one hand on the other arm.
+			return [Vector3(-0.10, -0.02, -0.42), Vector3(0.05, lerpf(0.26, 0.04, beat), -0.44), 0.0]
+		"offside":
+			return [Vector3(-0.30, -0.42, -0.10), Vector3(0.20, 0.62, -0.06), 0.0]
+		"icing":
+			# Arms folded.
+			return [Vector3(0.15, -0.06, -0.26), Vector3(-0.15, -0.02, -0.29), 0.0]
+	# Anything else: points where it happened.
+	return [Vector3(-0.30, -0.42, -0.10), Vector3(0.36, 0.12, -0.46), 0.0]
+
+
+## Upright while he shows it.
+func _pose_signal(dt: float) -> void:
+	if signal_for != "":
+		if signal_for != _last_signal:
+			_signal_time = 0.0
+		_last_signal = signal_for
+	_signalling = _ease(_signalling, 1.0 if signal_for != "" else 0.0, 7.0, dt)
+	_signal_time += dt
+	if _signalling > 0.01:
+		var bend: float = sign_of(_last_signal, _signal_time)[2]
+		_pose.pull(&"hip", Vector3(0.0, 0.94 - 0.12 * bend, 0.04 + 0.16 * bend), _signalling)
+		_pose.pull(&"chest", Vector3(0.10 + bend, 0.0, 0.0), _signalling)
+		_pose.pull(&"pelvis", Vector3(0.08 + 0.4 * bend, 0.0, 0.0), _signalling)
 
 
 func _bend_arms() -> void:
@@ -55,6 +115,8 @@ func _bend_arms() -> void:
 		if i == 0:
 			# The other hand rests on his knee.
 			hand = hand.lerp(Vector3(-0.16, -0.46, -0.16), _stooped)
+		if _signalling > 0.01:
+			hand = hand.lerp(sign_of(_last_signal, _signal_time)[i], _signalling)
 		var at: Vector3 = _chest.origin + hand.rotated(Vector3.UP, _pose.chest.y * 0.6)
 		if held[i] > 0.0:
 			at = at.lerp(global_transform.affine_inverse() * hands[i], held[i])

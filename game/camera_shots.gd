@@ -16,6 +16,7 @@ const DRIFT: float = 0.35
 const REPLAY_REACH: float = 4.6
 const REPLAY_HEIGHT: float = 0.85
 const FIGHT_REACH: float = 3.5
+const FIGHT_TURN: float = 0.35
 const BEHIND_NET := Vector3(2.3, 1.75, 2.35)
 
 
@@ -48,6 +49,8 @@ var _clock: float = 0.0
 var _seen := Vector3.ZERO
 var _angle: float = 0.0
 var _rink: RinkSpec
+## Where a fight is watched from, against the line between the two men.
+var _from_fight: float = 0.0
 ## A replay that stays in one place looks from here.
 var _fixed := Vector3.INF
 
@@ -121,6 +124,10 @@ func begin_fight(spot: Vector3, angle: float, others: Array[Vector2]) -> void:
 	if across.dot(at) > 0.0:
 		across = -across
 	_angle = _clear_side(at, across.angle(), others, FIGHT_REACH)
+	# Always from the side of them, so neither hides the other.
+	var beside: float = across.angle()
+	_angle = beside + clampf(angle_difference(beside, _angle), -FIGHT_TURN, FIGHT_TURN)
+	_from_fight = _angle - angle
 	current = true
 	advance(0.0, spot)
 
@@ -162,6 +169,16 @@ func begin_replay(m: Replay.Moment, subject: Vector3, others: Array[Vector2]) ->
 	advance(0.0, subject)
 
 
+## They turn round each other, and the picture goes with them.
+func turn_with(angle: float) -> void:
+	_angle = angle + _from_fight
+
+
+## Is the second man of the fight on the right of the picture?
+func second_on_right() -> bool:
+	return sin(_from_fight) > 0.0
+
+
 func finish() -> void:
 	showing = Show.NONE
 	current = false
@@ -182,7 +199,7 @@ func advance(dt: float, subject: Vector3) -> bool:
 	if showing == Show.FIGHT:
 		_seen = _seen.lerp(subject, 1.0 - exp(-4.0 * dt))
 		fov = 38.0
-		var eye: Vector2 = Vector2(_seen.x, _seen.z) + Vector2.from_angle(_angle + _clock * 0.12) * FIGHT_REACH
+		var eye: Vector2 = Vector2(_seen.x, _seen.z) + Vector2.from_angle(_angle) * FIGHT_REACH
 		look_at_from_position(Vector3(eye.x, 1.55, eye.y), _seen + Vector3(0, 1.12, 0))
 		return true
 	if showing == Show.GOAL or showing == Show.FINAL:
@@ -226,8 +243,8 @@ func _replay_view() -> void:
 func _goal_view(subject: Vector3, t: float) -> void:
 	var drift: float = _angle + DRIFT - t * 0.18
 	var reach: float = REACH if showing == Show.GOAL else REACH + 1.1
-	# Leave room for the score sheet on the left.
-	h_offset = -1.5 if showing == Show.FINAL else 0.0
+	# Leave room for the score sheet or the goal sign on the left.
+	h_offset = -1.5 if showing == Show.FINAL else -0.8
 	fov = 40.0
 	var at := Vector2(subject.x, subject.z) + Vector2.from_angle(drift) * reach
 	# Stay on the ice, out of the net and clear of the glass.

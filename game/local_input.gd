@@ -16,6 +16,10 @@ const BINDINGS: Dictionary[StringName, Array] = {
 	&"stick_lift": [KEY_E],
 	&"protect": [KEY_F],
 	&"call_puck": [KEY_R],
+	&"celly_1": [KEY_1],
+	&"celly_2": [KEY_2],
+	&"celly_3": [KEY_3],
+	&"celly_4": [KEY_4],
 	&"skip_lesson": [KEY_TAB],
 	&"tuning_panel": [KEY_F1],
 	&"fullscreen": [KEY_F11],
@@ -129,6 +133,9 @@ func read(aim: Vector3, attack_dir: float) -> SkaterInput:
 	input.saucer = Input.is_action_pressed(&"stick_lift") or _lift_pressed
 	input.protect = Input.is_action_pressed(&"protect")
 	input.call_puck = _call_pressed
+	for i: int in Celly.COUNT:
+		if Input.is_action_pressed("celly_%d" % (i + 1)):
+			input.celly = i + 1
 	_pass_pressed = false
 	_move_pressed = false
 	_lift_pressed = false

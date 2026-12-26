@@ -68,6 +68,9 @@ func update(sim: MatchSim) -> void:
 	if sim.phase == MatchSim.Phase.PLAY and sim.held_by < 0 and sim.puck.vel.length() < 0.05:
 		_still += MatchSim.DT
 		longest_still = maxf(longest_still, _still)
+		if _still > 2.5 and _still - MatchSim.DT <= 2.5:
+			printerr("still 2.5 s: tick %d puck %s carrier %d solo %s fight %s, %s" % [sim.tick_count, sim.puck.pos, sim.puck.carrier, sim.solo != null, sim.fight != null,
+				sim.active.map(func(s: SkaterState) -> String: return "%d %s v%.1f stun %.1f" % [s.id, s.pos, s.vel.length(), s.stun_left])])
 	else:
 		_still = 0.0
 	if not sim.puck.pos.is_finite() or not sim.puck.vel.is_finite():

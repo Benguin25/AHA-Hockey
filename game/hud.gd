@@ -91,6 +91,8 @@ var _tries: Control
 var _replay: Control
 var _replay_text: Label
 var _fight: Control
+## Which keys celebrate, until he has picked one.
+var _celly: Control
 ## Both men's health and breath, and what the fight sign was last built for.
 var _fight_bars: Array[Panel] = []
 var _fight_text: Label
@@ -150,6 +152,7 @@ func new_match(practice: bool) -> void:
 	_tries = _group(Vector2.ZERO)
 	_tries_shown = -1
 	_fight = _group(Vector2.ZERO)
+	_celly = _group(Vector2.ZERO)
 	_fight_shown = ""
 	_foul = _group(Vector2.ZERO)
 	_foul_named = false
@@ -293,13 +296,7 @@ static func period_name(sim: MatchSim) -> String:
 
 ## The man the picture should follow after a goal.
 static func scorer_of(e: SimEvent, sim: MatchSim) -> int:
-	if e.skater >= 0 and sim.skaters[e.skater].team == e.team:
-		return e.skater
-	var best: int = -1
-	for s: SkaterState in sim.skaters:
-		if s.team == e.team and (best < 0 or s.pos.distance_to(Vector2(e.pos.x, e.pos.z)) < sim.skaters[best].pos.distance_to(Vector2(e.pos.x, e.pos.z))):
-			best = s.id
-	return best
+	return Celly.scorer_of(sim, e.skater, e.team, e.pos)
 
 
 ## over_head is where your player's head is on the screen.
@@ -435,7 +432,7 @@ func _show_winner(e: SimEvent, sim: MatchSim) -> void:
 
 ## The question before a fight, with the time to answer running out, and both
 ## men's bars in one. Team 0 is always yours, so you answer for its man.
-func show_fight(me: int, sim: MatchSim) -> void:
+func show_fight(me: int, sim: MatchSim, second_right: bool) -> void:
 	var f: Fight = sim.fight
 	var mine: int = f.side_of(me) if f != null else -1
 	var wanted: String = ""
@@ -451,7 +448,7 @@ func show_fight(me: int, sim: MatchSim) -> void:
 		if wanted == "offer":
 			_build_offer(sim, f.men[mine].id, f.men[1 - mine].id)
 		elif wanted != "":
-			_build_fight(sim, f, mine)
+			_build_fight(sim, f, mine, second_right)
 	if wanted == "offer":
 		var his: bool = f.men[1 - mine].yes
 		_fight_text.text = "WAITING FOR HIM" if f.men[mine].yes else "HE WANTS TO GO.  PRESS F TO FIGHT" if his else "PRESS F TO DROP THE GLOVES"
@@ -459,7 +456,7 @@ func show_fight(me: int, sim: MatchSim) -> void:
 	elif wanted != "":
 		for i: int in 2:
 			var m: Fight.Man = f.men[i]
-			var at: int = sim.skaters[m.id].team * 2
+			var at: int = i * 2
 			_fight_bars[at].size.x = maxf(FIGHT_WIDE * m.health, 1.0)
 			_fight_bars[at + 1].size.x = maxf(FIGHT_WIDE * m.breath, 1.0)
 
@@ -478,16 +475,18 @@ func _build_offer(sim: MatchSim, you: int, him: int) -> void:
 	_fight_time = UiKit.plate(_fight, Rect2(x, y + 108, OFFER_WIDE, 12), UiKit.GOLD)
 
 
-func _build_fight(sim: MatchSim, f: Fight, mine: int) -> void:
+## Each man's bars are on the side of the picture where he stands.
+func _build_fight(sim: MatchSim, f: Fight, mine: int, second_right: bool) -> void:
 	var y: float = _bottom() - 190.0
-	for team: int in 2:
-		var id: int = f.men[0].id if sim.skaters[f.men[0].id].team == team else f.men[1].id
-		var kit: TeamData = SkaterView.team_data(team)
+	for i: int in 2:
+		var id: int = f.men[i].id
+		var left: bool = (i == 0) == second_right
+		var kit: TeamData = SkaterView.team_data(sim.skaters[id].team)
 		var who: int = sim.roster_spot(id)
-		var x: float = _middle() + (-FIGHT_WIDE - 60.0 if team == 0 else 60.0)
+		var x: float = _middle() + (-FIGHT_WIDE - 60.0 if left else 60.0)
 		UiKit.plate(_fight, Rect2(x - 14, y, FIGHT_WIDE + 28, 56), kit.brand_colour)
 		UiKit.placed(_fight, "#%d %s" % [kit.player_numbers[who], kit.player_names[who]], 40, Rect2(x + 10, y, FIGHT_WIDE - 20, 56), Color.WHITE, UiKit.HEAVY,
-			HORIZONTAL_ALIGNMENT_LEFT if team == 0 else HORIZONTAL_ALIGNMENT_RIGHT)
+			HORIZONTAL_ALIGNMENT_LEFT if left else HORIZONTAL_ALIGNMENT_RIGHT)
 		UiKit.plate(_fight, Rect2(x - 14, y + 60, FIGHT_WIDE + 28, 48), UiKit.DARK)
 		_fight_bars.append(UiKit.plate(_fight, Rect2(x, y + 67, FIGHT_WIDE, 18), Color(0.95, 0.24, 0.16)))
 		_fight_bars.append(UiKit.plate(_fight, Rect2(x, y + 91, FIGHT_WIDE, 9), UiKit.ICE))
@@ -495,6 +494,20 @@ func _build_fight(sim: MatchSim, f: Fight, mine: int) -> void:
 		UiKit.plate(_fight, Rect2(_middle() - 560, y + 120, 1120, 50), UiKit.DARK)
 		UiKit.placed(_fight, "LEFT CLICK  PUNCH          HOLD RIGHT CLICK  BLOCK          SPACE  GRAB", 32,
 			Rect2(_middle() - 560, y + 120, 1120, 50), UiKit.GOLD, UiKit.BOLD)
+
+
+## Your man scored: these are the keys.
+func ask_celly(on: bool) -> void:
+	_clear(_celly)
+	if not on:
+		return
+	var wide: float = 1120.0
+	var x: float = _middle() - wide * 0.5
+	var y: float = _bottom() - 78.0
+	UiKit.plate(_celly, Rect2(x, y, wide, 58), UiKit.DARK)
+	var words: Array[String] = ["1  FIST PUMP", "2  AIR GUITAR", "3  DANCE", "4  FLIP"]
+	for i: int in words.size():
+		UiKit.placed(_celly, words[i], 38, Rect2(x + i * wide / 4.0, y, wide / 4.0, 58), UiKit.GOLD, UiKit.HEAVY)
 
 
 static func _short_time(seconds: float) -> String:

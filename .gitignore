@@ -4,6 +4,7 @@ build/
 export_credentials.cfg
 # Never publish: assets whose licence bans redistribution
 assets/private/
+assets/mocap/
 # Local downloads, logs, screenshots
 .tools/
 screenshots/
