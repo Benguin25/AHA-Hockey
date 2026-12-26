@@ -15,7 +15,7 @@ func _play() -> void:
 	for i: int in t.plan.lessons.size():
 		await _wait(0.5)
 		await _shot("31_%02d_%s" % [i + 1, t.lesson().goal])
-		if i == 4:
+		if t.lesson().goal == &"one_timer":
 			_point_at_mate()
 			await _wait(0.1)
 			await _tap_mouse(MOUSE_BUTTON_RIGHT)
@@ -27,7 +27,7 @@ func _play() -> void:
 		_hold([])
 		await _wait(0.25)
 		# Saving a picture is slow, so only some endings get one.
-		if i in [4, 6, 11]:
+		if i in [4, 8, 14]:
 			await _shot("33_%02d_done" % (i + 1))
 		# Half are skipped with the key, half move on by themselves.
 		if i % 2 == 0:
@@ -92,13 +92,16 @@ func _do(goal: StringName) -> void:
 			await _wait(0.2)
 			_tap(KEY_E)
 			await _wait(1.5)
-		&"deke":
+		&"backwards":
+			_hold([KEY_CTRL, KEY_S])
+			await _wait(2.0)
+		&"deke", &"toe_drag", &"spin":
 			_hold([KEY_W])
 			for i: int in 200:
 				if sim.skaters[0].pos.distance_to(sim.centre_of(1).pos) < 4.0:
 					break
 				await get_tree().physics_frame
-			_tap(KEY_SPACE)
+			_tap({&"deke": KEY_SPACE, &"toe_drag": KEY_Q, &"spin": KEY_C}[goal])
 		&"protect":
 			_hold([KEY_F])
 			await _wait(1.5)

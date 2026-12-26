@@ -15,7 +15,7 @@ static func step(s: SkaterState, input: SkaterInput, puck: PuckState, t: SimTuni
 		return
 	var has_puck: bool = puck.carrier == s.id
 	var wish: Vector2 = input.move.limit_length(1.0)
-	_update_stamina(s, input.sprint and wish.length() > 0.1, t, dt)
+	_update_stamina(s, input.sprint and not input.backward and wish.length() > 0.1, t, dt)
 
 	var top: float = t.sprint_speed if s.sprinting else t.cruise_speed
 	if has_puck:
@@ -24,7 +24,7 @@ static func step(s: SkaterState, input: SkaterInput, puck: PuckState, t: SimTuni
 		top *= t.windup_speed_factor
 	if s.protecting:
 		top *= t.protect_speed_factor
-	_update_backskating(s, puck, t)
+	_update_backskating(s, input, puck, t)
 	if s.backskating:
 		top *= t.backskate_speed_factor
 
@@ -76,8 +76,11 @@ static func _push(s: SkaterState, wish: Vector2, top: float, t: SimTuning, dt: f
 
 
 ## Defending at normal speed, a skater who retreats turns to face the puck.
-## Sprinting always means skating forwards.
-static func _update_backskating(s: SkaterState, puck: PuckState, t: SimTuning) -> void:
+## Sprinting always means skating forwards, and holding backwards always means backwards.
+static func _update_backskating(s: SkaterState, input: SkaterInput, puck: PuckState, t: SimTuning) -> void:
+	if input.backward:
+		s.backskating = input.move.length() > 0.1 or s.vel.length() > STANDING_SPEED
+		return
 	if not s.defending or s.sprinting or s.check_left > 0.0 or s.vel.length() < STANDING_SPEED:
 		s.backskating = false
 		return
@@ -87,9 +90,14 @@ static func _update_backskating(s: SkaterState, puck: PuckState, t: SimTuning) -
 
 
 static func _turn_body(s: SkaterState, wish: Vector2, input: SkaterInput, puck: PuckState, t: SimTuning, dt: float) -> void:
+	if Dekes.spinning(s):
+		s.facing = wrapf(s.facing + s.deke_side * TAU / t.spin_time * dt, -PI, PI)
+		return
 	var look: Vector2 = wish
 	if s.windup > 0.0 or s.one_timer_ready:
 		look = Vector2(input.aim.x, input.aim.z) - s.pos
+	elif input.backward:
+		look = _backwards_look(s, wish, puck)
 	elif s.backskating or (s.defending and wish.length() < 0.1):
 		look = puck.flat_pos() - s.pos
 	elif s.vel.length() > STANDING_SPEED and not s.stopping:
@@ -99,13 +107,22 @@ static func _turn_body(s: SkaterState, wish: Vector2, input: SkaterInput, puck: 
 	s.facing = rotate_toward(s.facing, look.angle(), deg_to_rad(t.body_turn_rate) * dt)
 
 
+## Skating backwards on purpose he looks where he came from, or at the puck when
+## that is roughly behind him anyway.
+static func _backwards_look(s: SkaterState, wish: Vector2, puck: PuckState) -> Vector2:
+	var way: Vector2 = s.vel if s.vel.length() > STANDING_SPEED and not s.stopping else wish
+	if way.length() < 0.1:
+		return s.facing_dir()
+	var to_puck: Vector2 = puck.flat_pos() - s.pos
+	return to_puck if s.defending and to_puck.dot(way) < 0.0 else -way
+
+
 ## With the puck the stick follows the cursor. Without it, the stick reaches for
 ## a loose puck nearby, so where you happen to aim never makes you miss it.
 static func _swing_stick(s: SkaterState, input: SkaterInput, puck: PuckState, t: SimTuning, dt: float) -> void:
 	var rate: float = deg_to_rad(t.stick_swing_rate) * dt
 	if s.deke_left > 0.0:
-		s.stick_angle = move_toward(s.stick_angle, deg_to_rad(t.deke_swing) * s.deke_side,
-			deg_to_rad(t.deke_swing_rate) * dt)
+		Dekes.swing_stick(s, t, dt)
 		return
 	if s.protecting:
 		# Put the body between the puck and the nearest opponent.
@@ -130,7 +147,7 @@ static func _swing_stick(s: SkaterState, input: SkaterInput, puck: PuckState, t:
 
 
 static func reach_of(s: SkaterState, t: SimTuning) -> float:
-	return t.stick_reach + (t.poke_reach if s.poke_left > 0.0 else 0.0)
+	return t.stick_reach * Dekes.reach(s, t) + (t.poke_reach if s.poke_left > 0.0 else 0.0)
 
 
 ## Where the blade sits on the ice.

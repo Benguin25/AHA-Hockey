@@ -82,6 +82,8 @@ static func _hit(sim: MatchSim, hitter: SkaterState, victim: SkaterState, closin
 	force *= 1.0 + t.blind_side_bonus * clampf(way.dot(victim.facing_dir()), 0.0, 1.0)
 	if victim.protecting:
 		force *= t.protect_hit_factor
+	elif Dekes.spinning(victim):
+		force *= t.spin_hit_factor
 	if sim.puck.carrier == victim.id:
 		sim.lose_puck(victim)
 		hitter.pickup_wait = t.stripped_wait

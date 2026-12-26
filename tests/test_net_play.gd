@@ -31,7 +31,7 @@ func _check_all(m: NetMatch, name: String) -> void:
 	print("      presses made %s, arrived %s" % [m.pressed, m.arrived])
 	check(m.compared > 1000, "the friend's game got hardly any snapshots")
 	check(m.worst_desync < 0.01, "the two games disagree by %.3f m about the same tick" % m.worst_desync)
-	for i: int in 5:
+	for i: int in InputFrame.PRESSES:
 		check(m.pressed[i] == m.arrived[i], "button %d: pressed %d times, arrived %d" % [i, m.pressed[i], m.arrived[i]])
 	var shown: int = m.friend_events.size()
 	check(shown > m.host_events.size() - 40, "only %d of %d events shown" % [shown, m.host_events.size()])

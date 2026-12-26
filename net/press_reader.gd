@@ -11,7 +11,7 @@ class Order:
 	var number: int
 	var switched: bool = false
 	var frame: InputFrame
-	var down: Array[bool] = [false, false, false, false]
+	var down: Array[bool] = [false, false, false, false, false, false]
 
 	func input() -> SkaterInput:
 		var i := SkaterInput.new()
@@ -19,16 +19,19 @@ class Order:
 		i.aim = frame.aim
 		i.sprint = frame.sprint
 		i.protect = frame.protect
+		i.backward = frame.backward
 		i.shoot = down[InputFrame.Press.SHOOT]
 		i.pass_puck = down[InputFrame.Press.PASS]
 		i.saucer = down[InputFrame.Press.SAUCER]
 		i.deke = down[InputFrame.Press.DEKE]
+		i.toe_drag = down[InputFrame.Press.TOE_DRAG]
+		i.spin = down[InputFrame.Press.SPIN]
 		return i
 
 
-var _counts: Array[int] = [0, 0, 0, 0, 0]
-var _owed: Array[bool] = [false, false, false, false]
-var _was_down: Array[bool] = [false, false, false, false]
+var _counts: Array[int] = [0, 0, 0, 0, 0, 0, 0]
+var _owed: Array[bool] = [false, false, false, false, false, false]
+var _was_down: Array[bool] = [false, false, false, false, false, false]
 
 
 ## Give the same frame again when the next one is late.
@@ -36,7 +39,7 @@ func read(frame: InputFrame) -> Order:
 	var order := Order.new()
 	order.number = frame.number
 	order.frame = frame
-	for i: int in 4:
+	for i: int in InputFrame.BUTTONS:
 		if frame.counts[i] != _counts[i]:
 			_owed[i] = true
 		if _owed[i]:

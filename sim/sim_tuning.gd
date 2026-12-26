@@ -152,6 +152,21 @@ extends Resource
 @export_range(90, 2000, 10) var deke_swing_rate: float
 ## Sideways speed gained.
 @export_range(0, 8, 0.1) var deke_push: float
+## Share of the deke spent faking the other way.
+@export_range(0, 0.8, 0.01) var deke_fake: float
+@export_range(0.1, 1.5, 0.01) var toe_time: float
+@export_range(0, 120, 1) var toe_swing: float
+@export_range(0, 8, 0.1) var toe_push: float
+## How close he pulls the puck in, as a share of normal reach.
+@export_range(0.2, 1, 0.01) var toe_reach: float
+@export_range(0.2, 1.5, 0.01) var spin_time: float
+@export_range(0, 8, 0.1) var spin_push: float
+@export_range(0.3, 1, 0.01) var spin_speed_kept: float
+@export_range(0.2, 1, 0.01) var spin_reach: float
+## Hits slide off a man who is spinning.
+@export_range(0.2, 1, 0.01) var spin_hit_factor: float
+## How tightly the puck follows the blade during a move.
+@export_range(2, 60, 1) var deke_tightness: float
 @export_range(0.3, 1, 0.01) var protect_speed_factor: float
 @export_range(0, 150, 1) var protect_swing: float
 

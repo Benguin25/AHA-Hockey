@@ -10,6 +10,9 @@ const BINDINGS: Dictionary[StringName, Array] = {
 	&"skate_right": [KEY_D, KEY_RIGHT],
 	&"sprint": [KEY_SHIFT],
 	&"stick_move": [KEY_SPACE],
+	&"toe_drag": [KEY_Q],
+	&"spin": [KEY_C],
+	&"backwards": [KEY_CTRL],
 	&"stick_lift": [KEY_E],
 	&"protect": [KEY_F],
 	&"call_puck": [KEY_R],
@@ -30,6 +33,8 @@ var _pass_down: bool = false
 var _pass_pressed: bool = false
 var _move_pressed: bool = false
 var _lift_pressed: bool = false
+var _toe_pressed: bool = false
+var _spin_pressed: bool = false
 var _switch_pressed: bool = false
 
 
@@ -63,6 +68,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_move_pressed = true
 	elif event.is_action_pressed(&"stick_lift"):
 		_lift_pressed = true
+	elif event.is_action_pressed(&"toe_drag"):
+		_toe_pressed = true
+	elif event.is_action_pressed(&"spin"):
+		_spin_pressed = true
 
 
 func _input(event: InputEvent) -> void:
@@ -91,6 +100,8 @@ func forget() -> void:
 	_pass_pressed = false
 	_move_pressed = false
 	_lift_pressed = false
+	_toe_pressed = false
+	_spin_pressed = false
 	_switch_pressed = false
 	_call_pressed = false
 
@@ -112,12 +123,17 @@ func read(aim: Vector3, attack_dir: float) -> SkaterInput:
 	input.shoot = _shoot_down or _shoot_pressed
 	input.pass_puck = _pass_down or _pass_pressed
 	input.deke = Input.is_action_pressed(&"stick_move") or _move_pressed
+	input.toe_drag = Input.is_action_pressed(&"toe_drag") or _toe_pressed
+	input.spin = Input.is_action_pressed(&"spin") or _spin_pressed
+	input.backward = Input.is_action_pressed(&"backwards")
 	input.saucer = Input.is_action_pressed(&"stick_lift") or _lift_pressed
 	input.protect = Input.is_action_pressed(&"protect")
 	input.call_puck = _call_pressed
 	_pass_pressed = false
 	_move_pressed = false
 	_lift_pressed = false
+	_toe_pressed = false
+	_spin_pressed = false
 	_shoot_pressed = false
 	_call_pressed = false
 	return input

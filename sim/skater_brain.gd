@@ -114,7 +114,11 @@ func _carry(input: SkaterInput, sim: MatchSim, s: SkaterState) -> void:
 			if gap < sim.ai.protect_distance:
 				var in_front: bool = (foe.pos - s.pos).dot(s.facing_dir()) > 0.0
 				if in_front and sim.rng.randf() < level.deke_rate * MatchSim.DT:
-					input.deke = true
+					# Up close he spins off him or drags it in. With room he just dekes.
+					var pick: float = sim.rng.randf()
+					input.spin = gap < sim.ai.protect_distance * 0.6 and pick < 0.3
+					input.toe_drag = not input.spin and pick > 0.65
+					input.deke = not input.spin and not input.toe_drag
 				input.protect = not in_front
 
 

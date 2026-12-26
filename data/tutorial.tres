@@ -17,6 +17,20 @@ foe_path = PackedVector2Array()
 foe_speed = 0.0
 foe_chases = false
 
+[sub_resource type="Resource" id="back"]
+script = ExtResource("2")
+title = "SKATE BACKWARDS"
+keys = PackedStringArray("CTRL", "S")
+words = PackedStringArray("Hold it", "Back up while still facing the play")
+goal = &"backwards"
+places = PackedVector2Array(0, -4, -8, 14, 8, 14, 0, -20)
+you = 0
+holder = 0
+faceoff = false
+foe_path = PackedVector2Array()
+foe_speed = 0.0
+foe_chases = false
+
 [sub_resource type="Resource" id="pass"]
 script = ExtResource("2")
 title = "PASS"
@@ -105,8 +119,36 @@ foe_chases = false
 script = ExtResource("2")
 title = "DEKE"
 keys = PackedStringArray("W", "SPACE")
-words = PackedStringArray("Skate at him", "Pull the puck to the other side")
+words = PackedStringArray("Skate at him", "Fake one way and go the other. Hold A or D to pick the side")
 goal = &"deke"
+places = PackedVector2Array(0, 6, -9, 12, 9, 12, 0, -5)
+you = 0
+holder = 0
+faceoff = false
+foe_path = PackedVector2Array()
+foe_speed = 0.0
+foe_chases = false
+
+[sub_resource type="Resource" id="toe"]
+script = ExtResource("2")
+title = "TOE DRAG"
+keys = PackedStringArray("W", "Q")
+words = PackedStringArray("Skate at him", "Pull the puck in and drag it across")
+goal = &"toe_drag"
+places = PackedVector2Array(0, 6, -9, 12, 9, 12, 0, -5)
+you = 0
+holder = 0
+faceoff = false
+foe_path = PackedVector2Array()
+foe_speed = 0.0
+foe_chases = false
+
+[sub_resource type="Resource" id="spin"]
+script = ExtResource("2")
+title = "SPIN MOVE"
+keys = PackedStringArray("W", "C")
+words = PackedStringArray("Skate at him", "Spin off him with your back to him")
+goal = &"spin"
 places = PackedVector2Array(0, 6, -9, 12, 9, 12, 0, -5)
 you = 0
 holder = 0
@@ -201,12 +243,13 @@ foe_chases = false
 
 [resource]
 script = ExtResource("1")
-lessons = Array[ExtResource("2")]([SubResource("skate"), SubResource("pass"), SubResource("shot"), SubResource("slap"), SubResource("one_timer"), SubResource("one_touch"), SubResource("saucer"), SubResource("deke"), SubResource("protect"), SubResource("faceoff"), SubResource("switch"), SubResource("check"), SubResource("poke"), SubResource("lift")])
+lessons = Array[ExtResource("2")]([SubResource("skate"), SubResource("back"), SubResource("pass"), SubResource("shot"), SubResource("slap"), SubResource("one_timer"), SubResource("one_touch"), SubResource("saucer"), SubResource("deke"), SubResource("toe"), SubResource("spin"), SubResource("protect"), SubResource("faceoff"), SubResource("switch"), SubResource("check"), SubResource("poke"), SubResource("lift")])
 done_pause = 2.0
 retry_pause = 1.6
 lost_puck_time = 2.5
 note_time = 4.0
 sprint_time = 0.7
 protect_time = 1.2
+backwards_time = 0.8
 deke_range = 5.0
 chase_gap = 1.5

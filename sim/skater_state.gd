@@ -36,6 +36,10 @@ var deke_left: float = 0.0
 var deke_wait: float = 0.0
 ## -1 left, +1 right.
 var deke_side: float = 1.0
+## Which one it is: Dekes.Kind.
+var deke_kind: int = 0
+var toe_was_down: bool = false
+var spin_was_down: bool = false
 var protecting: bool = false
 ## Direction to the nearest opponent, for protecting the puck.
 var threat_angle: float = 0.0
@@ -113,6 +117,9 @@ func copy_from(other: SkaterState) -> void:
 	deke_left = other.deke_left
 	deke_wait = other.deke_wait
 	deke_side = other.deke_side
+	deke_kind = other.deke_kind
+	toe_was_down = other.toe_was_down
+	spin_was_down = other.spin_was_down
 	protecting = other.protecting
 	threat_angle = other.threat_angle
 	one_timer_ready = other.one_timer_ready

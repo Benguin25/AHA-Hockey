@@ -132,6 +132,8 @@ func tick(given: Array[SkaterInput]) -> void:
 		s.pass_was_down = inputs[s.id].pass_puck
 		s.saucer_was_down = inputs[s.id].saucer
 		s.deke_was_down = inputs[s.id].deke
+		s.toe_was_down = inputs[s.id].toe_drag
+		s.spin_was_down = inputs[s.id].spin
 
 
 func _fill_inputs(given: Array[SkaterInput]) -> Array[SkaterInput]:
@@ -160,8 +162,10 @@ func _move_skater(s: SkaterState, input: SkaterInput) -> void:
 	if s.protecting:
 		var threat: SkaterState = IceSense.nearest_opponent(self, s.pos, s.team)
 		s.threat_angle = (threat.pos - s.pos).angle() if threat != null else s.facing
-	if has_puck and s.stun_left == 0.0 and input.deke and not s.deke_was_down and s.deke_wait == 0.0 and s.windup == 0.0:
-		_start_deke(s, input)
+	var kind: int = Dekes.asked(s, input)
+	if kind >= 0 and has_puck and s.stun_left == 0.0 and s.deke_wait == 0.0 and s.windup == 0.0:
+		Dekes.start(s, input, kind, tuning)
+		emit(SimEvent.DEKE, puck.pos, s.id, 0.0, Dekes.NAMES[kind])
 
 	var was_stopping: bool = s.stopping
 	Skating.step(s, input, puck, tuning, DT)
@@ -187,18 +191,6 @@ func _remember_early_press(s: SkaterState, input: SkaterInput) -> void:
 		s.early_shot = tuning.early_press_time
 	if input.pass_puck and not s.pass_was_down:
 		s.early_pass = tuning.early_press_time
-
-
-## A quick pull of the puck to the other side, with a small jump that way.
-## Steering across picks the side. Otherwise it alternates.
-func _start_deke(s: SkaterState, input: SkaterInput) -> void:
-	var right: Vector2 = Vector2(-s.facing_dir().y, s.facing_dir().x)
-	var steer: float = input.move.dot(right)
-	s.deke_side = signf(steer) if absf(steer) > 0.3 else -s.deke_side
-	s.deke_left = tuning.deke_time
-	s.deke_wait = tuning.deke_time + tuning.deke_cooldown
-	s.vel += right * s.deke_side * tuning.deke_push
-	emit(SimEvent.DEKE, puck.pos, s.id)
 
 
 func _separate_skaters() -> void:
@@ -492,7 +484,7 @@ func _drop_off(s: SkaterState) -> void:
 ## collides with everything, so it can be knocked or dragged off the stick.
 func _move_carried_puck() -> void:
 	var s: SkaterState = skaters[puck.carrier]
-	var chase: Vector2 = s.vel + (Skating.blade(s, tuning) - puck.flat_pos()) * tuning.carry_tightness
+	var chase: Vector2 = s.vel + (Skating.blade(s, tuning) - puck.flat_pos()) * (tuning.deke_tightness if s.deke_left > 0.0 else tuning.carry_tightness)
 	puck.vel = Vector3(chase.x, puck.vel.y, chase.y)
 	var before: Vector3 = puck.pos
 	_physics.move(puck, DT, tick_count, [], goalies)

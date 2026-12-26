@@ -73,6 +73,7 @@ var _stop: float = 0.0
 var _charge: float = 0.0
 var _lunge: float = 0.0
 var _poke: float = 0.0
+var _deked: float = 0.0
 var _one_hand: float = 0.0
 var _carry: float = 0.0
 var _set: float = 0.0
@@ -238,6 +239,7 @@ func _smooth(before: SkaterState, now: SkaterState, t: SimTuning, dt: float, sce
 	_crouch = _ease(_crouch, 1.0 if now.sprinting else 0.6 if speed > 2.0 else 0.35, 6.0, dt)
 	_stop = _ease(_stop, 1.0 if now.stopping else 0.0, 13.0, dt)
 	_lunge = _ease(_lunge, 1.0 if now.check_left > 0.0 else 0.0, 22.0, dt)
+	_deked = _ease(_deked, 1.0 if now.deke_left > 0.0 else 0.0, 16.0, dt)
 	_poke = _ease(_poke, 1.0 if now.poke_left > 0.0 else 0.0, 30.0 if now.poke_left > 0.0 else 9.0, dt)
 	_set = _ease(_set, 1.0 if scene.faceoff else 0.0, 7.0, dt)
 	# The body leans towards whatever pushes it: into turns, forward off the
@@ -274,7 +276,7 @@ func _smooth(before: SkaterState, now: SkaterState, t: SimTuning, dt: float, sce
 ## Legs, hips and the lean of the back.
 func _skate(now: SkaterState, stick: float, t: SimTuning, dt: float) -> void:
 	var travel: Vector2 = now.vel.rotated(rotation.y)
-	_gait.move(global_transform, travel, _effort, _cross, _stop, now.backskating, maxf(_set, _crouch * 0.4), dt)
+	_gait.move(global_transform, travel, _effort, _cross, _stop, now.backskating or (Dekes.spinning(now) and now.vel.dot(now.facing_dir()) < 0.0), maxf(_set, _crouch * 0.4), dt)
 	stride_landed = _gait.landed
 	_pose.foot_l = _gait.foot[0]
 	_pose.foot_r = _gait.foot[1]
@@ -320,6 +322,15 @@ func _work_stick(now: SkaterState, stick: float, t: SimTuning, scene: Scene) -> 
 	_pose.palm = Vector3(0.36 - 0.06 * pump, -0.34 + 0.05 * absf(pump), -0.16 - 0.34 * pump)
 	_pose.grip = _pose.grip.lerp(Vector3(-0.30, -0.26, -0.30 + 0.16 * pump), _one_hand)
 	_pose.tip += Vector3(-0.10 - 0.16 * pump, 0.03 + 0.05 * absf(pump), 0.06 * pump) * _one_hand
+
+	# In the middle of a move he sinks into it, and his shoulders sell it.
+	if _deked > 0.01:
+		var spins: bool = now.deke_kind == Dekes.Kind.SPIN
+		_pose.hip.y -= (0.13 if spins else 0.09) * _deked
+		_pose.chest.x += (0.22 if spins else 0.12) * _deked
+		_pose.chest.z -= 0.22 * now.deke_side * _deked
+		_pose.pelvis.y -= (0.0 if spins else 0.25) * now.deke_side * _deked
+		_pose.grip = _pose.grip.lerp(Vector3(-0.10, -0.16, -0.36), _deked)
 
 	# Reaching for a poke: down low, one long arm.
 	if _poke > 0.01:

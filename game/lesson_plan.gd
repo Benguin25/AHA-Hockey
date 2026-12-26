@@ -13,6 +13,7 @@ extends Resource
 ## Seconds to sprint, and to protect the puck.
 @export var sprint_time: float
 @export var protect_time: float
+@export var backwards_time: float
 ## A deke counts within this many metres of the opponent.
 @export var deke_range: float
 ## An opponent who follows you stops this far away.

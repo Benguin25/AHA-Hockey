@@ -191,9 +191,11 @@ func _judge(e: SimEvent) -> void:
 					_try_again("That one stayed on the ice. Use E.")
 			elif e.type in [SimEvent.PICKUP, SimEvent.TOUCH, SimEvent.BODY] and e.team != OUR_TEAM:
 				_try_again("He got in the way. Point at your teammate and use E.")
-		&"deke":
+		&"deke", &"toe_drag", &"spin":
 			if e.type == SimEvent.DEKE and ours:
-				if _foe.pos.distance_to(_sim.skaters[e.skater].pos) <= plan.deke_range:
+				if e.detail != lesson().goal:
+					_say("That was a different move. Look at the key.")
+				elif _foe.pos.distance_to(_sim.skaters[e.skater].pos) <= plan.deke_range:
 					_pass_lesson()
 				else:
 					_say("Get closer to him first.")
@@ -234,6 +236,10 @@ func _judge_holding() -> void:
 		&"skate":
 			_held += MatchSim.DT if me.sprinting else 0.0
 			if _held >= plan.sprint_time:
+				_pass_lesson()
+		&"backwards":
+			_held += MatchSim.DT if me.backskating and me.vel.length() > 3.0 and not me.defending else 0.0
+			if _held >= plan.backwards_time:
 				_pass_lesson()
 		&"protect":
 			_held += MatchSim.DT if me.protecting else 0.0

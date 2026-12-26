@@ -16,8 +16,8 @@ var now: float = 0.0
 var stats := MatchStats.new()
 var friend_stats := MatchStats.new()
 ## New presses made by the friend, and seen by the host.
-var pressed: Array[int] = [0, 0, 0, 0, 0]
-var arrived: Array[int] = [0, 0, 0, 0, 0]
+var pressed: Array[int] = [0, 0, 0, 0, 0, 0, 0]
+var arrived: Array[int] = [0, 0, 0, 0, 0, 0, 0]
 ## Events each side has shown, as text, to compare.
 var host_events := PackedStringArray()
 var friend_events := PackedStringArray()
@@ -31,8 +31,8 @@ var compared: int = 0
 var problems := PackedStringArray()
 var play_ticks: int = 0
 var switching: bool = true
-var _was_pressed: Array[bool] = [false, false, false, false]
-var _host_down: Array[bool] = [false, false, false, false]
+var _was_pressed: Array[bool] = [false, false, false, false, false, false]
+var _host_down: Array[bool] = [false, false, false, false, false, false]
 var _rng := RandomNumberGenerator.new()
 
 
@@ -96,9 +96,9 @@ func _tick_host() -> void:
 	var order: PressReader.Order = host.take_order()
 	if order != null:
 		if order.switched:
-			arrived[4] += 1
+			arrived[InputFrame.Press.SWITCH] += 1
 			friend_seat.switch_player(sim)
-		for i: int in 4:
+		for i: int in InputFrame.BUTTONS:
 			arrived[i] += int(order.down[i] and not _host_down[i])
 			_host_down[i] = order.down[i]
 		var theirs: SkaterInput = order.input()
@@ -124,9 +124,9 @@ func _tick_friend() -> void:
 	var me: int = friend.seat_now().skater
 	var input: SkaterInput = _think(me)
 	var switched: bool = switching and _rng.randf() < 0.01
-	pressed[4] += int(switched)
-	var down: Array[bool] = [input.shoot, input.pass_puck, input.saucer, input.deke]
-	for i: int in 4:
+	pressed[InputFrame.Press.SWITCH] += int(switched)
+	var down: Array[bool] = [input.shoot, input.pass_puck, input.saucer, input.deke, input.toe_drag, input.spin]
+	for i: int in InputFrame.BUTTONS:
 		pressed[i] += int(down[i] and not _was_pressed[i])
 	_was_pressed = down
 	var before: Vector2 = view.skaters[me].pos

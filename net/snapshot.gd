@@ -8,7 +8,8 @@ const SKATER_TIMERS: Array[StringName] = [
 	&"steady_left", &"stamina", &"fumble_left"]
 const SKATER_FLAGS: Array[StringName] = [
 	&"winded", &"sprinting", &"stopping", &"shoot_was_down", &"pass_was_down", &"defending", &"backskating",
-	&"saucer_was_down", &"deke_was_down", &"protecting", &"one_timer_ready", &"poke_used", &"down"]
+	&"saucer_was_down", &"deke_was_down", &"protecting", &"one_timer_ready", &"poke_used", &"down",
+	&"toe_was_down", &"spin_was_down"]
 
 var tick: int = 0
 ## Number of the friend's newest input that this already includes.
@@ -74,6 +75,7 @@ static func _write_skater(p: Packet, s: SkaterState) -> void:
 	var flags: int = int(s.deke_side > 0.0) << SKATER_FLAGS.size()
 	for i: int in SKATER_FLAGS.size():
 		flags |= int(bool(s.get(SKATER_FLAGS[i]))) << i
+	flags |= s.deke_kind << (SKATER_FLAGS.size() + 1)
 	p.put_u32(flags)
 	# Most timers are at zero, so only the running ones are sent.
 	var running: int = 0
@@ -160,6 +162,7 @@ static func _read_skater(p: Packet, side: Side) -> SkaterState:
 	for i: int in SKATER_FLAGS.size():
 		s.set(SKATER_FLAGS[i], flags >> i & 1 != 0)
 	s.deke_side = 1.0 if flags >> SKATER_FLAGS.size() & 1 else -1.0
+	s.deke_kind = mini(flags >> (SKATER_FLAGS.size() + 1) & 3, Dekes.Kind.size() - 1)
 	var running: int = p.get_u32()
 	s.stamina = 0.0
 	for i: int in SKATER_TIMERS.size():

@@ -15,7 +15,7 @@ const STREAMS: Array[int] = [Say.INPUT, Say.SNAPSHOT]
 const PORT: int = 24816
 ## Change this whenever messages or rules change, so two different versions
 ## never try to play each other.
-const PROTOCOL: int = 1
+const PROTOCOL: int = 2
 const MAGIC: int = 0x41484121
 
 var net: Transport

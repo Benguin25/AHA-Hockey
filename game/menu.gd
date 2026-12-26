@@ -17,14 +17,18 @@ signal online_closed
 
 const LEFT: float = 120.0
 const WIDE: float = 560.0
+const CONTROL_ROW: float = 37.0
 const CONTROLS: Array[Array] = [
 	["", "WITH THE PUCK", "WITHOUT THE PUCK"],
 	["W A S D", "Skate", "Skate"],
 	["Shift", "Sprint", "Sprint"],
+	["Ctrl", "Hold to skate backwards", "Hold to skate backwards"],
 	["Mouse", "Aim shots and passes", "Aim checks"],
 	["Left click", "Wrist shot. Hold for a slap shot", "Body check"],
 	["Right click", "Pass. Hold for harder", "Switch player"],
-	["Space", "Deke", "Poke check"],
+	["Space", "Deke to the side you steer", "Poke check"],
+	["Q", "Toe drag", ""],
+	["C", "Spin move", ""],
 	["E", "Saucer pass", "Stick lift"],
 	["F", "Protect the puck", ""],
 	["One-timer", "Hold left click while a pass is on its way to you", ""],
@@ -219,17 +223,17 @@ func _build_settings() -> void:
 func _build_controls() -> void:
 	var page: Control = _pages[Page.CONTROLS]
 	_heading(page, "CONTROLS")
-	UiKit.plate(page, Rect2(LEFT, 205, 1500, 640), UiKit.DARK, 0.0)
+	UiKit.plate(page, Rect2(LEFT, 205, 1500, CONTROLS.size() * CONTROL_ROW + 16), UiKit.DARK, 0.0)
 	for i: int in CONTROLS.size():
 		var row: Array = CONTROLS[i]
-		var y: float = 218 + i * 41
+		var y: float = 213 + i * CONTROL_ROW
 		if i % 2 == 1:
-			UiKit.plate(page, Rect2(LEFT, y, 1500, 41), Color(1, 1, 1, 0.035), 0.0)
+			UiKit.plate(page, Rect2(LEFT, y, 1500, CONTROL_ROW), Color(1, 1, 1, 0.035), 0.0)
 		for k: int in 3:
-			UiKit.placed(page, row[k], 30, Rect2(LEFT + [30, 330, 1050][k], y, 720, 41),
+			UiKit.placed(page, row[k], 30, Rect2(LEFT + [30, 330, 1050][k], y, 720, CONTROL_ROW),
 				UiKit.ICE if i == 0 else UiKit.GOLD if k == 0 else Color.WHITE,
 				UiKit.HEAVY if i == 0 or k == 0 else UiKit.LIGHT, HORIZONTAL_ALIGNMENT_LEFT)
-	_first[Page.CONTROLS] = _button(_column(page, 880), "BACK", go_back, 38)
+	_first[Page.CONTROLS] = _button(_column(page, 910), "BACK", go_back, 38)
 
 
 func _build_pause() -> void:

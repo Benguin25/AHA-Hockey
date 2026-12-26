@@ -64,6 +64,13 @@ func _good_input(goal: StringName, tick: int) -> SkaterInput:
 		&"deke":
 			input.move = Vector2(0, -1)
 			input.deke = to_foe.length() < 4.0
+		&"toe_drag", &"spin":
+			input.move = Vector2(0, -1)
+			input.toe_drag = goal == &"toe_drag" and to_foe.length() < 4.0
+			input.spin = goal == &"spin" and to_foe.length() < 4.0
+		&"backwards":
+			input.move = Vector2(0, 1)
+			input.backward = true
 		&"protect":
 			input.protect = true
 		&"faceoff":

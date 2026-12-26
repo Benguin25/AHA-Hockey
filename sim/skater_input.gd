@@ -17,6 +17,11 @@ var pass_puck: bool = false
 var saucer: bool = false
 ## With the puck: deke. Without: poke check.
 var deke: bool = false
+## With the puck: drag it back across, or spin all the way round.
+var toe_drag: bool = false
+var spin: bool = false
+## Skate backwards while held.
+var backward: bool = false
 ## With the puck: keep it away from the nearest opponent.
 var protect: bool = false
 ## Practice helper: drop a fresh puck on this skater's stick.

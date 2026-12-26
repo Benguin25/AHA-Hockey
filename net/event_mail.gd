@@ -11,7 +11,8 @@ const TYPES: Array[StringName] = [
 	SimEvent.PERIOD_START, SimEvent.PERIOD_END, SimEvent.GAME_END, SimEvent.TOUCH, SimEvent.BODY]
 const DETAILS: Array[String] = [
 	"", "wrist", "slap", "one_timer", "pass", "saucer", "won", "missed", "down", "stagger",
-	"body", "pads", "glove", "blocker", "bobble", "deflect"]
+	"body", "pads", "glove", "blocker", "bobble", "deflect",
+	"deke", "toe_drag", "spin"]
 const SIZE: int = 18
 ## Fits in one message together with the snapshot.
 const MOST: int = 32

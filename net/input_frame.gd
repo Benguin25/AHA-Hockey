@@ -3,18 +3,20 @@ extends RefCounted
 ## One tick of a friend's keys and mouse. Every press is also counted, so if the
 ## messages that held it are lost the host still sees that it happened.
 
-enum Press { SHOOT, PASS, SAUCER, DEKE, SWITCH }
-const PRESSES: int = 5
-const SIZE: int = 14
+enum Press { SHOOT, PASS, SAUCER, DEKE, TOE_DRAG, SPIN, SWITCH }
+const PRESSES: int = 7
+## All but the last are held down like in SkaterInput.
+const BUTTONS: int = 6
 
 var number: int = 0
 var move := Vector2.ZERO
 var aim := Vector3.ZERO
 var sprint: bool = false
 var protect: bool = false
-## Shoot, pass, saucer and deke: is it down now.
-var down: Array[bool] = [false, false, false, false]
-var counts: Array[int] = [0, 0, 0, 0, 0]
+var backward: bool = false
+## In the order of Press: is it down now.
+var down: Array[bool] = [false, false, false, false, false, false]
+var counts: Array[int] = [0, 0, 0, 0, 0, 0, 0]
 
 
 ## Takes what the keyboard and mouse say, and counts what is newly pressed.
@@ -26,7 +28,8 @@ static func take(input: SkaterInput, switched: bool, last: InputFrame) -> InputF
 	f.aim = (input.aim * Packet.POS_STEPS).round() / Packet.POS_STEPS
 	f.sprint = input.sprint
 	f.protect = input.protect
-	f.down = [input.shoot, input.pass_puck, input.saucer, input.deke]
+	f.backward = input.backward
+	f.down = [input.shoot, input.pass_puck, input.saucer, input.deke, input.toe_drag, input.spin]
 	f.counts = last.counts.duplicate()
 	for i: int in f.down.size():
 		if f.down[i] and not last.down[i]:
@@ -44,10 +47,10 @@ func write(p: Packet, side: Side) -> void:
 	p.put_pos(at.x)
 	p.put_pos(at.y)
 	p.put_pos(at.z)
-	var bits: int = int(sprint) | int(protect) << 1
+	var bits: int = int(sprint) | int(protect) << 1 | int(backward) << 2
 	for i: int in down.size():
-		bits |= int(down[i]) << (2 + i)
-	p.put_u8(bits)
+		bits |= int(down[i]) << (3 + i)
+	p.put_u16(bits)
 	for i: int in PRESSES:
 		p.put_u8(counts[i])
 
@@ -61,11 +64,12 @@ static func read(p: Packet, p_number: int) -> InputFrame:
 	f.aim.x = p.get_pos()
 	f.aim.y = clampf(p.get_pos(), 0.0, 5.0)
 	f.aim.z = p.get_pos()
-	var bits: int = p.get_u8()
+	var bits: int = p.get_u16()
 	f.sprint = bits & 1 != 0
 	f.protect = bits & 2 != 0
+	f.backward = bits & 4 != 0
 	for i: int in f.down.size():
-		f.down[i] = bits >> (2 + i) & 1 != 0
+		f.down[i] = bits >> (3 + i) & 1 != 0
 	for i: int in PRESSES:
 		f.counts[i] = p.get_u8()
 	return f
