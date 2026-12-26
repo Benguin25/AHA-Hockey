@@ -15,7 +15,7 @@
 - **Ben's feedback on 0.6.0 (smoother hits, fights during play, faceoffs, real-looking players): built, waiting for Ben to play it.** Version 0.7.0, protocol 7. See "Version 0.7.0" below.
 - **Ben's list after 0.7.0 (goalie holds, cellies, penalty replays, smoother everything): built, waiting for Ben to play it.** Version 0.8.0, protocol 9. See "Version 0.8.0" below.
 - **Ben's list after 0.8.0 (smooth online, Zach can host, lefties, sticks): built, waiting for Ben to play it.** Version 0.9.0, protocol 10. See "Version 0.9.0" below.
-- **Menu style: waiting for Ben to pick** from five mockups in `screenshots/mockups` (not in git). Nothing is built.
+- **Menu style: waiting for Ben to pick.** He rejected the first five ("look AI generated"). Ten new ones, made from real pictures shot inside the game, are in `screenshots/mockups/round2_*` (not in git). Nothing is built.
 - **Order from here:** Ben's feedback, the two-house test for 5, then teams, created players, and the Sim and Arcade presets with sliders (rest of 6, and 9). After that, Be a Pro.
 
 ## Version 0.9.0: smooth online, lefties, sticks
@@ -113,7 +113,7 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 
 ## Waiting on Ben
 
-- **Pick a menu style** from the five mockups.
+- **Pick a menu style** from the ten new mockups.
 - **Two-house test with Zach:** both ways, with Zach hosting by friend code once. One full versus game and one full co-op game. Both need the same `AHAHockey.exe`. Write down what the host screen says about the router and the ping shown top right.
 - **Same-house test with his brother:** host and join as normal, no Tailscale needed. If Windows asks about network access, allow it. Never tried between two real PCs yet.
 - **Play 3-on-3 and 5-on-5** and say whether the loose pucks, the penalties (how many, how fair) and the big rink feel right.
