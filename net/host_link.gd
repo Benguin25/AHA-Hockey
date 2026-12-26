@@ -89,9 +89,9 @@ func _send_setup() -> void:
 	net.send(p.bytes, true)
 
 
-## Tells the friend what to load. Team is the host's kit, and the tuning is the
+## Tells the friend what to load. Team is the host's, foe the other one, and the tuning is the
 ## host's, because his rules are the ones that count.
-func start_match(p_mode: Mode, team: int, minutes: int, level: int, rules: Array[int], config: MatchConfig, sim_tuning: SimTuning) -> void:
+func start_match(p_mode: Mode, team: int, foe: int, minutes: int, level: int, rules: Array[int], config: MatchConfig, sim_tuning: SimTuning) -> void:
 	mode = p_mode
 	match_number = (match_number + 1) & 0xff
 	side = Side.new(false, [config.skaters_team_0, config.skaters_team_1])
@@ -109,7 +109,7 @@ func start_match(p_mode: Mode, team: int, minutes: int, level: int, rules: Array
 	_begin_match()
 	var p := Packet.new()
 	p.put_u8(Say.START)
-	for value: int in [match_number, mode, team, minutes, level]:
+	for value: int in [match_number, mode, team, foe, minutes, level]:
 		p.put_u8(value)
 	for value: int in rules:
 		p.put_u8(value)

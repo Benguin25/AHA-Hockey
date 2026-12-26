@@ -46,6 +46,6 @@ func test_the_man_off_the_bench_brings_his_own_hand() -> void:
 
 
 func test_every_team_has_both() -> void:
-	for file: String in SkaterView.TEAMS:
+	for file: String in League.CLUBS:
 		var team: TeamData = load(file) as TeamData
 		check(team.lefties.size() > 0 and team.lefties.size() < team.player_names.size(), "%s: %d lefties" % [file, team.lefties.size()])

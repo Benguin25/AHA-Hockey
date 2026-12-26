@@ -7,7 +7,6 @@ extends Node3D
 ## he gets the world the wrong way round, and his parent turns the picture back.
 ## Local axes: -z is forward, +x is the skater's right, y = 0 is the ice.
 
-const TEAMS: Array[String] = ["res://data/teams/breakers.tres", "res://data/teams/stags.tres"]
 ## The furthest the whole body leans into a turn, a push or a stop.
 const MAX_TILT: float = 0.50
 ## Lean per g of acceleration. Less than real, or he would lie down in turns.
@@ -193,14 +192,6 @@ var _grab_land: float = 0.24
 var _tuning: SimTuning
 var _trod: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
 var _touched: Array[bool] = [false, false]
-
-
-## Which made-up team the player picked. Team 0 is always his.
-static var yours: int = 0
-
-
-static func team_data(team: int) -> TeamData:
-	return load(TEAMS[(team + yours) % TEAMS.size()]) as TeamData
 
 
 ## The way to make one. Where he is drawn is his global_position.

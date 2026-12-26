@@ -28,12 +28,19 @@ var volume: int = 7
 var crowd: int = 7
 var graphics: int = 2
 var fullscreen: bool = true
-## Which of the two teams is yours.
+## Your team and the other one, as League.CLUBS numbers them. Never the same.
 var team: int = 0
+var foe: int = 1
+## You play in the other team's building.
+var away: bool = false
 ## What friends see online. Never taken from the PC, so nobody's real name gets out by itself.
 var player_name: String = "PLAYER"
 ## The first-game hints have been shown.
 var taught: bool = false
+
+
+func matchup() -> League.Matchup:
+	return League.Matchup.new(team, foe, 1 if away else 0)
 
 
 ## Everything the other end of an online game needs to play by the same rules.
@@ -75,7 +82,11 @@ func read() -> void:
 	minutes = int(file.get_value("game", "minutes", minutes))
 	if minutes not in MINUTES:
 		minutes = 4
-	team = clampi(int(file.get_value("game", "team", team)), 0, 1)
+	team = clampi(int(file.get_value("game", "team", team)), 0, League.size() - 1)
+	foe = clampi(int(file.get_value("game", "foe", League.next(0, 0, team))), 0, League.size() - 1)
+	if foe == team:
+		foe = League.next(team, 1, team)
+	away = bool(file.get_value("game", "away", away))
 	player_name = clean_name(str(file.get_value("game", "name", player_name)))
 	taught = bool(file.get_value("game", "taught", taught))
 	players = clampi(int(file.get_value("rules", "players", players)), 0, PLAYERS.size() - 1)
@@ -94,6 +105,8 @@ func write() -> void:
 	file.set_value("game", "level", level)
 	file.set_value("game", "minutes", minutes)
 	file.set_value("game", "team", team)
+	file.set_value("game", "foe", foe)
+	file.set_value("game", "away", away)
 	file.set_value("game", "name", player_name)
 	file.set_value("game", "taught", taught)
 	file.set_value("rules", "players", players)

@@ -31,8 +31,8 @@ var lessons: Tutorial
 var _sim_tuning: SimTuning
 var _camera_tuning: CameraTuning
 var _net_tuning: NetTuning
-## Which made-up team is yours in this match.
-var _kit: int = 0
+## Who plays whom in this match, and in whose building.
+var _matchup := League.Matchup.new()
 ## The co-op or versus friend's seat, on the host only.
 var _friend_seat: HumanSeat
 var _input: LocalInput
@@ -46,7 +46,7 @@ var _before_skaters: Array[SkaterState] = []
 var _before_puck := PuckState.new()
 var _scene := SkaterView.Scene.new()
 var _world: Node3D
-var _built_for: int = -1
+var _built_for: League.Matchup
 var _built_rink: RinkSpec
 var officials: Officials
 var box_men: BoxMen
@@ -75,8 +75,8 @@ var _drop_time: float = 10.0
 func _ready() -> void:
 	LocalInput.register_bindings()
 	settings.read()
-	_kit = settings.team
-	SkaterView.yours = _kit
+	_matchup = settings.matchup()
+	League.now = _matchup
 	_sim_tuning = TuningStore.load_tuning(SIM_FILE) as SimTuning
 	_camera_tuning = TuningStore.load_tuning(CAMERA_FILE) as CameraTuning
 	_net_tuning = TuningStore.load_tuning(NET_FILE) as NetTuning
@@ -171,6 +171,7 @@ func _propose() -> void:
 	var next := LobbySetup.new()
 	next.mode = menu.mode
 	next.team = settings.team
+	next.foe = settings.foe
 	next.minutes = settings.minutes
 	next.level = settings.level
 	next.rules = settings.rules()
@@ -198,7 +199,7 @@ func _open_lobby() -> void:
 
 ## A match behind the menu. It may start again while you wait for a friend.
 func _start_demo() -> void:
-	_kit = settings.team
+	_matchup = settings.matchup()
 	_open_match(_new_sim(settings.config(), [_level(1), _level(settings.level)], _sim_tuning), false, false)
 	_demo = true
 	_cut_to(CameraShots.Show.MENU)
@@ -268,7 +269,9 @@ func _skip_shot() -> void:
 ## opponents'. Your own team always plays at Pro.
 func start(practice: bool, intro: bool = false) -> void:
 	online.close()
-	_kit = settings.team
+	_matchup = settings.matchup()
+	if practice:
+		_matchup.home = HUMAN_TEAM
 	var levels: Array[AiLevel] = [_level(1), _level(1 if practice else settings.level)]
 	var config: MatchConfig = load("res://tuning/practice.tres") as MatchConfig if practice else settings.config()
 	_open_match(_new_sim(config, levels, _sim_tuning), practice, intro)
@@ -278,7 +281,7 @@ func start(practice: bool, intro: bool = false) -> void:
 ## Playable lessons, one move at a time.
 func start_tutorial() -> void:
 	online.close()
-	_kit = settings.team
+	_matchup = League.Matchup.new(settings.team, settings.foe)
 	_open_match(_new_sim(load("res://tuning/tutorial.tres") as MatchConfig, [_level(1), _level(0)], _sim_tuning), true, false)
 	lessons = Tutorial.new(load("res://data/tutorial.tres") as LessonPlan, sim, seat)
 	lessons.changed.connect(func() -> void: hud.show_lesson(lessons))
@@ -304,11 +307,12 @@ func _on_lesson_placed() -> void:
 func _start_as_host() -> void:
 	if not online.can_start():
 		return
-	_kit = settings.team
+	# The host is always the home team.
+	_matchup = League.Matchup.new(settings.team, settings.foe)
 	var versus: bool = menu.mode == Link.Mode.VERSUS
 	var levels: Array[AiLevel] = [_level(1), _level(1 if versus else settings.level)]
 	var config: MatchConfig = settings.config()
-	online.host.start_match(menu.mode, _kit, settings.minutes, settings.level, settings.rules(), config, _sim_tuning)
+	online.host.start_match(menu.mode, settings.team, settings.foe, settings.minutes, settings.level, settings.rules(), config, _sim_tuning)
 	_open_match(_new_sim(config, levels, _sim_tuning), false, true)
 	_friend_seat = HumanSeat.new(1 if versus else 0, sim.centre_of(1 if versus else 0).id)
 	if not versus:
@@ -317,8 +321,8 @@ func _start_as_host() -> void:
 
 ## The host started a match. This side only shows it.
 func _start_as_friend(offer: JoinLink.Offer) -> void:
-	_kit = offer.team
 	var versus: bool = offer.mode == Link.Mode.VERSUS
+	_matchup = League.Matchup.new(offer.team, offer.foe, 1 - HUMAN_TEAM if versus else HUMAN_TEAM)
 	var theirs: MatchConfig = GameSettings.config_for(offer.minutes, offer.rules)
 	online.join.side = Side.new(versus, [theirs.skaters_team_0, theirs.skaters_team_1])
 	var config: MatchConfig = online.join.side.config(theirs)
@@ -343,7 +347,7 @@ func _new_sim(config: MatchConfig, levels: Array[AiLevel], tuning: SimTuning) ->
 		load(config.ai_file) as AiTuning)
 	var both: Array[PackedInt32Array] = []
 	for team: int in 2:
-		both.append((load(SkaterView.TEAMS[(_kit + team) % SkaterView.TEAMS.size()]) as TeamData).lefties)
+		both.append(League.club(_matchup.clubs[team]).lefties)
 	made.set_lefties(both)
 	return made
 
@@ -365,8 +369,8 @@ func _open_match(p_sim: MatchSim, practice: bool, intro: bool) -> void:
 	lessons = null
 	_until_goal_shot = 0.0
 	_friend_seat = null
-	if _built_for != _kit or _built_rink != p_sim.rink:
-		SkaterView.yours = _kit
+	if not _matchup.same(_built_for) or _built_rink != p_sim.rink:
+		League.now = _matchup
 		shots.setup(p_sim.rink)
 		_build_world(p_sim.rink, p_sim.roster_of(HUMAN_TEAM))
 	sim = p_sim
@@ -436,7 +440,7 @@ func _build_players() -> void:
 	_before_skaters.clear()
 	for s: SkaterState in sim.skaters:
 		var view: SkaterView = SkaterView.stand_in(_players)
-		view.build(SkaterView.team_data(s.team), sim.roster_spot(s.id), s.id)
+		view.build(League.team(s.team), sim.roster_spot(s.id), s.id)
 		_skater_views.append(view)
 		_before_skaters.append(SkaterState.new())
 	officials = Officials.new()
@@ -764,7 +768,7 @@ func _tell_everyone(events: Array[SimEvent]) -> void:
 ## Animation, snow and camera shake for something that just happened.
 func _show_event(e: SimEvent) -> void:
 	SkaterView.act(e, sim, _skater_views)
-	arena.on_event(e, HUMAN_TEAM)
+	arena.on_event(e, League.now.home)
 	match e.type:
 		SimEvent.SHOT:
 			if e.detail != "wrist":
@@ -1025,28 +1029,29 @@ func _remember() -> void:
 	_before_puck.copy_from(sim.puck)
 
 
-## The building wears your team's colours, so it is built again if you change team.
+## The building wears the home team's colours, so it is built again for other teams.
 func _build_world(rink: RinkSpec, players: int) -> void:
 	if _world != null:
 		_world.queue_free()
 	_world = Node3D.new()
 	add_child(_world)
-	_built_for = _kit
+	_built_for = _matchup
 	_built_rink = rink
-	var home: TeamData = SkaterView.team_data(HUMAN_TEAM)
+	var home: TeamData = League.team(League.now.home)
 	rink_view = RinkView.new()
 	_world.add_child(rink_view)
 	rink_view.build(rink, home)
-	var away: TeamData = SkaterView.team_data(1 - HUMAN_TEAM)
+	var away: TeamData = League.team(1 - League.now.home)
+	var sides: Array[TeamData] = [League.team(0), League.team(1)]
 	arena = ArenaView.new()
 	_world.add_child(arena)
 	arena.build(rink, home, away)
 	benches = BenchView.new()
 	_world.add_child(benches)
-	benches.build(rink, [home, away], players)
+	benches.build(rink, sides, players)
 	roof = RoofView.new()
 	_world.add_child(roof)
-	roof.build(rink, home, away)
+	roof.build(rink, sides, home)
 	roof.show_board(false)
 
 

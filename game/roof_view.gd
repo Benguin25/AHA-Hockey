@@ -19,8 +19,9 @@ var _shown: String = ""
 var _board: Node3D
 
 
-func build(rink: RinkSpec, home: TeamData, away: TeamData) -> void:
-	_build_face([home, away])
+## Teams in the order of the sim, so the scores end up under the right one.
+func build(rink: RinkSpec, teams: Array[TeamData], home: TeamData) -> void:
+	_build_face(teams)
 	_board = Node3D.new()
 	_board.position.y = BOARD_BOTTOM + BOARD_SIZE.y * 0.5
 	add_child(_board)

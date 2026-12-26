@@ -19,7 +19,7 @@ func _bake() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(Mocap.FOLDER))
 	var holder := Node3D.new()
 	root.add_child(holder)
-	var rig := PlayerRig.new(holder, "res://assets/models/skater.glb", SkaterView.team_data(0), 0, 0)
+	var rig := PlayerRig.new(holder, "res://assets/models/skater.glb", League.team(0), 0, 0)
 	var files: PackedStringArray = DirAccess.get_files_at(FROM)
 	for number: int in files.size():
 		var file: String = files[number]

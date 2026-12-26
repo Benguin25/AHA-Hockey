@@ -21,7 +21,7 @@ func _ready() -> void:
 	var ground := PlaneMesh.new()
 	ground.size = Vector2(3, 3)
 	Materials.add(stage, ground, Materials.flat(Color(0.8, 0.85, 0.9), 0.8))
-	var rig := PlayerRig.new(stage, "res://assets/models/skater.glb", SkaterView.team_data(0), 0, 0)
+	var rig := PlayerRig.new(stage, "res://assets/models/skater.glb", League.team(0), 0, 0)
 	var eye := Camera3D.new()
 	add_child(eye)
 	eye.current = true

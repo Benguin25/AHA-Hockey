@@ -55,19 +55,24 @@ func _play() -> void:
 	# The window sends its own mouse event on opening, so point after that.
 	await _wait(0.5)
 	await _shot("00_menu")
-	await _press("SETTINGS", _main.menu)
+	await _press("Settings", _main.menu)
 	await _shot("00_menu_settings")
 	_tap(KEY_ESCAPE)
 	await _wait(0.1)
 	await _press("PLAY", _main.menu)
 	await _shot("00_menu_teams")
-	_tap(KEY_ESCAPE)
-	await _wait(0.1)
-	await _press("CONTROLS", _main.menu)
+	await _press("Next", _main.menu)
+	await _shot("00_menu_match")
+	for i: int in 3:
+		_tap(KEY_ESCAPE)
+		await _wait(0.1)
+	await _press("Settings", _main.menu)
+	await _press("Controls", _main.menu)
 	await _shot("00_menu_controls")
-	_tap(KEY_ESCAPE)
-	await _wait(0.1)
-	await _press("PRACTICE", _main.menu)
+	for i: int in 2:
+		_tap(KEY_ESCAPE)
+		await _wait(0.1)
+	await _press("Practice", _main.menu)
 	await _wait(0.2)
 	await _practice()
 	_tap(KEY_ESCAPE)
@@ -214,7 +219,7 @@ func _drag_first_slider() -> void:
 func _press(text: String, parent: Node = _main.panel) -> void:
 	for node: Node in parent.find_children("*", "Button", true, false):
 		var button := node as Button
-		if button.text == text and button.is_visible_in_tree():
+		if text in [button.text, button.accessibility_name] and button.is_visible_in_tree():
 			_point(button.get_global_rect().get_center())
 			# A hand never moves and clicks in the same frame.
 			await _wait(0.05)

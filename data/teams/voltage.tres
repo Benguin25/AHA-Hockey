@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="TeamData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://data/team.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/crest_voltage.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+city = "Port Vance"
+nickname = "Voltage"
+short_name = "PTV"
+main_colour = Color(0.07, 0.07, 0.085, 1)
+trim_colour = Color(0.94, 0.95, 0.96, 1)
+accent_colour = Color(1, 0.74, 0.07, 1)
+pants_colour = Color(0.05, 0.05, 0.06, 1)
+helmet_colour = Color(0.05, 0.05, 0.06, 1)
+glove_colour = Color(0.05, 0.05, 0.06, 1)
+print_colour = Color(1, 0.78, 0.12, 1)
+print_edge = Color(0.3, 0.2, 0, 1)
+brand_colour = Color(0.66, 0.46, 0.02, 1)
+crest = ExtResource("2")
+player_names = PackedStringArray("WATTERS", "SPARROW", "DELGADO", "IVERS", "NAKAMURA", "BOLTON", "CRUZ", "HALE", "LINDGREN", "VOSS")
+player_numbers = PackedInt32Array(12, 16, 45, 28, 90, 2, 63, 40, 57, 1)
+lefties = PackedInt32Array(0, 1, 4, 6, 7, 8)

@@ -47,7 +47,7 @@ func step(sim: MatchSim) -> void:
 func _seat(m: Sitter, sim: MatchSim) -> void:
 	m.place = Node3D.new()
 	add_child(m.place)
-	m.rig = PlayerRig.new(m.place, "res://assets/models/skater.glb", SkaterView.team_data(m.team), m.man, m.face)
+	m.rig = PlayerRig.new(m.place, "res://assets/models/skater.glb", League.team(m.team), m.man, m.face)
 	var beside: int = 0
 	for other: Sitter in _men:
 		beside += int(other != m and other.team == m.team and other.place != null)

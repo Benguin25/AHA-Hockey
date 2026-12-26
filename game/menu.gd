@@ -1,7 +1,8 @@
 class_name Menu
 extends CanvasLayer
-## Every screen that is not the game itself: main menu, team select, settings,
-## controls, pause and the final score. Mouse, or arrow keys and Enter.
+## Every screen that is not the game itself. The main screen, team select and the
+## two lists of settings are scenes of their own and fill the screen. The rest are
+## columns of buttons over the game. Mouse, or arrow keys (or WASD) and Enter.
 
 signal play_chosen
 signal practice_chosen
@@ -46,7 +47,7 @@ const CONTROLS: Array[Array] = [
 	["F11 / F1", "Fullscreen on or off / tuning sliders", ""],
 ]
 
-enum Page { MAIN, TEAMS, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, HOST, JOIN, RULES }
+enum Page { MAIN, TEAMS, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, HOST, JOIN, RULES, MATCH }
 ## Playing alone, or which end of an online game this is.
 enum Role { ALONE, HOST, FRIEND }
 
@@ -55,22 +56,22 @@ var settings: GameSettings
 var _pages: Array[Control] = []
 var _first: Array[Button] = []
 var _page: Page = Page.MAIN
-## Where Back goes from settings and controls.
+## Where Back goes from settings, and from controls.
 var _home: Page = Page.MAIN
+var _before_controls: Page = Page.SETTINGS
 var _shade: TextureRect
 var _level: Array[Button] = []
 var _minutes: Array[Button] = []
-var _volume: Button
-var _crowd: Button
-var _graphics: Button
-var _screen: Button
-var _cards: Array[Button] = []
-var _yours: Array[Label] = []
+var _boxes: MenuBoxes
+var _teams: TeamSelect
+var _match_list: MenuList
+var _settings_list: MenuList
 var _result: Control
 ## Versus or co-op, for the next online game you host.
 var mode: Link.Mode = Link.Mode.VERSUS
 var _mode: Button
 var _side: Button
+var _other_side: Button
 var _copy: Button
 var _start: Button
 var _lobbies: Array[LobbyView] = []
@@ -87,8 +88,6 @@ var _players: Array[Button] = []
 var _refs: Button
 var _offside: Button
 var _icing: Button
-## Where Back goes from the rules.
-var _before_rules: Page = Page.TEAMS
 
 
 func build(p_settings: GameSettings) -> void:
@@ -113,12 +112,13 @@ func build(p_settings: GameSettings) -> void:
 		_first.append(null)
 	_build_main()
 	_build_teams()
-	_build_settings()
+	_build_lists()
 	_build_controls()
 	_build_pause()
 	_build_online()
 	_build_rules()
 	_result = _pages[Page.RESULT]
+	visibility_changed.connect(_on_shown)
 	_refresh()
 
 
@@ -137,10 +137,22 @@ func open_pause(role: Role = Role.ALONE) -> void:
 ## True if Escape did something here, such as leaving the controls page.
 func go_back() -> bool:
 	if _page == Page.RULES:
-		_show(_before_rules)
+		_show(Page.HOST)
 		return true
-	if _page == Page.SETTINGS or _page == Page.CONTROLS:
+	if _page == Page.CONTROLS:
+		if _before_controls == Page.SETTINGS:
+			_open_settings(_settings_list.line)
+		else:
+			_show(_before_controls)
+		return true
+	if _page == Page.SETTINGS:
 		_show(_home)
+		return true
+	if _page == Page.MATCH:
+		_teams.open(1)
+		_show(Page.TEAMS)
+		return true
+	if _page == Page.TEAMS and _teams.go_back():
 		return true
 	if _page == Page.TEAMS or _page == Page.ONLINE:
 		_show(Page.MAIN)
@@ -162,8 +174,12 @@ func can_resume() -> bool:
 
 
 func _show(page: Page) -> void:
-	visible = true
+	if page != _page:
+		_drop_pictures()
 	_page = page
+	_shade.visible = not _fills_screen()
+	visible = true
+	_rest_the_game()
 	for i: int in _pages.size():
 		_pages[i].visible = i == page
 	# The mouse may be resting on a button of the page that just closed.
@@ -171,85 +187,177 @@ func _show(page: Page) -> void:
 		_first[page].grab_focus()
 
 
+## These screens hide the game behind them.
+func _fills_screen() -> bool:
+	return _page in [Page.MAIN, Page.TEAMS, Page.MATCH, Page.SETTINGS]
+
+
+## Nothing is drawn in the arena while nobody can see it.
+func _rest_the_game() -> void:
+	get_viewport().disable_3d = visible and _fills_screen()
+
+
+## The pictures are big, so they only stay in memory while they are looked at.
+func _on_shown() -> void:
+	_rest_the_game()
+	if not visible:
+		_drop_pictures()
+	elif _page == Page.TEAMS:
+		_teams.open(_teams.who)
+	elif _page == Page.MATCH:
+		_match_list.open(_match_list.line)
+	elif _page == Page.SETTINGS:
+		_settings_list.open(_settings_list.line)
+
+
+func _drop_pictures() -> void:
+	if _page == Page.TEAMS:
+		_teams.close()
+	elif _page == Page.MATCH:
+		_match_list.close()
+	elif _page == Page.SETTINGS:
+		_settings_list.close()
+
+
+## The full screens have no buttons to focus: keys steer them directly.
+func _input(event: InputEvent) -> void:
+	if not visible or not _fills_screen():
+		return
+	var wheel := event as InputEventMouseButton
+	if wheel != null and wheel.pressed and _page == Page.TEAMS and wheel.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_teams.roll(-1 if wheel.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+		get_viewport().set_input_as_handled()
+		return
+	var key := event as InputEventKey
+	if key == null or not key.pressed:
+		return
+	var way := Vector2i.ZERO
+	match key.physical_keycode:
+		KEY_UP, KEY_W:
+			way = Vector2i.UP
+		KEY_DOWN, KEY_S:
+			way = Vector2i.DOWN
+		KEY_LEFT, KEY_A:
+			way = Vector2i.LEFT
+		KEY_RIGHT, KEY_D:
+			way = Vector2i.RIGHT
+		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
+			pass
+		_:
+			return
+	get_viewport().set_input_as_handled()
+	var accepted: bool = way == Vector2i.ZERO
+	if accepted and (key.echo or key.alt_pressed):
+		return
+	var screen: Control = {Page.MAIN: _boxes, Page.TEAMS: _teams, Page.MATCH: _match_list, Page.SETTINGS: _settings_list}[_page]
+	if accepted:
+		screen.call(&"accept")
+	else:
+		screen.call(&"steer", way)
+
+
 # ---- pages ----
 
+## Fills its page.
+func _fill(page: Page, screen: Control) -> void:
+	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pages[page].add_child(screen)
+
+
 func _build_main() -> void:
-	var page: Control = _pages[Page.MAIN]
-	UiKit.picture(page, load("res://assets/textures/league.png") as Texture2D, Rect2(LEFT - 10, 110, 560, 270)).stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-	var column: VBoxContainer = _column(page, 450)
-	_first[Page.MAIN] = _button(column, "PLAY", func() -> void: _show(Page.TEAMS), 54)
-	_button(column, "PLAY ONLINE", func() -> void: _show(Page.ONLINE))
-	_button(column, "TUTORIAL", func() -> void: tutorial_chosen.emit())
-	_button(column, "PRACTICE", func() -> void: practice_chosen.emit())
-	_button(column, "SETTINGS", func() -> void: _show(Page.SETTINGS))
-	_button(column, "CONTROLS", func() -> void: _show(Page.CONTROLS))
-	_button(column, "QUIT", func() -> void: get_tree().quit())
+	_boxes = MenuBoxes.new()
+	_fill(Page.MAIN, _boxes)
+	_boxes.build()
+	_boxes.chosen.connect(_open_box)
+
+
+func _open_box(which: MenuBoxes.Box) -> void:
+	clicked.emit()
+	match which:
+		MenuBoxes.Box.PLAY:
+			_teams.open()
+			_show(Page.TEAMS)
+		MenuBoxes.Box.ONLINE:
+			_show(Page.ONLINE)
+		MenuBoxes.Box.PRACTICE:
+			practice_chosen.emit()
+		MenuBoxes.Box.TUTORIAL:
+			tutorial_chosen.emit()
+		MenuBoxes.Box.SETTINGS:
+			_open_settings()
+		MenuBoxes.Box.QUIT:
+			get_tree().quit()
 
 
 func _build_teams() -> void:
-	var page: Control = _pages[Page.TEAMS]
-	_heading(page, "PICK YOUR TEAM")
-	for i: int in 2:
-		var kit: TeamData = load(SkaterView.TEAMS[i]) as TeamData
-		var card := Button.new()
-		card.position = Vector2(LEFT + i * 640, 220)
-		card.size = Vector2(600, 440)
-		var rest: StyleBoxFlat = UiKit.panel(Color(kit.brand_colour.darkened(0.35), 0.82))
-		var lit: StyleBoxFlat = UiKit.panel(kit.brand_colour)
-		lit.set_border_width_all(5)
-		lit.border_color = UiKit.GOLD
-		for state: String in ["normal", "hover", "pressed"]:
-			card.add_theme_stylebox_override(state, rest)
-		card.add_theme_stylebox_override("focus", lit)
-		card.mouse_entered.connect(card.grab_focus)
-		card.pressed.connect(func() -> void:
-			clicked.emit()
-			settings.team = i
-			_changed())
-		page.add_child(card)
-		_cards.append(card)
-		UiKit.picture(card, kit.crest, Rect2(170, 26, 260, 260))
-		UiKit.placed(card, kit.city.to_upper(), 36, Rect2(0, 290, 600, 40), UiKit.SOFT)
-		UiKit.placed(card, kit.nickname.to_upper(), 76, Rect2(0, 322, 600, 80), Color.WHITE, UiKit.HEAVY)
-		_yours.append(UiKit.placed(card, "YOU", 32, Rect2(20, 14, 110, 46), UiKit.GOLD, UiKit.HEAVY))
-	var row := HBoxContainer.new()
-	row.position = Vector2(LEFT, 680)
-	row.add_theme_constant_override("separation", 40)
-	page.add_child(row)
-	_players.append(_button(row, "", _next_players, 36, 600))
-	_button(row, "RULES", _open_rules, 36, 600)
-	row = HBoxContainer.new()
-	row.position = Vector2(LEFT, 748)
-	row.add_theme_constant_override("separation", 40)
-	page.add_child(row)
-	_level.append(_button(row, "", _next_level, 36, 600))
-	_minutes.append(_button(row, "", _next_minutes, 36, 600))
-	var column: VBoxContainer = _column(page, 836)
-	_first[Page.TEAMS] = _button(column, "START GAME", func() -> void: play_chosen.emit(), 54)
-	_button(column, "BACK", func() -> void: _show(Page.MAIN), 34)
+	_teams = TeamSelect.new()
+	_fill(Page.TEAMS, _teams)
+	_teams.build(settings)
+	_teams.changed.connect(_changed)
+	_teams.clicked.connect(func() -> void: clicked.emit())
+	_teams.finished.connect(func() -> void:
+		clicked.emit()
+		_show(Page.MATCH)
+		_match_list.open(1))
 
 
-func _build_settings() -> void:
-	var page: Control = _pages[Page.SETTINGS]
-	_heading(page, "SETTINGS")
-	var column: VBoxContainer = _column(page, 230)
-	_graphics = _button(column, "", _next_graphics, 38, 700)
-	_first[Page.SETTINGS] = _graphics
-	_screen = _button(column, "", func() -> void:
-		settings.fullscreen = not settings.fullscreen
-		_changed(), 38, 700)
-	_volume = _button(column, "", func() -> void:
-		settings.volume = (settings.volume + 1) % 11
-		_changed(), 38, 700)
-	_crowd = _button(column, "", func() -> void:
-		settings.crowd = (settings.crowd + 1) % 11
-		_changed(), 38, 700)
-	_level.append(_button(column, "", _next_level, 38, 700))
-	_minutes.append(_button(column, "", _next_minutes, 38, 700))
-	_button(column, "RULES", _open_rules, 38, 700)
-	_button(column, "BACK", go_back, 38, 700)
-	UiKit.placed(page, "Difficulty, periods and rules start with the next game. If it runs slowly, lower the graphics.", 30,
-		Rect2(LEFT, 850, 1200, 40), UiKit.SOFT, UiKit.LIGHT, HORIZONTAL_ALIGNMENT_LEFT)
+func _build_lists() -> void:
+	var on_off := func(on: bool) -> String: return "On" if on else "Off"
+	var loud := func(level: int) -> String: return "Off" if level == 0 else str(level)
+	var rows: Array[MenuList.Row] = [
+		MenuList.Row.new("Players", "players", "Three skaters a side, or the full five.",
+			func() -> String: return "%d on %d" % [GameSettings.PLAYERS[settings.players], GameSettings.PLAYERS[settings.players]], _next_players),
+		MenuList.Row.new("Level", "level", "How good the computer's players are.",
+			func() -> String: return GameSettings.LEVEL_NAMES[settings.level], _next_level),
+		MenuList.Row.new("Periods", "periods", "How long each of the three periods lasts.",
+			func() -> String: return "%d min" % settings.minutes, _next_minutes),
+		MenuList.Row.new("Penalties", "penalties", "How much the referee calls.",
+			func() -> String: return GameSettings.REFS[settings.refs], _next_refs),
+		MenuList.Row.new("Offside", "offside", "Whistle if you cross the blue line before the puck.",
+			func() -> String: return on_off.call(settings.offside[settings.players]), _next_offside),
+		MenuList.Row.new("Icing", "icing", "Whistle if you fire the puck the length of the ice.",
+			func() -> String: return on_off.call(settings.icing[settings.players]), _next_icing)]
+	_match_list = _list(Page.MATCH, "Match settings", rows, "Start")
+	_match_list.finished.connect(func() -> void: play_chosen.emit())
+	rows = [
+		MenuList.Row.new("Sound", "sound", "How loud the whole game is.",
+			func() -> String: return loud.call(settings.volume), func(way: int) -> void:
+				settings.volume = posmod(settings.volume + way, 11)
+				_changed()),
+		MenuList.Row.new("Crowd", "crowd", "How loud the fans are.",
+			func() -> String: return loud.call(settings.crowd), func(way: int) -> void:
+				settings.crowd = posmod(settings.crowd + way, 11)
+				_changed()),
+		MenuList.Row.new("Graphics", "graphics", "Turn it down if the game runs slowly.",
+			func() -> String: return GameSettings.GRAPHICS[settings.graphics], func(way: int) -> void:
+				settings.graphics = posmod(settings.graphics + way, GameSettings.GRAPHICS.size())
+				_changed()),
+		MenuList.Row.new("Screen", "screen", "Fill the screen, or play in a window.",
+			func() -> String: return "Fullscreen" if settings.fullscreen else "Window", func(_way: int) -> void:
+				settings.fullscreen = not settings.fullscreen
+				_changed()),
+		MenuList.Row.new("Controls", "controls", "Every key and what it does.",
+			func() -> String: return "", func(_way: int) -> void: _open_controls())]
+	_settings_list = _list(Page.SETTINGS, "Settings", rows, "Back")
+	_settings_list.finished.connect(func() -> void: go_back())
+
+
+func _list(page: Page, title: String, rows: Array[MenuList.Row], last_words: String) -> MenuList:
+	var list := MenuList.new()
+	_fill(page, list)
+	list.build(title, rows, last_words)
+	list.clicked.connect(func() -> void: clicked.emit())
+	return list
+
+
+func _open_settings(line: int = 0) -> void:
+	_show(Page.SETTINGS)
+	_settings_list.open(line)
+
+
+func _open_controls() -> void:
+	_before_controls = _page
+	_show(Page.CONTROLS)
 
 
 func _build_controls() -> void:
@@ -274,8 +382,8 @@ func _build_pause() -> void:
 	var column: VBoxContainer = _column(page, 260)
 	_first[Page.PAUSE] = _button(column, "RESUME", func() -> void: resumed.emit(), 54)
 	_new_game = _button(column, "NEW GAME", func() -> void: play_chosen.emit())
-	_button(column, "SETTINGS", func() -> void: _show(Page.SETTINGS))
-	_button(column, "CONTROLS", func() -> void: _show(Page.CONTROLS))
+	_button(column, "SETTINGS", _open_settings)
+	_button(column, "CONTROLS", _open_controls)
 	_button(column, "MAIN MENU", func() -> void: quit_to_menu.emit())
 
 
@@ -326,9 +434,15 @@ func _build_online() -> void:
 	_mode = _button(column, "", func() -> void:
 		mode = Link.Mode.COOP if mode == Link.Mode.VERSUS else Link.Mode.VERSUS
 		_changed(), 38, 760)
-	_side = _button(column, "", func() -> void:
-		settings.team = 1 - settings.team
-		_changed(), 38, 760)
+	var sides := HBoxContainer.new()
+	sides.add_theme_constant_override("separation", 20)
+	column.add_child(sides)
+	_side = _button(sides, "", func() -> void:
+		settings.team = League.next(settings.team, 1, settings.foe)
+		_changed(), 38, 370)
+	_other_side = _button(sides, "", func() -> void:
+		settings.foe = League.next(settings.foe, 1, settings.team)
+		_changed(), 38, 370)
 	_minutes.append(_button(column, "", _next_minutes, 38, 760))
 	_online_level = _button(column, "", _next_level, 38, 760)
 	_level.append(_online_level)
@@ -336,7 +450,7 @@ func _build_online() -> void:
 	rules.add_theme_constant_override("separation", 20)
 	column.add_child(rules)
 	_players.append(_button(rules, "", _next_players, 38, 460))
-	_button(rules, "RULES", _open_rules, 38, 280)
+	_button(rules, "RULES", func() -> void: _show(Page.RULES), 38, 280)
 	var ways := HBoxContainer.new()
 	ways.add_theme_constant_override("separation", 20)
 	column.add_child(ways)
@@ -377,26 +491,30 @@ func _build_rules() -> void:
 	var column: VBoxContainer = _column(page, 230)
 	_players.append(_button(column, "", _next_players, 42, 700))
 	_first[Page.RULES] = _players[-1]
-	_refs = _button(column, "", func() -> void:
-		settings.refs = (settings.refs + 1) % GameSettings.REFS.size()
-		_changed(), 42, 700)
-	_offside = _button(column, "", func() -> void:
-		settings.offside[settings.players] = not settings.offside[settings.players]
-		_changed(), 42, 700)
-	_icing = _button(column, "", func() -> void:
-		settings.icing[settings.players] = not settings.icing[settings.players]
-		_changed(), 42, 700)
+	_refs = _button(column, "", _next_refs, 42, 700)
+	_offside = _button(column, "", _next_offside, 42, 700)
+	_icing = _button(column, "", _next_icing, 42, 700)
 	_button(column, "BACK", go_back, 42, 700)
 	_note(page, "Penalties come from mistimed plays: a poke through\nhis legs, a bad stick lift, a hit in the back or on\na man without the puck.\n\nOffside and icing are kept separately for 3 on 3 and\n5 on 5. Rules start with the next game.", 640)
 
 
-func _open_rules() -> void:
-	_before_rules = _page
-	_show(Page.RULES)
+func _next_players(way: int = 1) -> void:
+	settings.players = posmod(settings.players + way, GameSettings.PLAYERS.size())
+	_changed()
 
 
-func _next_players() -> void:
-	settings.players = (settings.players + 1) % GameSettings.PLAYERS.size()
+func _next_refs(way: int = 1) -> void:
+	settings.refs = posmod(settings.refs + way, GameSettings.REFS.size())
+	_changed()
+
+
+func _next_offside(_way: int = 1) -> void:
+	settings.offside[settings.players] = not settings.offside[settings.players]
+	_changed()
+
+
+func _next_icing(_way: int = 1) -> void:
+	settings.icing[settings.players] = not settings.icing[settings.players]
 	_changed()
 
 
@@ -477,7 +595,7 @@ static func stats_table(parent: Control, at: Vector2, sim: MatchSim, stats: Matc
 	const TABLE: float = 860.0
 	UiKit.plate(parent, Rect2(at, Vector2(TABLE, 600)), UiKit.DARK, 0.0)
 	for i: int in 2:
-		var kit: TeamData = SkaterView.team_data(i)
+		var kit: TeamData = League.team(i)
 		var x: float = at.x + (0.0 if i == 0 else TABLE - 310.0)
 		UiKit.plate(parent, Rect2(x, at.y, 310, 150), kit.brand_colour, 0.0)
 		UiKit.picture(parent, kit.crest, Rect2(x + (12 if i == 0 else 182), at.y + 17, 116, 116))
@@ -524,19 +642,14 @@ func _button(parent: Control, words: String, action: Callable, size: int = 42, w
 		action.call(), size)
 
 
-func _next_level() -> void:
-	settings.level = (settings.level + 1) % GameSettings.LEVELS.size()
+func _next_level(way: int = 1) -> void:
+	settings.level = posmod(settings.level + way, GameSettings.LEVELS.size())
 	_changed()
 
 
-func _next_minutes() -> void:
+func _next_minutes(way: int = 1) -> void:
 	var at: int = GameSettings.MINUTES.find(settings.minutes)
-	settings.minutes = GameSettings.MINUTES[(at + 1) % GameSettings.MINUTES.size()]
-	_changed()
-
-
-func _next_graphics() -> void:
-	settings.graphics = (settings.graphics + 1) % GameSettings.GRAPHICS.size()
+	settings.minutes = GameSettings.MINUTES[posmod(at + way, GameSettings.MINUTES.size())]
 	_changed()
 
 
@@ -557,16 +670,13 @@ func _refresh() -> void:
 		button.text = "PERIODS   3 x %d MIN" % settings.minutes
 	var size: int = GameSettings.PLAYERS[settings.players]
 	for button: Button in _players:
-		button.text = "GAME   %d ON %d%s" % [size, size, ", BIG RINK" if size > 3 and button != _players[1] else ""]
+		button.text = "GAME   %d ON %d%s" % [size, size, ", BIG RINK" if size > 3 and button != _players[0] else ""]
 	_refs.text = "PENALTIES   " + GameSettings.REFS[settings.refs].to_upper()
 	_offside.text = "OFFSIDE   " + ("ON" if settings.offside[settings.players] else "OFF")
 	_icing.text = "ICING   " + ("ON" if settings.icing[settings.players] else "OFF")
-	_volume.text = "SOUND   " + ("OFF" if settings.volume == 0 else "%d" % settings.volume)
-	_crowd.text = "CROWD   " + ("OFF" if settings.crowd == 0 else "%d" % settings.crowd)
 	_mode.text = "MODE   " + ("VERSUS, AGAINST EACH OTHER" if mode == Link.Mode.VERSUS else "CO-OP, SAME TEAM")
-	_side.text = "YOUR TEAM   " + (load(SkaterView.TEAMS[settings.team]) as TeamData).nickname.to_upper()
+	_side.text = "YOU   " + League.club(settings.team).nickname.to_upper()
+	_other_side.text = "THEM   " + League.club(settings.foe).nickname.to_upper()
 	_online_level.visible = mode == Link.Mode.COOP
-	_graphics.text = "GRAPHICS   " + GameSettings.GRAPHICS[settings.graphics].to_upper()
-	_screen.text = "SCREEN   " + ("FULLSCREEN" if settings.fullscreen else "WINDOW")
-	for i: int in 2:
-		_yours[i].visible = settings.team == i
+	_match_list.refresh()
+	_settings_list.refresh()

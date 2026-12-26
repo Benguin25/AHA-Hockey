@@ -24,8 +24,9 @@ const EASED_SPEED: float = 4.0
 class Offer:
 	extends RefCounted
 	var mode: Link.Mode
-	## Which kit is team 0 on this side.
+	## Who is team 0 and who is team 1 on this side.
 	var team: int
+	var foe: int
 	var minutes: int
 	var level: int
 	## Players, referee, offside and icing, as GameSettings numbers them.
@@ -429,6 +430,7 @@ func _read_offer(p: Packet) -> void:
 	var number: int = p.get_u8()
 	var raw_mode: int = p.get_u8()
 	var team: int = p.get_u8()
+	var foe: int = p.get_u8()
 	offer.minutes = p.get_u8()
 	offer.level = p.get_u8()
 	for i: int in 4:
@@ -439,13 +441,14 @@ func _read_offer(p: Packet) -> void:
 		p.bad = true
 	for name: StringName in names:
 		offer.tuning.set(name, p.get_float())
-	if p.bad or not GameSettings.good_rules(offer.rules) or raw_mode >= Mode.size() or team > 1 or offer.level > 2 or offer.minutes < 1:
+	if p.bad or not GameSettings.good_rules(offer.rules) or raw_mode >= Mode.size() or not LobbySetup.good_teams(team, foe) or offer.level > 2 or offer.minutes < 1:
 		_over = true
 		failed.emit("Your friend's game sent something this one does not understand.")
 		return
 	mode = raw_mode as Mode
 	offer.mode = mode
-	offer.team = 1 - team if mode == Mode.VERSUS else team
+	offer.team = foe if mode == Mode.VERSUS else team
+	offer.foe = team if mode == Mode.VERSUS else foe
 	match_number = number
 	playback = null
 	_begin_match()

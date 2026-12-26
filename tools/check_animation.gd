@@ -28,7 +28,7 @@ func _run() -> void:
 	var before: Array[SkaterState] = []
 	for s: SkaterState in sim.skaters:
 		var view: SkaterView = SkaterView.stand_in(holder)
-		view.build(SkaterView.team_data(s.team), sim.roster_spot(s.id), s.id)
+		view.build(League.team(s.team), sim.roster_spot(s.id), s.id)
 		views.append(view)
 		before.append(SkaterState.new())
 	var scene := SkaterView.Scene.new()

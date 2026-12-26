@@ -66,7 +66,7 @@ func _init(ping: float, jitter: float, loss: float, mode: Link.Mode = Link.Mode.
 	friend_seat = HumanSeat.new(1 if mode == Link.Mode.VERSUS else 0, sim.centre_of(1).id)
 	if mode == Link.Mode.COOP:
 		HumanSeat.share(host_seat, friend_seat, sim)
-	host.start_match(mode, 0, 4, 1, rules, config, sim.tuning)
+	host.start_match(mode, 0, 1, 4, 1, rules, config, sim.tuning)
 	for i: int in 120:
 		wait()
 	host.set_ready()

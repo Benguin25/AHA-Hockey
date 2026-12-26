@@ -94,3 +94,88 @@ static func button(parent: Node, words: String, wide: float, action: Callable, s
 	node.pressed.connect(action)
 	parent.add_child(node)
 	return node
+
+
+## One colour behind everything on a screen.
+static func cover(parent: Control, colour: Color) -> ColorRect:
+	var node := ColorRect.new()
+	node.color = colour
+	node.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	parent.add_child(node)
+	return node
+
+
+## A picture that fills the screen whatever its shape.
+static func backdrop(parent: Control) -> TextureRect:
+	var node := TextureRect.new()
+	node.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	node.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	node.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(node)
+	return node
+
+
+## 1920 x 1080 in the middle of the screen, for things placed by hand.
+static func stage(parent: Control) -> Control:
+	var node := Control.new()
+	node.set_anchors_preset(Control.PRESET_CENTER)
+	node.offset_left = -960
+	node.offset_right = 960
+	node.offset_top = -540
+	node.offset_bottom = 540
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(node)
+	return node
+
+
+## From one colour to another across a box, or the whole screen for an empty
+## one. Goes from start to the far edge that way, or to stop.
+static func fade(parent: Control, box: Rect2, way: Vector2, start: Vector2, from: Color, to: Color, stop := Vector2.ZERO) -> TextureRect:
+	var ramp := GradientTexture2D.new()
+	ramp.gradient = Gradient.new()
+	ramp.gradient.set_color(0, from)
+	ramp.gradient.set_color(1, to)
+	ramp.width = 256 if way.x != 0.0 else 4
+	ramp.height = 256 if way.y != 0.0 else 4
+	ramp.fill_from = start
+	ramp.fill_to = stop if stop != Vector2.ZERO else way
+	var node := TextureRect.new()
+	node.texture = ramp
+	node.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if box.has_area():
+		node.position = box.position
+		node.size = box.size
+	else:
+		node.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	parent.add_child(node)
+	return node
+
+
+## Somewhere to click that draws nothing. The keyboard goes another way.
+static func clear_button(parent: Control, words: String, box: Rect2) -> Button:
+	var node := Button.new()
+	node.accessibility_name = words
+	node.position = box.position
+	node.size = box.size
+	node.focus_mode = Control.FOCUS_NONE
+	for state: String in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+		node.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	parent.add_child(node)
+	return node
+
+
+## A button with round ends, or square ones for a corner of 0.
+static func pill(parent: Control, words: String, letters: int, box: Rect2, colour: Color, ink: Color, corner: int = 40) -> Button:
+	var node: Button = clear_button(parent, words, box)
+	node.text = words
+	node.add_theme_font_override("font", load(HEAVY if corner == 0 else BOLD) as Font)
+	node.add_theme_font_size_override("font_size", letters)
+	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		var back: StyleBoxFlat = panel(colour if state == "normal" else colour.lerp(Color(0.35, 0.62, 0.95), 0.35))
+		back.set_corner_radius_all(corner)
+		node.add_theme_stylebox_override(state, back)
+	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		node.add_theme_color_override(state, ink)
+	return node

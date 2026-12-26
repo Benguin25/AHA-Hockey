@@ -11,7 +11,7 @@ static var _done: Dictionary[String, Texture2D] = {}
 static func put_on(material: ShaderMaterial, host: Node, team: TeamData, index: int) -> void:
 	var who: String = team.player_names[index % team.player_names.size()]
 	var number: int = team.player_numbers[index % team.player_numbers.size()]
-	var key: String = "%s %d %s" % [who, number, team.short_name]
+	var key: String = "%s %d %s %s" % [who, number, team.short_name, team.print_colour]
 	if not _done.has(key):
 		if DisplayServer.get_name() == "headless":
 			return

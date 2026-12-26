@@ -201,7 +201,7 @@ func name_foul(foul: String, id: int, sim: MatchSim) -> void:
 	_foul_named = foul != ""
 	if not _foul_named:
 		return
-	var kit: TeamData = SkaterView.team_data(sim.skaters[id].team)
+	var kit: TeamData = League.team(sim.skaters[id].team)
 	var who: int = sim.roster_spot(id)
 	var y: float = _bottom() - 210.0
 	UiKit.plate(_foul, Rect2(90, y, 700, 96), kit.brand_colour)
@@ -220,7 +220,7 @@ func show_title(on: bool, level: String = "") -> void:
 	var middle: float = _middle()
 	var y: float = _bottom() - 250.0
 	for i: int in 2:
-		var kit: TeamData = SkaterView.team_data(i)
+		var kit: TeamData = League.team(i)
 		var x: float = middle + (-650.0 if i == 0 else 60.0)
 		UiKit.plate(_title, Rect2(x, y, 590, 130), kit.brand_colour)
 		UiKit.picture(_title, kit.crest, Rect2(x + (24 if i == 0 else 440), y + 5, 120, 120))
@@ -315,7 +315,7 @@ func show_state(s: SkaterState, sim: MatchSim, stats: MatchStats, over_head: Vec
 		_period.text = period_name(sim)
 		_show_advantage(sim)
 		_show_tries(sim)
-	var kit: TeamData = SkaterView.team_data(s.team)
+	var kit: TeamData = League.team(s.team)
 	var who: int = sim.roster_spot(s.id)
 	_plate_name.text = kit.player_names[who]
 	_plate_number.text = str(kit.player_numbers[who])
@@ -370,7 +370,7 @@ func _say(words: String, seconds: float, important: bool = false) -> void:
 
 func _show_goal(e: SimEvent, sim: MatchSim) -> void:
 	_clear(_banner)
-	var kit: TeamData = SkaterView.team_data(e.team)
+	var kit: TeamData = League.team(e.team)
 	var who: int = sim.roster_spot(scorer_of(e, sim))
 	var y: float = _bottom() - 330.0
 	UiKit.plate(_banner, Rect2(90, y, 900, 170), kit.brand_colour)
@@ -389,7 +389,7 @@ func _show_goal(e: SimEvent, sim: MatchSim) -> void:
 
 func _show_penalty(e: SimEvent, sim: MatchSim) -> void:
 	_clear(_banner)
-	var kit: TeamData = SkaterView.team_data(e.team)
+	var kit: TeamData = League.team(e.team)
 	var who: int = sim.roster_spot(e.skater)
 	var y: float = _bottom() - 290.0
 	UiKit.plate(_banner, Rect2(90, y, 760, 120), kit.brand_colour)
@@ -407,7 +407,7 @@ func _show_penalty(e: SimEvent, sim: MatchSim) -> void:
 ## He is hurt, and later who comes on for him.
 func _show_hurt(e: SimEvent, sim: MatchSim) -> void:
 	_clear(_banner)
-	var kit: TeamData = SkaterView.team_data(e.team)
+	var kit: TeamData = League.team(e.team)
 	var who: int = sim.roster_spot(e.skater)
 	var y: float = _bottom() - 250.0
 	UiKit.plate(_banner, Rect2(90, y, 700, 84), kit.brand_colour)
@@ -420,7 +420,7 @@ func _show_hurt(e: SimEvent, sim: MatchSim) -> void:
 ## Who won, and what it costs both.
 func _show_winner(e: SimEvent, sim: MatchSim) -> void:
 	_clear(_banner)
-	var kit: TeamData = SkaterView.team_data(e.team)
+	var kit: TeamData = League.team(e.team)
 	var who: int = sim.roster_spot(e.skater)
 	var y: float = _bottom() - 290.0
 	UiKit.plate(_banner, Rect2(90, y, 760, 120), kit.brand_colour)
@@ -467,9 +467,9 @@ func show_fight(me: int, sim: MatchSim, second_right: bool) -> void:
 
 
 func _build_offer(sim: MatchSim, you: int, him: int) -> void:
-	var kit: TeamData = SkaterView.team_data(sim.skaters[him].team)
+	var kit: TeamData = League.team(sim.skaters[him].team)
 	var who: int = sim.roster_spot(him)
-	var own: TeamData = SkaterView.team_data(sim.skaters[you].team)
+	var own: TeamData = League.team(sim.skaters[you].team)
 	var x: float = _middle() - OFFER_WIDE * 0.5
 	var y: float = _bottom() - 290.0
 	UiKit.plate(_fight, Rect2(x - 16, y, OFFER_WIDE + 32, 50), kit.brand_colour)
@@ -486,7 +486,7 @@ func _build_fight(sim: MatchSim, f: Fight, mine: int, second_right: bool) -> voi
 	for i: int in 2:
 		var id: int = f.men[i].id
 		var left: bool = (i == 0) == second_right
-		var kit: TeamData = SkaterView.team_data(sim.skaters[id].team)
+		var kit: TeamData = League.team(sim.skaters[id].team)
 		var who: int = sim.roster_spot(id)
 		var x: float = _middle() + (-FIGHT_WIDE - 60.0 if left else 60.0)
 		UiKit.plate(_fight, Rect2(x - 14, y, FIGHT_WIDE + 28, 56), kit.brand_colour)
@@ -552,8 +552,8 @@ func _show_tries(sim: MatchSim) -> void:
 	for team: int in 2:
 		var y: float = team * 50.0
 		UiKit.plate(_tries, Rect2(0, y, 110 + many * 42, 46), UiKit.DARK, 0.0)
-		UiKit.plate(_tries, Rect2(0, y, 84, 46), SkaterView.team_data(team).brand_colour, 0.0)
-		UiKit.placed(_tries, SkaterView.team_data(team).short_name, 32, Rect2(0, y, 84, 46), Color.WHITE, UiKit.HEAVY)
+		UiKit.plate(_tries, Rect2(0, y, 84, 46), League.team(team).brand_colour, 0.0)
+		UiKit.placed(_tries, League.team(team).short_name, 32, Rect2(0, y, 84, 46), Color.WHITE, UiKit.HEAVY)
 		for i: int in many:
 			var tint := Color(1, 1, 1, 0.12)
 			if i < sim.shootout.tries[team].size():
@@ -629,7 +629,7 @@ func taught() -> bool:
 func _build_bug() -> void:
 	_bug = _group(Vector2(36, 28))
 	for i: int in 2:
-		var kit: TeamData = SkaterView.team_data(i)
+		var kit: TeamData = League.team(i)
 		var x: float = i * 212.0
 		UiKit.plate(_bug, Rect2(x, 0, 212, 64), kit.brand_colour)
 		UiKit.picture(_bug, kit.crest, Rect2(x + 14, 6, 52, 52))
@@ -647,7 +647,7 @@ func _build_bug() -> void:
 	_bug.add_child(_advantage)
 	_advantage_plates.clear()
 	for i: int in 2:
-		_advantage_plates.append(UiKit.plate(_advantage, Rect2(424, 66, 280, 40), SkaterView.team_data(i).brand_colour))
+		_advantage_plates.append(UiKit.plate(_advantage, Rect2(424, 66, 280, 40), League.team(i).brand_colour))
 	_advantage_text = UiKit.placed(_advantage, "", 30, Rect2(430, 66, 268, 40), Color.WHITE, UiKit.HEAVY)
 	_advantage.visible = false
 	_practice_line = UiKit.placed(_root, "", 34, Rect2(36, 28, 900, 50), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
@@ -657,7 +657,7 @@ func _build_bug() -> void:
 
 ## Bottom left: who you are and how much sprint he has left.
 func _build_plate() -> void:
-	var kit: TeamData = SkaterView.team_data(0)
+	var kit: TeamData = League.team(0)
 	_plate = _group(Vector2(40, 0))
 	UiKit.plate(_plate, Rect2(0, 0, 320, 56), UiKit.DARK)
 	_plate_colour = UiKit.plate(_plate, Rect2(0, 0, 78, 56), kit.brand_colour)

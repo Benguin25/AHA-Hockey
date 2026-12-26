@@ -36,7 +36,7 @@ func refresh() -> void:
 	var setup: LobbySetup = online.setup()
 	var now: Array = []
 	if setup != null:
-		now = [setup.words(), setup.team, setup.level, people()]
+		now = [setup.words(), setup.team, setup.foe, setup.level, people()]
 	if now == _shown:
 		return
 	_shown = now
@@ -69,7 +69,7 @@ func people() -> Array[PackedStringArray]:
 
 func _draw_team(team: int, setup: LobbySetup) -> void:
 	var x: float = team * (WIDE + GAP)
-	var kit: TeamData = load(SkaterView.TEAMS[setup.team if team == 0 else 1 - setup.team]) as TeamData
+	var kit: TeamData = League.club(setup.team if team == 0 else setup.foe)
 	UiKit.plate(self, Rect2(x, 0, WIDE, HEAD), kit.brand_colour, 0.0)
 	UiKit.picture(self, kit.crest, Rect2(x + 10, 5, 68, 68))
 	UiKit.placed(self, kit.nickname.to_upper(), 50, Rect2(x + 92, 0, WIDE - 100, HEAD), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)

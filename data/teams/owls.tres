@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="TeamData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://data/team.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/crest_owls.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+city = "Hollowmere"
+nickname = "Owls"
+short_name = "HOL"
+main_colour = Color(0.27, 0.11, 0.48, 1)
+trim_colour = Color(0.94, 0.95, 0.96, 1)
+accent_colour = Color(0.7, 0.54, 0.88, 1)
+pants_colour = Color(0.1, 0.06, 0.18, 1)
+helmet_colour = Color(0.1, 0.06, 0.18, 1)
+glove_colour = Color(0.1, 0.06, 0.18, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0.12, 0.06, 0.22, 1)
+brand_colour = Color(0.34, 0.16, 0.58, 1)
+crest = ExtResource("2")
+player_names = PackedStringArray("WYNTER", "ABARA", "LOCKE", "FAUCHON", "GRIMSBY", "TALLIS", "ODELL", "KRUPA", "MOSS", "HAWKINS")
+player_numbers = PackedInt32Array(19, 36, 4, 52, 74, 26, 9, 65, 85, 37)
+lefties = PackedInt32Array(0, 3, 4, 5, 8, 9)
