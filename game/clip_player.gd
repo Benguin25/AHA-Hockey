@@ -127,6 +127,9 @@ static func in_top_hand(rig: PlayerRig, shaft: Node3D, blade: Node3D) -> void:
 		var tall: float = clampf(top.y - FLOOR, 0.05, long * 0.98)
 		var resting: Vector3 = (Vector3.UP * tall - ahead * sqrt(long * long - tall * tall)).normalized()
 		up = resting.slerp(up, raised).normalized()
+	# Beside him, not through him.
+	var hips: Basis = rig.pose_of(&"hips")
+	up = (top - (top - up * long + StickRoom.way_round(rig, top, top - up * long, hips * Vector3.FORWARD))).normalized()
 	var start: Vector3 = top - up * long
 	if start.y < FLOOR:
 		# It lies on the ice instead of going through it.

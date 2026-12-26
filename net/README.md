@@ -8,4 +8,5 @@ Online play. Nothing in here touches nodes, and the sim does not know it exists.
 | `snapshot.gd`, `event_mail.gd`, `packet.gd` | What the host sends, and the bytes |
 | `playback.gd`, `forecast.gd` | The friend's view of a moment ago, and his guess of right now |
 | `side.gd` | Turns the rink round for a friend on the other team |
-| `invite.gd`, `port_opener.gd` | The invite text, and asking the router for an open port |
+| `line_quality.gd` | Whether the connection is good, unstable or bad |
+| `invite.gd`, `port_opener.gd` | The invite text and the friend code (the friend's router opens instead, and the host calls him), and asking the router for an open port |

@@ -10,7 +10,7 @@ const FIGHT_TIMES: Array[StringName] = [&"health", &"breath", &"clock", &"length
 const SKATER_FLAGS: Array[StringName] = [
 	&"winded", &"sprinting", &"stopping", &"shoot_was_down", &"pass_was_down", &"defending", &"backskating",
 	&"saucer_was_down", &"deke_was_down", &"protecting", &"one_timer_ready", &"poke_used", &"down",
-	&"toe_was_down", &"spin_was_down", &"flying", &"hurt"]
+	&"toe_was_down", &"spin_was_down", &"flying", &"hurt", &"left"]
 
 const MOST_CALLS: int = 12
 

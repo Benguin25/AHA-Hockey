@@ -16,6 +16,8 @@ var vel := Vector2.ZERO
 var facing: float = 0.0
 ## Where the stick points relative to the body, in radians.
 var stick_angle: float = 0.0
+## He shoots left: the blade is on his left side.
+var left: bool = false
 var stamina: float = 1.0
 var winded: bool = false
 var sprinting: bool = false
@@ -124,6 +126,7 @@ func copy_from(other: SkaterState) -> void:
 	id = other.id
 	team = other.team
 	man = other.man
+	left = other.left
 	place = other.place
 	pos = other.pos
 	vel = other.vel

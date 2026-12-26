@@ -339,8 +339,13 @@ func _level(which: int) -> AiLevel:
 
 
 func _new_sim(config: MatchConfig, levels: Array[AiLevel], tuning: SimTuning) -> MatchSim:
-	return MatchSim.new(load(config.rink_file) as RinkSpec, tuning, config, int(Time.get_unix_time_from_system()), levels,
+	var made := MatchSim.new(load(config.rink_file) as RinkSpec, tuning, config, int(Time.get_unix_time_from_system()), levels,
 		load(config.ai_file) as AiTuning)
+	var both: Array[PackedInt32Array] = []
+	for team: int in 2:
+		both.append((load(SkaterView.TEAMS[(_kit + team) % SkaterView.TEAMS.size()]) as TeamData).lefties)
+	made.set_lefties(both)
+	return made
 
 
 func _title() -> String:
@@ -430,8 +435,7 @@ func _build_players() -> void:
 	_goalie_views.clear()
 	_before_skaters.clear()
 	for s: SkaterState in sim.skaters:
-		var view := SkaterView.new()
-		_players.add_child(view)
+		var view: SkaterView = SkaterView.stand_in(_players)
 		view.build(SkaterView.team_data(s.team), sim.roster_spot(s.id), s.id)
 		_skater_views.append(view)
 		_before_skaters.append(SkaterState.new())
@@ -721,7 +725,7 @@ func _replay_subject() -> Vector3:
 		return _puck_view.spot()
 	if m.kind == SimEvent.GOALIE_DOWN:
 		return _goalie_views[m.team].position
-	return _skater_views[m.skater].position if m.skater >= 0 else Vector3(m.spot.x, 0.0, m.spot.y)
+	return _skater_views[m.skater].global_position if m.skater >= 0 else Vector3(m.spot.x, 0.0, m.spot.y)
 
 
 ## Events are what happened this tick, as far as this screen should show.
@@ -868,10 +872,10 @@ func _process(delta: float) -> void:
 		elif shots.showing == CameraShots.Show.GOAL:
 			# His teammates skate past the camera on their way to him.
 			for i: int in _skater_views.size():
-				if i != _star and _skater_views[i].position.distance_to(shots.position) < SkaterView.TOO_CLOSE:
+				if i != _star and _skater_views[i].global_position.distance_to(shots.position) < SkaterView.TOO_CLOSE:
 					_skater_views[i].visible = false
 	hud.show_fight(me.id, sim, shots.second_on_right())
-	hud.show_state(me, sim, stats, camera.unproject_position(_skater_views[seat.skater].position + Vector3(0, 2.15, 0)), delta)
+	hud.show_state(me, sim, stats, camera.unproject_position(_skater_views[seat.skater].global_position + Vector3(0, 2.15, 0)), delta)
 	if hud.taught() and not settings.taught:
 		settings.taught = true
 		settings.write()
@@ -893,7 +897,7 @@ func _draw_play(shown: MatchSim, blend: float, delta: float) -> Vector3:
 		_skater_views[i].mark_ice(rink_view.marks)
 		if _skater_views[i].stride_landed:
 			if not _demo:
-				sounds.play("stride", 0.34 if i == seat.skater else 0.10, 0.10, _skater_views[i].position)
+				sounds.play("stride", 0.34 if i == seat.skater else 0.10, 0.10, _skater_views[i].global_position)
 	officials.show_state(blend, _sim_tuning, delta, _scene)
 	_mark_skaters()
 	for i: int in _goalie_views.size():

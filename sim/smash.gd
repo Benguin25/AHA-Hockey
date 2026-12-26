@@ -150,7 +150,7 @@ static func send_in(sim: MatchSim) -> void:
 		var fresh: int = next_man(sim, s.team)
 		if fresh >= 0:
 			sim.unfit.append(Vector2i(s.team, s.man))
-			s.man = fresh
+			sim.put_man(s, fresh)
 			s.stamina = 1.0
 			sim.emit(SimEvent.SUBSTITUTE, sim.on_ice(s.pos), s.id, 0.0, "", s.team)
 	Fight.change_men(sim)

@@ -29,7 +29,6 @@ func build(rig: PlayerRig) -> void:
 	piece.set_surface_override_material(0, rig.paint.duplicate() as Material)
 	if piece.mesh.get_surface_count() > 1:
 		piece.set_surface_override_material(1, Materials.visor())
-	top_level = true
 	visible = false
 
 
@@ -61,13 +60,18 @@ static func _shape_of(whole: Mesh) -> ArrayMesh:
 	return made
 
 
-## Off his head and away. Head is where the head bone is, in the world.
+## Off his head and away. Head is where the head bone is, as the man's own parent sees it.
 func fly(head: Transform3D, rig: PlayerRig, speed: Vector3, spin: Vector3) -> void:
 	out = true
 	visible = true
-	global_transform = Transform3D(head.basis.orthonormalized(), head * (_middle - rig.rest[&"head"]))
+	transform = Transform3D(head.basis.orthonormalized(), head * (_middle - rig.rest[&"head"]))
 	_speed = speed
 	_spin = spin
+
+
+func set_mirrored(on: bool) -> void:
+	for piece: Node in get_children():
+		((piece as MeshInstance3D).get_surface_override_material(0) as ShaderMaterial).set_shader_parameter("mirrored", 1.0 if on else 0.0)
 
 
 func put_back() -> void:

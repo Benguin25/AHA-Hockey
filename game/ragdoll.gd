@@ -17,6 +17,12 @@ const DRAG: float = 0.998
 const RUB: float = 0.03
 ## How quickly the body is drawn to where the sim says he is.
 const PULL: float = 5.0
+## The stick follows him when it is further away than this.
+const STICK_NEAR: float = 1.3
+## Parts of him the stick bounces off: joint, joint, how thick.
+const SOLID: Array[Array] = [
+	[Joint.HIPS, Joint.CHEST, 0.18], [Joint.CHEST, Joint.HEAD, 0.14], [Joint.LEG_L, Joint.KNEE_L, 0.11], [Joint.LEG_R, Joint.KNEE_R, 0.11],
+	[Joint.KNEE_L, Joint.FOOT_L, 0.09], [Joint.KNEE_R, Joint.FOOT_R, 0.09]]
 ## The floor beside the rink.
 const FLOOR: float = 0.20
 ## How fast an arm or leg may twist round itself, radians a second.
@@ -121,6 +127,10 @@ func _advance(goal: Vector2, rink: RinkSpec, over: bool) -> void:
 			# Moves him without changing how fast he tumbles.
 			_at[i] += Vector3(pull.x, 0.0, pull.y)
 			_was[i] += Vector3(pull.x, 0.0, pull.y)
+		elif Vector2(_at[i].x - _at[Joint.HIPS].x, _at[i].z - _at[Joint.HIPS].z).length() > STICK_NEAR and not over:
+			# It slides along with him, so that he has not far to go for it.
+			_at[i] += Vector3(pull.x, 0.0, pull.y)
+			_was[i] += Vector3(pull.x, 0.0, pull.y)
 	for pass_number: int in PASSES:
 		for i: int in LINKS.size():
 			_hold(LINKS[i][0], LINKS[i][1], _long[i], LINKS[i][2])
@@ -131,6 +141,7 @@ func _advance(goal: Vector2, rink: RinkSpec, over: bool) -> void:
 			if _at[pair[0]].distance_to(_at[pair[1]]) > float(pair[2]):
 				_hold(pair[0], pair[1], pair[2], 0.6)
 		_unbend()
+		_part_from_stick()
 	for i: int in _at.size():
 		_touch(i, rink, over and i < Joint.BUTT)
 
@@ -141,6 +152,23 @@ func _hold(a: int, b: int, length: float, stiff: float) -> void:
 	var fix: Vector3 = gap * (now - length) / now * 0.5 * stiff
 	_at[a] += fix
 	_at[b] -= fix
+
+
+## The stick is light: it gives way to him, not he to it.
+func _part_from_stick() -> void:
+	for part: Array in SOLID:
+		var near: PackedVector3Array = Geometry3D.get_closest_points_between_segments(_at[Joint.HEEL], _at[Joint.BUTT], _at[part[0]], _at[part[1]])
+		var gap: Vector3 = near[0] - near[1]
+		var deep: float = float(part[2]) - gap.length()
+		if deep <= 0.0 or gap.length() < 0.001:
+			continue
+		var along: float = near[0].distance_to(_at[Joint.HEEL]) / maxf(_at[Joint.BUTT].distance_to(_at[Joint.HEEL]), 0.01)
+		var push: Vector3 = gap.normalized() * deep / (along * along + (1.0 - along) * (1.0 - along))
+		_at[Joint.BUTT] += push * along
+		_at[Joint.HEEL] += push * (1.0 - along)
+		# Moved, not thrown.
+		_was[Joint.BUTT] += push * along * 0.8
+		_was[Joint.HEEL] += push * (1.0 - along) * 0.8
 
 
 ## Knees only bend forward.

@@ -61,6 +61,7 @@ var played: Array[bool] = []
 ## Off for five minutes after a fight, and out for the game, by team and roster spot.
 var sitting: Array[Fight.Sitting] = []
 var unfit: Array[Vector2i] = []
+var lefties: Array[PackedInt32Array] = []
 ## Who scored, until the next faceoff, or -1. Then what he does (Celly.Kind), and
 ## seconds since the goal.
 var star: int = -1
@@ -1082,6 +1083,19 @@ func _add_team(team: int, count: int, config: MatchConfig) -> void:
 		_brains.append(SkaterBrain.new())
 		meet_tick.append(-1)
 		meet_spot.append(Vector3.ZERO)
+
+
+## Who shoots left, as places on each team's roster.
+func set_lefties(both: Array[PackedInt32Array]) -> void:
+	lefties = both
+	for s: SkaterState in skaters:
+		put_man(s, s.man)
+
+
+## This man from the roster plays as that skater from now on.
+func put_man(s: SkaterState, man: int) -> void:
+	s.man = man
+	s.left = not lefties.is_empty() and man in lefties[s.team]
 
 
 func on_ice(p: Vector2) -> Vector3:

@@ -328,12 +328,12 @@ static func change_men(sim: MatchSim) -> void:
 		if sit.left <= 0.0:
 			sim.sitting.erase(sit)
 			if sit.regular:
-				s.man = sit.man
+				sim.put_man(s, sit.man)
 				s.stamina = 1.0
 		elif s.man == sit.man:
 			var fresh: int = Smash.next_man(sim, s.team)
 			if fresh >= 0:
-				s.man = fresh
+				sim.put_man(s, fresh)
 				s.stamina = 1.0
 
 

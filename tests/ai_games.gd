@@ -5,6 +5,8 @@ extends SceneTree
 
 ## Add "five" at the end for 5-on-5 on the wide rink.
 static var five: bool = false
+## After that "left" makes team 0 all lefties and team 1 all righties, and "right" has no lefties.
+static var hands: String = ""
 
 
 func _initialize() -> void:
@@ -12,7 +14,8 @@ func _initialize() -> void:
 	if args[0] == "report":
 		quit(0 if AiReport.print_report(args.slice(1)) else 1)
 		return
-	five = args.size() > 5 and args[5] == "five"
+	five = args.has("five")
+	hands = "left" if args.has("left") else "right" if args.has("right") else ""
 	var levels: Array[AiLevel] = [_level(args[2]), _level(args[3])]
 	var games: Array[Dictionary] = []
 	for i: int in int(args[1]):
@@ -29,6 +32,14 @@ static func _play(seed_value: int, levels: Array[AiLevel]) -> Dictionary:
 	var config: MatchConfig = load("res://tuning/match_5.tres" if five else "res://tuning/match.tres") as MatchConfig
 	var sim := MatchSim.new(load(config.rink_file) as RinkSpec, load("res://tuning/sim.tres") as SimTuning,
 		config, seed_value, levels, load(config.ai_file) as AiTuning)
+	if hands != "right":
+		var both: Array[PackedInt32Array] = []
+		for name: String in ["breakers", "stags"]:
+			both.append((load("res://data/teams/%s.tres" % name) as TeamData).lefties)
+		if hands == "left":
+			# Everybody on team 0 against nobody on team 1, to see whether it is fair.
+			both = [PackedInt32Array(range(20)), PackedInt32Array()]
+		sim.set_lefties(both)
 	var stats := MatchStats.new()
 	var inputs: Array[SkaterInput] = []
 	inputs.resize(sim.skaters.size())

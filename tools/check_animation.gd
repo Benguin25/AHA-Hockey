@@ -20,13 +20,14 @@ func _run() -> void:
 		t.down_room = 0.0
 	var sim := MatchSim.new(load("res://tuning/rink.tres") as RinkSpec, t, load("res://tuning/match.tres") as MatchConfig,
 		7, levels, load("res://tuning/ai.tres") as AiTuning)
+	if not OS.get_cmdline_user_args().has("right"):
+		sim.set_lefties([PackedInt32Array([0, 2]), PackedInt32Array([1])] as Array[PackedInt32Array])
 	var holder := Node3D.new()
 	root.add_child(holder)
 	var views: Array[SkaterView] = []
 	var before: Array[SkaterState] = []
 	for s: SkaterState in sim.skaters:
-		var view := SkaterView.new()
-		holder.add_child(view)
+		var view: SkaterView = SkaterView.stand_in(holder)
 		view.build(SkaterView.team_data(s.team), sim.roster_spot(s.id), s.id)
 		views.append(view)
 		before.append(SkaterState.new())
@@ -40,6 +41,9 @@ func _run() -> void:
 	var under: int = 0
 	var frames: int = 0
 	var inside: int = 0
+	## Frames where his stick goes through him, and how deep, by what he was doing.
+	var poked: Dictionary[String, int] = {}
+	var deepest: Dictionary[String, float] = {}
 	var puck_off: float = 0.0
 	var carried: int = 0
 	var jumps: Dictionary[String, int] = {}
@@ -66,6 +70,11 @@ func _run() -> void:
 			var s: SkaterState = sim.skaters[i]
 			view.show_state(before[i], s, 1.0, t, 1.0 / 60.0, scene)
 			frames += 1
+			var deep: float = StickRoom.depth(view._rig, view._shaft.transform) if view._shaft.visible else 0.0
+			if deep > 0.02:
+				var move: String = view.doing().get_slice(" at ", 0) + (" limp" if view._doll != null else " down" if s.down else "")
+				poked[move] = poked.get(move, 0) + 1
+				deepest[move] = maxf(deepest.get(move, 0.0), snappedf(deep, 0.01))
 			var now: Dictionary = view.joints()
 			if not last[i].is_empty():
 				for k: int in 2:
@@ -101,6 +110,7 @@ func _run() -> void:
 	print("%d frames. Sideways slide of a skate on the ice: %.2f m/s average, over 2 m/s in %.1f%% of frames" % [
 		frames, slide_total / on_ice, 100.0 * slid / on_ice])
 	print("skate under the ice: %d. Jumps in one frame: %s" % [under, jumps])
+	print("stick through his own body: ", poked, " deepest ", deepest)
 	print("two bodies in one place: %d frames of %d. The puck is drawn %.2f m from the heel of the blade" % [inside, SECONDS * 60, puck_off / maxi(carried, 1)])
 	quit()
 

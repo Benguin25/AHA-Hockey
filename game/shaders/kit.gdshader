@@ -16,6 +16,8 @@ uniform float armband = 0.0;
 // 1 leaves out his helmet and its strap.
 uniform float bare_head = 0.0;
 // Name and number for the back, and the crest for the front.
+// 1 for a man drawn as a mirror image, so his print still reads the right way.
+uniform float mirrored = 0.0;
 uniform sampler2D back_print : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D crest : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 // Creases and weave: red and green are how steep it is each way, blue the height.
@@ -94,13 +96,13 @@ void fragment() {
 		}
 		// Print on the back, crest on the chest.
 		else if (p.z > 0.02 && m.x < 0.21) {
-			vec2 on = vec2(p.x / 0.40 + 0.5, (1.535 - p.y) / 0.40);
+			vec2 on = vec2(p.x * (1.0 - 2.0 * mirrored) / 0.40 + 0.5, (1.535 - p.y) / 0.40);
 			vec4 ink = texture(back_print, on) * step(on.y, 0.99);
 			c = mix(c, ink.rgb / max(ink.a, 0.001), ink.a);
 			raised = ink.a;
 			weave = 1.0 - 0.8 * ink.a;
 		} else if (p.z < -0.05 && m.x < 0.16) {
-			vec4 ink = texture(crest, vec2(0.5 - p.x / 0.25, (1.405 - p.y) / 0.25));
+			vec4 ink = texture(crest, vec2(0.5 - p.x * (1.0 - 2.0 * mirrored) / 0.25, (1.405 - p.y) / 0.25));
 			c = mix(c, ink.rgb, ink.a);
 			raised = ink.a;
 			weave = 1.0 - 0.8 * ink.a;
@@ -144,7 +146,7 @@ void fragment() {
 		rough = 0.27;
 		spec = 0.5;
 		// The crest on both sides, and dark inside the vents.
-		vec4 badge = texture(crest, vec2((p.z * -sign(p.x) + 0.045 * -sign(p.x)) / 0.052 + 0.5, (1.822 - p.y) / 0.052 + 0.5));
+		vec4 badge = texture(crest, vec2((p.z + 0.045) * -sign(p.x) * (1.0 - 2.0 * mirrored) / 0.052 + 0.5, (1.822 - p.y) / 0.052 + 0.5));
 		c = mix(c, badge.rgb, badge.a * step(0.066, m.x) * (1.0 - stripes) * step(abs(p.z + 0.045), 0.026) * step(abs(p.y - 1.822), 0.026));
 		c *= mix(0.08, 1.0, smoothstep(0.10, 0.28, COLOR.a));
 	} else if (part == 8) {

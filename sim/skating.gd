@@ -153,7 +153,7 @@ static func reach_of(s: SkaterState, t: SimTuning) -> float:
 ## Where the blade sits on the ice.
 static func blade(s: SkaterState, t: SimTuning) -> Vector2:
 	var forward: Vector2 = Vector2.from_angle(s.facing + s.stick_angle)
-	return s.pos + forward * reach_of(s, t) + forward.orthogonal() * -t.stick_side
+	return s.pos + forward * reach_of(s, t) + forward.orthogonal() * (t.stick_side if s.left else -t.stick_side)
 
 
 ## Keeps the skater inside the boards and out of the nets.

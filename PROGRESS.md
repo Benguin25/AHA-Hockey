@@ -14,7 +14,42 @@
 - **Fixes (offside, boards, passing room) and milestone 7 (arcade layer): built, waiting for Ben to play them.** Huge hits, glass, over the boards, injuries, flattened goalies, cross-checks, slashes, replays and fights. All of it works online in tests on one machine.
 - **Ben's feedback on 0.6.0 (smoother hits, fights during play, faceoffs, real-looking players): built, waiting for Ben to play it.** Version 0.7.0, protocol 7. See "Version 0.7.0" below.
 - **Ben's list after 0.7.0 (goalie holds, cellies, penalty replays, smoother everything): built, waiting for Ben to play it.** Version 0.8.0, protocol 9. See "Version 0.8.0" below.
+- **Ben's list after 0.8.0 (smooth online, Zach can host, lefties, sticks): built, waiting for Ben to play it.** Version 0.9.0, protocol 10. See "Version 0.9.0" below.
+- **Menu style: waiting for Ben to pick** from five mockups in `screenshots/mockups` (not in git). Nothing is built.
 - **Order from here:** Ben's feedback, the two-house test for 5, then teams, created players, and the Sim and Arcade presets with sliders (rest of 6, and 9). After that, Be a Pro.
+
+## Version 0.9.0: smooth online, lefties, sticks
+
+Ben said yes to the whole list. Protocol 10. Older copies cannot join.
+
+**Online**
+- **Replay flicker (both screens):** the live match wrote its own positions over the replay 60 times a second. Jumps over 25 cm in one replay: host 1,340 to 6, friend 1,371 to 6. Offline has 6 too.
+- **The friend's replay** is recorded from what the host sent (`truth` in `net/join_link.gd`), not from his own guesses.
+- **The friend's live game:** corrections ease in and out. After a Wi-Fi stall the host catches up at once (`CATCH_UP` in `net/host_link.gd`), it used to take 1.5 s for each late tick. Skips seen by the friend a second: at 80 ms with 200 ms stalls 58 to 1.8, at 120 ms 33 to 0.9. The host gets no added delay (Ben: no).
+- **Zach can host through Ben's router:** Zach presses HOST A GAME. Ben presses JOIN A FRIEND, MAKE A FRIEND CODE and sends the code. Zach presses PASTE CODE. Free, no Tailscale. It needs Ben's router to open a port, which it did before.
+- **Connection quality:** GOOD, UNSTABLE or BAD beside the ping, and an average on the result page (`net/line_quality.gd`).
+
+**Lefties (Ben: fixed per player, random for now)**
+- `lefties` in each team file: 6 of 10 on both teams, drawn once at random. The sim puts the blade on that side, and the view draws a lefty as a mirror image (print and crest are turned back in `kit.gdshader`), so every move matches.
+- Fair: a test plays the same skating in a mirror and gets the same answer to 2 cm. In 100 games, a team of only lefties beat a team of only righties 52 to 48, 3.36 to 3.29 goals.
+
+**Sticks**
+- The shaft goes round his own body (`game/stick_room.gd`). Frames with it inside him: 5,638 to 578 of 54,000.
+- On the biggest hits it flies off, bounces off him, stays on the ice and he picks it up when he is on his feet. Floppy limbs stayed as they were.
+
+| Tuning (`tuning/net.tres`) | From | To |
+|---|---|---|
+| How softly corrections settle (`settle_others`, new) | - | 0.18 s |
+| Change between past and present (`skater_blend_rate`, new) | - | 3.0 |
+| Extra wait for a replay's recording (`replay_patience`, new) | 0 | 24 ticks |
+| Good up to ping / gap (`good_ping`, `good_gap`, new) | - | 100 / 110 ms |
+| Bad from ping / gap (`bad_ping`, `bad_gap`, new) | - | 180 / 250 ms |
+
+No gameplay value changed.
+
+Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 80.5% saves, 67.7% passes, puck never still over 1.7 s, no bad numbers. All-Star beat Rookie 38 to 2 (5.2 to 1.6 goals). 5-on-5, 20 games: 2.0 goals per team (2.1 before), 79% saves, 71% passes.
+
+**Not tried:** two real houses, Ben's router with a friend code, and Zach's Wi-Fi.
 
 ## Version 0.8.0: goalies with the puck, cellies, captured movement
 
@@ -45,8 +80,6 @@ Also new: the `goalie_*` holding values and `celly_*` in `tuning/sim.tres`, and 
 Fight skill of each level did not change.
 
 Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near the low end), 68.0% passes, puck never still over 1.7 s, no bad numbers. Goalies hold it 7 times a game and pass 5 of them. Per game: 1.2 huge hits, 0.7 panes, 1.1 fights, 1.6 penalties. All-Star beat Rookie 37 to 3, 5.8 to 1.7 goals (was 36 to 0 and 9.4 to 1.1 just before the change). 5-on-5, 12 games: 2.1 goals per team, 77% saves, 71% passes. Two copies online on this PC: goal, celly, replay and faceoff in step at 100 ms.
-
-**Known:** the stick can pass through a man's own body for a moment while he falls.
 
 ## Commands
 
@@ -80,7 +113,8 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 
 ## Waiting on Ben
 
-- **Two-house test with Zach:** one full versus game and one full co-op game. Both need the same `AHAHockey.exe`. Write down what the host screen says about the router and the ping shown top right.
+- **Pick a menu style** from the five mockups.
+- **Two-house test with Zach:** both ways, with Zach hosting by friend code once. One full versus game and one full co-op game. Both need the same `AHAHockey.exe`. Write down what the host screen says about the router and the ping shown top right.
 - **Same-house test with his brother:** host and join as normal, no Tailscale needed. If Windows asks about network access, allow it. Never tried between two real PCs yet.
 - **Play 3-on-3 and 5-on-5** and say whether the loose pucks, the penalties (how many, how fair) and the big rink feel right.
 - **Play the tutorial** and say which lessons are confusing or too easy.
@@ -301,8 +335,8 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 - A how-to-host page (Ben: later).
 - More than two humans online.
 - Rejoining a game after losing the connection.
-- Getting through routers without Tailscale (hole punching or Steam).
+- Getting through routers when neither one opens a port (hole punching or Steam).
 - Changing the controls in the menu.
 - See-through shot cone from the look reference in `SPEC.md` section 14.
 - More teams to pick from.
-- Arcade ideas for Ben to pick from: yard sale (gloves and stick fly on the biggest hits too), a hit meter that shakes the glass and the crowd, slow motion on last-minute goals, the goalie joining the mob after an overtime win, chirping bubbles after a big hit, bench players banging their sticks.
+- Arcade ideas for Ben to pick from: gloves that fly on the biggest hits too, a hit meter that shakes the glass and the crowd, slow motion on last-minute goals, the goalie joining the mob after an overtime win, chirping bubbles after a big hit, bench players banging their sticks.

@@ -1,6 +1,6 @@
 class_name TeamData
 extends Resource
-## A made-up team: names, colours and roster. Nothing here affects how it plays.
+## A made-up team: names, colours and roster. Only which side they shoot affects how it plays.
 
 @export var city: String
 @export var nickname: String
@@ -20,3 +20,5 @@ extends Resource
 @export var crest: Texture2D
 @export var player_names: PackedStringArray
 @export var player_numbers: PackedInt32Array
+## Places on the roster of those who shoot left. Everybody else shoots right.
+@export var lefties: PackedInt32Array
