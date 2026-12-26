@@ -38,7 +38,6 @@ var _friend_seat: HumanSeat
 var _input: LocalInput
 ## Holds everything that belongs to one match, so a new one can replace it.
 var _players: Node3D
-var _rink: RinkSpec
 var _skater_views: Array[SkaterView] = []
 var _goalie_views: Array[GoalieView] = []
 var _puck_view: PuckView
@@ -48,6 +47,8 @@ var _before_puck := PuckState.new()
 var _scene := SkaterView.Scene.new()
 var _world: Node3D
 var _built_for: int = -1
+var _built_rink: RinkSpec
+var officials: Officials
 ## The computer plays both sides behind the main menu.
 var _demo: bool = false
 ## Who the goal and final shots follow, and seconds until the goal shot starts.
@@ -64,16 +65,13 @@ func _ready() -> void:
 	_camera_tuning = TuningStore.load_tuning(CAMERA_FILE) as CameraTuning
 	_net_tuning = TuningStore.load_tuning(NET_FILE) as NetTuning
 	online = Online.new(_net_tuning)
-	_rink = load("res://tuning/rink.tres") as RinkSpec
 	light = ArenaLight.new()
 	add_child(light)
 	_build_aim_marker()
-	_build_world(_rink)
 	camera = CameraRig.new()
 	add_child(camera)
 	shots = CameraShots.new()
 	add_child(shots)
-	shots.setup(_rink)
 	_input = LocalInput.new()
 	add_child(_input)
 	hud = Hud.new()
@@ -136,7 +134,7 @@ func _open_main_menu() -> void:
 ## A match behind the menu. It may start again while you wait for a friend.
 func _start_demo() -> void:
 	_kit = settings.team
-	_open_match(_new_sim(_match_config(settings.minutes), [_level(1), _level(settings.level)], _sim_tuning), false, false)
+	_open_match(_new_sim(settings.config(), [_level(1), _level(settings.level)], _sim_tuning), false, false)
 	_demo = true
 	_cut_to(CameraShots.Show.MENU)
 
@@ -193,7 +191,7 @@ func start(practice: bool, intro: bool = false) -> void:
 	online.close()
 	_kit = settings.team
 	var levels: Array[AiLevel] = [_level(1), _level(1 if practice else settings.level)]
-	var config: MatchConfig = load("res://tuning/practice.tres") as MatchConfig if practice else _match_config(settings.minutes)
+	var config: MatchConfig = load("res://tuning/practice.tres") as MatchConfig if practice else settings.config()
 	_open_match(_new_sim(config, levels, _sim_tuning), practice, intro)
 	hud.tutorial = not practice and not settings.taught
 
@@ -229,8 +227,8 @@ func _start_as_host() -> void:
 	_kit = settings.team
 	var versus: bool = menu.mode == Link.Mode.VERSUS
 	var levels: Array[AiLevel] = [_level(1), _level(1 if versus else settings.level)]
-	var config: MatchConfig = _match_config(settings.minutes)
-	online.host.start_match(menu.mode, _kit, settings.minutes, settings.level, config, _sim_tuning)
+	var config: MatchConfig = settings.config()
+	online.host.start_match(menu.mode, _kit, settings.minutes, settings.level, settings.rules(), config, _sim_tuning)
 	_open_match(_new_sim(config, levels, _sim_tuning), false, true)
 	_friend_seat = HumanSeat.new(1 if versus else 0, sim.centre_of(1 if versus else 0).id)
 	if not versus:
@@ -241,12 +239,17 @@ func _start_as_host() -> void:
 func _start_as_friend(offer: JoinLink.Offer) -> void:
 	_kit = offer.team
 	var versus: bool = offer.mode == Link.Mode.VERSUS
-	var theirs: MatchConfig = _match_config(offer.minutes)
+	var theirs: MatchConfig = GameSettings.config_for(offer.minutes, offer.rules)
 	online.join.side = Side.new(versus, [theirs.skaters_team_0, theirs.skaters_team_1])
 	var config: MatchConfig = online.join.side.config(theirs)
 	var levels: Array[AiLevel] = [_level(1), _level(1 if versus else offer.level)]
 	var shown: MatchSim = _new_sim(config, levels, offer.tuning)
-	online.join.begin(shown, _new_sim(config, levels, offer.tuning))
+	# Only the host's referee makes calls, so the guess never stops play by itself.
+	var ahead: MatchConfig = config.duplicate() as MatchConfig
+	ahead.ref_strictness = 0.0
+	ahead.offside = false
+	ahead.icing = false
+	online.join.begin(shown, _new_sim(ahead, levels, offer.tuning))
 	_open_match(shown, false, true)
 	seat = online.join.seat_now()
 
@@ -255,15 +258,9 @@ func _level(which: int) -> AiLevel:
 	return load("res://tuning/ai_%s.tres" % GameSettings.LEVELS[which]) as AiLevel
 
 
-func _match_config(minutes: int) -> MatchConfig:
-	var config: MatchConfig = (load("res://tuning/match.tres") as MatchConfig).duplicate() as MatchConfig
-	config.period_seconds = minutes * 60.0
-	return config
-
-
 func _new_sim(config: MatchConfig, levels: Array[AiLevel], tuning: SimTuning) -> MatchSim:
-	return MatchSim.new(_rink, tuning, config, int(Time.get_unix_time_from_system()), levels,
-		load("res://tuning/ai.tres") as AiTuning)
+	return MatchSim.new(load(config.rink_file) as RinkSpec, tuning, config, int(Time.get_unix_time_from_system()), levels,
+		load(config.ai_file) as AiTuning)
 
 
 func _title() -> String:
@@ -283,9 +280,10 @@ func _open_match(p_sim: MatchSim, practice: bool, intro: bool) -> void:
 	lessons = null
 	_until_goal_shot = 0.0
 	_friend_seat = null
-	if _built_for != _kit:
+	if _built_for != _kit or _built_rink != p_sim.rink:
 		SkaterView.yours = _kit
-		_build_world(_rink)
+		shots.setup(p_sim.rink)
+		_build_world(p_sim.rink, p_sim.roster_of(HUMAN_TEAM))
 	sim = p_sim
 	stats = MatchStats.new()
 	rink_view.marks.clean()
@@ -350,9 +348,14 @@ func _build_players() -> void:
 	for s: SkaterState in sim.skaters:
 		var view := SkaterView.new()
 		_players.add_child(view)
-		view.build(s.team, s.id)
+		view.build(SkaterView.team_data(s.team), sim.roster_spot(s.id), s.id)
 		_skater_views.append(view)
 		_before_skaters.append(SkaterState.new())
+	officials = Officials.new()
+	_players.add_child(officials)
+	officials.build()
+	officials.visible = sim.config.periods > 0
+	officials.place(sim)
 	for g: GoalieState in sim.goalies:
 		var view := GoalieView.new()
 		_players.add_child(view)
@@ -478,9 +481,12 @@ func _tell_everyone(events: Array[SimEvent]) -> void:
 		_show_event(e)
 		if e.type == SimEvent.GAME_END:
 			_end_game()
-		if e.type == SimEvent.FACEOFF_SET:
+		if e.type == SimEvent.FACEOFF_SET or e.type == SimEvent.SOLO_SET:
 			# Players are placed, not skated, to the dot.
 			_remember()
+			officials.place(sim)
+		if e.type == SimEvent.PENALTY_OVER:
+			_before_skaters[e.skater].copy_from(sim.skaters[e.skater])
 		if e.type == SimEvent.PUCK_RESET:
 			# Do not draw the puck sliding across the rink to its new spot.
 			_before_puck.copy_from(sim.puck)
@@ -490,6 +496,7 @@ func _tell_everyone(events: Array[SimEvent]) -> void:
 	for i: int in sim.goalies.size():
 		_goalie_views[i].remember(sim.goalies[i])
 	effects.track_puck(sim.puck)
+	officials.step(sim)
 
 
 ## Animation, snow and camera shake for something that just happened.
@@ -514,7 +521,7 @@ func _show_event(e: SimEvent) -> void:
 		SimEvent.GOAL:
 			camera.shake(1.0)
 			_star = Hud.scorer_of(e, sim)
-			if not _demo and sim.config.periods > 0:
+			if not _demo and sim.config.periods > 0 and e.detail != "shootout":
 				_until_goal_shot = CameraShots.GOAL_DELAY
 			benches.cheer(e.team)
 			for i: int in _goalie_views.size():
@@ -553,6 +560,7 @@ func _process(delta: float) -> void:
 		if _skater_views[i].stride_landed:
 			if not _demo:
 				sounds.play("stride", 0.34 if i == seat.skater else 0.10, 0.10, _skater_views[i].position)
+	officials.show_state(blend, _sim_tuning, delta, _scene)
 	_mark_skaters()
 	for i: int in _goalie_views.size():
 		_goalie_views[i].holding = sim.held_by == i
@@ -562,7 +570,7 @@ func _process(delta: float) -> void:
 	effects.draw_trail(puck_at)
 	var me: SkaterState = sim.skaters[seat.skater]
 	camera.follow(puck_at, sim.puck.vel,
-		_before_skaters[seat.skater].pos.lerp(me.pos, blend), delta)
+		_before_skaters[seat.skater].pos.lerp(me.pos, blend) if me.place == SkaterState.Place.ICE else sim.puck.flat_pos(), delta)
 	camera.frame_faceoff(sim.phase == MatchSim.Phase.FACEOFF and sim.faceoff_timer > 0.0, delta)
 	if shots.showing != CameraShots.Show.NONE:
 		var star: Vector3 = _skater_views[_star].position
@@ -601,7 +609,7 @@ func _mark_skaters() -> void:
 	# In co-op, your friend has a ring too.
 	var friend: int = seat.mate.skater if seat.mate != null else -1
 	for i: int in _skater_views.size():
-		var playing: bool = shots.showing == CameraShots.Show.NONE
+		var playing: bool = shots.showing == CameraShots.Show.NONE and sim.skaters[i].place == SkaterState.Place.ICE
 		_skater_views[i].show_marks(playing and i == seat.skater, playing and target != null and target.id == i,
 			playing and friend == i)
 
@@ -666,12 +674,13 @@ func _remember() -> void:
 
 
 ## The building wears your team's colours, so it is built again if you change team.
-func _build_world(rink: RinkSpec) -> void:
+func _build_world(rink: RinkSpec, players: int) -> void:
 	if _world != null:
 		_world.queue_free()
 	_world = Node3D.new()
 	add_child(_world)
 	_built_for = _kit
+	_built_rink = rink
 	var home: TeamData = SkaterView.team_data(HUMAN_TEAM)
 	rink_view = RinkView.new()
 	_world.add_child(rink_view)
@@ -682,7 +691,7 @@ func _build_world(rink: RinkSpec) -> void:
 	arena.build(rink, home, away)
 	benches = BenchView.new()
 	_world.add_child(benches)
-	benches.build(rink, [home, away])
+	benches.build(rink, [home, away], players)
 	roof = RoofView.new()
 	_world.add_child(roof)
 	roof.build(rink, home, away)

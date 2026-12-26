@@ -39,7 +39,7 @@ static func _lunge(sim: MatchSim, s: SkaterState, input: SkaterInput) -> void:
 	var t: SimTuning = sim.tuning
 	var way: Vector2 = s.vel.normalized() if s.vel.length() > 1.0 else s.facing_dir()
 	var best: float = t.check_assist_range
-	for foe: SkaterState in sim.skaters:
+	for foe: SkaterState in sim.active:
 		if foe.team == s.team or foe.down:
 			continue
 		# Lead him a little, and only home in on someone you are roughly aiming at.
@@ -84,7 +84,9 @@ static func _hit(sim: MatchSim, hitter: SkaterState, victim: SkaterState, closin
 		force *= t.protect_hit_factor
 	elif Dekes.spinning(victim):
 		force *= t.spin_hit_factor
-	if sim.puck.carrier == victim.id:
+	var had_puck: bool = sim.puck.carrier == victim.id
+	sim.ref.check_hit(sim, hitter, victim, force, had_puck)
+	if had_puck:
 		sim.lose_puck(victim)
 		hitter.pickup_wait = t.stripped_wait
 	victim.down = force > t.knock_down_force
@@ -107,7 +109,11 @@ static func _try_poke(sim: MatchSim, s: SkaterState) -> void:
 	if foe.team == s.team or touch.distance_to(puck) > t.poke_radius:
 		return
 	s.poke_used = true
-	if _body_in_the_way(s.pos, puck, foe, t) or sim.rng.randf() > t.poke_chance * _steal_factor(foe, t):
+	var through_him: bool = _body_in_the_way(s.pos, puck, foe, t)
+	if through_him and sim.config.ref_strictness > 0.0 and sim.rng.randf() < t.trip_chance:
+		_trip(sim, s, foe)
+		return
+	if through_him or sim.rng.randf() > t.poke_chance * _steal_factor(foe, t):
 		sim.emit(SimEvent.POKE, sim.puck.pos, s.id, 0.0, "missed", s.team, foe.id)
 		return
 	sim.lose_puck(foe)
@@ -121,6 +127,15 @@ static func _try_poke(sim: MatchSim, s: SkaterState) -> void:
 	sim.emit(SimEvent.POKE, sim.puck.pos, s.id, t.poke_speed, "won", s.team, foe.id)
 
 
+## The stick caught his legs instead of the puck.
+static func _trip(sim: MatchSim, s: SkaterState, foe: SkaterState) -> void:
+	sim.ref.foul(sim, "tripping", s, foe, true)
+	sim.lose_puck(foe)
+	foe.down = true
+	foe.stun_left = sim.tuning.down_time
+	sim.emit(SimEvent.POKE, sim.on_ice(foe.pos), s.id, 0.0, "trip", s.team, foe.id)
+
+
 ## Lifts the stick of the nearest opponent in reach. The carrier loses the puck,
 ## anyone else just cannot play it for a moment.
 static func _lift(sim: MatchSim, s: SkaterState) -> void:
@@ -131,6 +146,10 @@ static func _lift(sim: MatchSim, s: SkaterState) -> void:
 		return
 	if sim.rng.randf() > t.lift_chance * _steal_factor(foe, t):
 		sim.emit(SimEvent.STICK_LIFT, sim.on_ice(foe.pos), s.id, 0.0, "missed", s.team, foe.id)
+		if sim.config.ref_strictness > 0.0 and sim.rng.randf() < t.hook_chance:
+			var behind: bool = (foe.pos - s.pos).dot(foe.facing_dir()) > 0.0
+			sim.ref.foul(sim, "hooking" if behind else "high_stick", s, foe, sim.puck.carrier == foe.id)
+			foe.stun_left = maxf(foe.stun_left, t.stagger_time)
 		return
 	foe.lifted_left = t.lift_time
 	if sim.puck.carrier == foe.id:

@@ -14,3 +14,23 @@ extends Resource
 @export var period_seconds: float
 ## Overtime is this many times the period length. 0 turns it off.
 @export var overtime_factor: float
+
+## Where each man stands for a faceoff after the centre, in order: metres to the
+## side, and back from the dot. Empty spreads them in one line.
+@export var faceoff_spots: PackedVector2Array
+
+## The rink it is played on, and how the AI plays with this many players.
+@export_file("*.tres") var rink_file: String = "res://tuning/rink.tres"
+@export_file("*.tres") var ai_file: String = "res://tuning/ai.tres"
+
+@export_group("Rules")
+@export var offside: bool
+@export var icing: bool
+## How many fouls the referee sees: 0 calls nothing, 1 calls everything.
+@export_range(0, 1, 0.05) var ref_strictness: float
+## A team never has fewer skaters than this. More penalties than that wait their turn.
+@export var min_skaters: int
+## Skaters each in overtime. 0 keeps everyone on.
+@export var overtime_skaters: int
+## Shots each before sudden death. 0 leaves a tie a tie.
+@export var shootout_rounds: int

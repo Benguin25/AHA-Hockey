@@ -20,3 +20,5 @@ end_dot_from_goal_line = 6.1
 dot_from_centre = 6.71
 crease_radius = 1.83
 neutral_dot_from_blue_line = 1.52
+box_from_centre = 4.1
+box_outside = 1.5

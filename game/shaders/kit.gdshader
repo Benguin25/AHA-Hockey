@@ -10,6 +10,9 @@ uniform vec3 pants_colour : source_color = vec3(0.03, 0.05, 0.12);
 uniform vec3 helmet_colour : source_color = vec3(0.03, 0.09, 0.25);
 uniform vec3 glove_colour : source_color = vec3(0.03, 0.05, 0.12);
 uniform vec3 skin_tint = vec3(1.0);
+// Officials: black and white stripes, and an orange armband on the referee.
+uniform float stripes = 0.0;
+uniform float armband = 0.0;
 // Name and number for the back, and the crest for the front.
 uniform sampler2D back_print : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D crest : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -64,8 +67,15 @@ void fragment() {
 		// Sleeve stripes.
 		c = mix(c, trim_colour, band(down, 0.052, 0.150) * sleeve);
 		c = mix(c, accent_colour, band(down, 0.075, 0.127) * sleeve);
+		if (stripes > 0.5) {
+			float k = mix(p.x, down, sleeve) / 0.092 + 0.25;
+			float w = fwidth(k) + 0.01;
+			float saw = abs(fract(k) - 0.5);
+			c = mix(vec3(0.015), vec3(0.86), smoothstep(0.25 - w, 0.25 + w, saw));
+			c = mix(c, accent_colour, band(down, -0.085, -0.01) * sleeve * armband);
+		}
 		// Print on the back, crest on the chest.
-		if (p.z > 0.02 && m.x < 0.21) {
+		else if (p.z > 0.02 && m.x < 0.21) {
 			vec4 ink = texture(back_print, vec2(p.x / 0.40 + 0.5, (1.535 - p.y) / 0.40));
 			c = mix(c, ink.rgb / max(ink.a, 0.001), ink.a);
 		} else if (p.z < -0.05 && m.x < 0.16) {
@@ -77,12 +87,12 @@ void fragment() {
 		cloth = 0.6;
 		c = pants_colour;
 		c = mix(c, trim_colour, band(p.z, -0.022, 0.022) * step(0.15, m.x));
-		c = mix(c, accent_colour, band(p.z, -0.009, 0.009) * step(0.15, m.x));
+		c = mix(c, accent_colour, band(p.z, -0.009, 0.009) * step(0.15, m.x) * (1.0 - stripes));
 		rough = 0.7;
 	} else if (part == 2) {
 		cloth = 0.7;
-		c = mix(c, trim_colour, band(p.y, 0.33, 0.47));
-		c = mix(c, accent_colour, band(p.y, 0.365, 0.435));
+		c = mix(c, trim_colour, max(stripes, band(p.y, 0.33, 0.47)));
+		c = mix(c, accent_colour, band(p.y, 0.365, 0.435) * (1.0 - stripes));
 	} else if (part == 3) {
 		c = vec3(0.022, 0.023, 0.027);
 		float z = p.z - 0.02;

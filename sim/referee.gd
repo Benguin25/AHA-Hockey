@@ -1,0 +1,273 @@
+class_name Referee
+extends RefCounted
+## Decides what is a foul, who sits for it and how many are allowed on the ice.
+## Fouls come out of normal plays that were mistimed. Nobody has a foul button.
+
+const NOBODY: int = -1
+
+## In the order they were given. Only the first few of each team are running.
+var penalties: Array[Penalty] = []
+## Seen, but play goes on until the guilty team touches the puck.
+var delayed: Array[Penalty] = []
+## Who takes a penalty shot at the next stop.
+var shot_for: int = NOBODY
+## Attackers were over the blue line before the puck. They have to come out
+## before their team touches it, or it is offside.
+var offside: Array[bool] = [false, false]
+## Whose long clear from his own half is still on its way, or -1.
+var icing: int = NOBODY
+var _was_in: Array[bool] = [false, false]
+
+
+## Someone did something he should not. It hurts either way, but the ref has to
+## see it. had_puck is whether the victim was carrying.
+func foul(sim: MatchSim, kind: String, by: SkaterState, on: SkaterState, had_puck: bool, major: bool = false) -> void:
+	if sim.solo != null or sim.phase != MatchSim.Phase.PLAY or sim.rng.randf() > sim.config.ref_strictness:
+		return
+	for p: Penalty in delayed:
+		if p.skater == by.id:
+			return
+	var given := Penalty.new(by.id, by.team, kind, length_of(sim, major), major)
+	if had_puck and shot_for == NOBODY and _was_clear(sim, by, on):
+		shot_for = on.id
+		given.free_shot = true
+	delayed.append(given)
+	sim.emit(SimEvent.ARM_UP, sim.on_ice(by.pos), by.id, 0.0, kind, by.team, on.id)
+
+
+static func length_of(sim: MatchSim, major: bool) -> float:
+	var t: SimTuning = sim.tuning
+	var minor: float = clampf(sim.config.period_seconds * t.minor_share, t.minor_min, t.minor_max)
+	return minor * t.major_factor if major else minor
+
+
+## Past the middle with only the goalie to beat, and caught from behind.
+static func _was_clear(sim: MatchSim, by: SkaterState, on: SkaterState) -> bool:
+	var dir: float = MatchSim.attack_dir(on.team)
+	if on.pos.y * dir < 0.0 or by.pos.y * dir > on.pos.y * dir:
+		return false
+	for s: SkaterState in sim.active:
+		if s.team != on.team and s.pos.y * dir > on.pos.y * dir:
+			return false
+	return true
+
+
+## A hit is clean on the man with the puck, or who just had it, from the front
+## or side, without a long run at him.
+static func check_hit(sim: MatchSim, hitter: SkaterState, victim: SkaterState, force: float, had_puck: bool) -> void:
+	var t: SimTuning = sim.tuning
+	var way: Vector2 = (victim.pos - hitter.pos).normalized()
+	var from_behind: bool = way.dot(victim.facing_dir()) > cos(deg_to_rad(t.behind_angle))
+	var by_the_boards: bool = sim.rink.boards_distance(victim.pos) > -t.boarding_distance
+	var fair: bool = had_puck or victim.since_puck < t.finish_check_time or victim.pos.distance_to(sim.puck.flat_pos()) < t.battle_distance
+	if from_behind and by_the_boards:
+		sim.ref.foul(sim, "boarding", hitter, victim, had_puck, force > t.major_force)
+	elif not fair:
+		sim.ref.foul(sim, "interference", hitter, victim, had_puck)
+	elif from_behind or hitter.run_up > t.charge_time:
+		sim.ref.foul(sim, "charging", hitter, victim, had_puck)
+
+
+## True when the puck is over the line this team attacks.
+static func puck_is_in(sim: MatchSim, team: int) -> bool:
+	return sim.puck.pos.z * MatchSim.attack_dir(team) > sim.rink.blue_line_z()
+
+
+static func is_over_line(sim: MatchSim, s: SkaterState) -> bool:
+	return s.pos.y * MatchSim.attack_dir(s.team) > sim.rink.blue_line_z() + sim.tuning.offside_slack
+
+
+## A teammate is over the line this team attacks. The man with the puck never counts.
+static func someone_ahead(sim: MatchSim, team: int) -> bool:
+	for s: SkaterState in sim.active:
+		if s.team == team and s.id != sim.puck.carrier and is_over_line(sim, s):
+			return true
+	return false
+
+
+func _watch_lines(sim: MatchSim) -> void:
+	for team: int in 2:
+		var inside: bool = puck_is_in(sim, team)
+		var ahead: bool = someone_ahead(sim, team)
+		var brought: bool = sim.puck.last_touch >= 0 and sim.skaters[sim.puck.last_touch].team == team
+		if inside and not _was_in[team] and brought and ahead:
+			offside[team] = true
+		elif not inside or not ahead:
+			offside[team] = false
+		_was_in[team] = inside
+		if offside[team] and sim.puck.carrier >= 0 and sim.skaters[sim.puck.carrier].team == team:
+			var dir: float = MatchSim.attack_dir(team)
+			var side: float = 1.0 if sim.puck.pos.x >= 0.0 else -1.0
+			sim.blow(sim.tuning.freeze_pause, sim.rink.nearest_dot(Vector2(side * sim.rink.dot_from_centre, (sim.rink.blue_line_z() - 1.0) * dir)), "offside")
+			return
+
+
+## Sent from his own half, untouched over the far goal line, with one of theirs
+## closest to it. A team that is short may do it.
+func _watch_icing(sim: MatchSim) -> void:
+	for e: SimEvent in sim.events:
+		if e.type in [SimEvent.SHOT, SimEvent.PASS]:
+			var own_half: bool = e.pos.z * MatchSim.attack_dir(e.team) < 0.0
+			icing = e.team if own_half and sim.count_of(e.team) >= sim.count_of(1 - e.team) else NOBODY
+		elif e.type in [SimEvent.PICKUP, SimEvent.TOUCH, SimEvent.BODY, SimEvent.SAVE, SimEvent.GOALIE_TOUCH, SimEvent.POST, SimEvent.NET]:
+			icing = NOBODY
+	if icing == NOBODY or sim.puck.pos.z * MatchSim.attack_dir(icing) < sim.rink.goal_line_z() + sim.tuning.puck_radius:
+		return
+	var team: int = icing
+	icing = NOBODY
+	var closest: SkaterState = null
+	for s: SkaterState in sim.active:
+		if closest == null or s.pos.distance_to(sim.puck.flat_pos()) < closest.pos.distance_to(sim.puck.flat_pos()):
+			closest = s
+	if closest.team != team:
+		var side: float = 1.0 if sim.puck.pos.x >= 0.0 else -1.0
+		sim.blow(sim.tuning.freeze_pause, sim.rink.nearest_dot(Vector2(side * 0.1, -MatchSim.attack_dir(team) * sim.rink.goal_line_z())), "icing")
+
+
+## Once a tick while the puck is in play.
+func step(sim: MatchSim) -> void:
+	if sim.config.offside:
+		_watch_lines(sim)
+	if sim.config.icing and sim.phase == MatchSim.Phase.PLAY:
+		_watch_icing(sim)
+	if sim.phase != MatchSim.Phase.PLAY:
+		return
+	for team: int in 2:
+		var serving: Array[Penalty] = running(sim, team)
+		for p: Penalty in serving:
+			p.left -= MatchSim.DT
+			if p.left <= 0.0:
+				penalties.erase(p)
+		if serving.is_empty():
+			continue
+		var boxed: Array[SkaterState] = []
+		for s: SkaterState in sim.skaters:
+			if s.team == team and s.place == SkaterState.Place.BOX:
+				boxed.append(s)
+		if boxed.size() > running(sim, team).size():
+			_let_out(sim, boxed)
+	if delayed.is_empty():
+		return
+	var both: bool = false
+	for p: Penalty in delayed:
+		both = both or p.team != delayed[0].team
+	if both or (sim.puck.carrier != PuckState.NOBODY and sim.skaters[sim.puck.carrier].team == delayed[0].team):
+		var side: float = signf(sim.puck.pos.x) if absf(sim.puck.pos.x) > 0.05 else 1.0
+		var spot := Vector2(side * 0.1, -MatchSim.attack_dir(delayed[0].team) * sim.rink.goal_line_z())
+		sim.blow(sim.tuning.penalty_pause, sim.rink.nearest_dot(spot), "penalty")
+
+
+## Whoever has done his time first. In a pile-up that may not be the man whose
+## penalty just ended: the rest swap at the next whistle.
+func _let_out(sim: MatchSim, boxed: Array[SkaterState]) -> void:
+	var out: SkaterState = boxed[0]
+	for s: SkaterState in boxed:
+		if not _owes(s.id):
+			out = s
+	out.place = SkaterState.Place.ICE
+	out.stand_ready(PI)
+	out.pos = Vector2(sim.rink.half_width() - sim.tuning.skater_radius - 0.3, box_spot(sim, out.team).y)
+	sim.count_players()
+	sim.emit(SimEvent.PENALTY_OVER, sim.on_ice(out.pos), out.id, 0.0, "", out.team)
+
+
+func _owes(id: int) -> bool:
+	for p: Penalty in penalties:
+		if p.skater == id:
+			return true
+	return false
+
+
+## Every stop: what was seen is now given.
+func on_stop(sim: MatchSim) -> void:
+	icing = NOBODY
+	offside = [false, false]
+	_was_in = [false, false]
+	for p: Penalty in delayed:
+		if p.free_shot:
+			sim.emit(SimEvent.PENALTY, sim.on_ice(sim.skaters[p.skater].pos), p.skater, 0.0, p.kind, p.team, shot_for)
+			continue
+		penalties.append(p)
+		sim.emit(SimEvent.PENALTY, sim.on_ice(sim.skaters[p.skater].pos), p.skater, p.length, p.kind, p.team)
+	delayed.clear()
+
+
+## A goal against wipes out a minor that was about to be given, or ends the one
+## with the least left if they were short-handed.
+func on_goal(sim: MatchSim, team: int) -> void:
+	var other: int = 1 - team
+	var short: bool = sim.count_of(other) < sim.count_of(team)
+	shot_for = NOBODY
+	if short:
+		var least: Penalty = null
+		for p: Penalty in running(sim, other):
+			if not p.major and (least == null or p.left < least.left):
+				least = p
+		if least != null:
+			penalties.erase(least)
+			return
+	for p: Penalty in delayed:
+		if p.team == other and not p.major:
+			delayed.erase(p)
+			return
+
+
+## The ones whose clocks are going: one per man, and never more than the team
+## can be short.
+func running(sim: MatchSim, team: int) -> Array[Penalty]:
+	var found: Array[Penalty] = []
+	var most: int = maxi(sim.roster_of(team) - sim.config.min_skaters, 0)
+	var men: Array[int] = []
+	for p: Penalty in penalties:
+		if p.team == team and p.skater not in men and found.size() < most:
+			found.append(p)
+			men.append(p.skater)
+	return found
+
+
+## How many each team may have on the ice. When a team would drop below the
+## least allowed, the other gets extra men instead.
+func manpower(sim: MatchSim) -> Array[int]:
+	var men: Array[int] = [0, 0]
+	var short: Array[int] = [running(sim, 0).size(), running(sim, 1).size()]
+	for team: int in 2:
+		var full: int = sim.roster_of(team)
+		if sim.is_overtime() and sim.config.overtime_skaters > 0:
+			full = mini(full, sim.config.overtime_skaters)
+		men[team] = full - short[team]
+	var missing: int = maxi(sim.config.min_skaters - mini(men[0], men[1]), 0)
+	for team: int in 2:
+		men[team] = mini(men[team] + missing, sim.roster_of(team) - short[team])
+	return men
+
+
+## Sends everyone where he belongs for the next faceoff.
+func line_up(sim: MatchSim) -> void:
+	if sim.config.periods == 0:
+		return
+	var men: Array[int] = manpower(sim)
+	for team: int in 2:
+		var boxed: Array[int] = []
+		for p: Penalty in running(sim, team):
+			boxed.append(p.skater)
+		var out: int = 0
+		for s: SkaterState in sim.skaters:
+			if s.team != team:
+				continue
+			if s.id in boxed:
+				s.place = SkaterState.Place.BOX
+				s.stand_ready(PI)
+				s.pos = box_spot(sim, team) + Vector2(0.0, 0.9 * boxed.find(s.id) * -MatchSim.attack_dir(team))
+			elif out < men[team]:
+				s.place = SkaterState.Place.ICE
+				out += 1
+			else:
+				s.place = SkaterState.Place.BENCH
+				s.stand_ready(0.0)
+				s.pos = Vector2(-sim.rink.half_width() - sim.rink.box_outside, box_spot(sim, team).y)
+	sim.count_players()
+
+
+## The seat in the box, across from the team's own bench.
+static func box_spot(sim: MatchSim, team: int) -> Vector2:
+	return Vector2(sim.rink.half_width() + sim.rink.box_outside, -MatchSim.attack_dir(team) * sim.rink.box_from_centre)

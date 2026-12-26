@@ -31,6 +31,8 @@ func follow_play(sim: MatchSim) -> void:
 			skater = e.other
 		elif e.type == SimEvent.PICKUP and e.team == team and not _is_mates(e.skater) and _should_take(e.skater, sim):
 			skater = e.skater
+		elif e.type == SimEvent.SOLO_SET and e.team == team and not _is_mates(e.skater) and (mate == null or first or e.skater == skater):
+			skater = e.skater
 		elif e.type == SimEvent.FACEOFF_SET:
 			var centre: int = sim.centre_of(team).id
 			skater = centre if first else _closest(sim, centre)
@@ -54,7 +56,7 @@ func _should_take(id: int, sim: MatchSim) -> bool:
 func _closest(sim: MatchSim, but: int) -> int:
 	var best: int = skater
 	var best_gap: float = INF
-	for s: SkaterState in sim.skaters:
+	for s: SkaterState in sim.active:
 		if s.team != team or s.id == but or _is_mates(s.id):
 			continue
 		var gap: float = s.pos.distance_to(sim.puck.flat_pos())

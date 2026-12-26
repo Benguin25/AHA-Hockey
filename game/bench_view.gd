@@ -29,7 +29,8 @@ var _clock: float = 0.0
 var _until_pose: float = 0.0
 
 
-func build(rink: RinkSpec, teams: Array[TeamData]) -> void:
+## First is the first name on the roster who is not on the ice.
+func build(rink: RinkSpec, teams: Array[TeamData], first: int) -> void:
 	var length: float = (rink.half_length() - rink.corner_radius) / 3.0
 	var depth: float = ArenaView.row_offset(ArenaView.BENCH_ROWS) - 0.35
 	var wall: float = rink.half_width()
@@ -55,7 +56,7 @@ func build(rink: RinkSpec, teams: Array[TeamData]) -> void:
 			holder.rotation.y = -PI * 0.5
 			add_child(holder)
 			var man := Sitter.new()
-			man.rig = PlayerRig.new(holder, "res://assets/models/skater.glb", kit, 3 + i, SkaterView.SKINS[(i * 5 + team * 2) % SkaterView.SKINS.size()])
+			man.rig = PlayerRig.new(holder, "res://assets/models/skater.glb", kit, first + i, SkaterView.SKINS[(i * 5 + team * 2) % SkaterView.SKINS.size()])
 			man.team = team
 			man.phase = i * 1.9 + team
 			_sitters.append(man)
@@ -99,10 +100,14 @@ func _process(delta: float) -> void:
 
 
 func _pose(man: Sitter) -> void:
-	var rig: PlayerRig = man.rig
-	var beat: float = _clock * 0.8 + man.phase
-	var hop: float = absf(sin(_clock * 8.0 + man.phase)) * 0.10 * man.up
-	var up: float = smoothstep(0.0, 1.0, man.up)
+	pose_seated(man.rig, _clock, man.phase, man.up)
+
+
+## Sitting on a bench, or on his feet as up goes to 1.
+static func pose_seated(rig: PlayerRig, clock: float, phase: float, stood: float) -> void:
+	var beat: float = clock * 0.8 + phase
+	var hop: float = absf(sin(clock * 8.0 + phase)) * 0.10 * stood
+	var up: float = smoothstep(0.0, 1.0, stood)
 	var hip := Vector3(0, lerpf(SEAT_TOP + 0.13, FLOOR + 0.98, up) + hop, lerpf(0.0, -0.30, up))
 	var lean: float = lerpf(0.48 + 0.07 * sin(beat), 0.05, up)
 	var pelvis := Basis(Vector3.RIGHT, -lean * 0.4)
@@ -127,7 +132,7 @@ func _pose(man: Sitter) -> void:
 		rig.set_bone(StringName("foot" + word), Basis(Vector3.UP, -side * 0.15), ankle)
 		# Forearms on his knees, or both arms in the air.
 		var rest := Vector3(side * 0.13, hip.y + 0.14, -0.50)
-		var high: Vector3 = chest.origin + Vector3(side * 0.34, 0.58 + 0.05 * sin(_clock * 9.0 + man.phase), -0.12)
+		var high: Vector3 = chest.origin + Vector3(side * 0.34, 0.58 + 0.05 * sin(clock * 9.0 + phase), -0.12)
 		rig.pose_arm(i, chest, Transform3D(Basis.IDENTITY, rest.lerp(high, up)), 1.0)
 
 

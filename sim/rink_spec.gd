@@ -21,6 +21,9 @@ extends Resource
 @export var crease_radius: float
 ## Neutral zone faceoff dots, measured from the blue line.
 @export var neutral_dot_from_blue_line: float
+## The seat in the penalty box: along the boards from the middle, and outside them.
+@export var box_from_centre: float
+@export var box_outside: float
 
 
 func half_length() -> float:

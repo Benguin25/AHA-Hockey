@@ -143,7 +143,7 @@ static func _turn(g: GoalieState, puck: Vector2, t: SimTuning, dt: float) -> voi
 static func _check_screen(g: GoalieState, sim: MatchSim) -> void:
 	g.screened = false
 	var puck: Vector2 = sim.puck.flat_pos()
-	for s: SkaterState in sim.skaters:
+	for s: SkaterState in sim.active:
 		if s.id == sim.puck.carrier or s.id == sim.puck.last_touch:
 			continue
 		var near: Vector2 = Geometry2D.get_closest_point_to_segment(s.pos, puck, g.pos)

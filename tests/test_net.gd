@@ -19,6 +19,30 @@ func test_no_fake_bad_internet_is_shipped() -> void:
 	check(t.fake_ping == 0.0 and t.fake_jitter == 0.0 and t.fake_loss == 0.0, "tuning/net.tres still fakes a bad connection")
 
 
+func test_penalties_and_shootouts_reach_the_friend() -> void:
+	var sim: MatchSim = _match()
+	sim.ref.penalties.append(Penalty.new(4, 1, "hooking", 36.0, false))
+	sim.ref.delayed.append(Penalty.new(1, 0, "boarding", 90.0, true))
+	sim.skaters[4].place = SkaterState.Place.BOX
+	sim.shootout = Shootout.new(3, 1)
+	sim.shootout.tries = [PackedInt32Array([1, 0]), PackedInt32Array([0, 1, 1])]
+	sim.solo = Solo.new(2, true, 0.5)
+	for turned: bool in [false, true]:
+		var side := Side.new(turned, [3, 3])
+		var p := Packet.new()
+		Snapshot.write(p, sim, [0, 3], 12, 3)
+		var n: Snapshot = Snapshot.read(Packet.from(p.bytes), side, sim.tuning)
+		check(n != null, "refused")
+		var there: MatchSim = _match()
+		n.load_into(there)
+		var given: Penalty = there.ref.penalties[0]
+		check(given.skater == side.skater(4) and given.team == side.team(1) and given.kind == "hooking" and absf(given.left - 36.0) < 0.1, "penalty changed")
+		check(there.ref.delayed[0].major and there.ref.delayed[0].team == side.team(0), "delayed penalty changed")
+		check(there.count_of(side.team(1)) == 2, "he is not in the box there")
+		check(there.shootout.tries[side.team(1)] == PackedInt32Array([0, 1, 1]) and there.shootout.first == side.team(1), "shootout changed")
+		check(there.solo.shooter == side.skater(2) and there.solo.shootout, "shooter changed")
+
+
 func test_invite_survives_copying_and_catches_mistakes() -> void:
 	var a := Invite.new()
 	a.addresses = ["127.0.0.1", "127.0.0.2", "127.255.0.9"]

@@ -1,12 +1,9 @@
-[gd_resource type="Resource" script_class="NetTuning" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="NetTuning" format=3]
 
 [ext_resource type="Script" path="res://net/net_tuning.gd" id="1"]
 
 [resource]
 script = ExtResource("1")
-fake_ping = 0.0
-fake_jitter = 0.0
-fake_loss = 0.0
 send_every = 2.0
 view_spare = 1.0
 input_spare = 1.0

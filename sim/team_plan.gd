@@ -6,6 +6,7 @@ extends RefCounted
 enum Job { NONE, CARRY, RECEIVE, CHASE, SUPPORT, SAFETY, PRESSURE, MARK, GUARD }
 
 const ACROSS: Array[float] = [-9.0, -5.5, -2.0, 2.0, 5.5, 9.0]
+const GRID_HALF_WIDTH: float = 12.955
 const AHEAD: Array[float] = [-6.0, -1.0, 4.0, 9.0, 14.0]
 
 var team: int
@@ -27,7 +28,7 @@ func _init(p_team: int) -> void:
 func update(sim: MatchSim) -> void:
 	_wait -= MatchSim.DT
 	var mine: Array[SkaterState] = []
-	for s: SkaterState in sim.skaters:
+	for s: SkaterState in sim.active:
 		if s.team == team:
 			mine.append(s)
 	if mine.is_empty():
@@ -59,6 +60,11 @@ func update(sim: MatchSim) -> void:
 		jobs[lead.id] = Job.PRESSURE if foe_has_it else Job.CHASE
 
 
+## Someone came on or went off.
+func rethink() -> void:
+	_wait = 0.0
+
+
 func _is_on_puck(id: int) -> bool:
 	return jobs.get(id, Job.NONE) in [Job.CARRY, Job.RECEIVE, Job.CHASE, Job.PRESSURE]
 
@@ -73,7 +79,7 @@ func _should_attack(sim: MatchSim, lead: SkaterState) -> bool:
 	if control >= 0:
 		return control == team
 	var theirs: float = INF
-	for s: SkaterState in sim.skaters:
+	for s: SkaterState in sim.active:
 		if s.team != team:
 			theirs = minf(theirs, IceSense.meet_puck(sim, s).y)
 	return IceSense.meet_puck(sim, lead).y + sim.ai.race_margin < theirs
@@ -113,7 +119,8 @@ func _attack(sim: MatchSim, others: Array[SkaterState]) -> void:
 	var taken: Array[Vector2] = []
 	for i: int in others.size():
 		var s: SkaterState = others[i]
-		var safety: bool = i == 0 and others.size() > 1
+		# One stays back, or two when there are five.
+		var safety: bool = i < others.size() / 2 and i < 2
 		jobs[s.id] = Job.SAFETY if safety else Job.SUPPORT
 		spots[s.id] = _best_spot(sim, s, safety, taken)
 		taken.append(spots[s.id])
@@ -126,6 +133,8 @@ func _best_spot(sim: MatchSim, s: SkaterState, safety: bool, taken: Array[Vector
 	var deepest: float = sim.rink.goal_line_z() - 2.0
 	var best := s.pos
 	var best_score: float = -INF
+	# The grid is for the normal rink. A wider one spreads them out more.
+	var wide: float = sim.rink.half_width() / GRID_HALF_WIDTH
 	for ahead: float in AHEAD:
 		var up_ice: float = puck.y * dir + ahead
 		if safety:
@@ -133,7 +142,7 @@ func _best_spot(sim: MatchSim, s: SkaterState, safety: bool, taken: Array[Vector
 			up_ice = minf(puck.y * dir - t.safety_gap - ahead * 0.25, sim.rink.blue_line_z() + 4.0)
 		up_ice = clampf(up_ice, -deepest, deepest)
 		for x: float in ACROSS:
-			var spot := Vector2(x, up_ice * dir)
+			var spot := Vector2(x * wide, up_ice * dir)
 			var pass_length: float = spot.distance_to(puck)
 			var score: float = t.weight_open * minf(IceSense.opponent_gap(sim, spot, team) / t.open_distance, 1.0)
 			score += t.weight_lane * clampf(
@@ -163,7 +172,7 @@ func _defend(sim: MatchSim, others: Array[SkaterState]) -> void:
 		others.sort_custom(by_net)
 		jobs[others.pop_front().id] = Job.GUARD
 	var foes: Array[SkaterState] = []
-	for s: SkaterState in sim.skaters:
+	for s: SkaterState in sim.active:
 		if s.team != team and s.id != sim.puck.carrier and s.id != sim.puck.pass_target:
 			foes.append(s)
 	foes.sort_custom(by_net)

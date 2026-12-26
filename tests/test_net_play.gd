@@ -57,6 +57,16 @@ func test_three_minutes_at_200_ms() -> void:
 	_check_all(m, "200 ms, 5% lost")
 
 
+func test_three_minutes_of_five_on_five_with_every_rule() -> void:
+	var m := NetMatch.new(120.0, 15.0, 2.0, Link.Mode.VERSUS, 6, [1, 3, 1, 1])
+	_play(m, THREE_MINUTES)
+	_check_all(m, "5 on 5, 120 ms, 2% lost")
+	var seen: Dictionary[String, int] = {}
+	for e: String in m.friend_events:
+		seen[e.get_slice(" ", 1)] = seen.get(e.get_slice(" ", 1), 0) + 1
+	print("      penalties %d, whistles %d" % [seen.get("penalty", 0), seen.get("whistle", 0)])
+
+
 func test_three_minutes_of_co_op() -> void:
 	var m := NetMatch.new(120.0, 15.0, 2.0, Link.Mode.COOP, 4)
 	var shared: int = 0

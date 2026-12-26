@@ -1,0 +1,57 @@
+[gd_resource type="Resource" script_class="AiTuning" format=3]
+
+[ext_resource type="Script" path="res://sim/ai_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+spot_interval = 0.4
+weight_open = 1.0
+weight_lane = 1.2
+weight_threat = 2.4
+enough_net = 0.3
+weight_ahead = 0.6
+weight_spread = 1.2
+weight_travel = 0.7
+open_distance = 5.0
+spread_distance = 7.0
+longest_pass = 20.0
+safety_gap = 9.0
+lane_reach = 2.8
+arrive_distance = 2.5
+sprint_distance = 9.0
+sprint_stamina = 0.35
+look_ahead = 5.0
+slot_pull = 0.35
+slot_distance = 6.0
+danger_cost = 0.16
+danger_distance = 3.0
+boards_cost = 0.05
+turn_cost = 0.05
+open_net_value = 0.3
+one_timer_value = 0.6
+turnover_cost = 0.5
+shot_threshold = 0.07
+shot_eagerness = 1.9
+shot_keeps = 0.8
+slap_distance = 9.0
+slap_room = 3.5
+slap_hold = 0.5
+settle_time = 1.0
+protect_distance = 1.8
+pressure_gap = 2.0
+engage_distance = 4.0
+mark_near = 3.3
+mark_far = 7.0
+mark_sprint_distance = 3.0
+mark_shade = 0.3
+race_margin = 0.25
+check_distance = 2.4
+beaten_cost = 1.0
+guard_share = 0.45
+guard_gap_max = 8.0
+guard_zone = 12.0
+dirty_hit_angle = 0.6
+dirty_hit_share = 0.15
+line_gap = 1.0
+line_brake = 0.3
+offside_cost = 1.5

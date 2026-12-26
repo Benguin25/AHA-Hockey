@@ -8,7 +8,7 @@ static func pick_receiver(sim: MatchSim, from: SkaterState, aim: Vector3) -> Ska
 	var want: Vector2 = Vector2(aim.x, aim.z) - from.pos
 	var best: SkaterState = null
 	var best_angle: float = deg_to_rad(sim.tuning.pass_assist_angle)
-	for mate: SkaterState in sim.skaters:
+	for mate: SkaterState in sim.active:
 		if mate.team != from.team or mate.id == from.id:
 			continue
 		var angle: float = absf(want.angle_to(mate.pos - from.pos))

@@ -79,6 +79,7 @@ var _carry: float = 0.0
 var _set: float = 0.0
 var _gaze := Vector2.ZERO
 var _clock: float = 0.0
+var _boxed: bool = false
 var _trod: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
 var _touched: Array[bool] = [false, false]
 
@@ -91,10 +92,9 @@ static func team_data(team: int) -> TeamData:
 	return load(TEAMS[(team + yours) % TEAMS.size()]) as TeamData
 
 
-func build(team: int, id: int) -> void:
-	var kit: TeamData = team_data(team)
-	# Players of the second team start again at the top of their own roster.
-	_rig = PlayerRig.new(self, "res://assets/models/skater.glb", kit, id % 3, SKINS[id % SKINS.size()])
+## Spot is his place on the team's roster.
+func build(kit: TeamData, spot: int, id: int) -> void:
+	_rig = PlayerRig.new(self, "res://assets/models/skater.glb", kit, spot, SKINS[id % SKINS.size()])
 	_clock = id * 1.7
 	_gait.phase = id * 0.37
 
@@ -216,6 +216,18 @@ func show_state(before: SkaterState, now: SkaterState, blend: float, t: SimTunin
 	# Sim angle 0 is +x. A node facing -z has yaw 0.
 	rotation.y = -lerp_angle(before.facing, now.facing, blend) - PI * 0.5
 	_clock += dt
+	visible = now.place != SkaterState.Place.BENCH
+	var boxed: bool = now.place == SkaterState.Place.BOX
+	if boxed or _boxed:
+		_boxed = boxed
+		_shaft.visible = not boxed
+		_blade.visible = not boxed
+	if boxed:
+		_fall = null
+		_move = null
+		_marks.visible = false
+		BenchView.pose_seated(_rig, _clock, 0.0, 0.0)
+		return
 	_smooth(before, now, t, dt, scene)
 	var stick: float = lerpf(before.stick_angle, now.stick_angle, blend)
 	_skate(now, stick, t, dt)

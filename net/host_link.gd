@@ -43,7 +43,7 @@ func poll(now: float) -> void:
 
 ## Tells the friend what to load. Team is the host's kit, and the tuning is the
 ## host's, because his rules are the ones that count.
-func start_match(p_mode: Mode, team: int, minutes: int, level: int, config: MatchConfig, sim_tuning: SimTuning) -> void:
+func start_match(p_mode: Mode, team: int, minutes: int, level: int, rules: Array[int], config: MatchConfig, sim_tuning: SimTuning) -> void:
 	mode = p_mode
 	match_number = (match_number + 1) & 0xff
 	side = Side.new(false, [config.skaters_team_0, config.skaters_team_1])
@@ -61,6 +61,8 @@ func start_match(p_mode: Mode, team: int, minutes: int, level: int, config: Matc
 	var p := Packet.new()
 	p.put_u8(Say.START)
 	for value: int in [match_number, mode, team, minutes, level]:
+		p.put_u8(value)
+	for value: int in rules:
 		p.put_u8(value)
 	var names: Array[StringName] = JoinLink.tuning_names(sim_tuning)
 	p.put_u16(names.size())
@@ -108,7 +110,7 @@ func after_tick(sim: MatchSim, seats: Array[int]) -> void:
 		return
 	mail.post(sim.events)
 	for e: SimEvent in sim.events:
-		if e.type == SimEvent.FACEOFF_SET or e.type == SimEvent.PUCK_RESET:
+		if e.type in [SimEvent.FACEOFF_SET, SimEvent.PUCK_RESET, SimEvent.SOLO_SET, SimEvent.PENALTY_OVER]:
 			_placed = sim.tick_count
 	if sim.tick_count % int(tuning.send_every) != 0:
 		return

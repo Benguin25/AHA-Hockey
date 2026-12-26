@@ -157,7 +157,9 @@ func test_three_periods_then_the_leader_wins() -> void:
 
 
 func test_tie_goes_to_one_longer_overtime_and_can_end_tied() -> void:
-	var sim: MatchSim = _match_sim(5, _short)
+	var sim: MatchSim = _match_sim(5, func(config: MatchConfig) -> void:
+		_short.call(config)
+		config.shootout_rounds = 0)
 	var longest: float = 0.0
 	var inputs: Array[SkaterInput] = _blank(sim)
 	for i: int in 60 * 120:

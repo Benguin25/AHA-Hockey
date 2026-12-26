@@ -37,7 +37,7 @@ static func chance(sim: MatchSim, from: Vector2, team: int) -> float:
 static func nearest_opponent(sim: MatchSim, at: Vector2, team: int) -> SkaterState:
 	var best: SkaterState = null
 	var best_gap: float = INF
-	for s: SkaterState in sim.skaters:
+	for s: SkaterState in sim.active:
 		if s.team != team and s.pos.distance_squared_to(at) < best_gap:
 			best_gap = s.pos.distance_squared_to(at)
 			best = s
@@ -54,7 +54,7 @@ static func opponent_gap(sim: MatchSim, at: Vector2, team: int) -> float:
 static func lane_room(sim: MatchSim, from: Vector2, to: Vector2, speed: float, team: int) -> float:
 	var room: float = INF
 	var length: float = maxf(from.distance_to(to), 0.1)
-	for s: SkaterState in sim.skaters:
+	for s: SkaterState in sim.active:
 		if s.team == team:
 			continue
 		var near: Vector2 = Geometry2D.get_closest_point_to_segment(s.pos, from, to)

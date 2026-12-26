@@ -31,13 +31,16 @@ var compared: int = 0
 var problems := PackedStringArray()
 var play_ticks: int = 0
 var switching: bool = true
+## As GameSettings.rules().
+var rules: Array[int] = []
 var _was_pressed: Array[bool] = [false, false, false, false, false, false]
 var _host_down: Array[bool] = [false, false, false, false, false, false]
 var _rng := RandomNumberGenerator.new()
 
 
 func _init(ping: float, jitter: float, loss: float, mode: Link.Mode = Link.Mode.VERSUS, seed_value: int = 1,
-		minutes: float = 4.0) -> void:
+		p_rules: Array[int] = [0, 2, 0, 0]) -> void:
+	rules = p_rules
 	_rng.seed = seed_value
 	tuning = (load("res://tuning/net.tres") as NetTuning).duplicate() as NetTuning
 	tuning.fake_ping = ping
@@ -56,15 +59,14 @@ func _init(ping: float, jitter: float, loss: float, mode: Link.Mode = Link.Mode.
 	if not host.connected:
 		problems.append("never connected")
 		return
-	var config: MatchConfig = (load("res://tuning/match.tres") as MatchConfig).duplicate() as MatchConfig
-	config.period_seconds = minutes * 60.0
-	sim = MatchSim.new(load("res://tuning/rink.tres") as RinkSpec, load("res://tuning/sim.tres") as SimTuning, config,
-		seed_value, _levels(), load("res://tuning/ai.tres") as AiTuning)
+	var config: MatchConfig = GameSettings.config_for(4, rules)
+	sim = MatchSim.new(load(config.rink_file) as RinkSpec, load("res://tuning/sim.tres") as SimTuning, config,
+		seed_value, _levels(), load(config.ai_file) as AiTuning)
 	host_seat = HumanSeat.new(0, sim.centre_of(0).id)
 	friend_seat = HumanSeat.new(1 if mode == Link.Mode.VERSUS else 0, sim.centre_of(1).id)
 	if mode == Link.Mode.COOP:
 		HumanSeat.share(host_seat, friend_seat, sim)
-	host.start_match(mode, 0, 4, 1, config, sim.tuning)
+	host.start_match(mode, 0, 4, 1, rules, config, sim.tuning)
 	for i: int in 120:
 		wait()
 	host.set_ready()
@@ -165,16 +167,20 @@ func _think(me: int) -> SkaterInput:
 
 
 func _build_friend(offer: JoinLink.Offer) -> void:
-	var real: MatchConfig = load("res://tuning/match.tres") as MatchConfig
+	var real: MatchConfig = GameSettings.config_for(offer.minutes, offer.rules)
 	friend.side = Side.new(offer.mode == Link.Mode.VERSUS, [real.skaters_team_0, real.skaters_team_1])
 	var config: MatchConfig = friend.side.config(real)
 	view = _copy(config, offer.tuning)
-	friend.begin(view, _copy(config, offer.tuning))
+	var ahead: MatchConfig = config.duplicate() as MatchConfig
+	ahead.ref_strictness = 0.0
+	ahead.offside = false
+	ahead.icing = false
+	friend.begin(view, _copy(ahead, offer.tuning))
 
 
 func _copy(config: MatchConfig, sim_tuning: SimTuning) -> MatchSim:
-	return MatchSim.new(load("res://tuning/rink.tres") as RinkSpec, sim_tuning, config, 1, _levels(),
-		load("res://tuning/ai.tres") as AiTuning)
+	return MatchSim.new(load(config.rink_file) as RinkSpec, sim_tuning, config, 1, _levels(),
+		load(config.ai_file) as AiTuning)
 
 
 static func _levels() -> Array[AiLevel]:

@@ -11,6 +11,8 @@ const SKATER_FLAGS: Array[StringName] = [
 	&"saucer_was_down", &"deke_was_down", &"protecting", &"one_timer_ready", &"poke_used", &"down",
 	&"toe_was_down", &"spin_was_down"]
 
+const MOST_CALLS: int = 12
+
 var tick: int = 0
 ## Number of the friend's newest input that this already includes.
 var used_input: int = 0
@@ -29,6 +31,11 @@ var seats: Array[int] = [0, 0]
 var puck := PuckState.new()
 var skaters: Array[SkaterState] = []
 var goalies: Array[GoalieState] = []
+var penalties: Array[Penalty] = []
+var delayed: Array[Penalty] = []
+var shot_for: int = -1
+var solo: Solo
+var shootout: Shootout
 
 
 static func write(p: Packet, sim: MatchSim, seat_ids: Array[int], used: int, placed: int) -> void:
@@ -63,6 +70,79 @@ static func write(p: Packet, sim: MatchSim, seat_ids: Array[int], used: int, pla
 		p.put_half(g.cover_clock)
 		p.put_flat(g.hands[0])
 		p.put_flat(g.hands[1])
+	_write_calls(p, sim)
+
+
+## Who is in the box, what is about to be called, and a penalty shot or shootout.
+static func _write_calls(p: Packet, sim: MatchSim) -> void:
+	for list: Array[Penalty] in [sim.ref.penalties, sim.ref.delayed]:
+		var count: int = mini(list.size(), MOST_CALLS)
+		p.put_u8(count)
+		for i: int in count:
+			p.put_i8(list[i].skater)
+			p.put_u8(maxi(Penalty.KINDS.find(list[i].kind), 0) | int(list[i].major) << 7)
+			p.put_half(list[i].length)
+			p.put_half(list[i].left)
+	p.put_i8(sim.ref.shot_for)
+	p.put_u8(int(sim.solo != null) | int(sim.shootout != null) << 1)
+	if sim.solo != null:
+		p.put_i8(sim.solo.shooter)
+		p.put_u8(int(sim.solo.shootout))
+		for time: float in [sim.solo.wait, sim.solo.clock, sim.solo.loose]:
+			p.put_half(time)
+	if sim.shootout != null:
+		p.put_u8(sim.shootout.rounds)
+		p.put_u8(sim.shootout.first)
+		for team: int in 2:
+			var tries: PackedInt32Array = sim.shootout.tries[team]
+			var bits: int = 0
+			for i: int in mini(tries.size(), 31):
+				bits |= tries[i] << i
+			p.put_u8(mini(tries.size(), 31))
+			p.put_u32(bits)
+
+
+static func _read_calls(p: Packet, side: Side, n: Snapshot) -> void:
+	for list: Array[Penalty] in [n.penalties, n.delayed]:
+		var count: int = p.get_u8()
+		if count > MOST_CALLS:
+			p.bad = true
+			return
+		for i: int in count:
+			var id: int = p.get_i8()
+			var kind: int = p.get_u8()
+			var length: float = p.get_half()
+			var left: float = p.get_half()
+			if id < 0 or id >= side.count() or kind & 127 >= Penalty.KINDS.size():
+				p.bad = true
+				return
+			var made := Penalty.new(side.skater(id), n.skaters[side.skater(id)].team, Penalty.KINDS[kind & 127], length, kind > 127)
+			made.left = left
+			list.append(made)
+	n.shot_for = p.get_i8()
+	var what: int = p.get_u8()
+	if n.shot_for < -1 or n.shot_for >= side.count():
+		p.bad = true
+	n.shot_for = side.skater(n.shot_for)
+	if what & 1:
+		var shooter: int = p.get_i8()
+		n.solo = Solo.new(side.skater(shooter), p.get_u8() == 1, p.get_half())
+		n.solo.clock = p.get_half()
+		n.solo.loose = p.get_half()
+		if shooter < 0 or shooter >= side.count():
+			p.bad = true
+	if what & 2:
+		var rounds: int = p.get_u8()
+		var first: int = p.get_u8()
+		if first > 1:
+			p.bad = true
+			return
+		n.shootout = Shootout.new(rounds, side.team(first))
+		for team: int in 2:
+			var count: int = p.get_u8()
+			var bits: int = p.get_u32()
+			for i: int in mini(count, 31):
+				n.shootout.tries[side.team(team)].append(bits >> i & 1)
 
 
 static func _write_skater(p: Packet, s: SkaterState) -> void:
@@ -76,6 +156,7 @@ static func _write_skater(p: Packet, s: SkaterState) -> void:
 	for i: int in SKATER_FLAGS.size():
 		flags |= int(bool(s.get(SKATER_FLAGS[i]))) << i
 	flags |= s.deke_kind << (SKATER_FLAGS.size() + 1)
+	flags |= int(s.place) << (SKATER_FLAGS.size() + 3)
 	p.put_u32(flags)
 	# Most timers are at zero, so only the running ones are sent.
 	var running: int = 0
@@ -134,6 +215,7 @@ static func read(p: Packet, side: Side, tuning: SimTuning) -> Snapshot:
 		g.hands[1] = p.get_flat()
 		GoalieBrain.place_parts(g, tuning)
 		n.goalies[g.team] = g
+	_read_calls(p, side, n)
 	for id: int in ids:
 		if id < -1 or id >= side.count():
 			p.bad = true
@@ -163,6 +245,7 @@ static func _read_skater(p: Packet, side: Side) -> SkaterState:
 		s.set(SKATER_FLAGS[i], flags >> i & 1 != 0)
 	s.deke_side = 1.0 if flags >> SKATER_FLAGS.size() & 1 else -1.0
 	s.deke_kind = mini(flags >> (SKATER_FLAGS.size() + 1) & 3, Dekes.Kind.size() - 1)
+	s.place = (flags >> (SKATER_FLAGS.size() + 3) & 3) as SkaterState.Place
 	var running: int = p.get_u32()
 	s.stamina = 0.0
 	for i: int in SKATER_TIMERS.size():
@@ -187,10 +270,29 @@ func load_into(sim: MatchSim) -> void:
 	sim.meet_tick.fill(-1)
 	for i: int in skaters.size():
 		sim.skaters[i].copy_from(skaters[i])
+	sim.count_players()
+	sim.ref.penalties = _copies(penalties)
+	sim.ref.delayed = _copies(delayed)
+	sim.ref.shot_for = shot_for
+	sim.shootout = shootout
+	sim.solo = null
+	if solo != null:
+		sim.solo = Solo.new(solo.shooter, solo.shootout, solo.wait)
+		sim.solo.clock = solo.clock
+		sim.solo.loose = solo.loose
 	for i: int in goalies.size():
 		sim.goalies[i].copy_from(goalies[i])
 		sim.goalies[i].cover_clock = goalies[i].cover_clock
 		GoalieBrain.place_parts(sim.goalies[i], sim.tuning)
+
+
+static func _copies(list: Array[Penalty]) -> Array[Penalty]:
+	var made: Array[Penalty] = []
+	for p: Penalty in list:
+		var copy := Penalty.new(p.skater, p.team, p.kind, p.length, p.major)
+		copy.left = p.left
+		made.append(copy)
+	return made
 
 
 ## The same, some way from this tick towards a later one.

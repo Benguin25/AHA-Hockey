@@ -39,7 +39,7 @@ const CONTROLS: Array[Array] = [
 	["F11 / F1", "Fullscreen on or off / tuning sliders", ""],
 ]
 
-enum Page { MAIN, TEAMS, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, HOST, JOIN }
+enum Page { MAIN, TEAMS, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, HOST, JOIN, RULES }
 ## Playing alone, or which end of an online game this is.
 enum Role { ALONE, HOST, FRIEND }
 
@@ -69,6 +69,12 @@ var _start: Button
 var _statuses: Array[Label] = []
 var _new_game: Button
 var _online_level: Button
+var _players: Array[Button] = []
+var _refs: Button
+var _offside: Button
+var _icing: Button
+## Where Back goes from the rules.
+var _before_rules: Page = Page.TEAMS
 
 
 func build(p_settings: GameSettings) -> void:
@@ -97,6 +103,7 @@ func build(p_settings: GameSettings) -> void:
 	_build_controls()
 	_build_pause()
 	_build_online()
+	_build_rules()
 	_result = _pages[Page.RESULT]
 	_refresh()
 
@@ -114,6 +121,9 @@ func open_pause(role: Role = Role.ALONE) -> void:
 
 ## True if Escape did something here, such as leaving the controls page.
 func go_back() -> bool:
+	if _page == Page.RULES:
+		_show(_before_rules)
+		return true
 	if _page == Page.SETTINGS or _page == Page.CONTROLS:
 		_show(_home)
 		return true
@@ -188,12 +198,18 @@ func _build_teams() -> void:
 		UiKit.placed(card, kit.nickname.to_upper(), 76, Rect2(0, 322, 600, 80), Color.WHITE, UiKit.HEAVY)
 		_yours.append(UiKit.placed(card, "YOU", 32, Rect2(20, 14, 110, 46), UiKit.GOLD, UiKit.HEAVY))
 	var row := HBoxContainer.new()
-	row.position = Vector2(LEFT, 700)
+	row.position = Vector2(LEFT, 680)
+	row.add_theme_constant_override("separation", 40)
+	page.add_child(row)
+	_players.append(_button(row, "", _next_players, 36, 600))
+	_button(row, "RULES", _open_rules, 36, 600)
+	row = HBoxContainer.new()
+	row.position = Vector2(LEFT, 748)
 	row.add_theme_constant_override("separation", 40)
 	page.add_child(row)
 	_level.append(_button(row, "", _next_level, 36, 600))
 	_minutes.append(_button(row, "", _next_minutes, 36, 600))
-	var column: VBoxContainer = _column(page, 810)
+	var column: VBoxContainer = _column(page, 836)
 	_first[Page.TEAMS] = _button(column, "START GAME", func() -> void: play_chosen.emit(), 54)
 	_button(column, "BACK", func() -> void: _show(Page.MAIN), 34)
 
@@ -215,9 +231,10 @@ func _build_settings() -> void:
 		_changed(), 38, 700)
 	_level.append(_button(column, "", _next_level, 38, 700))
 	_minutes.append(_button(column, "", _next_minutes, 38, 700))
+	_button(column, "RULES", _open_rules, 38, 700)
 	_button(column, "BACK", go_back, 38, 700)
-	UiKit.placed(page, "Difficulty and period length start with the next game. If it runs slowly, lower the graphics.", 30,
-		Rect2(LEFT, 780, 1200, 40), UiKit.SOFT, UiKit.LIGHT, HORIZONTAL_ALIGNMENT_LEFT)
+	UiKit.placed(page, "Difficulty, periods and rules start with the next game. If it runs slowly, lower the graphics.", 30,
+		Rect2(LEFT, 850, 1200, 40), UiKit.SOFT, UiKit.LIGHT, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _build_controls() -> void:
@@ -272,13 +289,18 @@ func _build_online() -> void:
 	_minutes.append(_button(column, "", _next_minutes, 38, 760))
 	_online_level = _button(column, "", _next_level, 38, 760)
 	_level.append(_online_level)
+	var rules := HBoxContainer.new()
+	rules.add_theme_constant_override("separation", 20)
+	column.add_child(rules)
+	_players.append(_button(rules, "", _next_players, 38, 460))
+	_button(rules, "RULES", _open_rules, 38, 280)
 	_copy = _button(column, "COPY INVITE", func() -> void:
 		DisplayServer.clipboard_set(_copy.get_meta("invite", ""))
 		_copy.text = "COPIED. SEND IT TO YOUR FRIEND", 46, 760)
 	_first[Page.HOST] = _copy
 	_start = _button(column, "START GAME", func() -> void: host_started.emit(), 54, 760)
 	_button(column, "BACK", go_back, 34, 760)
-	_statuses.append(_note(page, "", 800))
+	_statuses.append(_note(page, "", 880))
 
 	page = _pages[Page.JOIN]
 	_heading(page, "JOIN A FRIEND")
@@ -288,6 +310,35 @@ func _build_online() -> void:
 	_button(column, "BACK", go_back, 34, 700)
 	_note(page, "Copy the invite your friend sent you, then press PASTE INVITE.", 500)
 	_statuses.append(_note(page, "", 580))
+
+
+func _build_rules() -> void:
+	var page: Control = _pages[Page.RULES]
+	_heading(page, "RULES")
+	var column: VBoxContainer = _column(page, 230)
+	_players.append(_button(column, "", _next_players, 42, 700))
+	_first[Page.RULES] = _players[-1]
+	_refs = _button(column, "", func() -> void:
+		settings.refs = (settings.refs + 1) % GameSettings.REFS.size()
+		_changed(), 42, 700)
+	_offside = _button(column, "", func() -> void:
+		settings.offside[settings.players] = not settings.offside[settings.players]
+		_changed(), 42, 700)
+	_icing = _button(column, "", func() -> void:
+		settings.icing[settings.players] = not settings.icing[settings.players]
+		_changed(), 42, 700)
+	_button(column, "BACK", go_back, 42, 700)
+	_note(page, "Penalties come from mistimed plays: a poke through\nhis legs, a bad stick lift, a hit in the back or on\na man without the puck.\n\nOffside and icing are kept separately for 3 on 3 and\n5 on 5. Rules start with the next game.", 640)
+
+
+func _open_rules() -> void:
+	_before_rules = _page
+	_show(Page.RULES)
+
+
+func _next_players() -> void:
+	settings.players = (settings.players + 1) % GameSettings.PLAYERS.size()
+	_changed()
 
 
 func _note(page: Control, words: String, y: float) -> Label:
@@ -325,7 +376,7 @@ func open_result(sim: MatchSim, stats: MatchStats, role: Role = Role.ALONE) -> v
 	var ours: int = sim.score[0]
 	var theirs: int = sim.score[1]
 	_heading(_result, "YOU WIN" if ours > theirs else "YOU LOSE" if ours < theirs else "TIE GAME")
-	stats_table(_result, Vector2(LEFT, 215), sim, stats, "FINAL" if not sim.is_overtime() else "FINAL / OT")
+	stats_table(_result, Vector2(LEFT, 215), sim, stats, "FINAL / SO" if sim.shootout != null else "FINAL / OT" if sim.is_overtime() else "FINAL")
 	var column: VBoxContainer = _column(_result, 860)
 	if role == Role.FRIEND:
 		UiKit.placed(_result, "Your friend can start another game.", 34, Rect2(LEFT + 600, 860, 700, 60), UiKit.SOFT,
@@ -360,14 +411,17 @@ static func stats_table(parent: Control, at: Vector2, sim: MatchSim, stats: Matc
 		["PASSES", "%d/%d" % [stats.passes_done[0], stats.passes[0]], "%d/%d" % [stats.passes_done[1], stats.passes[1]]],
 		["FACEOFFS WON", stats.faceoffs[0], stats.faceoffs[1]],
 		["STEALS", stats.steals[0], stats.steals[1]],
+		["PENALTIES", stats.penalties[0], stats.penalties[1]],
+		["POWER PLAYS", "%d/%d" % [stats.power_play_goals[0], stats.power_plays[0]], "%d/%d" % [stats.power_play_goals[1], stats.power_plays[1]]],
 	]
+	const ROW: float = 54.0
 	for i: int in rows.size():
-		var y: float = at.y + 164 + i * 70
+		var y: float = at.y + 160 + i * ROW
 		if i % 2 == 0:
-			UiKit.plate(parent, Rect2(at.x, y, TABLE, 70), Color(1, 1, 1, 0.04), 0.0)
-		UiKit.placed(parent, str(rows[i][0]), 32, Rect2(at.x, y, TABLE, 70), UiKit.SOFT)
-		UiKit.placed(parent, str(rows[i][1]), 50, Rect2(at.x + 60, y, 200, 70), Color.WHITE, UiKit.HEAVY)
-		UiKit.placed(parent, str(rows[i][2]), 50, Rect2(at.x + TABLE - 260, y, 200, 70), Color.WHITE, UiKit.HEAVY)
+			UiKit.plate(parent, Rect2(at.x, y, TABLE, ROW), Color(1, 1, 1, 0.04), 0.0)
+		UiKit.placed(parent, str(rows[i][0]), 30, Rect2(at.x, y, TABLE, ROW), UiKit.SOFT)
+		UiKit.placed(parent, str(rows[i][1]), 42, Rect2(at.x + 60, y, 200, ROW), Color.WHITE, UiKit.HEAVY)
+		UiKit.placed(parent, str(rows[i][2]), 42, Rect2(at.x + TABLE - 260, y, 200, ROW), Color.WHITE, UiKit.HEAVY)
 
 
 # ---- pieces ----
@@ -422,6 +476,12 @@ func _refresh() -> void:
 		button.text = "DIFFICULTY   " + GameSettings.LEVEL_NAMES[settings.level].to_upper()
 	for button: Button in _minutes:
 		button.text = "PERIODS   3 x %d MIN" % settings.minutes
+	var size: int = GameSettings.PLAYERS[settings.players]
+	for button: Button in _players:
+		button.text = "GAME   %d ON %d%s" % [size, size, ", BIG RINK" if size > 3 and button != _players[1] else ""]
+	_refs.text = "PENALTIES   " + GameSettings.REFS[settings.refs].to_upper()
+	_offside.text = "OFFSIDE   " + ("ON" if settings.offside[settings.players] else "OFF")
+	_icing.text = "ICING   " + ("ON" if settings.icing[settings.players] else "OFF")
 	_volume.text = "SOUND   " + ("OFF" if settings.volume == 0 else "%d" % settings.volume)
 	_crowd.text = "CROWD   " + ("OFF" if settings.crowd == 0 else "%d" % settings.crowd)
 	_mode.text = "MODE   " + ("VERSUS, AGAINST EACH OTHER" if mode == Link.Mode.VERSUS else "CO-OP, SAME TEAM")

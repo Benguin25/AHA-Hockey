@@ -21,6 +21,16 @@ var one_timers: int = 0
 var bobbles: int = 0
 var deflections: int = 0
 var body_hits: int = 0
+## Times in the box, times a man up and goals scored that way.
+var penalties: Array[int] = [0, 0]
+var power_plays: Array[int] = [0, 0]
+var power_play_goals: Array[int] = [0, 0]
+var short_goals: Array[int] = [0, 0]
+var penalty_kinds: Dictionary[String, int] = {}
+var offsides: int = 0
+var icings: int = 0
+var solo_tries: Array[int] = [0, 0]
+var solo_goals: Array[int] = [0, 0]
 ## One entry per goal: how it was scored.
 var goals: Array[Dictionary] = []
 ## Longest time in seconds the puck did not move during play.
@@ -64,19 +74,35 @@ func update(sim: MatchSim) -> void:
 func _count(e: SimEvent, sim: MatchSim) -> void:
 	match e.type:
 		SimEvent.SHOT:
+			if sim.shootout != null:
+				return
 			shots[e.team] += 1
 			if e.detail == "one_timer":
 				one_timers += 1
 			_remember_shot(e, sim)
 		SimEvent.SAVE:
+			if sim.shootout != null:
+				return
 			saves[e.team] += 1
 			on_goal[1 - e.team] += 1
 			_last_stop_tick = e.tick
 		SimEvent.GOALIE_TOUCH, SimEvent.POST:
 			_last_stop_tick = e.tick
 		SimEvent.GOAL:
+			if e.detail != "":
+				return
 			on_goal[e.team] += 1
 			_add_goal(e, sim)
+			var up: int = sim.count_of(e.team) - sim.count_of(1 - e.team)
+			power_play_goals[e.team] += int(up > 0)
+			short_goals[e.team] += int(up < 0)
+		SimEvent.PENALTY:
+			penalties[e.team] += int(e.power > 0.0)
+			power_plays[1 - e.team] += int(e.power > 0.0)
+			penalty_kinds[e.detail] = penalty_kinds.get(e.detail, 0) + 1
+		SimEvent.SOLO_DONE:
+			solo_tries[e.team] += 1
+			solo_goals[e.team] += int(e.detail == "scored")
 		SimEvent.PASS:
 			if e.other >= 0:
 				passes[e.team] += 1
@@ -100,6 +126,9 @@ func _count(e: SimEvent, sim: MatchSim) -> void:
 			deflections += int(e.detail == "deflect")
 		SimEvent.BODY:
 			body_hits += 1
+		SimEvent.WHISTLE:
+			offsides += int(e.detail == "offside")
+			icings += int(e.detail == "icing")
 		SimEvent.FREEZE:
 			freezes += 1
 

@@ -3,7 +3,8 @@ extends SceneTree
 ## Use tools/ai_games.ps1, which runs several of these at once.
 ## Args after "--": first_seed count team0_level team1_level out_file
 
-const MATCH := "res://tuning/match.tres"
+## Add "five" at the end for 5-on-5 on the wide rink.
+static var five: bool = false
 
 
 func _initialize() -> void:
@@ -11,6 +12,7 @@ func _initialize() -> void:
 	if args[0] == "report":
 		quit(0 if AiReport.print_report(args.slice(1)) else 1)
 		return
+	five = args.size() > 5 and args[5] == "five"
 	var levels: Array[AiLevel] = [_level(args[2]), _level(args[3])]
 	var games: Array[Dictionary] = []
 	for i: int in int(args[1]):
@@ -24,8 +26,9 @@ static func _level(name: String) -> AiLevel:
 
 
 static func _play(seed_value: int, levels: Array[AiLevel]) -> Dictionary:
-	var sim := MatchSim.new(load("res://tuning/rink.tres") as RinkSpec, load("res://tuning/sim.tres") as SimTuning,
-		load(MATCH) as MatchConfig, seed_value, levels, load("res://tuning/ai.tres") as AiTuning)
+	var config: MatchConfig = load("res://tuning/match_5.tres" if five else "res://tuning/match.tres") as MatchConfig
+	var sim := MatchSim.new(load(config.rink_file) as RinkSpec, load("res://tuning/sim.tres") as SimTuning,
+		config, seed_value, levels, load(config.ai_file) as AiTuning)
 	var stats := MatchStats.new()
 	var inputs: Array[SkaterInput] = []
 	inputs.resize(sim.skaters.size())
@@ -42,6 +45,8 @@ static func _play(seed_value: int, levels: Array[AiLevel]) -> Dictionary:
 		"knock_downs": stats.knock_downs, "steals": stats.steals, "faceoffs": stats.faceoffs,
 		"freezes": stats.freezes, "one_timers": stats.one_timers,
 		"bobbles": stats.bobbles, "deflections": stats.deflections, "body_hits": stats.body_hits, "still": stats.longest_still,
+		"offsides": stats.offsides, "icings": stats.icings, "penalties": stats.penalties, "power_play_goals": stats.power_play_goals, "short_goals": stats.short_goals,
+		"kinds": stats.penalty_kinds, "solo_tries": stats.solo_tries, "solo_goals": stats.solo_goals, "shootout": sim.shootout != null,
 		"carried": stats.carried_time, "loose": stats.loose_time, "possessions": stats.possessions,
 		"shot_distances": stats.shot_distances,
 		"bad": stats.bad_numbers, "goals": stats.goals,

@@ -132,8 +132,10 @@ func _decide(sim: MatchSim, s: SkaterState) -> void:
 	var choice: Act = Act.SKATE
 	var receiver: SkaterState = null
 	if _carry_time > ai.settle_time:
-		for mate: SkaterState in sim.skaters:
+		for mate: SkaterState in sim.active:
 			if mate.team != s.team or mate.id == s.id or mate.stun_left > 0.0:
+				continue
+			if sim.config.offside and Referee.is_over_line(sim, mate) and not Referee.puck_is_in(sim, s.team):
 				continue
 			var value: float = _pass_value(sim, s, mate) + sim.rng.randfn(0.0, level.judgement_error)
 			if value > best:
@@ -186,18 +188,24 @@ func _best_heading(sim: MatchSim, s: SkaterState) -> float:
 	var ai: AiTuning = sim.ai
 	var best: float = -INF
 	var travel: Vector2 = s.vel.normalized() if s.vel.length() > 1.0 else s.facing_dir()
+	var line: float = INF
+	if sim.config.offside and not Referee.puck_is_in(sim, s.team) and Referee.someone_ahead(sim, s.team):
+		line = sim.rink.blue_line_z() - ai.line_gap
 	for i: int in HEADINGS:
 		var way: Vector2 = Vector2.from_angle(TAU * i / HEADINGS)
 		var start: Vector2 = s.pos + s.vel * 0.15
 		var at: Vector2 = start + way * ai.look_ahead
 		var score: float = _place_value(sim, at, s.team) + IceSense.chance(sim, at, s.team) * 0.6
+		if at.y * MatchSim.attack_dir(s.team) > line:
+			# Wait for them to come back out.
+			score -= ai.offside_cost
 		var wall: float = sim.rink.boards_distance(at)
 		if wall > -1.5:
 			score -= ai.boards_cost * (wall + 1.5)
 		# The net itself is in the way.
 		if absf(at.x) < 2.0 and absf(at.y) > sim.rink.goal_line_z() - 1.5:
 			score -= ai.danger_cost
-		for foe: SkaterState in sim.skaters:
+		for foe: SkaterState in sim.active:
 			if foe.team == s.team or foe.stun_left > 0.0:
 				continue
 			var foe_at: Vector2 = foe.pos + foe.vel * 0.25
@@ -234,9 +242,20 @@ func _pick_target(sim: MatchSim, s: SkaterState) -> Vector3:
 
 # --- Without the puck -------------------------------------------------------
 
+## Nobody goes over the blue line before the puck, and if somebody did, they all
+## come back out before touching it.
+static func _onside(sim: MatchSim, s: SkaterState, at: Vector2) -> Vector2:
+	if not sim.config.offside or (Referee.puck_is_in(sim, s.team) and not sim.ref.offside[s.team]):
+		return at
+	var dir: float = MatchSim.attack_dir(s.team)
+	# The faster he is going, the sooner he has to turn off.
+	var room: float = sim.ai.line_gap + maxf(s.vel.y * dir, 0.0) * sim.ai.line_brake
+	return Vector2(at.x, minf(at.y * dir, sim.rink.blue_line_z() - room) * dir)
+
+
 func _go_to_puck(input: SkaterInput, sim: MatchSim, s: SkaterState) -> void:
 	var meet: Vector3 = IceSense.meet_puck(sim, s)
-	var at := Vector2(meet.x, meet.z)
+	var at: Vector2 = _onside(sim, s, Vector2(meet.x, meet.z))
 	# Skate through it, not up to it, unless it is close.
 	var away: Vector2 = IceSense.route(sim, s.pos, at) - s.pos
 	input.move = away.normalized() if away.length() > 0.3 else away
@@ -256,7 +275,8 @@ func _maybe_one_time(input: SkaterInput, sim: MatchSim, s: SkaterState) -> void:
 
 
 ## Skates to a spot and eases off on the way in.
-func _go(input: SkaterInput, sim: MatchSim, s: SkaterState, spot: Vector2) -> void:
+func _go(input: SkaterInput, sim: MatchSim, s: SkaterState, where: Vector2) -> void:
+	var spot: Vector2 = _onside(sim, s, where)
 	var away: Vector2 = IceSense.route(sim, s.pos, spot) - s.pos - s.vel * 0.3
 	input.move = (away / sim.ai.arrive_distance).limit_length(1.0)
 	input.sprint = away.length() > sim.ai.sprint_distance and s.stamina > sim.ai.sprint_stamina
@@ -284,7 +304,10 @@ func _pressure(input: SkaterInput, sim: MatchSim, s: SkaterState) -> void:
 	if foe.steady_left > 0.0 or s.stun_left > 0.0:
 		return
 	if gap < ai.check_distance and s.check_wait == 0.0 and (foe.pos - s.pos).dot(s.vel - foe.vel) > 0.0:
-		input.shoot = sim.rng.randf() < level.check_rate * MatchSim.DT
+		# He knows what the referee thinks of a hit in the back.
+		var dirty: bool = (foe.pos - s.pos).normalized().dot(foe.facing_dir()) > ai.dirty_hit_angle or s.run_up > sim.tuning.charge_time
+		var care: float = ai.dirty_hit_share if dirty and sim.config.ref_strictness > 0.0 else 1.0
+		input.shoot = sim.rng.randf() < level.check_rate * care * MatchSim.DT
 	if s.pos.distance_to(puck) < sim.tuning.stick_reach + sim.tuning.poke_reach and s.poke_wait == 0.0:
 		input.deke = sim.rng.randf() < level.poke_rate * MatchSim.DT
 	if gap < sim.tuning.lift_range and s.lift_wait == 0.0:

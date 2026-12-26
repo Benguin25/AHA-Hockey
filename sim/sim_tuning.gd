@@ -279,3 +279,36 @@ extends Resource
 @export_range(2, 25, 0.5) var faceoff_speed: float
 @export_range(0, 45, 1) var faceoff_error: float
 @export_range(0.8, 3, 0.05) var faceoff_gap: float
+
+@export_group("Lines")
+## How far over the blue line he has to be before it counts as offside.
+@export_range(0, 3, 0.1) var offside_slack: float
+
+@export_group("Penalties")
+## A minor is this share of a period, between these seconds. A major is longer.
+@export_range(0.02, 0.5, 0.01) var minor_share: float
+@export_range(5, 120, 5) var minor_min: float
+@export_range(5, 300, 5) var minor_max: float
+@export_range(1, 5, 0.1) var major_factor: float
+## A poke that has to go through his legs trips him this often.
+@export_range(0, 1, 0.01) var trip_chance: float
+## A stick lift that misses catches him this often: his hands from behind, his
+## face from the front.
+@export_range(0, 1, 0.01) var hook_chance: float
+## A hit within this many degrees of straight in the back is from behind.
+@export_range(5, 90, 1) var behind_angle: float
+@export_range(0.5, 5, 0.1) var boarding_distance: float
+@export_range(5, 30, 0.5) var major_force: float
+## Finishing a check is fine this long after he gave the puck away, and close to a loose one.
+@export_range(0, 3, 0.05) var finish_check_time: float
+@export_range(0, 6, 0.1) var battle_distance: float
+## Seconds at this speed before a hit make it charging.
+@export_range(5, 14, 0.1) var charge_speed: float
+@export_range(0.2, 5, 0.1) var charge_time: float
+@export_range(0.5, 6, 0.1) var penalty_pause: float
+
+@export_group("Penalty shots")
+@export_range(0.2, 5, 0.1) var solo_wait: float
+@export_range(3, 20, 0.5) var solo_time: float
+@export_range(0.5, 5, 0.1) var solo_shot_time: float
+@export_range(0.5, 6, 0.1) var solo_pause: float

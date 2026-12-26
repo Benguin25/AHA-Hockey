@@ -82,3 +82,17 @@ extends Resource
 @export_range(0.1, 0.9, 0.01) var guard_share: float
 @export_range(1, 20, 0.5) var guard_gap_max: float
 @export_range(2, 30, 0.5) var guard_zone: float
+
+@export_group("Penalties")
+## Facing this much the same way as the hitter (1 is exactly) is a hit he should
+## not make, and how often he makes it anyway.
+@export_range(0, 1, 0.05) var dirty_hit_angle: float
+@export_range(0, 1, 0.05) var dirty_hit_share: float
+
+@export_group("Offside")
+## How far outside the blue line they wait for the puck.
+@export_range(0, 5, 0.1) var line_gap: float
+## And this many seconds of his speed further out.
+@export_range(0, 1, 0.05) var line_brake: float
+## How badly the man with the puck wants to wait for a teammate who is over the line.
+@export_range(0, 5, 0.1) var offside_cost: float

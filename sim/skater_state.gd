@@ -1,7 +1,12 @@
 class_name SkaterState
 extends RefCounted
 
+## On the ice, in the penalty box, on the bench, or standing by while one man
+## takes a penalty shot.
+enum Place { ICE, BOX, BENCH, ASIDE }
+
 var id: int = 0
+var place: Place = Place.ICE
 var team: int = 0
 var pos := Vector2.ZERO
 var vel := Vector2.ZERO
@@ -61,6 +66,10 @@ var stun_left: float = 0.0
 var down: bool = false
 ## After getting up, he cannot be knocked over again for this long.
 var steady_left: float = 0.0
+## Seconds since he had the puck, and at full speed without a break. The referee
+## asks for both.
+var since_puck: float = 100.0
+var run_up: float = 0.0
 
 
 func facing_dir() -> Vector2:
@@ -89,11 +98,14 @@ func stand_ready(p_facing: float) -> void:
 	early_shot = 0.0
 	early_pass = 0.0
 	backskating = false
+	since_puck = 100.0
+	run_up = 0.0
 
 
 func copy_from(other: SkaterState) -> void:
 	id = other.id
 	team = other.team
+	place = other.place
 	pos = other.pos
 	vel = other.vel
 	facing = other.facing
@@ -133,3 +145,5 @@ func copy_from(other: SkaterState) -> void:
 	steady_left = other.steady_left
 	poke_used = other.poke_used
 	down = other.down
+	since_puck = other.since_puck
+	run_up = other.run_up

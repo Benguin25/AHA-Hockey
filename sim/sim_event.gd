@@ -38,6 +38,15 @@ const WHISTLE := &"whistle"
 const PERIOD_START := &"period_start"
 const PERIOD_END := &"period_end"
 const GAME_END := &"game_end"
+## The referee saw a foul, and lets play go on for now.
+const ARM_UP := &"arm_up"
+## A foul is called. Power is the seconds he gets, or 0 when it is a penalty
+## shot for the other man.
+const PENALTY := &"penalty"
+const PENALTY_OVER := &"penalty_over"
+## A penalty shot or shootout try is set up, and how it went: "scored" or "missed".
+const SOLO_SET := &"solo_set"
+const SOLO_DONE := &"solo_done"
 
 var type: StringName
 var tick: int

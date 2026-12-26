@@ -73,6 +73,12 @@ var _hint_at: int = 0
 var _lesson: Control
 var _hint_time: float = 0.0
 var _root: Control
+## Under the clock: who is a man up and for how long, or that a call is coming.
+var _advantage: Control
+var _advantage_text: Label
+var _advantage_plates: Array[Panel] = []
+var _tries: Control
+var _tries_shown: int = -1
 
 
 func build() -> void:
@@ -115,6 +121,8 @@ func new_match(practice: bool) -> void:
 	_call_left = 0.0
 	_hint_at = 0
 	_hint_time = 0.0
+	_tries = _group(Vector2.ZERO)
+	_tries_shown = -1
 	for part: Control in [_call, _hint, _banner, _break, _title]:
 		part.visible = false
 	_bug.visible = not practice
@@ -126,6 +134,7 @@ func set_playing(on: bool) -> void:
 	_plate.visible = on
 	_marker.visible = on
 	_bug.visible = on and not _practice
+	_tries.visible = on
 
 
 ## Who is playing who, along the bottom of the intro.
@@ -153,7 +162,7 @@ func show_title(on: bool, level: String = "") -> void:
 func on_event(e: SimEvent, sim: MatchSim, stats: MatchStats) -> void:
 	match e.type:
 		SimEvent.GOAL:
-			if _practice:
+			if _practice or e.detail == "shootout":
 				_say("GOAL", 1.2, true)
 			else:
 				_show_goal(e, sim)
@@ -165,7 +174,15 @@ func on_event(e: SimEvent, sim: MatchSim, stats: MatchStats) -> void:
 			if e.detail == "down":
 				_say("BIG HIT", CALL_TIME)
 		SimEvent.FREEZE, SimEvent.WHISTLE:
-			_say("WHISTLE", sim.tuning.freeze_pause)
+			_say(e.detail.to_upper() if e.detail in ["offside", "icing"] else "WHISTLE", sim.tuning.freeze_pause, e.detail != "")
+		SimEvent.PENALTY:
+			_show_penalty(e, sim)
+		SimEvent.SOLO_SET:
+			_banner_left = 0.0
+			_say("SHOOTOUT" if e.detail == "shootout" else "PENALTY SHOT", sim.tuning.solo_wait, true)
+		SimEvent.SOLO_DONE:
+			if e.detail == "missed":
+				_say("NO GOAL", 1.2, true)
 		SimEvent.FACEOFF_SET:
 			_break.visible = false
 			_banner_left = 0.0
@@ -187,6 +204,8 @@ static func clock_text(sim: MatchSim) -> String:
 
 
 static func period_name(sim: MatchSim) -> String:
+	if sim.shootout != null:
+		return "SO"
 	return "OT" if sim.is_overtime() else ["1ST", "2ND", "3RD"][sim.period - 1] if sim.period <= 3 else "%dTH" % sim.period
 
 
@@ -211,12 +230,15 @@ func show_state(s: SkaterState, sim: MatchSim, stats: MatchStats, over_head: Vec
 			_shot_counts[team].text = str(stats.on_goal[team])
 		_clock.text = clock_text(sim)
 		_period.text = period_name(sim)
+		_show_advantage(sim)
+		_show_tries(sim)
 	var kit: TeamData = SkaterView.team_data(s.team)
-	var who: int = s.id % 3
+	var who: int = sim.roster_spot(s.id)
 	_plate_name.text = kit.player_names[who]
 	_plate_number.text = str(kit.player_numbers[who])
 	_plate.position.y = _bottom() - 112.0
 	_plate.modulate.a = 0.0 if _banner.visible else 1.0
+	_marker.visible = _plate.visible and s.place == SkaterState.Place.ICE
 	_stamina.size.x = maxf(290.0 * s.stamina, 1.0)
 	(_stamina.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Color(0.95, 0.24, 0.16) if s.winded else UiKit.ICE
 	_marker.at = over_head
@@ -263,7 +285,7 @@ func _say(words: String, seconds: float, important: bool = false) -> void:
 func _show_goal(e: SimEvent, sim: MatchSim) -> void:
 	_clear(_banner)
 	var kit: TeamData = SkaterView.team_data(e.team)
-	var who: int = scorer_of(e, sim) % 3
+	var who: int = sim.roster_spot(scorer_of(e, sim))
 	var y: float = _bottom() - 330.0
 	UiKit.plate(_banner, Rect2(90, y, 900, 170), kit.brand_colour)
 	UiKit.plate(_banner, Rect2(960, y, 26, 170), UiKit.GOLD)
@@ -277,6 +299,69 @@ func _show_goal(e: SimEvent, sim: MatchSim) -> void:
 	UiKit.placed(_banner, "%s  %s" % [period_name(sim), clock_text(sim)], 34, Rect2(520, y + 178, 220, 62), UiKit.SOFT,
 		UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 	_banner_left = BANNER_TIME
+
+
+func _show_penalty(e: SimEvent, sim: MatchSim) -> void:
+	_clear(_banner)
+	var kit: TeamData = SkaterView.team_data(e.team)
+	var who: int = sim.roster_spot(e.skater)
+	var y: float = _bottom() - 290.0
+	UiKit.plate(_banner, Rect2(90, y, 760, 120), kit.brand_colour)
+	UiKit.plate(_banner, Rect2(824, y, 22, 120), UiKit.GOLD)
+	UiKit.picture(_banner, kit.crest, Rect2(116, y + 5, 110, 110))
+	UiKit.placed(_banner, e.detail.replace("_", " ").to_upper(), 78, Rect2(240, y, 560, 120), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
+	UiKit.plate(_banner, Rect2(70, y + 128, 700, 58), UiKit.DARK)
+	UiKit.placed(_banner, "#%d  %s" % [kit.player_numbers[who], kit.player_names[who]], 42, Rect2(100, y + 128, 360, 58),
+		Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
+	UiKit.placed(_banner, "PENALTY SHOT" if e.power <= 0.0 else "PENALTY  %s" % _short_time(e.power), 34, Rect2(460, y + 128, 290, 58), UiKit.GOLD,
+		UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	_banner_left = BANNER_TIME
+
+
+static func _short_time(seconds: float) -> String:
+	return "%d:%02d" % [ceili(seconds) / 60, ceili(seconds) % 60]
+
+
+func _show_advantage(sim: MatchSim) -> void:
+	var men: Array[int] = [sim.count_of(0), sim.count_of(1)]
+	var left: float = INF
+	for team: int in 2:
+		if men[team] < men[1 - team] or (men[0] == men[1] and men[team] < sim.roster_of(team)):
+			for p: Penalty in sim.ref.running(sim, team):
+				left = minf(left, p.left)
+	var coming: bool = not sim.ref.delayed.is_empty()
+	_advantage.visible = sim.solo == null and sim.shootout == null and (coming or left < INF)
+	if not _advantage.visible:
+		return
+	if coming:
+		_advantage_text.text = "DELAYED PENALTY"
+	else:
+		_advantage_text.text = "%s  %s" % ["POWER PLAY" if men[0] != men[1] else "%d ON %d" % men, _short_time(left)]
+	for team: int in 2:
+		_advantage_plates[team].visible = men[team] > men[1 - team] if not coming else sim.ref.delayed[0].team != team
+
+
+## A row of tries for each team in a shootout.
+func _show_tries(sim: MatchSim) -> void:
+	var taken: int = -1 if sim.shootout == null else sim.shootout.tries[0].size() + sim.shootout.tries[1].size()
+	if taken == _tries_shown:
+		return
+	_tries_shown = taken
+	_clear(_tries)
+	if taken < 0:
+		return
+	var many: int = maxi(sim.shootout.rounds, ceili((taken + 1) / 2.0))
+	_tries.position = Vector2(36, 126)
+	for team: int in 2:
+		var y: float = team * 50.0
+		UiKit.plate(_tries, Rect2(0, y, 110 + many * 42, 46), UiKit.DARK, 0.0)
+		UiKit.plate(_tries, Rect2(0, y, 84, 46), SkaterView.team_data(team).brand_colour, 0.0)
+		UiKit.placed(_tries, SkaterView.team_data(team).short_name, 32, Rect2(0, y, 84, 46), Color.WHITE, UiKit.HEAVY)
+		for i: int in many:
+			var tint := Color(1, 1, 1, 0.12)
+			if i < sim.shootout.tries[team].size():
+				tint = Color(0.25, 0.85, 0.35) if sim.shootout.tries[team][i] == 1 else Color(0.9, 0.22, 0.18)
+			UiKit.plate(_tries, Rect2(98 + i * 42, y + 9, 30, 28), tint, 0.0)
 
 
 func _show_break(sim: MatchSim, stats: MatchStats) -> void:
@@ -360,6 +445,14 @@ func _build_bug() -> void:
 	_clock = UiKit.placed(_bug, "", 44, Rect2(500, 0, 124, 64), Color.WHITE, UiKit.NUMBERS)
 	# Behind the shot counts, so they read over the crowd.
 	_bug.move_child(UiKit.plate(_bug, Rect2(-8, 66, 424, 28), UiKit.DARK), 0)
+	_advantage = _group(Vector2.ZERO)
+	_root.remove_child(_advantage)
+	_bug.add_child(_advantage)
+	_advantage_plates.clear()
+	for i: int in 2:
+		_advantage_plates.append(UiKit.plate(_advantage, Rect2(424, 66, 280, 40), SkaterView.team_data(i).brand_colour))
+	_advantage_text = UiKit.placed(_advantage, "", 30, Rect2(430, 66, 268, 40), Color.WHITE, UiKit.HEAVY)
+	_advantage.visible = false
 	_practice_line = UiKit.placed(_root, "", 34, Rect2(36, 28, 900, 50), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
 	_practice_line.add_theme_color_override("font_outline_color", UiKit.DARK)
 	_practice_line.add_theme_constant_override("outline_size", 10)

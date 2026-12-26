@@ -66,9 +66,33 @@ static func print_report(files: PackedStringArray) -> bool:
 		loose[1] += g["deflections"]
 		loose[2] += g["body_hits"]
 	print("  per game: %.1f bobbled passes, %.1f deflections, %.1f off a body" % [loose[0] / n, loose[1] / n, loose[2] / n])
+	_calls(games)
 	_flow(games)
 	_goal_table(goals)
 	return bad == 0 and unfinished == 0
+
+
+## What the referee did.
+static func _calls(games: Array) -> void:
+	var sums: Dictionary[String, float] = {}
+	for key: String in ["penalties", "power_play_goals", "short_goals", "solo_tries", "solo_goals"]:
+		sums[key] = 0.0
+		for g: Dictionary in games:
+			sums[key] += float(g[key][0]) + float(g[key][1])
+	var kinds: Dictionary[String, int] = {}
+	var shootouts: int = 0
+	for g: Dictionary in games:
+		shootouts += int(g["shootout"])
+		for kind: String in g["kinds"]:
+			kinds[kind] = kinds.get(kind, 0) + int(g["kinds"][kind])
+	print("  per game: %.1f penalties, power play scores on %.0f%%, %.2f short-handed goals.  alone on the goalie: %d of %d, %d shootouts" % [
+		sums["penalties"] / games.size(), 100.0 * sums["power_play_goals"] / maxf(sums["penalties"], 1.0),
+		sums["short_goals"] / games.size(), sums["solo_goals"], sums["solo_tries"], shootouts])
+	var lines: Array[float] = [0.0, 0.0]
+	for g: Dictionary in games:
+		lines[0] += g["offsides"]
+		lines[1] += g["icings"]
+	print("    calls: %s, per game %.1f offsides, %.1f icings" % [kinds, lines[0] / games.size(), lines[1] / games.size()])
 
 
 ## How play feels: how long a team keeps the puck, how scrambly it is, and

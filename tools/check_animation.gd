@@ -23,7 +23,7 @@ func _run() -> void:
 	for s: SkaterState in sim.skaters:
 		var view := SkaterView.new()
 		holder.add_child(view)
-		view.build(s.team, s.id)
+		view.build(SkaterView.team_data(s.team), sim.roster_spot(s.id), s.id)
 		views.append(view)
 		before.append(SkaterState.new())
 	var scene := SkaterView.Scene.new()
