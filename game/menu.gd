@@ -12,6 +12,9 @@ signal clicked
 signal settings_changed
 signal host_opened
 signal host_started
+signal invite_copied
+signal ready_pressed
+signal lobby_opened
 signal invite_pasted(words: String)
 signal online_closed
 
@@ -66,6 +69,11 @@ var _mode: Button
 var _side: Button
 var _copy: Button
 var _start: Button
+var _lobbies: Array[LobbyView] = []
+var _paste: Button
+var _ready: Button
+var _leave: Button
+var _join_help: Label
 var _statuses: Array[Label] = []
 var _new_game: Button
 var _online_level: Button
@@ -116,6 +124,7 @@ func open_main() -> void:
 func open_pause(role: Role = Role.ALONE) -> void:
 	_home = Page.PAUSE
 	_new_game.visible = role == Role.ALONE
+	_lobbies[2].visible = role != Role.ALONE
 	_show(Page.PAUSE)
 
 
@@ -264,6 +273,14 @@ func _build_pause() -> void:
 	_button(column, "MAIN MENU", func() -> void: quit_to_menu.emit())
 
 
+## Every skater's slot, on the right of the page.
+func _lobby(page: Control) -> void:
+	var view := LobbyView.new()
+	view.position = Vector2(960, 215)
+	page.add_child(view)
+	_lobbies.append(view)
+
+
 ## Playing with a friend: who hosts, what the host picks, and the invite.
 func _build_online() -> void:
 	var page: Control = _pages[Page.ONLINE]
@@ -275,14 +292,34 @@ func _build_online() -> void:
 	_button(column, "JOIN A FRIEND", func() -> void:
 		_show(Page.JOIN), 54, 700)
 	_button(column, "BACK", go_back, 34, 700)
-	_note(page, "One of you hosts and sends an invite. The other joins with it.", 620)
+	_note(page, "One of you hosts and sends an invite. The other joins with it.", 740)
+	UiKit.placed(page, "YOUR NAME", 34, Rect2(LEFT, 600, 200, 66), UiKit.SOFT, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
+	var name_box := LineEdit.new()
+	name_box.position = Vector2(LEFT + 200, 600)
+	name_box.size = Vector2(500, 66)
+	name_box.max_length = GameSettings.NAME_LENGTH
+	name_box.text = settings.player_name
+	name_box.add_theme_font_override("font", load(UiKit.HEAVY) as Font)
+	name_box.add_theme_font_size_override("font_size", 40)
+	name_box.add_theme_stylebox_override("normal", UiKit.panel(UiKit.RAISED, 0.0, 12.0))
+	var typing: StyleBoxFlat = UiKit.panel(Color(0, 0, 0, 0), 0.0, 12.0)
+	typing.set_border_width_all(3)
+	typing.border_color = UiKit.GOLD
+	name_box.add_theme_stylebox_override("focus", typing)
+	var keep := func() -> void:
+		settings.player_name = GameSettings.clean_name(name_box.text)
+		name_box.text = settings.player_name
+		_changed()
+	name_box.text_submitted.connect(func(_words: String) -> void: name_box.release_focus())
+	name_box.focus_exited.connect(keep)
+	page.add_child(name_box)
 
 	page = _pages[Page.HOST]
 	_heading(page, "HOST A GAME")
 	column = _column(page, 215)
 	_mode = _button(column, "", func() -> void:
 		mode = Link.Mode.COOP if mode == Link.Mode.VERSUS else Link.Mode.VERSUS
-		_refresh(), 38, 760)
+		_changed(), 38, 760)
 	_side = _button(column, "", func() -> void:
 		settings.team = 1 - settings.team
 		_changed(), 38, 760)
@@ -296,20 +333,25 @@ func _build_online() -> void:
 	_button(rules, "RULES", _open_rules, 38, 280)
 	_copy = _button(column, "COPY INVITE", func() -> void:
 		DisplayServer.clipboard_set(_copy.get_meta("invite", ""))
-		_copy.text = "COPIED. SEND IT TO YOUR FRIEND", 46, 760)
+		invite_copied.emit(), 46, 760)
 	_first[Page.HOST] = _copy
 	_start = _button(column, "START GAME", func() -> void: host_started.emit(), 54, 760)
 	_button(column, "BACK", go_back, 34, 760)
-	_statuses.append(_note(page, "", 880))
+	_statuses.append(_note(page, "", 890))
+	_lobby(page)
 
 	page = _pages[Page.JOIN]
 	_heading(page, "JOIN A FRIEND")
 	column = _column(page, 260)
-	_first[Page.JOIN] = _button(column, "PASTE INVITE", func() -> void:
+	_paste = _button(column, "PASTE INVITE", func() -> void:
 		invite_pasted.emit(DisplayServer.clipboard_get()), 54, 700)
-	_button(column, "BACK", go_back, 34, 700)
-	_note(page, "Copy the invite your friend sent you, then press PASTE INVITE.", 500)
+	_first[Page.JOIN] = _paste
+	_ready = _button(column, "", func() -> void: ready_pressed.emit(), 54, 700)
+	_leave = _button(column, "BACK", go_back, 34, 700)
+	_join_help = _note(page, "Copy the invite your friend sent you, then press PASTE INVITE.", 500)
 	_statuses.append(_note(page, "", 580))
+	_lobby(page)
+	_lobby(_pages[Page.PAUSE])
 
 
 func _build_rules() -> void:
@@ -352,13 +394,30 @@ func show_online(online: Online) -> void:
 	for label: Label in _statuses:
 		label.text = online.status
 	_copy.set_meta("invite", online.invite)
-	_copy.text = "COPY INVITE" if online.invite != "" else "GETTING YOUR INVITE..." if online.host != null else "NO INVITE"
+	_copy.text = "INVITE COPIED. COPY AGAIN" if online.invited and online.invite != "" else "COPY INVITE" if online.invite != "" else "GETTING YOUR INVITE..." if online.host != null else "NO INVITE"
 	for button: Button in [_copy, _start]:
-		button.disabled = online.invite == "" if button == _copy else not online.connected()
+		button.disabled = online.invite == "" if button == _copy else not online.can_start()
 		button.modulate.a = 0.4 if button.disabled else 1.0
 		button.focus_mode = Control.FOCUS_NONE if button.disabled else Control.FOCUS_ALL
-	if _page == Page.HOST and online.connected():
+	_start.text = "START GAME" if online.can_start() or not online.connected() else "WAITING FOR " + online.friend_name()
+	var could_start: bool = _start.get_meta("could", false)
+	_start.set_meta("could", online.can_start())
+	if _page == Page.HOST and online.can_start() and not could_start:
 		_start.grab_focus()
+	var joined: bool = online.join != null and online.join.connected
+	var was_joined: bool = _ready.visible
+	_paste.visible = not joined
+	_ready.visible = joined
+	_join_help.visible = not joined
+	_leave.text = "LEAVE" if joined else "BACK"
+	if joined:
+		_ready.text = "READY. PRESS TO CANCEL" if online.join.stage_here == Link.Stage.READY else "READY"
+	_first[Page.JOIN] = _ready if joined else _paste
+	if _page == Page.JOIN and joined != was_joined:
+		_first[Page.JOIN].grab_focus()
+	for view: LobbyView in _lobbies:
+		view.online = online if online.host != null or online.connected() else null
+		view.modulate.a = 1.0 if view.online != null else 0.0
 
 
 func open_host() -> void:
@@ -378,18 +437,11 @@ func open_result(sim: MatchSim, stats: MatchStats, role: Role = Role.ALONE) -> v
 	_heading(_result, "YOU WIN" if ours > theirs else "YOU LOSE" if ours < theirs else "TIE GAME")
 	stats_table(_result, Vector2(LEFT, 215), sim, stats, "FINAL / SO" if sim.shootout != null else "FINAL / OT" if sim.is_overtime() else "FINAL")
 	var column: VBoxContainer = _column(_result, 860)
-	if role == Role.FRIEND:
-		UiKit.placed(_result, "Your friend can start another game.", 34, Rect2(LEFT + 600, 860, 700, 60), UiKit.SOFT,
-			UiKit.LIGHT, HORIZONTAL_ALIGNMENT_LEFT)
+	if role == Role.ALONE:
+		_first[Page.RESULT] = _button(column, "PLAY AGAIN", func() -> void: play_chosen.emit(), 46)
 	else:
-		_first[Page.RESULT] = _button(column, "PLAY AGAIN", func() -> void:
-			if role == Role.HOST:
-				host_started.emit()
-			else:
-				play_chosen.emit(), 46)
-	var out: Button = _button(column, "MAIN MENU", func() -> void: quit_to_menu.emit(), 34)
-	if role == Role.FRIEND:
-		_first[Page.RESULT] = out
+		_first[Page.RESULT] = _button(column, "BACK TO LOBBY", func() -> void: lobby_opened.emit(), 46)
+	_button(column, "MAIN MENU", func() -> void: quit_to_menu.emit(), 34)
 	_show(Page.RESULT)
 
 

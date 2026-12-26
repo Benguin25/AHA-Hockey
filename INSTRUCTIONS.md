@@ -112,7 +112,7 @@ Build it in this order:
 
 ## 6. Rules and refs
 
-- Penalties, refs, the box and power plays. Offside and icing with toggles. Shootout.
+- Penalties, refs, the box and power plays. Offside and icing with toggles. Shootout. **Built, along with 5-on-5.**
 - Sliders and the Sim and Arcade presets.
 
 **Tests:** manpower is always correct after stacked penalties, goals on the power play and overtime.

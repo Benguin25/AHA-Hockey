@@ -7,8 +7,12 @@ signal friend_joined
 signal friend_left(why: String)
 signal friend_paused(on: bool)
 signal failed(why: String)
+## A name, a status or what the host picked is different now.
+signal lobby_changed
 
-enum Say { HELLO, WELCOME, REFUSE, START, READY, INPUT, SNAPSHOT, PAUSE, BYE }
+enum Say { HELLO, WELCOME, REFUSE, START, READY, INPUT, SNAPSHOT, PAUSE, BYE, SETUP, STAGE }
+## Where somebody is. Loading and paused follow from the match itself.
+enum Stage { LOBBY, READY, PLAYING, RESULTS }
 enum Mode { VERSUS, COOP }
 ## Sent many times a second, so losing one does not matter.
 const STREAMS: Array[int] = [Say.INPUT, Say.SNAPSHOT]
@@ -29,6 +33,15 @@ var ready_there: bool = false
 var paused_here: bool = false
 var paused_there: bool = false
 var connected: bool = false
+var name_here: String = "PLAYER"
+## Empty until he has said it.
+var name_there: String = ""
+var stage_here: Stage = Stage.LOBBY
+var stage_there: Stage = Stage.LOBBY
+## What the host picked. Null on the friend's side until he hears it.
+var setup: LobbySetup
+## Counts changes to it, so READY never counts for something he had not seen yet.
+var setup_number: int = 0
 var _now: float = 0.0
 
 
@@ -75,6 +88,51 @@ func set_paused(on: bool) -> void:
 		_send_flag(Say.PAUSE, on)
 
 
+func set_stage(stage: Stage) -> void:
+	if stage_here != stage:
+		stage_here = stage
+		send_stage()
+		lobby_changed.emit()
+
+
+func send_stage() -> void:
+	if not connected:
+		return
+	var p := Packet.new()
+	p.put_u8(Say.STAGE)
+	for value: int in [match_number, setup_number, stage_here]:
+		p.put_u8(value)
+	var name: String = name_here.left(GameSettings.NAME_LENGTH)
+	p.put_u8(name.length())
+	for letter: String in name:
+		p.put_u16(mini(letter.unicode_at(0), 0xffff))
+	net.send(p.bytes, true)
+
+
+func _hear_stage(p: Packet) -> void:
+	var in_match: int = p.get_u8()
+	var seen: int = p.get_u8()
+	var stage: int = p.get_u8()
+	var count: int = p.get_u8()
+	if count > GameSettings.NAME_LENGTH:
+		return
+	var words: String = ""
+	for i: int in count:
+		var letter: int = p.get_u16()
+		# Half of a character is none.
+		if letter >= 32 and (letter < 0xd800 or letter > 0xdfff):
+			words += char(letter)
+	if p.bad or stage >= Stage.size():
+		return
+	name_there = GameSettings.clean_name(words)
+	# Said before he heard that a match began: he is in it by now.
+	if in_match == match_number:
+		stage_there = stage as Stage
+		if stage_there == Stage.READY and seen != setup_number:
+			stage_there = Stage.LOBBY
+	lobby_changed.emit()
+
+
 func leave() -> void:
 	if connected:
 		_send(Say.BYE)
@@ -99,6 +157,8 @@ func _hear(what: int, p: Packet) -> void:
 			p.get_u8()
 			paused_there = p.get_u8() == 1
 			friend_paused.emit(paused_there)
+		Say.STAGE:
+			_hear_stage(p)
 		Say.BYE:
 			_lose("Your friend left.")
 
@@ -110,6 +170,8 @@ func _lose(why: String) -> void:
 
 
 func _begin_match() -> void:
+	stage_here = Stage.PLAYING
+	stage_there = Stage.PLAYING
 	ready_here = false
 	ready_there = false
 	paused_here = false

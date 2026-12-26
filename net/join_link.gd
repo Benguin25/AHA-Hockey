@@ -334,12 +334,31 @@ func _hear(what: int, p: Packet) -> void:
 		Say.REFUSE:
 			_over = true
 			failed.emit(p.get_text())
+		Say.SETUP:
+			if connected:
+				_read_setup(p)
 		Say.START:
 			if connected:
 				_read_offer(p)
 		Say.SNAPSHOT:
 			if connected and playback != null and p.get_u8() == match_number:
 				_read_snapshot(p)
+
+
+func _read_setup(p: Packet) -> void:
+	var number: int = p.get_u8()
+	var change: int = p.get_u8()
+	var next: LobbySetup = LobbySetup.read(p)
+	if next == null:
+		return
+	# The host may have played games before this friend came in.
+	if stage_here == Stage.LOBBY or stage_here == Stage.READY:
+		match_number = number
+		stage_here = Stage.LOBBY
+	setup = next
+	setup_number = change
+	send_stage()
+	lobby_changed.emit()
 
 
 func _read_offer(p: Packet) -> void:

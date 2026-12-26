@@ -9,8 +9,9 @@
 - **Milestone 4 (feel, sound, animation, menu): done.** Ben played it: skating, passing, shooting and physics are good. Keep the game.
 - **Milestone 8 (looks and sound): built, waiting for Ben to play it.** Full arena with a crowd that reacts, new ice and nets, new animation, camera shots, menus and HUD, graphics levels, all new sound.
 - **Milestone 5 (online): built and tested on one PC. Not proven between two houses yet**, so it is not tagged as finished. Versus and co-op both work.
-- **Tutorial (Ben asked for it): built, waiting for Ben to play it.** 14 playable lessons from TUTORIAL in the main menu. Every one can be skipped.
-- **Order from here:** finish 5 with the two-house test, then 6 (rules and refs), 7 (arcade layer), 9 (teams and created players).
+- **Tutorial (Ben asked for it): built, waiting for Ben to play it.** 17 playable lessons from TUTORIAL in the main menu. Every one can be skipped.
+- **Ben's big request (loose-puck physics, one-button moves, skating backwards, refs, penalties, rules menu, 5-on-5, online lobby): built, waiting for Ben to play it.** This covers most of milestone 6. Still open there: sliders and the Sim and Arcade presets.
+- **Order from here:** Ben's feedback on all that, the two-house test for 5, the rest of 6, then 7 (arcade layer) and 9 (teams and created players).
 
 ## Commands
 
@@ -19,6 +20,9 @@
 | Play | double-click `play.bat` |
 | Tests | `powershell -ExecutionPolicy Bypass -File tools\test.ps1` |
 | 40 AI-vs-AI games (about 2 minutes) | `powershell -ExecutionPolicy Bypass -File tools\ai_games.ps1 -Games 40 -Team0 pro -Team1 pro` |
+| 5-on-5 AI games (10 take about a minute) | add `-Five` to the line above |
+| Pictures of refs, penalties, the box, the shootout and 5-on-5 | `godot --path . --windowed --resolution 1920x1080 res://tools/rules_look.tscn` |
+| Film strips of the deke, toe drag, spin and backwards | the same with `res://tools/moves_look.tscn` |
 | Screenshots (real game, fake keys and mouse) | `powershell -ExecutionPolicy Bypass -File tools\screenshots.ps1` |
 | Make the sounds again (needs Python with numpy) | `python tools\make_sounds.py` |
 | Two real copies playing each other on this PC, with fake ping. Pictures in `screenshots\online` | `powershell -ExecutionPolicy Bypass -File tools\online_check.ps1 -Mode versus -Ping 120 -Leaver friend` (or `coop`, and `host` or `crash`) |
@@ -32,6 +36,7 @@
 
 - **Two-house test with Zach:** one full versus game and one full co-op game. Both need the same `AHAHockey.exe`. Write down what the host screen says about the router and the ping shown top right.
 - **Same-house test with his brother:** host and join as normal, no Tailscale needed. If Windows asks about network access, allow it. Never tried between two real PCs yet.
+- **Play 3-on-3 and 5-on-5** and say whether the loose pucks, the penalties (how many, how fair) and the big rink feel right.
 - **Play the tutorial** and say which lessons are confusing or too easy.
 - **Play it** and say what looks or sounds wrong. The sound most of all: nobody on this side can hear.
 - **The name** is AHA Hockey. No game called exactly that turned up on Steam. The closest is "Amanaha Hockey". A US college conference also uses the letters AHA (from memory, not checked). Look into both before selling anything.
@@ -81,6 +86,30 @@
 - `tuning/*.tres` holds every value and the scripts hold none. A new ranged value in `sim_tuning.gd` or `camera_tuning.gd` appears in the F1 panel by itself.
 - F1 Save writes to `tuning/` when started with `play.bat`. The exported exe cannot write inside itself, so it saves its own copy in Godot's user folder. That copy then wins over new values shipped in later builds.
 
+## Loose pucks, moves, rules and 5-on-5
+
+- Ben's calls: loose pucks like NHL. A poke or stick lift gives nobody the puck, it is a race. One button is one move. Fouls come from mistimed normal plays. 3-on-2 power plays. Offside and icing on in 5-on-5 only. 5-on-5 rink is Olympic width with the same length.
+- Hard passes can be bobbled, sticks tip pucks instead of catching them, and a puck that hits a body drops to the ice.
+- The referee (`sim/referee.gd`) lives in the sim and decides everything. The two you see (`game/officials.gd`) only skate to where they would stand and put an arm up.
+- A penalty waits until the guilty team touches the puck. A goal before that wipes a minor. A foul on a man alone on the goalie is a penalty shot. Penalty lengths follow the period length.
+- Tied after overtime: a shootout, 3 rounds, then sudden death.
+- The AI holds back from hits in the back and waits at the blue line, or there were 11 penalties and 19 offsides a game.
+- 5-on-5 has its own files: `match_5.tres`, `rink_wide.tres`, `ai_5.tres`. No code knows about team sizes.
+- Defaults: penalties Normal, everything in RULES in the menu.
+
+| Tuning | From | To |
+|---|---|---|
+| Reach for a loose puck (`pickup_radius`) | 0.95 | 0.7 |
+| Fastest puck that can be picked up (`pickup_max_speed`) | 26 | 36 (but hard ones may be bobbled) |
+| Wait after losing it (`stripped_wait`) | 0.6 s | 0.4 s |
+| Puck speed off a poke (`poke_speed`) | 6 | 7.5 |
+| Reach for stealing a pass (`intercept_radius`) | 0.4 | 0.3 |
+| Deke length (`deke_time`) | 0.35 s | 0.42 s |
+
+New values are in the groups for loose pucks, moves, Lines, Penalties and Penalty shots in `tuning/sim.tres`, and all of them are in the F1 panel.
+
+Measured, Pro vs Pro, 40 games of 3-on-3: 3.0 goals per team, 82.6% saves, 66.7% passes, puck never still over 2.3 s, 3.5 penalties a game, 24% of power plays score. 5-on-5, 10 games: 2.5 goals per team, 77% saves, 65% passes, 4.3 penalties, 3.2 offsides, 0.4 icings. There is no target for 5-on-5 yet. Real hockey is about 3. All-Star beat Rookie 20-0.
+
 ## Tutorial
 
 - Ben's calls: all the moves, not dwelling on the basics, each done once with a skip, started only from the menu, no online page.
@@ -102,6 +131,10 @@
 - Same version needed on both sides (`config/version` in `project.godot` and `PROTOCOL` in `net/link.gd`). **Raise `PROTOCOL` whenever messages or rules change.**
 - Pausing pauses both. No slow motion on goals online, because both games must run at the same speed.
 - If someone leaves, the AI takes his skater and the other plays on, on either side. A crash is noticed after about 7 s, and the AI covers for him after 0.75 s of silence. Coming back into a running game is not possible yet.
+- Lobby (Ben asked for it): `game/lobby_view.gd` draws both teams with a slot per skater. Statuses: open, invited, joining, not ready, ready, loading, playing, paused, after game, left. "Invited" means you copied the invite. The game cannot know whether you sent it.
+- The host can only start once the friend is READY. Any change to the rules takes his READY back. After a game both go BACK TO LOBBY. If the friend leaves the lobby, the same invite still works.
+- Names are typed in PLAY ONLINE and start as PLAYER. They never come from the PC, so no real name gets out by itself.
+- Version 0.5.0, protocol 3. Older copies cannot join.
 - Fake bad internet: F1 panel, "Fake bad internet" (ping, jitter, loss). A test fails if it is left on in `tuning/net.tres`.
 - `tuning/net.tres` is new. No gameplay value changed.
 
@@ -157,8 +190,9 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 - Limbs can still snap for one frame on the sharpest turns and on pokes, because the sim turns players up to 9 degrees a tick.
 - Players can pass through each other in goal shots and scrums.
 - Fans in the front rows look plain up close.
-- The penalty boxes are empty until there are penalties.
-- All-Star vs Rookie is lopsided (10.2 goals to 1.3).
+- All-Star vs Rookie is lopsided (6.9 goals to 1.8).
+- Referees never touch the puck or get in the way. Players skate through them.
+- In 5-on-5 the AI passes at 65%, right at the bottom of the target.
 - The puck cannot leave the rink. High shots bounce off the air above the glass.
 - AI defenders never block shots on purpose.
 - Bindings are in one table (`game/local_input.gd`). The menu shows the controls but cannot change them yet.
@@ -168,6 +202,7 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 
 - Easier hosting in one house: the game finds the other PC by itself, no invite (Ben asked if it was possible, not for it to be built).
 - A how-to-host page (Ben: later).
+- More than two humans online.
 - Rejoining a game after losing the connection.
 - Getting through routers without Tailscale (hole punching or Steam).
 - Changing the controls in the menu.

@@ -13,6 +13,11 @@ var join: JoinLink
 ## What the menu shows.
 var status: String = ""
 var invite: String = ""
+## The invite was copied, so somebody may be on his way.
+var invited: bool = false
+## He was in the lobby and went away again.
+var left: bool = false
+var player_name: String = "PLAYER"
 var _opener: PortOpener
 var _tuning: NetTuning
 
@@ -30,6 +35,71 @@ func connected() -> bool:
 	return link() != null and link().connected
 
 
+## The friend is in and has pressed READY.
+func can_start() -> bool:
+	return host != null and host.connected and host.stage_there == Link.Stage.READY
+
+
+func setup() -> LobbySetup:
+	return link().setup if link() != null else null
+
+
+func friend_name() -> String:
+	return link().name_there if link() != null and link().name_there != "" else "YOUR FRIEND"
+
+
+## One of the words in LobbyView.TINTS.
+func status_here() -> String:
+	var l: Link = link()
+	# The host decides when it starts, so he is always ready.
+	return _status(l.stage_here, host != null, l.paused_here, l.playing())
+
+
+func status_there() -> String:
+	var l: Link = link()
+	if l.connected:
+		if l.name_there == "":
+			return "JOINING"
+		return _status(l.stage_there, host == null, l.paused_there, l.ready_there)
+	if l.net.state == Transport.State.OPEN and not left:
+		return "JOINING"
+	return "LEFT" if left else "INVITED" if invited else "OPEN"
+
+
+static func _status(stage: Link.Stage, is_host: bool, paused: bool, going: bool) -> String:
+	match stage:
+		Link.Stage.READY:
+			return "READY"
+		Link.Stage.PLAYING:
+			return "PAUSED" if paused else "PLAYING" if going else "LOADING"
+		Link.Stage.RESULTS:
+			return "AFTER GAME"
+	return "READY" if is_host else "NOT READY"
+
+
+func mark_invited() -> void:
+	invited = true
+	left = false
+	changed.emit()
+
+
+## Back from a game, both still connected.
+func back_to_lobby() -> void:
+	link().set_stage(Link.Stage.LOBBY)
+	_say_where_we_are()
+
+
+func _say_where_we_are() -> void:
+	if not connected():
+		changed.emit()
+	elif host != null:
+		_tell("%s is ready. Press START GAME." % friend_name() if can_start() else "Waiting for %s to press READY." % friend_name())
+	elif join.stage_here == Link.Stage.READY:
+		_tell("Waiting for %s to start the game." % friend_name())
+	else:
+		_tell("You are in. Press READY when you are set.")
+
+
 func open_host() -> void:
 	close()
 	host = HostLink.new(BadNet.new(EnetTransport.new(), _tuning), _tuning)
@@ -39,7 +109,14 @@ func open_host() -> void:
 		_tell("Could not start hosting. Is another copy of the game already hosting?")
 		return
 	host.code = Crypto.new().generate_random_bytes(4).decode_u32(0)
-	host.friend_joined.connect(func() -> void: _tell("Your friend is here. Press START GAME."))
+	host.name_here = player_name
+	host.lobby_changed.connect(_say_where_we_are)
+	host.friend_joined.connect(func() -> void:
+		left = false
+		_say_where_we_are())
+	host.friend_left.connect(func(_why: String) -> void:
+		left = true
+		_tell("%s left. The same invite still works." % friend_name()))
 	if only_this_pc:
 		_write_invite(["127.0.0.1"])
 		return
@@ -57,7 +134,9 @@ func open_join(words: String) -> void:
 		return
 	join = JoinLink.new(BadNet.new(EnetTransport.new(), _tuning), _tuning)
 	join.code = found.code
-	join.friend_joined.connect(func() -> void: _tell("Connected. Waiting for your friend to start the game."))
+	join.name_here = player_name
+	join.lobby_changed.connect(_say_where_we_are)
+	join.friend_joined.connect(_say_where_we_are)
 	join.failed.connect(_fail)
 	if join.open(found.addresses, found.port) != OK:
 		_fail("Could not reach your friend's game.")
@@ -76,16 +155,19 @@ func poll() -> void:
 		link().poll(Time.get_ticks_msec())
 
 
-func close() -> void:
+## Words are left on the screen, to say why.
+func close(words: String = "") -> void:
 	if link() != null:
 		link().leave()
 	host = null
 	join = null
 	invite = ""
+	invited = false
+	left = false
 	if _opener != null:
 		_opener.close()
 		_opener = null
-	_tell("")
+	_tell(words)
 
 
 func _write_invite(addresses: PackedStringArray) -> void:

@@ -5,6 +5,7 @@ extends RefCounted
 const FILE := "user://settings.cfg"
 const LEVELS: Array[String] = ["rookie", "pro", "all_star"]
 const LEVEL_NAMES: Array[String] = ["Rookie", "Pro", "All-Star"]
+const NAME_LENGTH: int = 12
 const MINUTES: Array[int] = [2, 3, 4, 5, 8, 10]
 const PLAYERS: Array[int] = [3, 5]
 const CONFIGS: Array[String] = ["res://tuning/match.tres", "res://tuning/match_5.tres"]
@@ -29,6 +30,8 @@ var graphics: int = 2
 var fullscreen: bool = true
 ## Which of the two teams is yours.
 var team: int = 0
+## What friends see online. Never taken from the PC, so nobody's real name gets out by itself.
+var player_name: String = "PLAYER"
 ## The first-game hints have been shown.
 var taught: bool = false
 
@@ -55,6 +58,15 @@ static func config_for(period_minutes: int, all: Array[int]) -> MatchConfig:
 	return made
 
 
+static func clean_name(words: String) -> String:
+	var kept: String = ""
+	for letter: String in words.to_upper():
+		if letter.unicode_at(0) >= 32 and letter.unicode_at(0) != 127:
+			kept += letter
+	kept = kept.strip_edges().left(NAME_LENGTH).strip_edges()
+	return kept if kept != "" else "PLAYER"
+
+
 func read() -> void:
 	var file := ConfigFile.new()
 	if file.load(FILE) != OK:
@@ -64,6 +76,7 @@ func read() -> void:
 	if minutes not in MINUTES:
 		minutes = 4
 	team = clampi(int(file.get_value("game", "team", team)), 0, 1)
+	player_name = clean_name(str(file.get_value("game", "name", player_name)))
 	taught = bool(file.get_value("game", "taught", taught))
 	players = clampi(int(file.get_value("rules", "players", players)), 0, PLAYERS.size() - 1)
 	refs = clampi(int(file.get_value("rules", "refs", refs)), 0, REFS.size() - 1)
@@ -81,6 +94,7 @@ func write() -> void:
 	file.set_value("game", "level", level)
 	file.set_value("game", "minutes", minutes)
 	file.set_value("game", "team", team)
+	file.set_value("game", "name", player_name)
 	file.set_value("game", "taught", taught)
 	file.set_value("rules", "players", players)
 	file.set_value("rules", "refs", refs)

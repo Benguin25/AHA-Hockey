@@ -41,6 +41,29 @@ func poll(now: float) -> void:
 		net.drop()
 
 
+## Shows the friend what the next game will be. A change means he has to say READY again.
+func propose(next: LobbySetup) -> void:
+	if next.same(setup):
+		return
+	setup = next
+	setup_number = (setup_number + 1) & 0xff
+	if stage_there == Stage.READY:
+		stage_there = Stage.LOBBY
+	_send_setup()
+	lobby_changed.emit()
+
+
+func _send_setup() -> void:
+	if not connected or setup == null:
+		return
+	var p := Packet.new()
+	p.put_u8(Say.SETUP)
+	p.put_u8(match_number)
+	p.put_u8(setup_number)
+	setup.write(p)
+	net.send(p.bytes, true)
+
+
 ## Tells the friend what to load. Team is the host's kit, and the tuning is the
 ## host's, because his rules are the ones that count.
 func start_match(p_mode: Mode, team: int, minutes: int, level: int, rules: Array[int], config: MatchConfig, sim_tuning: SimTuning) -> void:
@@ -130,6 +153,12 @@ func _hear(what: int, p: Packet) -> void:
 		_take_inputs(p)
 
 
+## Lets go at once, so he can come straight back in.
+func _lose(why: String) -> void:
+	net.drop()
+	super._lose(why)
+
+
 func _greet(p: Packet) -> void:
 	var magic: int = p.get_u32()
 	var protocol: int = p.get_u16()
@@ -148,7 +177,12 @@ func _greet(p: Packet) -> void:
 		net.drop()
 		return
 	connected = true
+	paused_there = false
+	name_there = ""
+	stage_there = Stage.LOBBY
 	_send(Say.WELCOME)
+	_send_setup()
+	send_stage()
 	friend_joined.emit()
 
 

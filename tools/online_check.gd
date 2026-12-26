@@ -54,19 +54,33 @@ func _run() -> void:
 	if hosting:
 		_main.menu.mode = Link.Mode.VERSUS if _args[1] == "versus" else Link.Mode.COOP
 		_main.menu.open_host()
+		_main.online.player_name = "HOSTY"
 		_main.menu.host_opened.emit()
+		_main.menu.invite_copied.emit()
 		await _shot("lobby")
 		FileAccess.open(ticket, FileAccess.WRITE).store_string(_main.online.invite)
 		while not _main.online.connected():
 			await get_tree().process_frame
+		await _until(func() -> bool: return _main.online.status_there() == "NOT READY")
 		await _shot("lobby_friend")
+		await _until(_main.online.can_start)
+		await _shot("lobby_ready")
 		_main.menu.host_started.emit()
 	else:
+		_main.menu._show(Menu.Page.ONLINE)
+		await _shot("online")
 		_main.menu.open_join()
 		while not FileAccess.file_exists(ticket) or FileAccess.get_file_as_string(ticket) == "":
 			await get_tree().process_frame
+		_main.online.player_name = "BUDDY"
 		_main.menu.invite_pasted.emit(FileAccess.get_file_as_string(ticket))
+		await _shot("joining")
+		await _until(func() -> bool: return _main.online.setup() != null and _main.online.friend_name() == "HOSTY")
+		await get_tree().create_timer(0.5).timeout
 		await _shot("lobby")
+		_main.menu.ready_pressed.emit()
+		await get_tree().process_frame
+		await _shot("lobby_ready")
 	while _main._demo:
 		await get_tree().process_frame
 	await get_tree().create_timer(1.0).timeout
@@ -126,10 +140,21 @@ func _to_the_end(hosting: bool) -> void:
 	await get_tree().create_timer(1.0).timeout
 	await _shot("result")
 	print("%s: finished %s, shots %s" % [_args[0], _main.sim.score, _main.stats.shots])
+	# Through the lobby into a second game, on the big rink this time.
+	_main.menu.lobby_opened.emit()
 	if hosting:
+		_main.settings.players = 1
+		_main._propose()
+		await _until(_main.online.can_start)
+		await _shot("lobby_again")
 		_main.menu.host_started.emit()
-	while _main.sim.phase == MatchSim.Phase.OVER:
+		_main.settings.players = 0
+	else:
+		await _until(func() -> bool: return _main.online.setup().rules[0] == 1)
+		_main.menu.ready_pressed.emit()
 		await get_tree().process_frame
+		await _shot("lobby_again")
+	await _until(func() -> bool: return not _main._demo)
 	await get_tree().create_timer(0.5).timeout
 	_main._skip_shot()
 	while _main.sim.tick_count < 400:
@@ -145,6 +170,11 @@ func _to_the_end(hosting: bool) -> void:
 	await get_tree().create_timer(1.0).timeout
 	print("host: noticed the crash after %.1f s, game went on by %d ticks" % [(Time.get_ticks_msec() - since) / 1000.0 - 1.0, _main.sim.tick_count - before])
 	get_tree().quit()
+
+
+func _until(done: Callable) -> void:
+	while not done.call():
+		await get_tree().process_frame
 
 
 func _shot(title: String) -> void:

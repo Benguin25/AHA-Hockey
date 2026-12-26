@@ -146,6 +146,93 @@ func test_a_press_whose_messages_were_lost_still_happens() -> void:
 	check(reader.read(last).down[0], "the second press got lost")
 
 
+func test_lobby_names_ready_and_changes() -> void:
+	var ends: Array[LoopTransport] = LoopTransport.pair()
+	var t: NetTuning = load("res://tuning/net.tres") as NetTuning
+	var a := Online.new(t)
+	var b := Online.new(t)
+	a.host = HostLink.new(ends[0], t)
+	b.join = JoinLink.new(ends[1], t)
+	ends[0].state = Transport.State.OPENING
+	check(a.status_there() == "OPEN", "an empty spot is " + a.status_there())
+	a.mark_invited()
+	check(a.status_there() == "INVITED", "after copying it is " + a.status_there())
+	ends[0].state = Transport.State.OPEN
+	check(a.status_there() == "JOINING", "on his way in he is " + a.status_there())
+	a.host.name_here = "ANNA"
+	b.join.name_here = "a very\nlong name indeed"
+	a.host.propose(LobbySetup.new())
+	var talk := func() -> void:
+		for i: int in 4:
+			a.host.poll(0.0)
+			b.join.poll(0.0)
+	talk.call()
+	check(b.friend_name() == "ANNA" and a.friend_name() == "A VERYLONG", "names are %s and %s" % [b.friend_name(), a.friend_name()])
+	check(b.setup().same(a.setup()), "the friend sees another setup")
+	check(a.status_there() == "NOT READY" and b.status_there() == "READY" and not a.can_start(), "wrong before he is ready")
+	b.join.set_stage(Link.Stage.READY)
+	talk.call()
+	check(a.can_start() and a.status_there() == "READY", "ready did not arrive")
+	# He pressed READY just before he saw the change, so it does not count.
+	b.join.set_stage(Link.Stage.LOBBY)
+	b.join.set_stage(Link.Stage.READY)
+	var other := LobbySetup.new()
+	other.rules = [1, 3, 1, 1]
+	a.host.propose(other)
+	talk.call()
+	check(not a.can_start() and b.status_here() == "NOT READY", "still ready for a game he had not seen")
+	check(b.setup().size() == 5, "the change did not arrive")
+	b.join.set_stage(Link.Stage.READY)
+	talk.call()
+	a.host.start_match(Link.Mode.VERSUS, 0, 4, 1, other.rules, GameSettings.config_for(4, other.rules), load("res://tuning/sim.tres") as SimTuning)
+	talk.call()
+	check(a.status_there() == "LOADING" and b.status_there() == "LOADING", "not loading but " + a.status_there())
+	b.join.set_ready()
+	a.host.set_ready()
+	talk.call()
+	check(a.status_there() == "PLAYING" and b.status_there() == "PLAYING", "not playing but " + a.status_there())
+	b.join.set_stage(Link.Stage.RESULTS)
+	talk.call()
+	check(a.status_there() == "AFTER GAME", "after the game he is " + a.status_there())
+	a.back_to_lobby()
+	b.back_to_lobby()
+	talk.call()
+	check(a.status_there() == "NOT READY" and b.status_there() == "READY", "back in the lobby he is " + a.status_there())
+
+
+## Over the real connection, on this PC only.
+func test_friend_leaves_the_lobby_and_comes_back_on_the_same_invite() -> void:
+	var t: NetTuning = load("res://tuning/net.tres") as NetTuning
+	Online.only_this_pc = true
+	var a := Online.new(t)
+	a.open_host()
+	check(a.invite != "", "no invite")
+	a.host.propose(LobbySetup.new())
+	a.mark_invited()
+	for round_number: int in 2:
+		var b := Online.new(t)
+		b.player_name = "BUDDY"
+		b.open_join(a.invite)
+		_wait_for([a, b], func() -> bool: return a.status_there() == "NOT READY")
+		check(a.status_there() == "NOT READY" and a.friend_name() == "BUDDY", "visit %d: he is %s" % [round_number, a.status_there()])
+		b.join.set_stage(Link.Stage.READY)
+		_wait_for([a, b], a.can_start)
+		check(a.can_start(), "visit %d: ready did not count" % round_number)
+		b.close()
+		_wait_for([a, b], func() -> bool: return a.status_there() == "LEFT")
+		check(a.status_there() == "LEFT" and not a.can_start(), "visit %d: after leaving he is %s" % [round_number, a.status_there()])
+	a.close()
+
+
+func _wait_for(both: Array[Online], done: Callable) -> void:
+	for i: int in 600:
+		for one: Online in both:
+			one.poll()
+		if done.call():
+			return
+		OS.delay_msec(5)
+
+
 func test_wrong_code_or_version_is_refused() -> void:
 	for wrong: String in ["code", "version"]:
 		var ends: Array[LoopTransport] = LoopTransport.pair()

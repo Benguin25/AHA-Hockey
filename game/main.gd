@@ -94,9 +94,13 @@ func _ready() -> void:
 	menu.quit_to_menu.connect(_open_main_menu)
 	menu.settings_changed.connect(_use_settings)
 	online.changed.connect(func() -> void: menu.show_online(online))
+	menu.invite_copied.connect(func() -> void: online.mark_invited())
+	menu.ready_pressed.connect(_toggle_ready)
+	menu.lobby_opened.connect(_open_lobby)
 	menu.host_opened.connect(func() -> void:
 		online.open_host()
 		if online.host != null:
+			_propose()
 			online.host.friend_left.connect(_on_friend_left)
 			online.host.friend_paused.connect(_on_friend_paused))
 	menu.invite_pasted.connect(func(words: String) -> void:
@@ -114,6 +118,8 @@ func _ready() -> void:
 
 
 func _use_settings() -> void:
+	online.player_name = settings.player_name
+	_propose()
 	SoundBoard.set_volume(settings.volume / 10.0)
 	sounds.crowd_level = settings.crowd / 10.0
 	light.set_quality(settings.graphics)
@@ -128,6 +134,38 @@ func _open_main_menu() -> void:
 	online.close()
 	_start_demo()
 	menu.open_main()
+	_update_mouse()
+
+
+## The friend sees every change the host makes to the next game.
+func _propose() -> void:
+	if online.host == null:
+		return
+	var next := LobbySetup.new()
+	next.mode = menu.mode
+	next.team = settings.team
+	next.minutes = settings.minutes
+	next.level = settings.level
+	next.rules = settings.rules()
+	online.host.propose(next)
+
+
+func _toggle_ready() -> void:
+	if online.join != null and online.join.connected:
+		online.join.set_stage(Link.Stage.LOBBY if online.join.stage_here == Link.Stage.READY else Link.Stage.READY)
+
+
+## After a game, with both still connected.
+func _open_lobby() -> void:
+	if not online.connected():
+		_open_main_menu()
+		return
+	_start_demo()
+	if online.host != null:
+		menu.open_host()
+	else:
+		menu.open_join()
+	online.back_to_lobby()
 	_update_mouse()
 
 
@@ -222,7 +260,7 @@ func _on_lesson_placed() -> void:
 
 ## The real game runs here, and the friend gets told about it.
 func _start_as_host() -> void:
-	if not online.connected() or online.host == null:
+	if not online.can_start():
 		return
 	_kit = settings.team
 	var versus: bool = menu.mode == Link.Mode.VERSUS
@@ -303,14 +341,15 @@ func _open_match(p_sim: MatchSim, practice: bool, intro: bool) -> void:
 func _on_friend_left(why: String) -> void:
 	var was_friend: bool = online.join != null
 	var in_match: bool = not _demo
-	# Closing from inside the link's own message would pull it away under itself.
-	online.close.call_deferred()
+	# A host in his lobby keeps waiting, on the same invite.
+	if in_match or was_friend:
+		# Closing from inside the link's own message would pull it away under itself.
+		online.close.call_deferred("" if in_match else why)
 	_friend_seat = null
 	seat.mate = null
 	hud.ping = -1.0
 	hud.waiting_for = ""
 	if not in_match:
-		menu.show_online.call_deferred(online)
 		return
 	if was_friend:
 		# What was only shown until now becomes the real game.
@@ -427,9 +466,9 @@ func _is_held_up() -> bool:
 			hud.waiting_for = "WAITING FOR THE CONNECTION"
 		return false
 	if link.paused_there:
-		hud.waiting_for = "YOUR FRIEND PAUSED"
+		hud.waiting_for = online.friend_name() + " PAUSED"
 	elif link.ready_here and not link.playing():
-		hud.waiting_for = "WAITING FOR YOUR FRIEND"
+		hud.waiting_for = "WAITING FOR " + online.friend_name()
 	return true
 
 
@@ -598,6 +637,8 @@ func _end_game() -> void:
 	for i: int in _skater_views.size():
 		_skater_views[i].celebrate(sim.skaters[i].team == won and sim.score[0] != sim.score[1], i)
 	_cut_to(CameraShots.Show.FINAL)
+	if online.connected():
+		online.link().set_stage(Link.Stage.RESULTS)
 	menu.open_result(sim, stats, _role())
 	_update_mouse()
 

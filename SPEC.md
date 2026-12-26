@@ -27,14 +27,14 @@ The MVP has to be **a good, solid hockey game that is fun to play**: skating, pu
 
 | Rule | Value |
 |---|---|
-| Skaters per side | 3-on-3 plus goalies for the MVP. 5-on-5 later. Team size is a setting in data, never hard-coded |
+| Skaters per side | 3-on-3 plus goalies, or 5-on-5 on a rink 4 m wider. Team size is a setting in data, never hard-coded |
 | Periods | 3 periods of 4 minutes by default, adjustable |
 | Tie | 3-on-3 sudden-death overtime, then a shootout |
 | Overtime length | 1.5x the period length by default (4-minute periods give 6 minutes), adjustable |
 | Shootout | 3 rounds each, then sudden death **[default]** |
 | Goalies | Always AI |
 | Clock | Stops on whistles **[default]** |
-| Offside and icing | On in Sim, off in Arcade, each with its own toggle **[default]** |
+| Offside and icing | On in 5-on-5, off in 3-on-3, each with its own toggle, remembered separately (Ben's call) |
 
 ## 5. Presets and sliders
 
@@ -71,7 +71,10 @@ Keyboard and mouse, all rebindable. Layout is **[default]**.
 | Mouse | Aim passes and shots | Aim checks and pokes |
 | Left click | Tap for a wrist shot, hold and release for a slap shot | Body check |
 | Right click | Pass toward the cursor, hold for harder | Switch player |
-| Space | Deke | Poke check |
+| Ctrl | Hold to skate backwards | Hold to skate backwards |
+| Space | Quick deke to the side you steer | Poke check |
+| Q | Toe drag | |
+| C | Spin move | |
 | E | Saucer pass | Stick lift |
 | F | Protect the puck | Start or accept a fight (after the MVP) |
 | Holding left click as a pass arrives | One-timer | |
@@ -137,11 +140,12 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 - Ragdoll on the biggest ones.
 
 **Dirty plays**
-- Cross-checks (including up high), slashes, trips and late hits, as things you can choose to do.
+- Fouls come from mistimed normal plays, with no extra buttons (Ben's call): a poke that catches his legs is tripping, a bad stick lift is hooking or a high stick, hitting a man without the puck is interference, a hit from behind is boarding, a long run-up is charging.
+- Cross-checks and slashes: later, if ever.
 
 **Refs and penalties**
 - Real refs. Minor 2 minutes, major 5 **[default]**, scaled down to suit short periods.
-- Power plays with real manpower changes. In 3-on-3, the team on the power play adds a skater, making it 4-on-3 **[default]**.
+- Power plays with real manpower changes. The penalised team plays a man short: 3-on-2 in 3-on-3 (Ben's call), 5-on-4 in 5-on-5.
 - Ref strictness decides what gets called.
 
 **Injuries**
@@ -171,7 +175,7 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 2. Online versus: Ben against Zach.
 3. Online co-op: Ben and Zach against the AI.
 
-**Later:** 5-on-5, Be a Pro, season or franchise, ranked, unlocks, controller support, commentary.
+**Later:** Be a Pro, season or franchise, ranked, unlocks, controller support, commentary.
 
 ## 13. Online
 
