@@ -294,7 +294,7 @@ func _separate_skaters() -> void:
 		for j: int in range(i + 1, active.size()):
 			var a: SkaterState = active[i]
 			var b: SkaterState = active[j]
-			var closing: float = Skating.collide_pair(a, b, tuning)
+			var closing: float = Skating.collide_pair(a, b, tuning, fight != null and fight.side_of(a.id) >= 0 and fight.side_of(b.id) >= 0)
 			if closing > 0.0 and a.team != b.team and phase == Phase.PLAY:
 				Contact.collide(self, a, b, closing)
 

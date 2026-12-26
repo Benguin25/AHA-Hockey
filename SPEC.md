@@ -78,6 +78,8 @@ Keyboard and mouse, all rebindable. Layout is **[default]**.
 | E | Saucer pass | Stick lift |
 | F | Protect the puck | Accept a fight when you are asked |
 | Holding left click as a pass arrives | One-timer | |
+| Right click while your goalie holds the puck | He passes it. After 3 seconds he covers it | |
+| 1, 2, 3, 4 after your team scores | Fist pump, air guitar, dance, flip. Nothing pressed: a random one | |
 
 **Shooting:** aim with the cursor and click. In the attacking zone the cursor picks a spot on the net. A pull-back-and-flick option like NHL's skill stick can be added later as a setting.
 
@@ -134,14 +136,14 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 ## 10. The arcade layer (after the core is proven)
 
 **Big hits**
-- Shatter the glass, from within about 6 m of it (Ben's call). Play stops and two men put in a new pane.
+- Shatter the glass, from within about 6 m of it (Ben's call). Play stops, everybody leaves the ice and two men put in a new pane. A click skips it (Ben's call).
 - Send a player over the boards or into the bench, only when he is hit right next to them (Ben's call).
 - Knock a carrier flat, like trucking the catcher.
 - Ragdoll on the biggest ones.
 
 **Dirty plays**
 - Fouls come from mistimed normal plays, with no extra buttons (Ben's call): a poke that catches his legs is tripping, a bad stick lift is hooking or a high stick, hitting a man without the puck is interference, a hit from behind is boarding, a long run-up is charging.
-- Cross-checks and slashes: later, if ever.
+- Cross-checks and slashes are in: a check in the back without speed, and a poke that catches his hands.
 
 **Refs and penalties**
 - Real refs. Minor 2 minutes, major 5 **[default]**, scaled down to suit short periods.
@@ -160,7 +162,7 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 - **No power-up shots.** No flaming pucks or special meters. It is all exaggerated physics.
 
 **Replays**
-- Pop up on their own after goals, huge hits and obvious penalties, in slow motion from a dramatic angle, with a skip button. Hits only when the whistle came within 15 seconds (Ben's call).
+- Pop up on their own after goals, huge hits and every penalty, which shows its name and who did it (Ben's call), in slow motion from a dramatic angle, with a skip button. Hits only when the whistle came within 15 seconds (Ben's call).
 - Online, a replay ends early only when both players skip **[default]**.
 
 ## 11. Teams and players

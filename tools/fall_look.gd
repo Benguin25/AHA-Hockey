@@ -1,10 +1,15 @@
 extends "res://tools/smash_look.gd"
 ## Film strips of ordinary falls from each side, of hits he stays up from, and of
-## every sign the referee makes.
-## Run: godot --path . --windowed --resolution 800x450 res://tools/fall_look.tscn -- [falls] [jolts] [signs]
+## every sign the referee makes. Also two fighters in the box and the controls page.
+## Run: godot --path . --windowed --resolution 800x450 res://tools/fall_look.tscn -- [falls] [jolts] [signs] [box] [page]
 
 
 func _play() -> void:
+	if "page" in OS.get_cmdline_user_args():
+		await _wait(0.5)
+		await _press("CONTROLS", _main.menu)
+		await _shot("controls")
+		_main.menu.go_back()
 	_main.settings.refs = 0
 	_main.start(false)
 	_main.process_mode = Node.PROCESS_MODE_DISABLED
@@ -25,6 +30,8 @@ func _play() -> void:
 		await _hits("jolts", "stagger", [0.0, PI, PI * 0.5], 4)
 	if "signs" in only:
 		await _signs()
+	if "box" in only:
+		await _box()
 	get_tree().quit()
 
 
@@ -90,3 +97,20 @@ func _keep_cell(strip: Image, at: Vector3, from: Vector3, cell: Vector2i, where:
 	picture.convert(Image.FORMAT_RGB8)
 	picture.resize(cell.y * 16 / 9, cell.y)
 	strip.blit_rect(picture, Rect2i(Vector2i((picture.get_width() - cell.x) / 2, 0), cell), where * cell)
+
+
+## Two men who fought, once others have their spots on the ice.
+func _box() -> void:
+	var sim: MatchSim = _main.sim
+	for id: int in [0, 3]:
+		_main.box_men.sit(sim.skaters[id], id, 60.0)
+		sim.skaters[id].man += sim.skaters.size()
+	_main.box_men.step(sim)
+	for i: int in 30:
+		_main.box_men.show_state(MatchSim.DT)
+	var at := Vector3(sim.rink.half_width(), 1.1, 0.0)
+	var strip: Image = Image.create(1440, 540, false, Image.FORMAT_RGB8)
+	_eye.fov = 45.0
+	await _keep_cell(strip, at, at + Vector3(-7.0, 1.4, 0.0), Vector2i(960, 540), Vector2i.ZERO)
+	strip.save_png(_out + "box.png")
+	print("box")

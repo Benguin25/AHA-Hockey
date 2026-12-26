@@ -52,6 +52,14 @@ const FALLS: Array[Array] = [
 ## What the upper half does when he is hit but stays up: from behind, from in front, from the side.
 const JOLTS: Array[Array] = [["hit_to_body", 0.16], ["head_hit", 0.12], ["big_hit_to_head", 0.12]]
 const JOLT_TIME: float = 0.75
+## How quickly the drawn body, stick and reach catch up with the sim, per second.
+const BODY_EASE: float = 20.0
+const STICK_EASE: float = 26.0
+const TIP_EASE: float = 30.0
+## The same in the middle of a deke, so the puck never leaves the blade.
+const TIGHT_EASE: float = 70.0
+## From the heel of the blade to the puck, in metres.
+const PUCK_ON_BLADE: float = 0.30
 ## How much of each bone goes along: the back, the neck and the head.
 const UPPER: PackedFloat32Array = [0.0, 0.5, 0.8, 0.9, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 ## Out of a hundred: how often a helmet comes off on the biggest hits, and on the
@@ -159,6 +167,12 @@ var _jolt: Array = []
 var _jolt_time: float = 0.0
 ## He had his stick in his hand in the pose he comes from.
 var _old_held: bool = false
+## Where he is drawn as facing, and his stick, and how far out the blade is.
+var _drawn_at := Vector2(1000.0, 0.0)
+var _drawn_facing: float = 0.0
+var _drawn_stick: float = 0.0
+var _drawn_tip := Vector3.ZERO
+var _tip_settled: bool = false
 var _punch_land: float = 0.2
 var _grab_land: float = 0.24
 var _tuning: SimTuning
@@ -471,7 +485,7 @@ func show_state(before: SkaterState, now: SkaterState, blend: float, t: SimTunin
 	var at: Vector2 = before.pos.lerp(now.pos, blend)
 	position = Vector3(at.x, 0, at.y)
 	# Sim angle 0 is +x. A node facing -z has yaw 0.
-	rotation.y = -lerp_angle(before.facing, now.facing, blend) - PI * 0.5
+	_turn_round(lerp_angle(before.facing, now.facing, blend), lerpf(before.stick_angle, now.stick_angle, blend), at, 1.0 if now.deke_left > 0.0 else 0.4 if scene.carrier == now.id else 0.0, dt)
 	_clock += dt
 	_tuning = t
 	visible = now.place != SkaterState.Place.BENCH
@@ -492,7 +506,7 @@ func show_state(before: SkaterState, now: SkaterState, blend: float, t: SimTunin
 	if _clips.step(dt):
 		_soften(0.2)
 	_smooth(before, now, t, dt, scene)
-	var stick: float = lerpf(before.stick_angle, now.stick_angle, blend)
+	var stick: float = angle_difference(_drawn_facing, _drawn_stick)
 	_skate(now, stick, t, dt)
 	_work_stick(now, stick, t, scene, dt)
 	_lay_moves(now, t, dt)
@@ -504,7 +518,25 @@ func show_state(before: SkaterState, now: SkaterState, blend: float, t: SimTunin
 	_trade_punches(now, dt, scene)
 	_lay_clip(now, dt)
 	_go_limp(now, t, dt, scene)
+	if scene.carrier == now.id and _deked > 0.01 and now.deke_kind != Dekes.Kind.TOE_DRAG:
+		# In a quick move it sits right on the blade.
+		var on_blade: Vector3 = global_transform * (_blade.transform * Vector3(0.0, 0.0, -PUCK_ON_BLADE)) - scene.puck
+		puck_sway = puck_sway.lerp(Vector3(on_blade.x, 0.0, on_blade.z).limit_length(0.8), _deked)
 	_marks.rotation.y = -rotation.y
+
+
+## The sim turns him and his stick at full rate from one tick to the next. A body has
+## weight: what is drawn swings after it, a few hundredths of a second behind.
+## Tight, 0 to 1, is how closely it has to follow.
+func _turn_round(facing: float, stick: float, at: Vector2, tight: float, dt: float) -> void:
+	if at.distance_to(_drawn_at) > 1.5:
+		_drawn_facing = facing
+		_drawn_stick = facing + stick
+		_tip_settled = false
+	_drawn_at = at
+	_drawn_facing = lerp_angle(_drawn_facing, facing, 1.0 - exp(-lerpf(BODY_EASE, TIGHT_EASE, tight) * dt))
+	_drawn_stick = lerp_angle(_drawn_stick, facing + stick, 1.0 - exp(-lerpf(STICK_EASE, TIGHT_EASE, tight) * dt))
+	rotation.y = -_drawn_facing - PI * 0.5
 
 
 ## His back and head give with a hit he stays up from. His stick goes along.
@@ -721,12 +753,21 @@ func _work_stick(now: SkaterState, stick: float, t: SimTuning, scene: Scene, dt:
 	var calm: float = _carry * (1.0 - _charge) * (0.0 if now.windup > 0.0 or now.pass_charge > 0.0 or now.deke_left > 0.0 else 1.0)
 	var across: Vector3 = swing * Vector3.RIGHT
 	tip += across * tap * 0.12 * calm + Vector3.UP * 0.035 * absf(cos(_clock * TAU * quick)) * calm
-	puck_sway = global_basis * (across * sin(_clock * TAU * quick - 0.75) * 0.07 * calm)
+	var sway: Vector3 = across * sin(_clock * TAU * quick - 0.75) * 0.07 * calm
 	if scene.carrier == now.id:
 		# By the boards or a net the puck is pulled in closer. The blade goes with it.
 		var near: Vector3 = global_transform.affine_inverse() * scene.puck
 		near = Vector3(near.x, tip.y, near.z)
 		tip = tip.lerp(near, smoothstep(0.4, 0.65, tip.distance_to(near)))
+	_drawn_tip = _drawn_tip.lerp(tip, 1.0 - exp(-TIP_EASE * dt)) if _tip_settled else tip
+	_tip_settled = true
+	# The puck stays with the blade that is drawn, not the one the sim has.
+	var real := Vector3(cos(now.facing + now.stick_angle), 0.0, sin(now.facing + now.stick_angle))
+	real = real * Skating.reach_of(now, t) + real.cross(Vector3.UP) * t.stick_side
+	var drawn: Vector3 = swing * Vector3(t.stick_side, 0.0, -Skating.reach_of(now, t))
+	puck_sway = (global_basis * (drawn + _drawn_tip - tip) - real).limit_length(0.45) + global_basis * sway
+	puck_sway.y = 0.0
+	tip = _drawn_tip
 	_pose.tip = tip
 	_pose.grip = Vector3(-0.18 + 0.05 * tap * calm, -0.20 - 0.06 * _set, -0.30 - 0.02 * tap * calm)
 	_pose.hands_apart = lerpf(0.42, 0.55, _set)

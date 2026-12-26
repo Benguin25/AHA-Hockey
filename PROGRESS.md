@@ -13,18 +13,40 @@
 - **Ben's big request (loose-puck physics, one-button moves, skating backwards, refs, penalties, rules menu, 5-on-5, online lobby): built, waiting for Ben to play it.** This covers most of milestone 6. Still open there: sliders and the Sim and Arcade presets.
 - **Fixes (offside, boards, passing room) and milestone 7 (arcade layer): built, waiting for Ben to play them.** Huge hits, glass, over the boards, injuries, flattened goalies, cross-checks, slashes, replays and fights. All of it works online in tests on one machine.
 - **Ben's feedback on 0.6.0 (smoother hits, fights during play, faceoffs, real-looking players): built, waiting for Ben to play it.** Version 0.7.0, protocol 7. See "Version 0.7.0" below.
+- **Ben's list after 0.7.0 (goalie holds, cellies, penalty replays, smoother everything): built, waiting for Ben to play it.** Version 0.8.0, protocol 9. See "Version 0.8.0" below.
 - **Order from here:** Ben's feedback, the two-house test for 5, then teams, created players, and the Sim and Arcade presets with sliders (rest of 6, and 9). After that, Be a Pro.
 
-## Next version: agreed with Ben, not built yet
+## Version 0.8.0: goalies with the puck, cellies, captured movement
 
-- **Penalty replays:** one for every penalty, showing the foul, its name and who did it. Today hooking, high sticks and interference are left out, any bigger moment wins, and it is dropped after 15 s.
-- **Goalie with the puck (Ben):** no instant whistle. Right click passes. If you do not pass within a few seconds he covers it and play stops. He very rarely gets stripped or makes a bad pass.
-- **Glass repair (Ben):** nobody on the ice but the crew. About 6 s, and a click skips all of it (online both have to skip).
-- **Celly (Ben):** you pick it yourself after you score.
-- **Animations (Ben: all of them):** glass crew, cellies and fights, smoother.
-- Suggested by Claude, Ben has not objected: players passing through each other, limbs snapping on sharp turns and pokes, helmets off in fights and fighters shown in the box, fight name bars on the same side as the men, All-Star against Rookie less lopsided.
+Ben said yes to the whole list. Protocol 9. Older copies cannot join.
 
-**Mixamo trial:** `tools/mocap_clip.gd` puts a Mixamo FBX on our skeleton. `tools/mocap_look.tscn` films it next to today's animation. Only a trial, the game does not use it. Before it goes in: the raw files cannot be in this public repo, so a copy without `assets/private/mixamo/` must fall back to the code-made moves. That folder has a `.gdignore`, so an export needs its own way to pack them. Some of the FBX files also hold an empty "Take 001", so use `mixamo_com`.
+- **Goalie with the puck (Ben):** no instant whistle. Right click passes, and the pass goes where you aim. After 3 seconds he covers it. Very rarely he is stripped or throws a bad one. The computer's goalies pass or cover by themselves. Once he has covered it he lies still. Before, he chased the puck in his own glove.
+- **Penalty replays (Ben):** one for every penalty, with its name and who did it. The referee also shows the sign for it.
+- **Glass repair (Ben):** nobody on the ice but the two men. About 6 seconds, and a click skips all of it.
+- **Celly (Ben):** 1 fist pump, 2 air guitar, 3 dance, 4 flip. Anybody on the scoring team can press it. After 1.1 s without a press it is random. Teammates skate over and mob him, and the losing team hangs its heads. The sim runs it (`sim/celly.gd`), so both players online see the same one.
+- **Fights:** captured punches, hits, blocks, grabs and knockouts. Helmets come off first, and both men are seen sitting in the box. The bars are on the same side as the men.
+- **Falls:** different ones for a hit from behind, in front and each side, and a jolt when he stays up.
+- **Flying helmets (Ben):** 60% of the biggest hits and 20% of the others that put a man down. Worked out from the hit itself, so the replay and the other player's game agree.
+- **Snapping limbs:** the sim turns a body at full speed from one tick to the next. What is drawn now swings a few hundredths of a second behind (`BODY_EASE`, `STICK_EASE`, `TIP_EASE` in `skater_view.gd`), and the puck is drawn on the blade that is drawn. The controls did not change. In 150 s of play, foot jumps while skating went from 286 to 104 and blade jumps from 102 to 50. Most of those left are punches.
+- **Players inside each other:** they take up more room in front (`lean_room`) and while lying down (`down_room`). Frames with two bodies in one place went from 46 to 2 in 150 s.
+
+**Captured movement:** 28 Mixamo clips. The FBX files are in `assets/private/mixamo/` and `tools/bake_mocap.sh` turns them into `assets/mocap/*.res`. Neither may be committed, but the built exe holds the `.res` files. A copy without them plays with the old code-made moves (`Mocap.take` gives null, and there is a test for it). Skating, shooting, passing, stickhandling and goalies are still all code.
+
+| Tuning | From | To |
+|---|---|---|
+| Glass repair (`glass_fix_time`) | 3.2 s | 6.0 s |
+| Room in front of a skater (`lean_room`, new) | 0 | 0.14 m |
+| Room round a man lying down (`down_room`, new) | 0 | 0.22 m |
+| Goalie: holds it for (`goalie_hold_time`, new) | 0 | 3.0 s |
+| All-Star, 40% of the way to Pro. Examples: thinks every (`think_time`) / goalie reaction | 0.20 / 0.135 s | 0.23 / 0.144 s |
+| Rookie, 40% of the way to Pro. Examples: thinks every / goalie reaction | 0.38 / 0.175 s | 0.34 / 0.168 s |
+Also new: the `goalie_*` holding values and `celly_*` in `tuning/sim.tres`, and `forecheck_gap` in the AI files.
+
+Fight skill of each level did not change.
+
+Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near the low end), 68.0% passes, puck never still over 1.7 s, no bad numbers. Goalies hold it 7 times a game and pass 5 of them. Per game: 1.2 huge hits, 0.7 panes, 1.1 fights, 1.6 penalties. All-Star beat Rookie 37 to 3, 5.8 to 1.7 goals (was 36 to 0 and 9.4 to 1.1 just before the change). 5-on-5, 12 games: 2.1 goals per team, 77% saves, 71% passes. Two copies online on this PC: goal, celly, replay and faceoff in step at 100 ms.
+
+**Known:** the stick can pass through a man's own body for a moment while he falls.
 
 ## Commands
 
@@ -45,11 +67,15 @@
 | Time replays in two real copies online, no window (Linux) | `tools/stops_check.sh online none` (or `one`, `both` for who skips) |
 | Build `build\AHAHockey.exe` | `powershell -ExecutionPolicy Bypass -File tools\export.ps1` |
 | Look screenshots with close-ups, plus drawing speed | `godot --path . --windowed --resolution 1920x1080 res://tools/look.tscn -- name 3` |
-| Film the Mixamo trial (needs `assets/private/mixamo`, see `ASSETS.md`) | `godot --path . --windowed --resolution 1280x720 res://tools/mocap_look.tscn -- celly` (or `fight`, `fight_now`) |
+| Turn the Mixamo files into game files (needs `assets/private/mixamo`, see `ASSETS.md`) | `bash tools/bake_mocap.sh` |
+| See any captured clip as a film strip | `godot --path . --windowed --resolution 1280x720 res://tools/mocap_sheet.tscn` |
+| Film strips of the four cellies, the losing team and a fight | the same with `res://tools/celly_look.tscn -- 1 2 3 4 lose` (or `res://tools/fight_look.tscn -- end`) |
+| Film strips of falls, hits he stays up from and the referee's signs | the same with `res://tools/fall_look.tscn -- falls jolts signs` |
+| Count snapping limbs and bodies inside each other (about a minute) | `godot --headless --path . -s res://tools/check_animation.gd` (add `-- why` for each one) |
 | Rebuild models (needs numpy, and the MakeHuman files from `ASSETS.md` in `.tools/mh`) | `python tools\models\skater.py`, also `goalie.py`, `stick.py`, `fans.py` |
 | Rebuild the six faces, or the jersey creases | `python tools\models\faces.py`, `python tools\models\cloth.py` |
 | Pictures of the six men, their faces, backs and a goalie | `godot --path . --windowed --resolution 1920x1080 res://tools/people_look.tscn` |
-| Film strips of a faceoff, the glass crew and a fight offer | the same with `res://tools/stops_look.tscn` |
+| Film strips of a faceoff, the glass crew, a fight offer, the goalie holding it and a penalty replay | the same with `res://tools/stops_look.tscn` (add `-- glass`, `hold` or `penalty` for one) |
 | Rebuild textures (needs numpy, Pillow) | `python tools\make_textures.py` |
 
 ## Waiting on Ben
@@ -82,7 +108,7 @@
 - While your team has the puck, left click without it means one-timer. Otherwise it is a body check.
 - Faceoffs: first centre to click after the drop wins it back to a teammate. Clicking early locks you out briefly.
 - Teams do not swap ends between periods, because the view always flips so you could not tell.
-- A goalie who holds the puck always means a faceoff.
+- A goalie who holds the puck has 3 seconds to pass it. If he covers it, there is a faceoff.
 - You cannot carry the puck into your own net. It stops on the line.
 - Menu: Esc pauses. Difficulty, period length and sound level are remembered in Godot's user folder (`settings.cfg`).
 - The horn is for our goals only. Theirs get a buzzer and a groan.
@@ -279,3 +305,4 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 - Changing the controls in the menu.
 - See-through shot cone from the look reference in `SPEC.md` section 14.
 - More teams to pick from.
+- Arcade ideas for Ben to pick from: yard sale (gloves and stick fly on the biggest hits too), a hit meter that shakes the glass and the crowd, slow motion on last-minute goals, the goalie joining the mob after an overtime win, chirping bubbles after a big hit, bench players banging their sticks.

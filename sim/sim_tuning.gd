@@ -318,6 +318,9 @@ extends Resource
 @export_range(0.03, 0.2, 0.005) var puck_radius: float
 @export_range(0.01, 0.1, 0.005) var puck_half_height: float
 @export_range(0.2, 0.8, 0.01) var skater_radius: float
+## More room he takes up towards the way he faces, and all round while he lies on the ice.
+@export_range(0.0, 0.5, 0.01) var lean_room: float
+@export_range(0.0, 0.8, 0.01) var down_room: float
 @export_range(1, 2.5, 0.05) var skater_height: float
 
 @export_group("Flow")

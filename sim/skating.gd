@@ -203,14 +203,21 @@ static func collide_goalie(s: SkaterState, g: GoalieState, t: SimTuning) -> floa
 	return _stop_into(s, -away.normalized())
 
 
+## What he takes up besides the circle he stands in: he leans forward, and lying down he is long.
+static func _room(s: SkaterState, way: Vector2, t: SimTuning) -> float:
+	return t.down_room if s.down else t.lean_room * maxf(s.facing_dir().dot(way), 0.0)
+
+
 ## Two skaters cannot share a spot. They share the speed between them instead.
+## Close is for two men in a fight, who stand as near as they like.
 ## Returns how fast they came together.
-static func collide_pair(a: SkaterState, b: SkaterState, t: SimTuning) -> float:
+static func collide_pair(a: SkaterState, b: SkaterState, t: SimTuning, close: bool = false) -> float:
 	var away: Vector2 = b.pos - a.pos
-	var overlap: float = t.skater_radius * 2.0 - away.length()
+	var n: Vector2 = away.normalized() if away.length() > 0.0001 else Vector2.RIGHT
+	var room: float = 0.0 if close else _room(a, n, t) + _room(b, -n, t)
+	var overlap: float = t.skater_radius * 2.0 + room - away.length()
 	if overlap <= 0.0:
 		return 0.0
-	var n: Vector2 = away.normalized() if away.length() > 0.0001 else Vector2.RIGHT
 	a.pos -= n * overlap * 0.5
 	b.pos += n * overlap * 0.5
 	var closing: float = (a.vel - b.vel).dot(n)

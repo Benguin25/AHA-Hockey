@@ -14,6 +14,10 @@ func _run() -> void:
 	var pro: AiLevel = load("res://tuning/ai_pro.tres") as AiLevel
 	var levels: Array[AiLevel] = [pro, pro]
 	var t: SimTuning = load("res://tuning/sim.tres") as SimTuning
+	if OS.get_cmdline_user_args().has("thin"):
+		# The bodies as they were before they took up more room.
+		t.lean_room = 0.0
+		t.down_room = 0.0
 	var sim := MatchSim.new(load("res://tuning/rink.tres") as RinkSpec, t, load("res://tuning/match.tres") as MatchConfig,
 		7, levels, load("res://tuning/ai.tres") as AiTuning)
 	var holder := Node3D.new()
@@ -35,6 +39,9 @@ func _run() -> void:
 	var slide_total: float = 0.0
 	var under: int = 0
 	var frames: int = 0
+	var inside: int = 0
+	var puck_off: float = 0.0
+	var carried: int = 0
 	var jumps: Dictionary[String, int] = {}
 	var last: Array[Dictionary] = []
 	for view: SkaterView in views:
@@ -82,10 +89,32 @@ func _run() -> void:
 						var what: String = joint + " " + view.doing()
 						jumps[what] = jumps.get(what, 0) + 1
 						if OS.get_cmdline_user_args().has("why") and what.ends_with("skating"):
-							print("why ", joint, " ", a.distance_to(b), " vel ", before[i].vel, s.vel, " turn ", rad_to_deg(angle_difference(before[i].facing, s.facing)), " stick ", rad_to_deg(s.stick_angle - before[i].stick_angle), " poke ", s.poke_left, " deke ", s.deke_left, " back ", s.backskating, " phase ", sim.phase)
+							print("why ", joint, " ", tick, " id ", i, " ", a.distance_to(b), " vel ", before[i].vel, s.vel, " turn ", rad_to_deg(angle_difference(before[i].facing, s.facing)), " stick ", rad_to_deg(s.stick_angle - before[i].stick_angle), " poke ", s.poke_left, " deke ", s.deke_left, " back ", s.backskating, " phase ", sim.phase)
 			now["body"] = view.global_transform
 			last[i] = now
+		inside += _overlaps(sim, last)
+		if sim.puck.carrier >= 0 and sim.phase == MatchSim.Phase.PLAY:
+			carried += 1
+			var blade: Vector3 = (last[sim.puck.carrier]["blade"] as Transform3D).origin
+			var drawn: Vector3 = sim.puck.pos + views[sim.puck.carrier].puck_sway
+			puck_off += Vector2(blade.x - drawn.x, blade.z - drawn.z).length()
 	print("%d frames. Sideways slide of a skate on the ice: %.2f m/s average, over 2 m/s in %.1f%% of frames" % [
 		frames, slide_total / on_ice, 100.0 * slid / on_ice])
 	print("skate under the ice: %d. Jumps in one frame: %s" % [under, jumps])
+	print("two bodies in one place: %d frames of %d. The puck is drawn %.2f m from the heel of the blade" % [inside, SECONDS * 60, puck_off / maxi(carried, 1)])
 	quit()
+
+
+## Pairs whose heads or hips are nearer than bodies can be.
+func _overlaps(sim: MatchSim, now: Array[Dictionary]) -> int:
+	var count: int = 0
+	for a: SkaterState in sim.active:
+		for b: SkaterState in sim.active:
+			if b.id <= a.id or sim.phase != MatchSim.Phase.PLAY:
+				continue
+			for one: String in ["head", "hips"]:
+				for other: String in ["head", "hips"]:
+					var gap: Vector3 = (now[a.id][one] as Transform3D).origin - (now[b.id][other] as Transform3D).origin
+					if gap.length() < 0.32:
+						count += 1
+	return count

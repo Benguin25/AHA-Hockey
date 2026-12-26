@@ -20,7 +20,7 @@ signal online_closed
 
 const LEFT: float = 120.0
 const WIDE: float = 560.0
-const CONTROL_ROW: float = 37.0
+const CONTROL_ROW: float = 34.0
 const CONTROLS: Array[Array] = [
 	["", "WITH THE PUCK", "WITHOUT THE PUCK"],
 	["W A S D", "Skate", "Skate"],
@@ -36,6 +36,8 @@ const CONTROLS: Array[Array] = [
 	["F", "Protect the puck", "Accept a fight"],
 	["One-timer", "Hold left click while a pass is on its way to you", ""],
 	["One-touch pass", "Right click while a pass is on its way to you", ""],
+	["Goalie has it", "Right click to pass it on, or he covers it", ""],
+	["1 2 3 4", "After you score: pick your celly", ""],
 	["Faceoff", "Click right after the puck drops", ""],
 	["R", "Practice only: get a puck", ""],
 	["Esc", "Pause, or skip a camera shot", ""],
@@ -256,7 +258,7 @@ func _build_controls() -> void:
 		if i % 2 == 1:
 			UiKit.plate(page, Rect2(LEFT, y, 1500, CONTROL_ROW), Color(1, 1, 1, 0.035), 0.0)
 		for k: int in 3:
-			UiKit.placed(page, row[k], 30, Rect2(LEFT + [30, 330, 1050][k], y, 720, CONTROL_ROW),
+			UiKit.placed(page, row[k], 28, Rect2(LEFT + [30, 330, 1050][k], y, 720, CONTROL_ROW),
 				UiKit.ICE if i == 0 else UiKit.GOLD if k == 0 else Color.WHITE,
 				UiKit.HEAVY if i == 0 or k == 0 else UiKit.LIGHT, HORIZONTAL_ALIGNMENT_LEFT)
 	_first[Page.CONTROLS] = _button(_column(page, 910), "BACK", go_back, 38)

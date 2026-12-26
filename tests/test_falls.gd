@@ -24,7 +24,6 @@ func test_every_call_has_its_own_sign() -> void:
 			continue
 		var hands: Array = OfficialView.sign_of(call, 0.3)
 		check(hands.size() == 3 and hands != plain, "%s has no sign" % call)
-	print(Penalty.KINDS)
 
 
 func test_a_goalie_who_covers_it_stays_put_and_goes_down() -> void:
@@ -45,3 +44,18 @@ func test_a_goalie_who_covers_it_stays_put_and_goes_down() -> void:
 	check(g.pos.distance_to(spot) < 0.3, "he moved %.2f m with the puck under him" % g.pos.distance_to(spot))
 	check(absf(angle_difference(g.facing, Vector2(0.0, -g.end).angle())) < 0.5, "he turned away")
 	check(g.drop > 0.9, "he stayed up")
+
+
+## Two men face to face lean into each other, and one on the ice is long.
+func test_bodies_keep_their_distance() -> void:
+	for down: bool in [false, true]:
+		var sim: MatchSim = match_sim()
+		sim.arrange(PackedVector2Array([Vector2(0, 0), Vector2(8, 20), Vector2(-8, 20), Vector2(0, -0.5), Vector2(8, -20), Vector2(-8, -20)]), PuckState.NOBODY)
+		var a: SkaterState = sim.skaters[0]
+		var b: SkaterState = sim.skaters[3]
+		a.facing = -PI * 0.5
+		b.facing = PI * 0.5
+		b.down = down
+		Skating.collide_pair(a, b, sim.tuning)
+		var room: float = sim.tuning.skater_radius * 2.0 + sim.tuning.lean_room + (sim.tuning.down_room if down else sim.tuning.lean_room)
+		check(absf(a.pos.distance_to(b.pos) - room) < 0.01, "they stand %.2f m apart, not %.2f" % [a.pos.distance_to(b.pos), room])
