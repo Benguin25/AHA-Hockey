@@ -171,8 +171,8 @@ func on_event(e: SimEvent, sim: MatchSim, stats: MatchStats) -> void:
 		SimEvent.POST:
 			_say("POST", CALL_TIME)
 		SimEvent.HIT:
-			if e.detail == "down":
-				_say("BIG HIT", CALL_TIME)
+			if e.flattened():
+				_say("HUGE HIT" if e.detail == "smash" else "BIG HIT", CALL_TIME)
 		SimEvent.FREEZE, SimEvent.WHISTLE:
 			_say(e.detail.to_upper() if e.detail in ["offside", "icing"] else "WHISTLE", sim.tuning.freeze_pause, e.detail != "")
 		SimEvent.PENALTY:

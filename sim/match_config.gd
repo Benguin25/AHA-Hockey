@@ -9,6 +9,8 @@ extends Resource
 ## How far behind centre each team starts.
 @export var start_back: float
 @export var goalies: bool
+## Skaters on each roster. The ones not on the ice wait in case somebody gets hurt.
+@export var dressed: int = 9
 ## 0 periods is practice: no clock, no faceoffs.
 @export var periods: int
 @export var period_seconds: float

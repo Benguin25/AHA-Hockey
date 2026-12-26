@@ -47,6 +47,16 @@ const PENALTY_OVER := &"penalty_over"
 ## A penalty shot or shootout try is set up, and how it went: "scored" or "missed".
 const SOLO_SET := &"solo_set"
 const SOLO_DONE := &"solo_done"
+## A pane of glass is gone. Skater is who went into it, or -1 for a shot.
+const GLASS_BREAK := &"glass_break"
+## A man went over the boards ("bench" or "glass"), and climbed back.
+const OVER_BOARDS := &"over_boards"
+const BACK_ON := &"back_on"
+## A shot put the goalie on his back in the net. Team is his.
+const GOALIE_DOWN := &"goalie_down"
+## He is out of the game, and later somebody from the bench has his spot.
+const INJURY := &"injury"
+const SUBSTITUTE := &"substitute"
 
 var type: StringName
 var tick: int
@@ -74,3 +84,8 @@ func _init(p_type: StringName, p_tick: int, p_pos: Vector3, p_skater: int = -1,
 	detail = p_detail
 	team = p_team
 	other = p_other
+
+
+## A hit that put him on the ice, not just off balance.
+func flattened() -> bool:
+	return type == HIT and detail != "stagger"

@@ -547,9 +547,9 @@ func _show_event(e: SimEvent) -> void:
 			if e.detail != "wrist":
 				camera.shake(0.35)
 		SimEvent.HIT:
-			var big: bool = e.detail == "down"
+			var big: bool = e.flattened()
 			effects.burst(e.pos, 1.0 if big else 0.45)
-			camera.shake(0.85 if big else 0.5)
+			camera.shake(1.3 if e.detail == "smash" else 0.85 if big else 0.5)
 		SimEvent.BUMP:
 			effects.burst(e.pos, 0.3)
 		SimEvent.POST:
@@ -593,6 +593,7 @@ func _process(delta: float) -> void:
 	_scene.puck_vel = sim.puck.vel
 	_scene.carrier = sim.puck.carrier
 	_scene.faceoff = sim.phase == MatchSim.Phase.FACEOFF
+	_scene.rink = sim.rink
 	for i: int in _skater_views.size():
 		_skater_views[i].show_state(_before_skaters[i], sim.skaters[i], blend, _sim_tuning, delta, _scene)
 		_skater_views[i].mark_ice(rink_view.marks)

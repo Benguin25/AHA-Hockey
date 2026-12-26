@@ -5,11 +5,11 @@ extends RefCounted
 const SKATER_TIMERS: Array[StringName] = [
 	&"windup", &"pickup_wait", &"pass_charge", &"early_shot", &"early_pass", &"deke_left", &"deke_wait",
 	&"check_left", &"check_wait", &"poke_left", &"poke_wait", &"lift_wait", &"lifted_left", &"stun_left",
-	&"steady_left", &"stamina", &"fumble_left"]
+	&"steady_left", &"stamina", &"fumble_left", &"away_left"]
 const SKATER_FLAGS: Array[StringName] = [
 	&"winded", &"sprinting", &"stopping", &"shoot_was_down", &"pass_was_down", &"defending", &"backskating",
 	&"saucer_was_down", &"deke_was_down", &"protecting", &"one_timer_ready", &"poke_used", &"down",
-	&"toe_was_down", &"spin_was_down"]
+	&"toe_was_down", &"spin_was_down", &"flying", &"hurt"]
 
 const MOST_CALLS: int = 12
 
@@ -68,6 +68,7 @@ static func write(p: Packet, sim: MatchSim, seat_ids: Array[int], used: int, pla
 		p.put_angle(g.facing)
 		p.put_half(g.drop)
 		p.put_half(g.cover_clock)
+		p.put_half(g.knocked_left)
 		p.put_flat(g.hands[0])
 		p.put_flat(g.hands[1])
 	_write_calls(p, sim)
@@ -146,6 +147,7 @@ static func _read_calls(p: Packet, side: Side, n: Snapshot) -> void:
 
 
 static func _write_skater(p: Packet, s: SkaterState) -> void:
+	p.put_u8(s.man)
 	p.put_flat(s.pos)
 	p.put_vel(s.vel.x)
 	p.put_vel(s.vel.y)
@@ -211,6 +213,7 @@ static func read(p: Packet, side: Side, tuning: SimTuning) -> Snapshot:
 		g.facing = side.angle(p.get_angle())
 		g.drop = clampf(p.get_half(), 0.0, 1.0)
 		g.cover_clock = p.get_half()
+		g.knocked_left = p.get_half()
 		g.hands[0] = p.get_flat()
 		g.hands[1] = p.get_flat()
 		GoalieBrain.place_parts(g, tuning)
@@ -234,6 +237,7 @@ static func read(p: Packet, side: Side, tuning: SimTuning) -> Snapshot:
 
 static func _read_skater(p: Packet, side: Side) -> SkaterState:
 	var s := SkaterState.new()
+	s.man = p.get_u8()
 	s.pos = side.flat(p.get_flat())
 	var across: float = p.get_vel()
 	s.vel = side.flat(Vector2(across, p.get_vel()))
@@ -245,7 +249,7 @@ static func _read_skater(p: Packet, side: Side) -> SkaterState:
 		s.set(SKATER_FLAGS[i], flags >> i & 1 != 0)
 	s.deke_side = 1.0 if flags >> SKATER_FLAGS.size() & 1 else -1.0
 	s.deke_kind = mini(flags >> (SKATER_FLAGS.size() + 1) & 3, Dekes.Kind.size() - 1)
-	s.place = (flags >> (SKATER_FLAGS.size() + 3) & 3) as SkaterState.Place
+	s.place = mini(flags >> (SKATER_FLAGS.size() + 3) & 7, SkaterState.Place.size() - 1) as SkaterState.Place
 	var running: int = p.get_u32()
 	s.stamina = 0.0
 	for i: int in SKATER_TIMERS.size():

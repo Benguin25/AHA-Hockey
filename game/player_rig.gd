@@ -44,6 +44,24 @@ func set_bone(bone: StringName, turn: Basis, at: Vector3) -> void:
 	skeleton.set_bone_global_pose(_bone[bone], Transform3D(turn, at))
 
 
+func place_of(bone: StringName) -> Vector3:
+	return skeleton.get_bone_global_pose(_bone[bone]).origin
+
+
+## The whole pose, and laying an old one over the new one, for a smooth change.
+func snapshot() -> Array[Transform3D]:
+	var all: Array[Transform3D] = []
+	for i: int in skeleton.get_bone_count():
+		all.append(skeleton.get_bone_global_pose(i))
+	return all
+
+
+func blend_from(old: Array[Transform3D], amount: float) -> void:
+	var now: Array[Transform3D] = snapshot()
+	for i: int in now.size():
+		skeleton.set_bone_global_pose(i, now[i].interpolate_with(old[i], amount))
+
+
 func pose_of(bone: StringName) -> Basis:
 	return skeleton.get_bone_global_pose(_bone[bone]).basis
 

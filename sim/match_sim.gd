@@ -41,6 +41,9 @@ var ref := Referee.new()
 ## Someone is alone against the goalie. Null the rest of the time.
 var solo: Solo = null
 var shootout: Shootout = null
+## Seconds until the whistle for broken glass or an injury, and which it is.
+var trouble_left: float = 0.0
+var trouble: String = ""
 ## Everything that happened during the last tick.
 var events: Array[SimEvent] = []
 
@@ -119,7 +122,7 @@ func count_of(team: int) -> int:
 
 ## Which man on his team's roster this is.
 func roster_spot(id: int) -> int:
-	return id if id < config.skaters_team_0 else id - config.skaters_team_0
+	return skaters[id].man
 
 
 func roster_of(team: int) -> int:
@@ -155,6 +158,7 @@ func tick(given: Array[SkaterInput]) -> void:
 		for s: SkaterState in active:
 			_move_skater(s, inputs[s.id])
 		_separate_skaters()
+		Smash.step(self)
 
 	match phase:
 		Phase.PLAY:
@@ -217,6 +221,8 @@ func _move_skater(s: SkaterState, input: SkaterInput) -> void:
 	if s.stopping and not was_stopping:
 		emit(SimEvent.HARD_STOP, on_ice(s.pos), s.id, s.vel.length())
 	var impact: float = Skating.collide(s, rink, tuning)
+	if s.flying and rink.boards_distance(s.pos) > -tuning.skater_radius - 0.05:
+		s.wall_speed = impact
 	for g: GoalieState in goalies:
 		impact = maxf(impact, Skating.collide_goalie(s, g, tuning))
 	if impact > tuning.bump_speed:
@@ -348,6 +354,7 @@ func _next_try() -> void:
 ## Clears the ice for one man and puts the puck on his stick at centre.
 func _start_solo(shooter: int, for_shootout: bool) -> void:
 	solo = Solo.new(shooter, for_shootout, tuning.solo_wait)
+	Smash.send_in(self)
 	var watching: Array[int] = [0, 0]
 	for s: SkaterState in skaters:
 		s.stand_ready(0.0)
@@ -415,6 +422,7 @@ func _stop_play(seconds: float, spot: Vector2) -> void:
 	faceoff_spot = spot
 	_stuck_clock = 0.0
 	_shot_live = false
+	trouble_left = 0.0
 	puck.clear_pass()
 	ref.on_stop(self)
 
@@ -444,6 +452,7 @@ func _set_faceoff(spot: Vector2) -> void:
 	phase = Phase.FACEOFF
 	faceoff_spot = spot
 	faceoff_timer = rng.randf_range(tuning.faceoff_wait_min, tuning.faceoff_wait_max)
+	Smash.send_in(self)
 	ref.line_up(self)
 	var lined_up: Array[int] = [0, 0]
 	for s: SkaterState in active:
@@ -600,15 +609,27 @@ func _move_loose_puck() -> void:
 
 
 func _report_hits() -> void:
+	var knocked: GoalieState = null
+	var knock: float = 0.0
+	var glass: SimEvent = null
 	for hit: SimEvent in _physics.hits:
 		if hit.type == SimEvent.SAVE:
 			# One shot is at most one save, however often it bounces off him.
 			if not _shot_live:
 				hit.type = SimEvent.GOALIE_TOUCH
+			else:
+				knocked = goalies[hit.team]
+				knock = hit.power
 			_shot_live = false
 		elif hit.type == SimEvent.BODY:
 			_drop_off(skaters[hit.skater])
+		elif hit.type == SimEvent.GLASS:
+			glass = hit
 		events.append(hit)
+	if knocked != null and _physics.goal_end == 0:
+		Smash.shot_at_goalie(self, knocked, knock)
+	if glass != null:
+		Smash.shot_at_glass(self, glass.pos, glass.power)
 
 
 ## It hit him somewhere other than the stick. He has to find it first.
@@ -776,7 +797,7 @@ func _goalie_poke() -> void:
 		return
 	var foe: SkaterState = skaters[puck.carrier]
 	for g: GoalieState in goalies:
-		if g.team == foe.team or absf(puck.pos.z) > rink.goal_line_z():
+		if g.team == foe.team or g.knocked_left > 0.0 or absf(puck.pos.z) > rink.goal_line_z():
 			continue
 		if puck.flat_pos().distance_to(g.pos) > tuning.goalie_poke_reach or g.pos.y * puck.pos.z < 0.0:
 			continue
@@ -796,7 +817,7 @@ func _goalie_poke() -> void:
 ## Glove saves, smothered shots and covering loose pucks.
 func _goalie_hold() -> void:
 	for hit: SimEvent in _physics.hits:
-		if puck.carrier != PuckState.NOBODY or hit.type != SimEvent.SAVE:
+		if puck.carrier != PuckState.NOBODY or hit.type != SimEvent.SAVE or goalies[hit.team].knocked_left > 0.0:
 			continue
 		var chance: float = 0.0
 		if hit.detail == "glove":
@@ -807,7 +828,7 @@ func _goalie_hold() -> void:
 			_freeze(goalies[hit.team])
 			return
 	for g: GoalieState in goalies:
-		var reachable: bool = (puck.carrier == PuckState.NOBODY
+		var reachable: bool = (puck.carrier == PuckState.NOBODY and g.knocked_left == 0.0
 			and puck.flat_pos().distance_to(g.pos) < tuning.cover_reach
 			and puck.pos.y < tuning.pickup_height
 			and absf(puck.pos.z) < rink.goal_line_z()
@@ -892,6 +913,7 @@ func _add_team(team: int, count: int, config: MatchConfig) -> void:
 		var s := SkaterState.new()
 		s.id = skaters.size()
 		s.team = team
+		s.man = i
 		var across: float = (float(i) - float(count - 1) * 0.5) * config.line_spacing
 		s.pos = Vector2(across, -attack_dir(team) * config.start_back)
 		s.facing = Vector2(0.0, attack_dir(team)).angle()

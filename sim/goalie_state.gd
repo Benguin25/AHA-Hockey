@@ -40,6 +40,8 @@ var read_error := Vector2.ZERO
 var drift: float = 0.0
 var drift_wait: float = 0.0
 var screened: bool = false
+## Seconds he stays on his back after a shot knocked him over.
+var knocked_left: float = 0.0
 
 var _seen_pos: Array[Vector3] = []
 var _seen_vel: Array[Vector3] = []
@@ -91,3 +93,4 @@ func copy_from(other: GoalieState) -> void:
 	facing = other.facing
 	drop = other.drop
 	hands = other.hands.duplicate()
+	knocked_left = other.knocked_left

@@ -148,7 +148,7 @@ func on_event(e: SimEvent, home_team: int) -> void:
 		SimEvent.POST:
 			_home_noise = maxf(_home_noise, 0.62)
 		SimEvent.HIT:
-			_home_noise = maxf(_home_noise, 0.58 if e.detail == "down" else 0.3)
+			_home_noise = maxf(_home_noise, 0.9 if e.detail == "smash" else 0.58 if e.flattened() else 0.3)
 		SimEvent.GAME_END:
 			_home_noise = 1.0
 			_hold = 6.0

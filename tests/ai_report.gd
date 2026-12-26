@@ -67,6 +67,7 @@ static func print_report(files: PackedStringArray) -> bool:
 		loose[2] += g["body_hits"]
 	print("  per game: %.1f bobbled passes, %.1f deflections, %.1f off a body" % [loose[0] / n, loose[1] / n, loose[2] / n])
 	_calls(games)
+	_moments(games)
 	_flow(games)
 	_goal_table(goals)
 	return bad == 0 and unfinished == 0
@@ -93,6 +94,18 @@ static func _calls(games: Array) -> void:
 		lines[0] += g["offsides"]
 		lines[1] += g["icings"]
 	print("    calls: %s, per game %.1f offsides, %.1f icings" % [kinds, lines[0] / games.size(), lines[1] / games.size()])
+
+
+## The big arcade moments, per game.
+static func _moments(games: Array) -> void:
+	var sums: Dictionary[String, float] = {}
+	for g: Dictionary in games:
+		for word: String in g["moments"]:
+			sums[word] = sums.get(word, 0.0) + float(g["moments"][word])
+	var row: String = "  moments per game:"
+	for word: String in sums:
+		row += "  %s %.2f" % [word, sums[word] / games.size()]
+	print(row)
 
 
 ## How play feels: how long a team keeps the puck, how scrambly it is, and

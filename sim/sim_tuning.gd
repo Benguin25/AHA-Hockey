@@ -188,6 +188,10 @@ extends Resource
 @export_range(0.1, 3, 0.05) var stagger_time: float
 @export_range(0.1, 5, 0.05) var down_time: float
 @export_range(0, 5, 0.05) var steady_time: float
+## Hits this hard send him flying: down for longer, and thrown this much further.
+@export_range(5, 30, 0.1) var smash_force: float
+@export_range(0.5, 6, 0.05) var smash_time: float
+@export_range(0, 2, 0.01) var smash_push: float
 @export_range(0, 20, 0.5) var stun_friction: float
 ## Share of the hit's speed the victim is thrown with.
 @export_range(0, 1.5, 0.01) var hit_push: float
@@ -212,6 +216,38 @@ extends Resource
 @export_range(0, 1, 0.01) var deke_steal_factor: float
 ## After a puck is knocked loose, neither of the two can take it for this long.
 @export_range(0, 2, 0.05) var stripped_wait: float
+
+@export_group("Glass, boards and injuries")
+## Slides into the glass faster than this may break it. 0 chance turns it off.
+@export_range(0, 20, 0.1) var glass_break_speed: float
+@export_range(0, 1, 0.01) var glass_break_chance: float
+## The same for a puck.
+@export_range(10, 45, 0.5) var glass_shot_speed: float
+@export_range(0, 1, 0.01) var glass_shot_chance: float
+## Slides into the boards faster than this may go over them, into the bench or
+## through the broken glass.
+@export_range(0, 20, 0.1) var over_speed: float
+@export_range(0, 1, 0.01) var over_chance: float
+## How fast he goes over, how far outside the boards he lands, and how long he
+## takes to climb back once he is on his feet.
+@export_range(1, 10, 0.1) var over_flight: float
+@export_range(0.5, 2.5, 0.05) var over_depth: float
+@export_range(0.2, 5, 0.05) var climb_time: float
+## Hits this hard can put him out for the rest of the game.
+@export_range(5, 30, 0.1) var injury_force: float
+@export_range(0, 1, 0.01) var injury_chance: float
+## Play goes on this long after broken glass or an injury, and then stops for this long.
+@export_range(0.1, 5, 0.1) var trouble_wait: float
+@export_range(0.5, 6, 0.1) var trouble_pause: float
+
+@export_group("Shots that knock the goalie over")
+## How hard the shot has to hit him. 0 chance turns it off.
+@export_range(10, 45, 0.5) var goalie_knock_speed: float
+@export_range(0, 1, 0.01) var goalie_knock_chance: float
+@export_range(0.3, 5, 0.05) var goalie_knock_time: float
+## How fast he slides back into his net, and the share of its speed the puck keeps.
+@export_range(0, 10, 0.1) var goalie_knock_push: float
+@export_range(0, 1, 0.01) var goalie_knock_rebound: float
 
 @export_group("Goalie position")
 ## How far out of the net he comes for a distant puck, and for a close one.

@@ -50,7 +50,7 @@ func test_body_check_takes_the_puck_and_harder_hits_put_him_down() -> void:
 					hit = e
 		check(hit != null and hit.other == 0, "no hit, fast %s" % fast)
 		if hit != null:
-			check(hit.detail == ("down" if fast else "stagger"), "fast %s gave %s (%.1f)" % [fast, hit.detail, hit.power])
+			check(hit.flattened() == fast, "fast %s gave %s (%.1f)" % [fast, hit.detail, hit.power])
 		check(sim.puck.carrier != 0, "kept the puck through a check")
 
 

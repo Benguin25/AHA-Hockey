@@ -133,7 +133,7 @@ func after_tick(sim: MatchSim, seats: Array[int]) -> void:
 		return
 	mail.post(sim.events)
 	for e: SimEvent in sim.events:
-		if e.type in [SimEvent.FACEOFF_SET, SimEvent.PUCK_RESET, SimEvent.SOLO_SET, SimEvent.PENALTY_OVER]:
+		if e.type in [SimEvent.FACEOFF_SET, SimEvent.PUCK_RESET, SimEvent.SOLO_SET, SimEvent.PENALTY_OVER, SimEvent.OVER_BOARDS]:
 			_placed = sim.tick_count
 	if sim.tick_count % int(tuning.send_every) != 0:
 		return

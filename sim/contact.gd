@@ -15,6 +15,8 @@ static func start_moves(sim: MatchSim, s: SkaterState, input: SkaterInput) -> vo
 	s.lifted_left = maxf(s.lifted_left - dt, 0.0)
 	s.steady_left = maxf(s.steady_left - dt, 0.0)
 	if s.stun_left > 0.0:
+		if s.hurt:
+			return
 		s.stun_left = maxf(s.stun_left - dt, 0.0)
 		if s.stun_left == 0.0:
 			s.down = false
@@ -89,13 +91,17 @@ static func _hit(sim: MatchSim, hitter: SkaterState, victim: SkaterState, closin
 	if had_puck:
 		sim.lose_puck(victim)
 		hitter.pickup_wait = t.stripped_wait
+	var huge: bool = force > t.smash_force
 	victim.down = force > t.knock_down_force
-	victim.stun_left = t.down_time if victim.down else t.stagger_time
-	victim.vel += way * force * t.hit_push
+	victim.flying = victim.down
+	victim.stun_left = t.smash_time if huge else t.down_time if victim.down else t.stagger_time
+	victim.vel += way * force * (t.smash_push if huge else t.hit_push)
 	victim.check_left = 0.0
 	victim.poke_left = 0.0
-	sim.emit(SimEvent.HIT, sim.on_ice(victim.pos), hitter.id, force, "down" if victim.down else "stagger",
-		hitter.team, victim.id)
+	sim.emit(SimEvent.HIT, sim.on_ice(victim.pos), hitter.id, force,
+		"smash" if huge else "down" if victim.down else "stagger", hitter.team, victim.id)
+	if huge:
+		Smash.maybe_hurt(sim, victim, force)
 
 
 static func _try_poke(sim: MatchSim, s: SkaterState) -> void:
