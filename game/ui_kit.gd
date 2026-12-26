@@ -2,6 +2,8 @@ class_name UiKit
 extends RefCounted
 ## One look for every screen: slanted dark panels, condensed type, ice-blue accents.
 
+## How long a new screen ignores what the mouse happens to lie on.
+const SETTLE_MSEC: int = 150
 const BOLD := "res://assets/fonts/BarlowCondensed-Bold.ttf"
 const HEAVY := "res://assets/fonts/BarlowCondensed-ExtraBold.ttf"
 const LIGHT := "res://assets/fonts/BarlowCondensed-SemiBold.ttf"
@@ -172,10 +174,14 @@ static func pill(parent: Control, words: String, letters: int, box: Rect2, colou
 	node.text = words
 	node.add_theme_font_override("font", load(HEAVY if corner == 0 else BOLD) as Font)
 	node.add_theme_font_size_override("font_size", letters)
+	tint(node, colour, ink, corner)
+	return node
+
+
+static func tint(node: Button, colour: Color, ink: Color, corner: int = 0) -> void:
 	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
 		var back: StyleBoxFlat = panel(colour if state == "normal" else colour.lerp(Color(0.35, 0.62, 0.95), 0.35))
 		back.set_corner_radius_all(corner)
 		node.add_theme_stylebox_override(state, back)
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
 		node.add_theme_color_override(state, ink)
-	return node

@@ -1,7 +1,7 @@
 class_name TeamSelect
 extends Control
 ## Pick your team and the one you play. A man from each stands face to face, and
-## each side has a column of crests to cycle up and down. The home team is on the left.
+## each side has a column of crests to cycle up and down, and three jerseys. The home team is on the left.
 
 signal changed
 signal clicked
@@ -25,6 +25,7 @@ class Half:
 	var column: Control
 	var crests: Array[TextureRect] = []
 	var arrows: Array[Button] = []
+	var jerseys: Array[Button] = []
 	var slide: Tween
 
 
@@ -34,7 +35,8 @@ var who: int = 0
 var _halves: Array[Half] = []
 var _ask: Label
 var _turned_at: int = 0
-## Pictures stay in memory while this screen is open.
+var _opened_at: int = 0
+## Pictures stay in memory while this screen is open. Null while still loading.
 var _kept: Dictionary[String, Texture2D] = {}
 
 
@@ -64,8 +66,9 @@ func build(p_settings: GameSettings) -> void:
 	UiKit.placed(stage, "VS", 91, Rect2(860, 480, 200, 100), Color.WHITE, UiKit.HEAVY)
 	var swap: Button = UiKit.pill(stage, "Swap sides", 41, Rect2(67, 955, 232, 67), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
 	swap.pressed.connect(func() -> void:
-		settings.away = not settings.away
+		settings.swap_sides()
 		_tell())
+	UiKit.placed(stage, "Q  E", 38, Rect2(888, 955, 144, 67), UiKit.SOFT)
 	var next: Button = UiKit.pill(stage, "Next", 67, Rect2(1641, 938, 212, 101), Color.WHITE, INK, 0)
 	next.pressed.connect(func() -> void: finished.emit())
 
@@ -103,6 +106,12 @@ func _build_half(stage: Control, i: int) -> void:
 		arrow.pressed.connect(func() -> void: cycle(_sider(i), way))
 		arrow.mouse_entered.connect(func() -> void: _look_at(_sider(i)))
 		half.arrows.append(arrow)
+	for k: int in League.Wear.size():
+		var words: String = ["Home", "Away", "Special"][k]
+		var jersey: Button = UiKit.pill(stage, words, 38, Rect2(half.column.position.x + k * 122, 955, 116, 67), PLATE, Color.WHITE, 0)
+		jersey.accessibility_name = "%s jersey, %s" % [words, "left" if i == 0 else "right"]
+		jersey.pressed.connect(func() -> void: _put_on(_sider(i), k))
+		half.jerseys.append(jersey)
 
 
 static func _align(i: int) -> HorizontalAlignment:
@@ -117,26 +126,36 @@ func _sider(i: int) -> int:
 ## Every picture starts loading at once, so cycling never waits.
 func open(p_who: int = 0) -> void:
 	who = p_who
+	_opened_at = Time.get_ticks_msec()
 	for which: int in League.size():
-		for white: bool in [false, true]:
-			ResourceLoader.load_threaded_request(_picture(which, white))
+		for wear: int in League.Wear.size():
+			var file: String = _picture(which, wear)
+			if not _kept.has(file):
+				_kept[file] = null
+				ResourceLoader.load_threaded_request(file)
 	refresh()
 
 
 func close() -> void:
+	# A picture that was asked for has to be taken, or it stays in memory.
+	for file: String in _kept:
+		if _kept[file] == null:
+			ResourceLoader.load_threaded_get(file)
 	_kept.clear()
 	for half: Half in _halves:
 		half.photo.texture = null
 
 
-static func _picture(which: int, white: bool) -> String:
-	return "%s%s%s.jpg" % [PICTURES, League.CLUBS[which].get_file().get_basename(), "_white" if white else ""]
+static func _picture(which: int, wear: int) -> String:
+	return "%s%s%s.jpg" % [PICTURES, League.CLUBS[which].get_file().get_basename(), ["", "_away", "_special"][wear]]
 
 
-func _photo(which: int, white: bool) -> Texture2D:
-	var file: String = _picture(which, white)
+func _photo(which: int, wear: int) -> Texture2D:
+	var file: String = _picture(which, wear)
 	if not _kept.has(file):
 		_kept[file] = load(file) as Texture2D
+	elif _kept[file] == null:
+		_kept[file] = ResourceLoader.load_threaded_get(file) as Texture2D
 	return _kept[file]
 
 
@@ -146,13 +165,12 @@ func _team(side: int) -> int:
 
 func refresh() -> void:
 	_ask.text = "Pick your team" if who == 0 else "Who do you play?"
-	var match_up: League.Matchup = settings.matchup()
 	for i: int in 2:
 		var side: int = _sider(i)
 		var half: Half = _halves[i]
 		var kit: TeamData = League.club(_team(side))
 		var picked: bool = side == who
-		half.photo.texture = _photo(_team(side), League.wears_white(match_up, side))
+		half.photo.texture = _photo(_team(side), settings.wear[side])
 		half.city.text = kit.city
 		half.name.text = kit.nickname
 		half.tag.text = ("You" if side == 0 else "Computer") + (", home" if i == 0 else ", away")
@@ -170,14 +188,15 @@ func refresh() -> void:
 			half.crests[k].modulate.a = 0.7 if picked else 0.22
 		for arrow: Button in half.arrows:
 			arrow.modulate.a = 1.0 if picked else 0.45
+		for k: int in half.jerseys.size():
+			var worn: bool = k == settings.wear[side]
+			UiKit.tint(half.jerseys[k], Color.WHITE if worn else PLATE, INK if worn else Color.WHITE)
+			half.jerseys[k].modulate.a = 1.0 if picked else 0.6
 
 
 func cycle(side: int, way: int) -> void:
 	who = side
-	if side == 0:
-		settings.team = League.next(settings.team, way, settings.foe)
-	else:
-		settings.foe = League.next(settings.foe, way, settings.team)
+	settings.cycle_team(side, way)
 	_tell()
 	var half: Half = _halves[_sider(side)]
 	if half.slide != null:
@@ -189,6 +208,17 @@ func cycle(side: int, way: int) -> void:
 		half.slide.tween_property(half.crests[k], "position:y", home[k], SLIDE_TIME)
 
 
+## The next jersey for the side being picked.
+func change(way: int) -> void:
+	_put_on(who, settings.wear[who] + way)
+
+
+func _put_on(side: int, jersey: int) -> void:
+	who = side
+	settings.put_on(side, jersey)
+	_tell()
+
+
 func _tell() -> void:
 	clicked.emit()
 	changed.emit()
@@ -196,7 +226,8 @@ func _tell() -> void:
 
 
 func _look_at(side: int) -> void:
-	if side != who:
+	# A mouse that was already lying there when the screen opened picks nothing.
+	if side != who and Time.get_ticks_msec() - _opened_at > UiKit.SETTLE_MSEC:
 		who = side
 		refresh()
 

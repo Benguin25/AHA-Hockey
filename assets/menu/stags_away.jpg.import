@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dd68ed5pq68k0"
-path="res://.godot/imported/stags_white.jpg-19424502c52cbe8915b8120ff7336d70.ctex"
+uid="uid://bwofuubjyu3ut"
+path="res://.godot/imported/stags_away.jpg-916c7beac1a2569d2040df74818719fe.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/menu/stags_white.jpg"
-dest_files=["res://.godot/imported/stags_white.jpg-19424502c52cbe8915b8120ff7336d70.ctex"]
+source_file="res://assets/menu/stags_away.jpg"
+dest_files=["res://.godot/imported/stags_away.jpg-916c7beac1a2569d2040df74818719fe.ctex"]
 
 [params]
 

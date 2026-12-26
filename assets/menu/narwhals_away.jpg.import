@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://8wtk21o0gnj5"
-path="res://.godot/imported/owls_white.jpg-c815f3d709e9cf46c81695dba16788a2.ctex"
+uid="uid://bbp6ba68bsn1w"
+path="res://.godot/imported/narwhals_away.jpg-b7b447212a67e3fe94816d17603ae9c1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/menu/owls_white.jpg"
-dest_files=["res://.godot/imported/owls_white.jpg-c815f3d709e9cf46c81695dba16788a2.ctex"]
+source_file="res://assets/menu/narwhals_away.jpg"
+dest_files=["res://.godot/imported/narwhals_away.jpg-b7b447212a67e3fe94816d17603ae9c1.ctex"]
 
 [params]
 

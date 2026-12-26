@@ -15,38 +15,24 @@
 - **Ben's feedback on 0.6.0 (smoother hits, fights during play, faceoffs, real-looking players): built, waiting for Ben to play it.** Version 0.7.0, protocol 7. See "Version 0.7.0" below.
 - **Ben's list after 0.7.0 (goalie holds, cellies, penalty replays, smoother everything): built, waiting for Ben to play it.** Version 0.8.0, protocol 9. See "Version 0.8.0" below.
 - **Ben's list after 0.8.0 (smooth online, Zach can host, lefties, sticks): built, waiting for Ben to play it.** Version 0.9.0, protocol 10. See "Version 0.9.0" below.
-- **Menu style: picked, waiting for Ben's go to build.** Clickable mockup in `screenshots/mockups/final/index.html` (not in git). Nothing is built.
-- **Order from here:** Ben's feedback, the two-house test for 5, then teams, created players, and the Sim and Arcade presets with sliders (rest of 6, and 9). After that, Be a Pro.
+- **New menus, eight teams, three jerseys each (Ben picked the mockup and asked for the rest): built, waiting for Ben to play it.** Version 0.10.0, protocol 11. See "Version 0.10.0" below.
+- **Order from here:** Ben's feedback, the two-house test for 5, then created players, and the Sim and Arcade presets with sliders (rest of 6, and 9). After that, Be a Pro.
 
-## Next: the menu redesign (handover)
+## Version 0.10.0: new menus, eight teams, jerseys
 
-Mockups only so far. Ben wants to agree on a mockup before any code changes.
+Protocol 11. Older copies cannot join.
 
-**What Ben said about round 2**
-- Giant Letters: likes it a lot, the glow and the menu along the bottom.
-- Centre Ice: likes it, clean, the main menu most of all.
-- Painted on the Ice: does not like it, except the idea of a team select with the logos in the ice. He wants the rink lying sideways, one team on the left and one on the right.
-- Game Hub: likes only the top screen (the picture tiles). Hates boxes on a settings page.
-
-**Round 3** (each: main menu, team select on a sideways rink, match settings without boxes). Files: `screenshots/mockups/round3_*.jpg`, on Ben's PC only.
-1. Giant Letters: glowing letters, white rink with a spotlight on the chosen team, the setting you are on stands on the ice as giant letters.
-2. Centre Ice: as he liked it, players standing on their crests in blue and red light, a plain list.
-3. Photo Wall: tall pictures edge to edge, rink from straight above, settings as one big sentence.
-4. Face the Light: number 9 looking up at the glowing word, each half painted in team colours, VS with a row of settings.
-
-
-**What Ben picked**
-- **Main screen: the boxes.** Play big on the left, Online top right, Practice, Tutorial and Settings under it. The one you point at pops out with a white outline.
-- **Settings: the up and down list, with the picture behind it.** "Great." The picture fills the screen, faded on the list side, and changes with the setting you are on. The button says Start, not Drop the puck.
-- **Team select: face to face, and each side cycles up and down.** A player from each team, a column of logos for each side with the team before and after showing. Up and down changes the team, left and right moves between you and the computer. Your team, the computer's team and home or away. The mockup now works this way, and he has not tried it yet. The other three are in `final/four_team_selects.html`.
-- **The league (made up, for the mockup only):** Ironport Breakers, Redfall Stags, Cinder City Foxes, Blackpine Axemen, Port Vance Voltage, Hollowmere Owls, Cape Merrow Narwhals, Stonegate Anvils. Ben wants the teams made for real in the next stage. Logos: `final/crests.py`. Kit colours: `_club` in `round3/photo3.gd`. The game still has two teams, and no rosters are written.
-- Player select: asked, no answer. Not in the mockup.
-- Online, Practice, Tutorial, Rules and Pause have no new design yet.
-- **What he hated in the first five:** stiff players pasted on gradients, plain lighting, generic panels. What replaced it: real arena shots with dramatic light and real hits, and the menu as part of the rink.
-- **Player select does not exist in the game.** It would be new. No made-up player stats.
-- **The menu today:** `game/menu.gd`. PLAY, PLAY ONLINE, TUTORIAL, PRACTICE, SETTINGS, CONTROLS, QUIT.
-- **How round 3 was made** (`screenshots/mockups/round3`, on Ben's PC only): `tex3.py` paints the rinks, `photo3.tscn` shoots the pictures, `mock3.py` lays out the screens.
-- **How round 2 was made** (`screenshots/mockups/source`, on Ben's PC only): `photo.tscn` shoots the pictures in the arena, `tex.py` draws the lettering, `mock2.py` lays out the screens, `final.py` makes the phone sheets. All take that folder's path as the argument, `photo.tscn` takes its `ph` folder.
+- **Main screen:** picture boxes (`game/menu_boxes.gd`). **Team select:** face to face, each side cycles up and down (`game/team_select.gd`). **Match settings and Settings:** one list with a picture behind it (`game/menu_list.gd`). `game/menu.gd` ties them together. Controls is now inside Settings. The computer's level is only in Match settings.
+- Keys on team select: up and down for the team, left and right for the side, Q and E for the jersey, Enter for next, Esc for back. The mouse and its wheel work too.
+- The arena is not drawn while a full-screen menu covers it.
+- **Teams:** Ironport Breakers, Redfall Stags, Cinder City Foxes, Blackpine Axemen, Port Vance Voltage, Hollowmere Owls, Cape Merrow Narwhals, Stonegate Anvils. Ten made-up men each. `League` in `game/league.gd` knows who plays whom, in whose building and in what.
+- **Jerseys (Ben):** Home (team colours), Away (white, made from the home one), Special. The special ones are drawn by `kit.gdshader` from `special` in the team file: Riptide (waves), Blackout (sash), Wildfire (flames), Lumberjack (checks), Overload (lightning), Midnight (stars), Iceberg (ice), Molten (glowing cracks).
+- If the two jerseys look too much alike, the side you did not just change puts on another one. A new team that clashes changes itself.
+- The Stags' home jersey is now red. Their white one is the away jersey.
+- The home team's crest, ribbon boards and fans are in the building. Online the host is always at home and picks both teams and jerseys.
+- Online, Rules, Controls, Pause and the final score keep their old look. Ben has not picked a new one.
+- **Menu look, what Ben likes:** real arena pictures, big clean lists. Hates boxes on a settings page, stiff players on gradients, generic panels. Mockups: `screenshots/mockups/final/index.html`, on his PC only.
+- Checked: all tests, versus and co-op with two copies on this PC, every pairing of teams and jerseys for clashes, and pictures of the screens and ten matchups. The sim did not change, so no new AI-vs-AI run.
 
 ## Version 0.9.0: smooth online, lefties, sticks
 
@@ -139,11 +125,13 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 | Rebuild the six faces, or the jersey creases | `python tools\models\faces.py`, `python tools\models\cloth.py` |
 | Pictures of the six men, their faces, backs and a goalie | `godot --path . --windowed --resolution 1920x1080 res://tools/people_look.tscn` |
 | Film strips of a faceoff, the glass crew, a fight offer, the goalie holding it and a penalty replay | the same with `res://tools/stops_look.tscn` (add `-- glass`, `hold` or `penalty` for one) |
-| Rebuild textures (needs numpy, Pillow) | `python tools\make_textures.py` |
+| Rebuild textures (needs numpy, Pillow) | `python tools\make_textures.py`, and `make_crests.py` for the six newer crests |
+| Photograph every team in its three jerseys for the menu (after changing a kit) | `godot --path . --windowed --resolution 640x360 res://tools/menu_photos.tscn`, then import |
+| Cut the other menu pictures (from the mockups on Ben's PC) | `python tools\make_menu_pictures.py` |
 
 ## Waiting on Ben
 
-- **Try the cycling team select** in the mockup, then say go to build the menus and the eight teams.
+- **Try the new menus and jerseys** and say which special jerseys are not cool enough.
 - **Two-house test with Zach:** both ways, with Zach hosting by friend code once. One full versus game and one full co-op game. Both need the same `AHAHockey.exe`. Write down what the host screen says about the router and the ping shown top right.
 - **Same-house test with his brother:** host and join as normal, no Tailscale needed. If Windows asks about network access, allow it. Never tried between two real PCs yet.
 - **Play 3-on-3 and 5-on-5** and say whether the loose pucks, the penalties (how many, how fair) and the big rink feel right.
@@ -179,13 +167,13 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 - All sounds are made by our own script, so there are no licences to track.
 - Look (milestone 8): gear is sculpted by our own scripts as distance shapes, faces and fans come from the CC0 MakeHuman body. One source, so one style.
 - Skaters and goalies share one 17-bone skeleton (`game/player_rig.gd`). Kits are painted by a shader from team data (`data/teams/*.tres`), so a new team needs no new textures.
-- Teams are the Ironport Breakers (navy, sky blue) and the Redfall Stags (white, red). Placeholder names Ben can change.
+- A new team is a file in `data/teams/`, a crest, a ribbon, three menu pictures and a line in `League.CLUBS`.
 - Lamp and board reflections in the ice are worked out in the ice shader, not by screen-space reflections. Cheaper, and never flickers.
 - `tools/screenshots.ps1` reports a low fps now because each picture takes about 0.6 s to save. Trust `tools/look.tscn`.
 - Players are animated by code, no animation files. `skater_gait.gd` moves the feet, `skater_moves.gd` holds the authored moves (shots, passes, hits, falls, cheers), `skater_view.gd` puts them together and solves arms, legs and stick. Stickhandling only sways the drawn puck. The sim's puck does not move.
 - Camera shots live in `game/camera_shots.gd`. The sim waits during the intro and runs at 55% speed during the goal shot. Skipping a goal shot runs the sim ahead to the faceoff.
 - The computer plays itself behind the main menu.
-- Your team is always team 0 in the sim. Picking the Stags swaps the kits and rebuilds the arena in their colours (`SkaterView.yours`).
+- Your team is always team 0 in the sim, at home or away. `League.now` says who is at home, and the arena is built again when the match-up changes.
 - About half the fans have a twin on his feet. The fan shader shows one or the other depending on the noise, so a goal costs almost nothing to draw.
 - Skate marks are drawn into one picture of the rink (`game/ice_marks.gd`) and wiped every period.
 - Nets are drawn rounded (`game/net_view.gd`). The puck still bounces off the same box as before.
@@ -368,5 +356,6 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 - Getting through routers when neither one opens a port (hole punching or Steam).
 - Changing the controls in the menu.
 - See-through shot cone from the look reference in `SPEC.md` section 14.
-- More teams to pick from.
+- The same new look for Online, Rules, Controls, Pause and the final score.
+- A player select, a rink look and goal horn for each team, and a crowd that goes quiet when the visitors score.
 - Arcade ideas for Ben to pick from: gloves that fly on the biggest hits too, a hit meter that shakes the glass and the crowd, slow motion on last-minute goals, the goalie joining the mob after an overtime win, chirping bubbles after a big hit, bench players banging their sticks.

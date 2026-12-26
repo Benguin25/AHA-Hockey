@@ -1,23 +1,39 @@
-[gd_resource type="Resource" script_class="TeamData" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="TeamData" load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://data/team.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/textures/crest_stags.png" id="2"]
+[ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+
+[sub_resource type="Resource" id="special"]
+script = ExtResource("3")
+title = "Blackout"
+design = 2
+main_colour = Color(0.035, 0.035, 0.042, 1)
+trim_colour = Color(0.82, 0.66, 0.36, 1)
+accent_colour = Color(0.52, 0.035, 0.065, 1)
+second_colour = Color(0.25, 0.02, 0.03, 1)
+pants_colour = Color(0.03, 0.03, 0.036, 1)
+helmet_colour = Color(0.03, 0.03, 0.036, 1)
+glove_colour = Color(0.03, 0.03, 0.036, 1)
+print_colour = Color(0.82, 0.66, 0.36, 1)
+print_edge = Color(0.3, 0.02, 0.035, 1)
 
 [resource]
 script = ExtResource("1")
 city = "Redfall"
 nickname = "Stags"
 short_name = "RDF"
-main_colour = Color(0.93, 0.93, 0.92, 1)
-trim_colour = Color(0.1, 0.1, 0.12, 1)
-accent_colour = Color(0.5, 0.035, 0.065, 1)
+main_colour = Color(0.5, 0.035, 0.065, 1)
+trim_colour = Color(0.93, 0.93, 0.92, 1)
+accent_colour = Color(0.09, 0.09, 0.105, 1)
 pants_colour = Color(0.09, 0.09, 0.105, 1)
-helmet_colour = Color(0.93, 0.93, 0.93, 1)
+helmet_colour = Color(0.09, 0.09, 0.1, 1)
 glove_colour = Color(0.09, 0.09, 0.1, 1)
-print_colour = Color(0.5, 0.035, 0.065, 1)
+print_colour = Color(0.94, 0.94, 0.93, 1)
 print_edge = Color(0.08, 0.08, 0.1, 1)
 brand_colour = Color(0.62, 0.06, 0.1, 1)
 crest = ExtResource("2")
+special = SubResource("special")
 player_names = PackedStringArray("VASEK", "DUBOIS", "KEANE", "ROURKE", "SANTOS", "KEARNEY", "ARNAUD", "WHELAN", "PETROSKI", "HALVORSEN")
 player_numbers = PackedInt32Array(71, 88, 4, 19, 23, 29, 25, 8, 61, 35)
 lefties = PackedInt32Array(3, 4, 6, 7, 8, 9)

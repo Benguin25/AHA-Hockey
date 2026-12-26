@@ -46,6 +46,7 @@ var _last: Label
 var _big: Label
 var _help: Label
 var _fade: Tween
+var _opened_at: int = 0
 
 
 func build(title: String, rows: Array[Row], last_words: String) -> void:
@@ -65,7 +66,7 @@ func build(title: String, rows: Array[Row], last_words: String) -> void:
 		_names.append(UiKit.placed(stage, rows[i].words, 65, box, Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT))
 		_values.append(UiKit.placed(stage, "", 65, Rect2(box.position, Vector2(WIDE - 48, ROW)), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_RIGHT))
 		var button: Button = UiKit.clear_button(stage, rows[i].words, box.grow_individual(20, 0, 20, 0))
-		button.mouse_entered.connect(_go_to.bind(i))
+		button.mouse_entered.connect(_hover.bind(i))
 		button.pressed.connect(func() -> void:
 			_go_to(i)
 			accept())
@@ -75,7 +76,7 @@ func build(title: String, rows: Array[Row], last_words: String) -> void:
 	_last = UiKit.placed(stage, last_words, 96, Rect2(LEFT, below, 400, 110), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
 	_last.pivot_offset = Vector2(0, 55)
 	var last_button: Button = UiKit.clear_button(stage, last_words, Rect2(LEFT - 20, below, 440, 110))
-	last_button.mouse_entered.connect(_go_to.bind(rows.size()))
+	last_button.mouse_entered.connect(_hover.bind(rows.size()))
 	last_button.pressed.connect(func() -> void:
 		_go_to(rows.size())
 		accept())
@@ -85,6 +86,7 @@ func build(title: String, rows: Array[Row], last_words: String) -> void:
 
 func open(p_line: int) -> void:
 	line = p_line
+	_opened_at = Time.get_ticks_msec()
 	for i: int in _rows.size():
 		_photos[i].texture = load(PICTURES + _rows[i].picture + ".jpg") as Texture2D
 		_photos[i].modulate.a = 1.0 if i == mini(line, _rows.size() - 1) else 0.0
@@ -114,6 +116,12 @@ func refresh() -> void:
 	_last.scale = Vector2.ONE * (1.0 if on_row else 1.08)
 	_big.text = chosen
 	_help.text = _rows[line].help if on_row else ""
+
+
+## A mouse that was already lying there when the screen opened picks nothing.
+func _hover(to: int) -> void:
+	if Time.get_ticks_msec() - _opened_at > UiKit.SETTLE_MSEC:
+		_go_to(to)
 
 
 func _go_to(to: int) -> void:

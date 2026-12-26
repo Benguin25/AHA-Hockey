@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://blo6yj83vmr2h"
-path="res://.godot/imported/voltage_white.jpg-c5c516c7012581c2ec06773df255779a.ctex"
+uid="uid://cpoxg035h4wco"
+path="res://.godot/imported/owls_special.jpg-acf8214d0b44cfdbc033343ebe167ed8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/menu/voltage_white.jpg"
-dest_files=["res://.godot/imported/voltage_white.jpg-c5c516c7012581c2ec06773df255779a.ctex"]
+source_file="res://assets/menu/owls_special.jpg"
+dest_files=["res://.godot/imported/owls_special.jpg-acf8214d0b44cfdbc033343ebe167ed8.ctex"]
 
 [params]
 

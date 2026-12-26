@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bvpghh2ubqwp"
-path="res://.godot/imported/foxes_white.jpg-3486f39979fe3a6ea4edf92431f8d946.ctex"
+uid="uid://cw8pc45mdkcof"
+path="res://.godot/imported/breakers_special.jpg-7fbb5b92f3aabd739f1580921794f4de.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/menu/foxes_white.jpg"
-dest_files=["res://.godot/imported/foxes_white.jpg-3486f39979fe3a6ea4edf92431f8d946.ctex"]
+source_file="res://assets/menu/breakers_special.jpg"
+dest_files=["res://.godot/imported/breakers_special.jpg-7fbb5b92f3aabd739f1580921794f4de.ctex"]
 
 [params]
 

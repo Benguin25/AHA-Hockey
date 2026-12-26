@@ -1,5 +1,5 @@
 extends Node
-## Photographs a man from every team, in his own jersey and in the white one, for
+## Photographs a man from every team in each of its three jerseys, for
 ## the team select. Run it again when a kit or crest changes, or a team is added:
 ## godot --path . --windowed --resolution 640x360 res://tools/menu_photos.tscn
 ## Name teams after "--" to do only those.
@@ -46,8 +46,8 @@ func _ready() -> void:
 	for which: int in League.size():
 		var file: String = League.CLUBS[which].get_file().get_basename()
 		if only.is_empty() or file in only:
-			await _photograph(League.club(which), which, file)
-			await _photograph(League.whites(which), which, file + "_white")
+			for wear: int in League.Wear.size():
+				await _photograph(League.dressed(which, wear as League.Wear), which, file + ["", "_away", "_special"][wear])
 	get_tree().quit()
 
 

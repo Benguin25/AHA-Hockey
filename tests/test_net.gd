@@ -184,7 +184,7 @@ func test_lobby_names_ready_and_changes() -> void:
 	check(b.setup().size() == 5, "the change did not arrive")
 	b.join.set_stage(Link.Stage.READY)
 	talk.call()
-	a.host.start_match(Link.Mode.VERSUS, 0, 1, 4, 1, other.rules, GameSettings.config_for(4, other.rules), load("res://tuning/sim.tres") as SimTuning)
+	a.host.start_match(Link.Mode.VERSUS, League.Matchup.new(), 4, 1, other.rules, GameSettings.config_for(4, other.rules), load("res://tuning/sim.tres") as SimTuning)
 	talk.call()
 	check(a.status_there() == "LOADING" and b.status_there() == "LOADING", "not loading but " + a.status_there())
 	b.join.set_ready()

@@ -1,7 +1,22 @@
-[gd_resource type="Resource" script_class="TeamData" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="TeamData" load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://data/team.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/textures/crest_axemen.png" id="2"]
+[ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+
+[sub_resource type="Resource" id="special"]
+script = ExtResource("3")
+title = "Lumberjack"
+design = 4
+main_colour = Color(0.66, 0.055, 0.05, 1)
+trim_colour = Color(0.94, 0.95, 0.96, 1)
+accent_colour = Color(0.035, 0.03, 0.032, 1)
+second_colour = Color(0.3, 0.03, 0.03, 1)
+pants_colour = Color(0.16, 0.1, 0.06, 1)
+helmet_colour = Color(0.03, 0.03, 0.036, 1)
+glove_colour = Color(0.35, 0.21, 0.1, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0.03, 0.03, 0.036, 1)
 
 [resource]
 script = ExtResource("1")
@@ -18,6 +33,7 @@ print_colour = Color(0.94, 0.95, 0.96, 1)
 print_edge = Color(0.45, 0.31, 0.13, 1)
 brand_colour = Color(0.07, 0.36, 0.2, 1)
 crest = ExtResource("2")
+special = SubResource("special")
 player_names = PackedStringArray("THORNE", "BIRKELAND", "CEDERLUND", "MACRAE", "HOLLIS", "PIKE", "STROUD", "GAGNIER", "FALK", "RENAUD")
 player_numbers = PackedInt32Array(10, 55, 3, 20, 48, 7, 15, 66, 33, 82)
 lefties = PackedInt32Array(1, 2, 4, 5, 8, 9)

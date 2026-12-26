@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bg6xq128m7ma5"
-path="res://.godot/imported/breakers_white.jpg-32256e3213e576b6932608d62dd1638f.ctex"
+uid="uid://618aj4xf3rmu"
+path="res://.godot/imported/breakers_away.jpg-758886ddd15d5d30afa12da3775df18e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/menu/breakers_white.jpg"
-dest_files=["res://.godot/imported/breakers_white.jpg-32256e3213e576b6932608d62dd1638f.ctex"]
+source_file="res://assets/menu/breakers_away.jpg"
+dest_files=["res://.godot/imported/breakers_away.jpg-758886ddd15d5d30afa12da3775df18e.ctex"]
 
 [params]
 

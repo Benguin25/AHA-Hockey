@@ -40,6 +40,8 @@ func _init(parent: Node3D, file: String, team: TeamData, player: int, p_face: in
 	paint.set_shader_parameter("helmet_colour", team.helmet_colour)
 	paint.set_shader_parameter("glove_colour", team.glove_colour)
 	paint.set_shader_parameter("crest", team.crest)
+	paint.set_shader_parameter("design", team.design)
+	paint.set_shader_parameter("second_colour", team.second_colour)
 	paint.set_shader_parameter("cloth_page", load("res://assets/textures/cloth.png"))
 	paint.set_shader_parameter("knit_page", load("res://assets/textures/knit.png"))
 	KitPrint.put_on(paint, parent, team, player)

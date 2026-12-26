@@ -18,6 +18,10 @@ extends Resource
 ## Reads on a dark background: score bug, ribbon boards, seats.
 @export var brand_colour: Color
 @export var crest: Texture2D
+@export var special: Jersey
+## Filled in when the special jersey is worn.
+@export var design: Jersey.Design = Jersey.Design.PLAIN
+@export var second_colour: Color
 @export var player_names: PackedStringArray
 @export var player_numbers: PackedInt32Array
 ## Places on the roster of those who shoot left. Everybody else shoots right.

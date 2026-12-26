@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cch62vcur5e1t"
-path="res://.godot/imported/axemen_white.jpg-83305d77d799767208d21c6f32676c6b.ctex"
+uid="uid://be1ht4kllmkdi"
+path="res://.godot/imported/anvils_special.jpg-0e793affb1421088ba1100b884c82c4f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/menu/axemen_white.jpg"
-dest_files=["res://.godot/imported/axemen_white.jpg-83305d77d799767208d21c6f32676c6b.ctex"]
+source_file="res://assets/menu/anvils_special.jpg"
+dest_files=["res://.godot/imported/anvils_special.jpg-0e793affb1421088ba1100b884c82c4f.ctex"]
 
 [params]
 

@@ -33,6 +33,8 @@ var team: int = 0
 var foe: int = 1
 ## You play in the other team's building.
 var away: bool = false
+## What each of the two wears.
+var wear := Vector2i(League.Wear.HOME, League.Wear.AWAY)
 ## What friends see online. Never taken from the PC, so nobody's real name gets out by itself.
 var player_name: String = "PLAYER"
 ## The first-game hints have been shown.
@@ -40,7 +42,40 @@ var taught: bool = false
 
 
 func matchup() -> League.Matchup:
-	return League.Matchup.new(team, foe, 1 if away else 0)
+	return League.Matchup.new(team, foe, 1 if away else 0, wear)
+
+
+## The next team up or down for you (0) or the other side (1). If their jerseys
+## would look alike, the new team puts on another one.
+func cycle_team(side: int, way: int) -> void:
+	if side == 0:
+		team = League.next(team, way, foe)
+	else:
+		foe = League.next(foe, way, team)
+	_settle(side)
+
+
+## Puts a side in this jersey. The other side changes if that looks too much like theirs.
+func put_on(side: int, jersey: int) -> void:
+	wear[side] = posmod(jersey, League.Wear.size())
+	_settle(1 - side)
+
+
+## The home and away jerseys go with the place. A special one stays on.
+func swap_sides() -> void:
+	away = not away
+	for side: int in 2:
+		if wear[side] != League.Wear.SPECIAL:
+			wear[side] = League.Wear.AWAY if wear[side] == League.Wear.HOME else League.Wear.HOME
+	_settle(0 if away else 1)
+
+
+func dressed(side: int) -> TeamData:
+	return League.dressed(foe if side == 1 else team, wear[side] as League.Wear)
+
+
+func _settle(side: int) -> void:
+	wear[side] = League.fitting(foe if side == 1 else team, wear[side] as League.Wear, dressed(1 - side))
 
 
 ## Everything the other end of an online game needs to play by the same rules.
@@ -87,6 +122,10 @@ func read() -> void:
 	if foe == team:
 		foe = League.next(team, 1, team)
 	away = bool(file.get_value("game", "away", away))
+	for side: int in 2:
+		var usual: int = League.Wear.HOME if (side == 1) == away else League.Wear.AWAY
+		wear[side] = clampi(int(file.get_value("game", "jersey_%d" % side, usual)), 0, League.Wear.size() - 1)
+	_settle(1)
 	player_name = clean_name(str(file.get_value("game", "name", player_name)))
 	taught = bool(file.get_value("game", "taught", taught))
 	players = clampi(int(file.get_value("rules", "players", players)), 0, PLAYERS.size() - 1)
@@ -107,6 +146,8 @@ func write() -> void:
 	file.set_value("game", "team", team)
 	file.set_value("game", "foe", foe)
 	file.set_value("game", "away", away)
+	for side: int in 2:
+		file.set_value("game", "jersey_%d" % side, wear[side])
 	file.set_value("game", "name", player_name)
 	file.set_value("game", "taught", taught)
 	file.set_value("rules", "players", players)

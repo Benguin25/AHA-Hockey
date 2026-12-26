@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://330l7ebs2k88"
-path="res://.godot/imported/narwhals_white.jpg-335d393b2e2c4075471d88a95cf91e61.ctex"
+uid="uid://dimqgigmexa81"
+path="res://.godot/imported/foxes_special.jpg-72174447f8e38fb93ce281c91b578d8e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/menu/narwhals_white.jpg"
-dest_files=["res://.godot/imported/narwhals_white.jpg-335d393b2e2c4075471d88a95cf91e61.ctex"]
+source_file="res://assets/menu/foxes_special.jpg"
+dest_files=["res://.godot/imported/foxes_special.jpg-72174447f8e38fb93ce281c91b578d8e.ctex"]
 
 [params]
 

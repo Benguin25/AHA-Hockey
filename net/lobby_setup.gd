@@ -6,6 +6,8 @@ var mode: Link.Mode = Link.Mode.VERSUS
 ## The host's team and the other one, as League.CLUBS numbers them.
 var team: int = 0
 var foe: int = 1
+## What each of the two wears, as League.Wear.
+var wear := Vector2i(League.Wear.HOME, League.Wear.AWAY)
 var minutes: int = 4
 var level: int = 1
 ## As GameSettings.rules().
@@ -23,19 +25,20 @@ static func read(p: Packet) -> LobbySetup:
 	var raw_mode: int = p.get_u8()
 	made.team = p.get_u8()
 	made.foe = p.get_u8()
+	made.wear = Vector2i(p.get_u8(), p.get_u8())
 	made.minutes = p.get_u8()
 	made.level = p.get_u8()
 	for i: int in 4:
 		made.rules[i] = p.get_u8()
-	if p.bad or raw_mode >= Link.Mode.size() or not good_teams(made.team, made.foe) or made.minutes not in GameSettings.MINUTES \
+	if p.bad or raw_mode >= Link.Mode.size() or not good_teams(made.team, made.foe, made.wear) or made.minutes not in GameSettings.MINUTES \
 			or made.level >= GameSettings.LEVELS.size() or not GameSettings.good_rules(made.rules):
 		return null
 	made.mode = raw_mode as Link.Mode
 	return made
 
 
-static func good_teams(ours: int, theirs: int) -> bool:
-	return ours < League.size() and theirs < League.size() and ours != theirs
+static func good_teams(ours: int, theirs: int, jerseys: Vector2i) -> bool:
+	return ours < League.size() and theirs < League.size() and ours != theirs and maxi(jerseys.x, jerseys.y) < League.Wear.size()
 
 
 func same(other: LobbySetup) -> bool:
@@ -53,6 +56,6 @@ func words() -> String:
 
 
 func _values() -> Array[int]:
-	var all: Array[int] = [mode, team, foe, minutes, level]
+	var all: Array[int] = [mode, team, foe, wear.x, wear.y, minutes, level]
 	all.append_array(rules)
 	return all

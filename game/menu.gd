@@ -72,6 +72,7 @@ var mode: Link.Mode = Link.Mode.VERSUS
 var _mode: Button
 var _side: Button
 var _other_side: Button
+var _jerseys: Array[Button] = []
 var _copy: Button
 var _start: Button
 var _lobbies: Array[LobbyView] = []
@@ -230,6 +231,10 @@ func _input(event: InputEvent) -> void:
 		return
 	var key := event as InputEventKey
 	if key == null or not key.pressed:
+		return
+	if _page == Page.TEAMS and key.physical_keycode in [KEY_Q, KEY_E]:
+		_teams.change(1 if key.physical_keycode == KEY_E else -1)
+		get_viewport().set_input_as_handled()
 		return
 	var way := Vector2i.ZERO
 	match key.physical_keycode:
@@ -437,12 +442,13 @@ func _build_online() -> void:
 	var sides := HBoxContainer.new()
 	sides.add_theme_constant_override("separation", 20)
 	column.add_child(sides)
-	_side = _button(sides, "", func() -> void:
-		settings.team = League.next(settings.team, 1, settings.foe)
-		_changed(), 38, 370)
-	_other_side = _button(sides, "", func() -> void:
-		settings.foe = League.next(settings.foe, 1, settings.team)
-		_changed(), 38, 370)
+	_side = _button(sides, "", _host_team.bind(0), 38, 370)
+	_other_side = _button(sides, "", _host_team.bind(1), 38, 370)
+	var jerseys := HBoxContainer.new()
+	jerseys.add_theme_constant_override("separation", 20)
+	column.add_child(jerseys)
+	for side: int in 2:
+		_jerseys.append(_button(jerseys, "", _host_jersey.bind(side), 38, 370))
 	_minutes.append(_button(column, "", _next_minutes, 38, 760))
 	_online_level = _button(column, "", _next_level, 38, 760)
 	_level.append(_online_level)
@@ -496,6 +502,16 @@ func _build_rules() -> void:
 	_icing = _button(column, "", _next_icing, 42, 700)
 	_button(column, "BACK", go_back, 42, 700)
 	_note(page, "Penalties come from mistimed plays: a poke through\nhis legs, a bad stick lift, a hit in the back or on\na man without the puck.\n\nOffside and icing are kept separately for 3 on 3 and\n5 on 5. Rules start with the next game.", 640)
+
+
+func _host_team(side: int) -> void:
+	settings.cycle_team(side, 1)
+	_changed()
+
+
+func _host_jersey(side: int) -> void:
+	settings.put_on(side, settings.wear[side] + 1)
+	_changed()
 
 
 func _next_players(way: int = 1) -> void:
@@ -677,6 +693,8 @@ func _refresh() -> void:
 	_mode.text = "MODE   " + ("VERSUS, AGAINST EACH OTHER" if mode == Link.Mode.VERSUS else "CO-OP, SAME TEAM")
 	_side.text = "YOU   " + League.club(settings.team).nickname.to_upper()
 	_other_side.text = "THEM   " + League.club(settings.foe).nickname.to_upper()
+	for side: int in 2:
+		_jerseys[side].text = "JERSEY   " + (League.Wear.keys()[settings.wear[side]] as String)
 	_online_level.visible = mode == Link.Mode.COOP
 	_match_list.refresh()
 	_settings_list.refresh()

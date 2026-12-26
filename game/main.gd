@@ -172,6 +172,7 @@ func _propose() -> void:
 	next.mode = menu.mode
 	next.team = settings.team
 	next.foe = settings.foe
+	next.wear = settings.wear
 	next.minutes = settings.minutes
 	next.level = settings.level
 	next.rules = settings.rules()
@@ -308,11 +309,11 @@ func _start_as_host() -> void:
 	if not online.can_start():
 		return
 	# The host is always the home team.
-	_matchup = League.Matchup.new(settings.team, settings.foe)
+	_matchup = League.Matchup.new(settings.team, settings.foe, HUMAN_TEAM, settings.wear)
 	var versus: bool = menu.mode == Link.Mode.VERSUS
 	var levels: Array[AiLevel] = [_level(1), _level(1 if versus else settings.level)]
 	var config: MatchConfig = settings.config()
-	online.host.start_match(menu.mode, settings.team, settings.foe, settings.minutes, settings.level, settings.rules(), config, _sim_tuning)
+	online.host.start_match(menu.mode, _matchup, settings.minutes, settings.level, settings.rules(), config, _sim_tuning)
 	_open_match(_new_sim(config, levels, _sim_tuning), false, true)
 	_friend_seat = HumanSeat.new(1 if versus else 0, sim.centre_of(1 if versus else 0).id)
 	if not versus:
@@ -322,7 +323,7 @@ func _start_as_host() -> void:
 ## The host started a match. This side only shows it.
 func _start_as_friend(offer: JoinLink.Offer) -> void:
 	var versus: bool = offer.mode == Link.Mode.VERSUS
-	_matchup = League.Matchup.new(offer.team, offer.foe, 1 - HUMAN_TEAM if versus else HUMAN_TEAM)
+	_matchup = League.Matchup.new(offer.team, offer.foe, 1 - HUMAN_TEAM if versus else HUMAN_TEAM, offer.wear)
 	var theirs: MatchConfig = GameSettings.config_for(offer.minutes, offer.rules)
 	online.join.side = Side.new(versus, [theirs.skaters_team_0, theirs.skaters_team_1])
 	var config: MatchConfig = online.join.side.config(theirs)

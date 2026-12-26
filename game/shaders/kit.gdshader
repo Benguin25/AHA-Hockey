@@ -10,6 +10,9 @@ uniform vec3 accent_colour : source_color = vec3(0.9, 0.4, 0.1);
 uniform vec3 pants_colour : source_color = vec3(0.03, 0.05, 0.12);
 uniform vec3 helmet_colour : source_color = vec3(0.03, 0.09, 0.25);
 uniform vec3 glove_colour : source_color = vec3(0.03, 0.05, 0.12);
+// What is woven into a special jersey, as Jersey.Design numbers them. 0 is plain.
+uniform int design = 0;
+uniform vec3 second_colour : source_color = vec3(1.0);
 // Officials: black and white stripes, and an orange armband on the referee.
 uniform float stripes = 0.0;
 uniform float armband = 0.0;
@@ -52,6 +55,101 @@ vec4 relief(sampler2D page, vec3 p, vec3 faces, float size) {
 		a.b * w.x + b.b * w.y + c.b * w.z);
 }
 
+float chance(vec2 at) {
+	return fract(sin(dot(at, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+// Broken into odd-shaped pieces: a number for this piece, and how far its edge is.
+vec2 shards(vec2 at) {
+	vec2 cell = floor(at);
+	float near = 9.0;
+	float after = 9.0;
+	float mine = 0.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 c = cell + vec2(float(x), float(y));
+			float d = length(c + 0.1 + 0.8 * vec2(chance(c), chance(c + 19.7)) - at);
+			if (d < near) {
+				after = near;
+				near = d;
+				mine = chance(c + 5.3);
+			} else {
+				after = min(after, d);
+			}
+		}
+	}
+	return vec2(mine, after - near);
+}
+
+// The cloth of a special jersey. at.x goes round him in metres, at.y up from the
+// hem, the cuff or the ankle. Alpha is how much of it shines by itself.
+vec4 woven(vec2 at) {
+	vec3 c = main_colour;
+	float shine = 0.0;
+	if (design == 1) {
+		// Waves with pointed crests, one behind the other.
+		for (int i = 0; i < 3; i++) {
+			float n = float(i);
+			float swell = 1.0 - abs(sin(at.x * (15.0 + 3.0 * n) + n * 1.9));
+			float top = 0.235 - 0.075 * n + 0.05 * swell * swell;
+			c = mix(c, trim_colour, 1.0 - above(at.y, top + 0.009));
+			c = mix(c, i == 0 ? second_colour : i == 1 ? mix(second_colour, accent_colour, 0.55) : accent_colour, 1.0 - above(at.y, top));
+		}
+	} else if (design == 2) {
+		// A sash from his shoulder to his hip.
+		float slant = at.x * 0.72 + (at.y - 0.31) * 0.69;
+		c = mix(c, trim_colour, band(slant, -0.075, 0.075));
+		c = mix(c, accent_colour, band(slant, -0.062, 0.062));
+	} else if (design == 3) {
+		for (int i = 0; i < 3; i++) {
+			float n = float(i);
+			float k = at.x * (13.0 + 2.0 * n) + 0.22 * sin(at.y * 34.0 + n * 2.0) + n * 0.37;
+			float tall = 0.6 + 0.4 * chance(vec2(floor(k), n));
+			float tongue = pow(1.0 - abs(fract(k) - 0.5) * 2.0, 1.4) * tall;
+			float top = (0.13 + 0.20 * tongue) * (1.0 - 0.30 * n);
+			c = mix(c, i == 0 ? accent_colour * 0.55 : i == 1 ? accent_colour : second_colour, 1.0 - above(at.y, top));
+		}
+	} else if (design == 4) {
+		// Lumberjack checks.
+		vec2 k = at / 0.115 + vec2(0.25, 0.0);
+		vec2 w = fwidth(k) + 0.004;
+		vec2 dark = smoothstep(0.25 - w, 0.25 + w, abs(fract(k) - 0.5));
+		c = mix(c, accent_colour, 0.5 * (dark.x + dark.y));
+	} else if (design == 5) {
+		float jag = abs(fract(at.x * 5.0) - 0.5) * 0.17 + 0.035 * step(0.5, fract(at.x * 10.0 + 0.25));
+		c = mix(c, accent_colour, 1.0 - above(at.y - jag, 0.05));
+		c = mix(c, trim_colour, band(at.y - jag, 0.095, 0.108));
+		c = mix(c, accent_colour, band(at.y - jag, 0.108, 0.165));
+	} else if (design == 6) {
+		// The last light at the bottom, and stars above it.
+		c = mix(second_colour, accent_colour, smoothstep(0.0, 0.16, at.y));
+		c = mix(c, main_colour, smoothstep(0.10, 0.36, at.y));
+		vec2 k = at / 0.034;
+		vec2 cell = floor(k);
+		float big = chance(cell + 3.1);
+		float star = length(fract(k) - 0.25 - 0.5 * vec2(chance(cell), chance(cell + 7.7)));
+		float w = fwidth(k.x) + 0.02;
+		float lit = (1.0 - smoothstep(0.13 * big, 0.13 * big + w, star)) * step(0.45, big) * smoothstep(0.08, 0.25, at.y);
+		c = mix(c, trim_colour, lit);
+		shine = lit * 0.5;
+	} else if (design == 7) {
+		vec2 piece = shards(at / 0.105);
+		c = mix(c, piece.x < 0.4 ? trim_colour : second_colour, piece.x < 0.4 ? 0.55 : (piece.x - 0.4) * 0.9);
+		c = mix(c, trim_colour, 0.8 * (1.0 - above(piece.y, 0.035)));
+	} else if (design == 8) {
+		// Cracks full of melted iron, hottest at the bottom.
+		float heat = 1.0 - smoothstep(0.02, 0.42, at.y);
+		float edge = shards(at / 0.075).y;
+		float w = fwidth(edge) + 0.02;
+		float crack = 1.0 - smoothstep(0.17 * heat, 0.17 * heat + w, edge);
+		crack *= smoothstep(0.0, 0.12, heat);
+		c = mix(c, accent_colour, 0.35 * heat * heat);
+		c = mix(c, mix(accent_colour, second_colour, heat * (1.0 - smoothstep(0.0, 0.12, edge))), crack);
+		shine = crack * heat;
+	}
+	return vec4(c, shine);
+}
+
 void fragment() {
 	vec3 p = vec3(UV.x, UV.y, UV2.x);
 	int part = int(UV2.y + 0.5);
@@ -67,6 +165,8 @@ void fragment() {
 	float weave = 0.0;
 	// Thread, crests and numbers stand up from the cloth.
 	float raised = 0.0;
+	float shine = 0.0;
+	bool plain = design == 0;
 
 	if (part == 0) {
 		cloth = 1.0;
@@ -76,17 +176,25 @@ void fragment() {
 		float down = dot(m - ELBOW, fore);
 		float sleeve = smoothstep(0.24, 0.27, m.x) * step(-0.09, down);
 		float rise = p.y + 0.02 * smoothstep(0.0, 0.2, m.x);
+		if (!plain) {
+			vec3 round = normalize(cross(fore, vec3(0.0, 1.0, 0.0)));
+			vec4 cloth_colour = woven(mix(vec2(p.x, p.y - 0.915), vec2(dot(m - ELBOW, round), 0.21 - down), sleeve));
+			c = cloth_colour.rgb;
+			shine = cloth_colour.a;
+		}
 		// Yoke across the shoulders, piped in trim.
 		float yoke = above(rise + 0.10 * smoothstep(0.10, 0.02, m.x) * step(p.z, 0.0), 1.532);
-		c = mix(c, accent_colour, yoke);
-		c = mix(c, trim_colour, band(rise + 0.10 * smoothstep(0.10, 0.02, m.x) * step(p.z, 0.0), 1.514, 1.532));
+		float shoulders = plain || design == 1 || design == 3 || design == 5 ? 1.0 : 0.0;
+		c = mix(c, accent_colour, yoke * shoulders);
+		c = mix(c, trim_colour, shoulders * band(rise + 0.10 * smoothstep(0.10, 0.02, m.x) * step(p.z, 0.0), 1.514, 1.532));
 		// Waist stripes.
-		float low = 1.0 - smoothstep(0.24, 0.27, m.x) * step(1.15, p.y);
+		float low = plain ? 1.0 - smoothstep(0.24, 0.27, m.x) * step(1.15, p.y) : 0.0;
+		float cuffs = plain ? sleeve : 0.0;
 		c = mix(c, trim_colour, band(p.y, 0.968, 1.048) * low);
 		c = mix(c, accent_colour, band(p.y, 0.988, 1.028) * low);
 		// Sleeve stripes.
-		c = mix(c, trim_colour, band(down, 0.052, 0.150) * sleeve);
-		c = mix(c, accent_colour, band(down, 0.075, 0.127) * sleeve);
+		c = mix(c, trim_colour, band(down, 0.052, 0.150) * cuffs);
+		c = mix(c, accent_colour, band(down, 0.075, 0.127) * cuffs);
 		if (stripes > 0.5) {
 			float k = mix(p.x, down, sleeve) / 0.092 + 0.25;
 			float w = fwidth(k) + 0.01;
@@ -100,10 +208,12 @@ void fragment() {
 			vec4 ink = texture(back_print, on) * step(on.y, 0.99);
 			c = mix(c, ink.rgb / max(ink.a, 0.001), ink.a);
 			raised = ink.a;
+			shine *= 1.0 - ink.a;
 			weave = 1.0 - 0.8 * ink.a;
 		} else if (p.z < -0.05 && m.x < 0.16) {
 			vec4 ink = texture(crest, vec2(0.5 - p.x * (1.0 - 2.0 * mirrored) / 0.25, (1.405 - p.y) / 0.25));
 			c = mix(c, ink.rgb, ink.a);
+			shine *= 1.0 - ink.a;
 			raised = ink.a;
 			weave = 1.0 - 0.8 * ink.a;
 		}
@@ -122,8 +232,17 @@ void fragment() {
 	} else if (part == 2) {
 		cloth = 0.55;
 		weave = 1.0;
-		c = mix(c, trim_colour, max(stripes, band(p.y, 0.33, 0.47)));
-		c = mix(c, accent_colour, band(p.y, 0.365, 0.435) * (1.0 - stripes));
+		if (plain) {
+			c = mix(c, trim_colour, max(stripes, band(p.y, 0.33, 0.47)));
+			c = mix(c, accent_colour, band(p.y, 0.365, 0.435) * (1.0 - stripes));
+		} else if (design == 2) {
+			c = mix(c, trim_colour, band(p.y, 0.33, 0.47));
+			c = mix(c, accent_colour, band(p.y, 0.342, 0.458));
+		} else {
+			vec4 cloth_colour = woven(vec2(p.x, p.y - 0.12));
+			c = cloth_colour.rgb;
+			shine = cloth_colour.a;
+		}
 	} else if (part == 3) {
 		c = vec3(0.022, 0.023, 0.027);
 		float z = p.z - 0.02;
@@ -199,6 +318,7 @@ void fragment() {
 	// The gloss of a helmet is not dirty in its grooves.
 	shade = part == 6 ? mix(1.0, shade, 0.45) : shade;
 	ALBEDO = c * mix(0.50, 1.0, shade);
+	EMISSION = c * shine * 0.8;
 	AO = shade;
 	AO_LIGHT_AFFECT = 0.45;
 	ROUGHNESS = rough;
