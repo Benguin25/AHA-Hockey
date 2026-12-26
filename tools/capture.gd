@@ -6,6 +6,12 @@ var _main: Main
 var _out: String = ""
 var _keys: Array[Key] = []
 var _cursor := Vector2.ZERO
+## How often the puck and our skater were on screen during play.
+var _frames: int = 0
+var _puck_seen: int = 0
+var _me_seen: int = 0
+var _slowest: float = 0.0
+var _loudest: float = -200.0
 
 
 func _ready() -> void:
@@ -20,19 +26,36 @@ func _ready() -> void:
 	_play.call_deferred()
 
 
+func _process(delta: float) -> void:
+	if _main == null or _main.menu.visible or _main.sim.phase != MatchSim.Phase.PLAY or _main.sim.config.periods == 0:
+		return
+	_frames += 1
+	_loudest = maxf(_loudest, AudioServer.get_bus_peak_volume_left_db(0, 0))
+	var view: Rect2 = get_viewport().get_visible_rect()
+	var me: Vector2 = _main.sim.skaters[_main.seat.skater].pos
+	_puck_seen += int(view.has_point(_main.camera.unproject_position(_main.sim.puck.pos)))
+	_me_seen += int(view.has_point(_main.camera.unproject_position(Vector3(me.x, 0.8, me.y))))
+	_slowest = maxf(_slowest, delta)
+
+
 func _play() -> void:
 	# The window sends its own mouse event on opening, so point after that.
 	await _wait(0.5)
-	await _shot("00_start_screen")
-	_tap(KEY_4)
+	await _shot("00_menu")
+	await _press("Controls", _main.menu)
+	await _shot("00_menu_controls")
+	_tap(KEY_ESCAPE)
+	await _press("Practice", _main.menu)
 	await _wait(0.2)
 	await _practice()
-	_tap(KEY_F2)
+	_tap(KEY_ESCAPE)
 	await _wait(0.1)
-	_tap(KEY_2)
+	await _shot("07_paused")
+	await _press("New game", _main.menu)
 	await _game()
 	await _tuning_panel()
-	print("fps %d" % Engine.get_frames_per_second())
+	print("fps %d, slowest frame %.0f ms (screenshots included), puck on screen %.1f%%, me on screen %.1f%%, loudest sound %.1f dB" % [
+		Engine.get_frames_per_second(), _slowest * 1000.0, 100.0 * _puck_seen / _frames, 100.0 * _me_seen / _frames, _loudest])
 	get_tree().quit()
 
 
@@ -93,7 +116,7 @@ func _game() -> void:
 			_click(false)
 		await get_tree().physics_frame
 	await _shot("09_after_draw")
-	for i: int in 45:
+	for i: int in 60:
 		var sim: MatchSim = _main.sim
 		var me: SkaterState = sim.skaters[_main.seat.skater]
 		var mine: bool = sim.puck.carrier == me.id
@@ -119,8 +142,8 @@ func _game() -> void:
 			_click(true)
 			_click(false)
 		await _wait(0.4)
-		if i % 5 == 0:
-			await _shot("1%d_game" % (i / 5))
+		if i % 6 == 0:
+			await _shot("1%d_game" % (i / 6))
 	_hold([])
 
 
@@ -158,11 +181,13 @@ func _drag_first_slider() -> void:
 	print("cruise_speed slider: %f -> %f" % [before, _main.sim.tuning.cruise_speed])
 
 
-func _press(text: String) -> void:
-	for node: Node in _main.panel.find_children("*", "Button", true, false):
+func _press(text: String, parent: Node = _main.panel) -> void:
+	for node: Node in parent.find_children("*", "Button", true, false):
 		var button := node as Button
 		if button.text == text:
 			_point(button.get_global_rect().get_center())
+			# A hand never moves and clicks in the same frame.
+			await _wait(0.05)
 			_click(true)
 			await _wait(0.05)
 			_click(false)

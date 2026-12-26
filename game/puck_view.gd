@@ -12,7 +12,9 @@ func build(t: SimTuning) -> void:
 	_disc = Materials.add(self, Materials.cylinder(t.puck_radius, t.puck_half_height * 2.0),
 		Materials.flat(Color(0.02, 0.02, 0.03), 0.5))
 	_disc.scale = Vector3.ONE * DRAW_SCALE
-	_ring = Materials.add(self, Materials.ring(0.20, 0.25), Materials.marker(Color(0.95, 0.45, 0.05, 0.85)))
+	_ring = Materials.add(self, Materials.ring(0.21, 0.28), Materials.marker(Color(1.0, 0.42, 0.02, 0.95)))
+	# Drawn over everything, so a crowd in front of the net never hides the puck.
+	(_ring.material_override as StandardMaterial3D).no_depth_test = true
 	_ring.scale.y = 0.05
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

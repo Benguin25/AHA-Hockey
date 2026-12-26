@@ -22,6 +22,12 @@ var goals: Array[Dictionary] = []
 ## Longest time in seconds the puck did not move during play.
 var longest_still: float = 0.0
 var bad_numbers: int = 0
+## Seconds of play with the puck on a stick, and loose, and how often it was taken.
+var carried_time: float = 0.0
+var loose_time: float = 0.0
+var possessions: int = 0
+var shot_distances: Array[float] = []
+var _owner_team: int = -1
 
 var _still: float = 0.0
 var _shot: Dictionary = {}
@@ -31,6 +37,14 @@ var _last_stop_tick: int = -100000
 func update(sim: MatchSim) -> void:
 	for e: SimEvent in sim.events:
 		_count(e, sim)
+	if sim.phase == MatchSim.Phase.PLAY:
+		if sim.puck.carrier != PuckState.NOBODY:
+			carried_time += MatchSim.DT
+			var team: int = sim.skaters[sim.puck.carrier].team
+			possessions += int(team != _owner_team)
+			_owner_team = team
+		elif sim.puck.pass_from == PuckState.NOBODY:
+			loose_time += MatchSim.DT
 	if sim.phase == MatchSim.Phase.PLAY and sim.puck.vel.length() < 0.05:
 		_still += MatchSim.DT
 		longest_still = maxf(longest_still, _still)
@@ -92,6 +106,7 @@ func _remember_shot(e: SimEvent, sim: MatchSim) -> void:
 		"rebound": (e.tick - _last_stop_tick) * MatchSim.DT < REBOUND_TIME,
 		"off_line": 0.0,
 	}
+	shot_distances.append(from.distance_to(net))
 	if not sim.goalies.is_empty():
 		var g: GoalieState = sim.goalies[1 - e.team]
 		var path := Vector2(sim.puck.vel.x, sim.puck.vel.z).normalized() * from.distance_to(net)

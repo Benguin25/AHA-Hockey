@@ -80,19 +80,26 @@ func _average(from: Vector2, kind: String, tries: int) -> float:
 	return total / AIMS.size()
 
 
-func test_save_rates_drop_as_shots_get_closer() -> void:
-	var line: float = -rink().goal_line_z()
-	var rates: Dictionary[String, float] = {}
-	for kind: String in ["wrist", "slap"]:
-		var row: String = ""
-		for distance: float in [4.0, 7.0, 11.0, 16.0, 22.0]:
-			var rate: float = _average(Vector2(0, line + distance), kind, 12)
-			rates["%s %d" % [kind, int(distance)]] = rate
-			row += "  %dm %.2f" % [int(distance), rate]
-		print("      %s goals per shot:%s" % [kind, row])
-	check(rates["wrist 4"] > rates["wrist 16"], "close shots are not better than far ones")
-	check(rates["wrist 22"] < 0.1, "far wrist shots score %f" % rates["wrist 22"])
-	check(rates["wrist 4"] < 0.6, "close shots score %f" % rates["wrist 4"])
+func _rates(kind: String) -> Dictionary[int, float]:
+	var rates: Dictionary[int, float] = {}
+	var row: String = ""
+	for distance: int in [4, 7, 11, 16, 22]:
+		rates[distance] = _average(Vector2(0, -rink().goal_line_z() + distance), kind, 12)
+		row += "  %dm %.2f" % [distance, rates[distance]]
+	print("      %s goals per shot:%s" % [kind, row])
+	return rates
+
+
+func test_wrist_shots_score_more_from_close() -> void:
+	var rates: Dictionary[int, float] = _rates("wrist")
+	check(rates[4] > rates[16], "close shots are not better than far ones")
+	check(rates[22] < 0.1, "far wrist shots score %f" % rates[22])
+	check(rates[4] < 0.6, "close shots score %f" % rates[4])
+
+
+func test_far_slap_shots_rarely_score() -> void:
+	var rates: Dictionary[int, float] = _rates("slap")
+	check(rates[22] < 0.15, "far slap shots score %f" % rates[22])
 
 
 func test_cross_crease_one_timer_beats_a_straight_shot() -> void:

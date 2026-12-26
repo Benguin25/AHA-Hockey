@@ -4,13 +4,17 @@
 
 [resource]
 script = ExtResource("1")
-height = 12.0
+height = 16.0
 distance = 13.0
-look_ahead = 5.0
-field_of_view = 52.0
+look_ahead = 2.5
+field_of_view = 44.0
 follow_speed = 5.0
-side_follow = 0.7
-puck_pull = 8.0
-lead_time = 0.25
-furthest_back = 40.0
+side_follow = 0.42
+puck_share = 0.88
+skater_margin = 5.0
+puck_margin = 18.0
+lead_time = 0.2
+furthest_back = 37.5
+furthest_forward = -3.0
+shake_size = 0.35
 net_aim_assist = 2.2

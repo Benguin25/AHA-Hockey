@@ -12,7 +12,10 @@ var hud: Hud
 var camera: CameraRig
 var seat: HumanSeat
 var stats: MatchStats
-var start_screen: StartScreen
+var menu: Menu
+var settings := GameSettings.new()
+var sounds: SoundBoard
+var effects: Effects
 
 var _sim_tuning: SimTuning
 var _camera_tuning: CameraTuning
@@ -26,7 +29,6 @@ var _puck_view: PuckView
 var _aim_marker: MeshInstance3D
 var _before_skaters: Array[SkaterState] = []
 var _before_puck := PuckState.new()
-var _mouse_free: bool = false
 
 
 func _ready() -> void:
@@ -46,24 +48,35 @@ func _ready() -> void:
 	add_child(panel)
 	var files: Dictionary[String, Resource] = {SIM_FILE: _sim_tuning, CAMERA_FILE: _camera_tuning}
 	panel.build(files)
-	start_screen = StartScreen.new()
-	add_child(start_screen)
-	start_screen.build()
-	start_screen.chosen.connect(start)
-	start("pro")
-	start_screen.show_title("ARCADE HOCKEY")
+	settings.read()
+	SoundBoard.set_volume(settings.volume / 10.0)
+	sounds = SoundBoard.new()
+	add_child(sounds)
+	menu = Menu.new()
+	add_child(menu)
+	menu.build(settings)
+	menu.play_chosen.connect(func() -> void: start(false))
+	menu.practice_chosen.connect(func() -> void: start(true))
+	menu.resumed.connect(_resume)
+	menu.clicked.connect(func() -> void: sounds.play("click", 0.6))
+	start(false)
+	menu.open("ARCADE HOCKEY", "", false)
 	Input.set_default_cursor_shape(Input.CURSOR_CROSS)
 	_update_mouse()
 
 
-## Starts a new match: "rookie", "pro", "all_star" or "practice". The level is
-## the opponents'. Your own team always plays at Pro.
-func start(mode: String) -> void:
-	var practice: bool = mode == "practice"
+## Starts a new match with the menu's settings, or a practice. The level is the
+## opponents'. Your own team always plays at Pro.
+func start(practice: bool) -> void:
 	var pro: AiLevel = load("res://tuning/ai_pro.tres") as AiLevel
-	var theirs: AiLevel = pro if practice else load("res://tuning/ai_%s.tres" % mode) as AiLevel
+	var theirs: AiLevel = pro
+	if not practice:
+		theirs = load("res://tuning/ai_%s.tres" % GameSettings.LEVELS[settings.level]) as AiLevel
 	var levels: Array[AiLevel] = [pro, theirs]
 	var config: MatchConfig = load("res://tuning/%s.tres" % ("practice" if practice else "match")) as MatchConfig
+	if not practice:
+		config = config.duplicate() as MatchConfig
+		config.period_seconds = settings.minutes * 60.0
 	sim = MatchSim.new(_rink, _sim_tuning, config, int(Time.get_unix_time_from_system()), levels,
 		load("res://tuning/ai.tres") as AiTuning)
 	stats = MatchStats.new()
@@ -71,7 +84,12 @@ func start(mode: String) -> void:
 	_build_players()
 	camera.setup(_camera_tuning, _attack_dir(), sim.skaters[seat.skater].pos)
 	hud.new_match(theirs.title, practice)
-	start_screen.visible = false
+	_resume()
+
+
+func _resume() -> void:
+	menu.visible = false
+	_input.forget()
 	_update_mouse()
 
 
@@ -86,7 +104,7 @@ func _build_players() -> void:
 	for s: SkaterState in sim.skaters:
 		var view := SkaterView.new()
 		_players.add_child(view)
-		view.build(s.team)
+		view.build(s.team, s.id)
 		_skater_views.append(view)
 		_before_skaters.append(SkaterState.new())
 	for g: GoalieState in sim.goalies:
@@ -97,12 +115,16 @@ func _build_players() -> void:
 	_puck_view = PuckView.new()
 	_players.add_child(_puck_view)
 	_puck_view.build(_sim_tuning)
+	effects = Effects.new()
+	_players.add_child(effects)
+	effects.build(sim.skaters.size())
+	for i: int in sim.goalies.size():
+		_goalie_views[i].remember(sim.goalies[i])
 	_remember()
 
 
 func _physics_process(_delta: float) -> void:
-	if start_screen.visible:
-		_input.take_switch()
+	if menu.visible:
 		return
 	_remember()
 	var inputs: Array[SkaterInput] = []
@@ -118,8 +140,10 @@ func _physics_process(_delta: float) -> void:
 	stats.update(sim)
 	for e: SimEvent in sim.events:
 		hud.on_event(e, sim)
+		sounds.on_event(e, HUMAN_TEAM)
+		_show_event(e)
 		if e.type == SimEvent.GAME_END:
-			start_screen.show_title(_result())
+			menu.open(_result(), _summary(), false)
 			_update_mouse()
 		if e.type == SimEvent.FACEOFF_SET:
 			# Players are placed, not skated, to the dot.
@@ -127,18 +151,61 @@ func _physics_process(_delta: float) -> void:
 		if e.type == SimEvent.PUCK_RESET:
 			# Do not draw the puck sliding across the rink to its new spot.
 			_before_puck.copy_from(sim.puck)
+			effects.clear_trail()
+	for i: int in sim.skaters.size():
+		effects.spray_from(_before_skaters[i], sim.skaters[i])
+	for i: int in sim.goalies.size():
+		_goalie_views[i].remember(sim.goalies[i])
+	effects.track_puck(sim.puck)
+
+
+## Animation, snow and camera shake for something that just happened.
+func _show_event(e: SimEvent) -> void:
+	match e.type:
+		SimEvent.SHOT:
+			_skater_views[e.skater].follow_through(0.6 if e.detail == "wrist" else 1.0)
+			if e.detail != "wrist":
+				camera.shake(0.35)
+		SimEvent.PASS:
+			_skater_views[e.skater].follow_through(0.25)
+		SimEvent.HIT:
+			var big: bool = e.detail == "down"
+			var victim: SkaterState = sim.skaters[e.other]
+			_skater_views[e.other].knocked(victim.vel, victim.facing)
+			effects.burst(e.pos, 1.0 if big else 0.45)
+			camera.shake(0.85 if big else 0.5)
+		SimEvent.BUMP:
+			effects.burst(e.pos, 0.3)
+		SimEvent.POST:
+			camera.shake(0.45)
+		SimEvent.SAVE:
+			camera.shake(clampf(e.power / 60.0, 0.0, 0.5))
+		SimEvent.GOAL:
+			camera.shake(1.0)
+			for i: int in _skater_views.size():
+				_skater_views[i].celebrate(sim.skaters[i].team == e.team)
+		SimEvent.FACEOFF_SET, SimEvent.PUCK_RESET:
+			for view: SkaterView in _skater_views:
+				view.celebrate(false)
 
 
 func _process(delta: float) -> void:
+	sounds.follow_play(sim, delta)
+	if menu.visible:
+		return
 	var blend: float = Engine.get_physics_interpolation_fraction()
 	for i: int in _skater_views.size():
 		_skater_views[i].show_state(_before_skaters[i], sim.skaters[i], blend, _sim_tuning, delta)
+		if _skater_views[i].stride_landed:
+			sounds.play("stride", 0.22 if i == seat.skater else 0.07, 0.12)
 	_mark_skaters()
 	for i: int in _goalie_views.size():
-		_goalie_views[i].show_state(sim.goalies[i], _sim_tuning)
+		_goalie_views[i].show_state(blend)
 	_puck_view.show_state(_before_puck, sim.puck, blend)
+	var puck_at: Vector3 = _before_puck.pos.lerp(sim.puck.pos, blend)
+	effects.draw_trail(puck_at)
 	var me: SkaterState = sim.skaters[seat.skater]
-	camera.follow(_before_puck.pos.lerp(sim.puck.pos, blend), sim.puck.vel,
+	camera.follow(puck_at, sim.puck.vel,
 		_before_skaters[seat.skater].pos.lerp(me.pos, blend), delta)
 	hud.show_state(me, sim, stats, delta)
 	_aim_marker.position = _aim_point() + Vector3(0, 0.03, 0)
@@ -149,6 +216,12 @@ func _result() -> String:
 	var theirs: int = sim.score[1 - HUMAN_TEAM]
 	var word: String = "YOU WIN" if ours > theirs else "YOU LOSE" if ours < theirs else "TIE GAME"
 	return "%s  %d - %d" % [word, ours, theirs]
+
+
+func _summary() -> String:
+	return "vs %s     Shots on goal %d - %d     Hits %d - %d     Passes %d - %d" % [
+		GameSettings.LEVEL_NAMES[settings.level], stats.on_goal[0], stats.on_goal[1],
+		stats.hits[0], stats.hits[1], stats.passes_done[0], stats.passes_done[1]]
 
 
 func _mark_skaters() -> void:
@@ -164,28 +237,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		panel.visible = not panel.visible
 		hud.show_help(not panel.visible)
 		_update_mouse()
-	elif event.is_action_pressed(&"new_game"):
-		start_screen.show_title("PAUSED" if not start_screen.visible else "ARCADE HOCKEY")
-		_update_mouse()
-	elif event.is_action_pressed(&"resume"):
-		start_screen.visible = sim.phase == MatchSim.Phase.OVER
-		_update_mouse()
-	elif event.is_action_pressed(&"free_mouse"):
-		_mouse_free = not _mouse_free
-		_update_mouse()
+	elif event.is_action_pressed(&"pause"):
+		if not menu.visible:
+			menu.open("PAUSED", "", true)
+			_update_mouse()
+		elif not menu.go_back() and menu.can_resume():
+			_resume()
 	elif event.is_action_pressed(&"fullscreen"):
 		var full: bool = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(
 			DisplayServer.WINDOW_MODE_MAXIMIZED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
-	elif event is InputEventMouseButton and _mouse_free:
-		_mouse_free = false
-		_update_mouse()
 
 
 ## Keep the cursor in the window while playing, so a click never lands on
 ## another screen.
 func _update_mouse() -> void:
-	var held: bool = not _mouse_free and not panel.visible and not start_screen.visible
+	var held: bool = not panel.visible and not menu.visible
 	Input.mouse_mode = Input.MOUSE_MODE_CONFINED if held else Input.MOUSE_MODE_VISIBLE
 
 

@@ -13,7 +13,7 @@ uniform float end_dot_z;
 uniform float neutral_dot_z;
 uniform float crease_r;
 
-const vec3 ICE = vec3(0.86, 0.91, 0.95);
+const vec3 ICE = vec3(0.74, 0.79, 0.83);
 const vec3 RED = vec3(0.78, 0.09, 0.13);
 const vec3 BLUE = vec3(0.07, 0.24, 0.68);
 const vec3 CREASE = vec3(0.45, 0.70, 0.92);

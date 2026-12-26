@@ -60,8 +60,31 @@ static func print_report(files: PackedStringArray) -> bool:
 		totals["hits"] / n / 2, totals["knock_downs"] / n / 2, totals["steals"] / n / 2])
 	print("  per game: %.1f freezes, %.1f one-timers.  bad numbers %d, unfinished %d" % [
 		freezes / n, one_timers / n, bad, unfinished])
+	_flow(games)
 	_goal_table(goals)
 	return bad == 0 and unfinished == 0
+
+
+## How play feels: how long a team keeps the puck, how scrambly it is, and
+## where shots are taken from.
+static func _flow(games: Array) -> void:
+	var carried: float = 0.0
+	var loose: float = 0.0
+	var possessions: float = 0.0
+	var near: float = 0.0
+	var far: float = 0.0
+	var shots: float = 0.0
+	for g: Dictionary in games:
+		carried += g["carried"]
+		loose += g["loose"]
+		possessions += g["possessions"]
+		for d: float in g["shot_distances"]:
+			shots += 1.0
+			near += float(d < 6.0)
+			far += float(d > 12.0)
+	print("  flow: %.1f s per possession, puck loose %.0f%% of play, shots from under 6 m %.0f%%, over 12 m %.0f%%" % [
+		carried / maxf(possessions, 1.0), 100.0 * loose / maxf(carried + loose, 1.0),
+		100.0 * near / maxf(shots, 1.0), 100.0 * far / maxf(shots, 1.0)])
 
 
 static func _line(name: String, value: float, low: float, high: float) -> void:

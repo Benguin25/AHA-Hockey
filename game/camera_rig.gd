@@ -2,32 +2,53 @@ class_name CameraRig
 extends Camera3D
 ## End-to-end camera: behind and above your own end, always looking up the ice.
 
+## How quickly a shake dies down, per second, and how fast it wobbles.
+const SHAKE_FADE: float = 2.6
+const SHAKE_RATE: float = 34.0
+
 var tuning: CameraTuning
 ## +1 when attacking -z. The other team sees the same view from its own end.
 var _behind: float = 1.0
 var _focus := Vector2.ZERO
+## 0 still, 1 the strongest shake.
+var _shake: float = 0.0
+var _shake_clock: float = 0.0
 
 
 func setup(p_tuning: CameraTuning, attack_dir: float, start: Vector2) -> void:
 	tuning = p_tuning
 	_behind = -attack_dir
 	_focus = start
+	_shake = 0.0
 	_place()
 
 
-## Follows a mix of the puck and your skater, so you never lose yourself.
+## Follows the puck. Your skater only pulls the view a little, and just enough
+## to stay on screen when the puck gets well ahead of him.
 func follow(puck: Vector3, puck_vel: Vector3, skater: Vector2, dt: float) -> void:
 	var puck_flat := Vector2(puck.x + puck_vel.x * tuning.lead_time, puck.z + puck_vel.z * tuning.lead_time)
-	# Your skater must stay on screen even when the puck is far away.
-	var target: Vector2 = skater + (puck_flat - skater).limit_length(tuning.puck_pull)
+	var target: Vector2 = puck_flat.lerp(skater, 1.0 - tuning.puck_share)
+	# Bigger is closer to the camera from here on.
+	var near: float = maxf(target.y * _behind, skater.y * _behind - tuning.skater_margin)
+	target.y = minf(near, puck.z * _behind + tuning.puck_margin) * _behind
 	_focus = _focus.lerp(target, 1.0 - exp(-tuning.follow_speed * dt))
+	_shake = maxf(_shake - SHAKE_FADE * dt, 0.0)
+	_shake_clock += dt * SHAKE_RATE
 	_place()
+
+
+func shake(strength: float) -> void:
+	_shake = clampf(maxf(_shake, strength), 0.0, 1.0)
 
 
 func _place() -> void:
 	fov = tuning.field_of_view
-	var z: float = minf(_focus.y * _behind + tuning.distance, tuning.furthest_back)
+	var z: float = clampf(_focus.y * _behind + tuning.distance, tuning.furthest_forward, tuning.furthest_back)
 	var x: float = _focus.x * tuning.side_follow
 	position = Vector3(x, tuning.height, z * _behind)
 	var look_z: float = z - tuning.distance - tuning.look_ahead
 	look_at(Vector3(x, 0.0, look_z * _behind))
+	# Two sine waves that never line up: smooth, but not a visible pattern.
+	var size: float = _shake * _shake * tuning.shake_size
+	h_offset = size * (sin(_shake_clock) + sin(_shake_clock * 1.7 + 1.0)) * 0.5
+	v_offset = size * (sin(_shake_clock * 1.3 + 2.0) + sin(_shake_clock * 2.1)) * 0.5

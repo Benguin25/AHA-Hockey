@@ -41,5 +41,7 @@ static func _play(seed_value: int, levels: Array[AiLevel]) -> Dictionary:
 		"passes": stats.passes, "passes_done": stats.passes_done, "hits": stats.hits,
 		"knock_downs": stats.knock_downs, "steals": stats.steals, "faceoffs": stats.faceoffs,
 		"freezes": stats.freezes, "one_timers": stats.one_timers, "still": stats.longest_still,
+		"carried": stats.carried_time, "loose": stats.loose_time, "possessions": stats.possessions,
+		"shot_distances": stats.shot_distances,
 		"bad": stats.bad_numbers, "goals": stats.goals,
 	}

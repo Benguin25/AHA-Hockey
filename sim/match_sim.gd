@@ -151,7 +151,9 @@ func _move_skater(s: SkaterState, input: SkaterInput) -> void:
 	s.pickup_wait = maxf(s.pickup_wait - DT, 0.0)
 	s.deke_wait = maxf(s.deke_wait - DT, 0.0)
 	s.deke_left = maxf(s.deke_left - DT, 0.0) if has_puck else 0.0
-	s.one_timer_ready = input.shoot and pass_coming_to(s) and s.stun_left == 0.0
+	_remember_early_press(s, input)
+	s.one_timer_ready = (input.shoot or s.early_shot > 0.0) and pass_coming_to(s) and s.stun_left == 0.0
+	s.defending = phase == Phase.PLAY and team_in_control() == 1 - s.team
 	Contact.start_moves(self, s, input)
 	s.protecting = has_puck and input.protect and s.windup == 0.0
 	if s.protecting:
@@ -171,6 +173,19 @@ func _move_skater(s: SkaterState, input: SkaterInput) -> void:
 		emit(SimEvent.BUMP, on_ice(s.pos), s.id, impact)
 		if has_puck and puck.carrier == s.id:
 			lose_puck(s)
+
+
+## Pressing a moment before a pass arrives is remembered, so good timing is never
+## punished for being slightly too good.
+func _remember_early_press(s: SkaterState, input: SkaterInput) -> void:
+	s.early_shot = maxf(s.early_shot - DT, 0.0)
+	s.early_pass = maxf(s.early_pass - DT, 0.0)
+	if not pass_coming_to(s):
+		return
+	if input.shoot:
+		s.early_shot = tuning.early_press_time
+	if input.pass_puck and not s.pass_was_down:
+		s.early_pass = tuning.early_press_time
 
 
 ## A quick pull of the puck to the other side, with a small jump that way.
@@ -481,7 +496,10 @@ func _try_pickup(before: Vector2, inputs: Array[SkaterInput]) -> void:
 func _take_puck(s: SkaterState, input: SkaterInput) -> void:
 	var from: int = puck.pass_from
 	var completed: bool = from != PuckState.NOBODY and from != s.id and skaters[from].team == s.team
-	var one_timer: bool = completed and input.shoot and s.shoot_was_down
+	var one_timer: bool = completed and ((input.shoot and s.shoot_was_down) or s.early_shot > 0.0)
+	var one_touch: bool = completed and s.early_pass > 0.0
+	s.early_shot = 0.0
+	s.early_pass = 0.0
 	puck.carrier = s.id
 	puck.last_touch = s.id
 	puck.clear_pass()
@@ -491,6 +509,9 @@ func _take_puck(s: SkaterState, input: SkaterInput) -> void:
 		emit(SimEvent.PASS_DONE, puck.pos, from, 0.0, "", s.team, s.id)
 	if one_timer:
 		_shoot(s, input.aim, "one_timer")
+	elif one_touch:
+		# Leaves as soon as the button is up.
+		s.pass_charge = DT
 
 
 ## In tight, the goalie jabs at a puck an opponent is carrying.

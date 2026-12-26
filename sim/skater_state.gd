@@ -20,6 +20,12 @@ var pickup_wait: float = 0.0
 ## Seconds the pass button has been held with the puck.
 var pass_charge: float = 0.0
 var pass_was_down: bool = false
+## Pressed shoot or pass just before the puck got here: seconds it still counts.
+var early_shot: float = 0.0
+var early_pass: float = 0.0
+## The other team has the puck, so back up facing it instead of turning away.
+var defending: bool = false
+var backskating: bool = false
 var saucer_was_down: bool = false
 var deke_was_down: bool = false
 ## Seconds left in the current deke, and until the next one is allowed.
@@ -72,6 +78,9 @@ func stand_ready(p_facing: float) -> void:
 	stun_left = 0.0
 	down = false
 	pickup_wait = 0.0
+	early_shot = 0.0
+	early_pass = 0.0
+	backskating = false
 
 
 func copy_from(other: SkaterState) -> void:
@@ -90,6 +99,10 @@ func copy_from(other: SkaterState) -> void:
 	pickup_wait = other.pickup_wait
 	pass_charge = other.pass_charge
 	pass_was_down = other.pass_was_down
+	early_shot = other.early_shot
+	early_pass = other.early_pass
+	defending = other.defending
+	backskating = other.backskating
 	saucer_was_down = other.saucer_was_down
 	deke_was_down = other.deke_was_down
 	deke_left = other.deke_left

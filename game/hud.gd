@@ -3,10 +3,17 @@ extends CanvasLayer
 ## Scoreboard, stamina, shot power and short messages.
 
 const MESSAGE_TIME: float = 1.4
+## Small news stays above the far net. Big news may cover it, because play has stopped.
+const SMALL_TEXT: int = 44
+const BIG_TEXT: int = 96
 
 const TEAM_NAMES: Array[String] = ["BLUE", "RED"]
 
-var _score: Label
+var _board: Array[Label] = []
+var _shots: Label
+var _time: Label
+var _practice_line: Label
+var _board_box: Control
 var _level: String = ""
 var _practice: bool = false
 var _message: Label
@@ -20,11 +27,12 @@ var _help: Label
 
 
 func build() -> void:
-	_score = _label(26, Vector2(28, 20))
-	_message = _label(84, Vector2.ZERO)
+	_build_board()
+	_practice_line = _label(28, Vector2(28, 20))
+	_message = _label(BIG_TEXT, Vector2.ZERO)
 	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_message.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_message.offset_top = 150
+	_message.offset_top = 10
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	var bars := VBoxContainer.new()
@@ -51,6 +59,8 @@ func build() -> void:
 func new_match(level: String, practice: bool) -> void:
 	_level = level
 	_practice = practice
+	_board_box.visible = not practice
+	_practice_line.visible = practice
 	_message_left = 0.0
 
 
@@ -87,16 +97,17 @@ static func _period_name(sim: MatchSim) -> String:
 
 func show_state(s: SkaterState, sim: MatchSim, stats: MatchStats, dt: float) -> void:
 	if _practice:
-		_score.text = "PRACTICE   Goals %d   Shots on goal %d" % [sim.score[0], stats.on_goal[0]]
+		_practice_line.text = "PRACTICE   Goals %d   Shots on goal %d" % [sim.score[0], stats.on_goal[0]]
 	else:
 		var seconds: int = ceili(sim.clock)
-		_score.text = "%s %d   %s %d    SOG %d-%d    %d:%02d  %s\nvs %s" % [
-			TEAM_NAMES[0], sim.score[0], TEAM_NAMES[1], sim.score[1], stats.on_goal[0], stats.on_goal[1],
-			seconds / 60, seconds % 60, _period_name(sim), _level]
+		for team: int in 2:
+			_board[team].text = str(sim.score[team])
+		_shots.text = "%d\nSHOTS\n%d" % [stats.on_goal[0], stats.on_goal[1]]
+		_time.text = "%d:%02d\n%s  vs %s" % [seconds / 60, seconds % 60, _period_name(sim), _level]
 	var attacking: bool = sim.team_in_control() == s.team
 	_help.text = ("Left click shoot   Right click pass   Space deke   E saucer   F protect" if attacking
 		else "Left click check   Right click switch   Space poke   E stick lift")
-	_help.text += "\n%sF1 tuning   F2 pause / new game   F3 resume" % ("R get a puck   " if _practice else "")
+	_help.text += "\n%sEsc pause   F1 tuning" % ("R get a puck   " if _practice else "")
 	_stamina.value = s.stamina
 	_stamina_fill.bg_color = Color(0.85, 0.20, 0.15) if s.winded else Color(0.20, 0.80, 0.40)
 	_power.value = Shooting.slap_charge(s, sim.tuning)
@@ -108,8 +119,58 @@ func _say(text: String, seconds: float, important: bool = false) -> void:
 	if _message_left > 0.0 and _message_kept and not important:
 		return
 	_message.text = text
+	_message.add_theme_font_size_override("font_size", BIG_TEXT if important else SMALL_TEXT)
 	_message_left = seconds
 	_message_kept = important
+
+
+## One strip: teams and score, shots, clock.
+func _build_board() -> void:
+	var panel := PanelContainer.new()
+	panel.position = Vector2(28, 22)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel", _fill(Color(0.05, 0.06, 0.09, 0.92)))
+	add_child(panel)
+	_board_box = panel
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 18)
+	panel.add_child(row)
+	var teams := VBoxContainer.new()
+	teams.add_theme_constant_override("separation", 0)
+	row.add_child(teams)
+	for team: int in 2:
+		var strip := PanelContainer.new()
+		strip.add_theme_stylebox_override("panel", _fill(SkaterView.TEAM_COLOURS[team]))
+		teams.add_child(strip)
+		var line := HBoxContainer.new()
+		strip.add_child(line)
+		var team_name: Label = _cell(line, 28)
+		team_name.text = "  " + TEAM_NAMES[team]
+		team_name.custom_minimum_size.x = 120
+		var goals: Label = _cell(line, 32)
+		goals.custom_minimum_size.x = 56
+		goals.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_board.append(goals)
+	_shots = _cell(row, 18)
+	_shots.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_time = _cell(row, 24)
+	_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_time.custom_minimum_size.x = 170
+
+
+static func _fill(colour: Color) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = colour
+	return box
+
+
+static func _cell(parent: Control, size: int) -> Label:
+	var label := Label.new()
+	label.add_theme_font_size_override("font_size", size)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	parent.add_child(label)
+	return label
 
 
 func _label(size: int, at: Vector2) -> Label:

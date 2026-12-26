@@ -26,8 +26,12 @@ static func speed_for(charge: float, t: SimTuning) -> float:
 static func lead(from: Vector2, mate: SkaterState, speed: float, sim: MatchSim) -> Vector2:
 	var blade: Vector2 = Skating.blade(mate, sim.tuning)
 	var target: Vector2 = blade
+	var t: SimTuning = sim.tuning
 	for i: int in 3:
-		target = blade + mate.vel * (from.distance_to(target) / speed)
+		var time: float = from.distance_to(target) / speed
+		# The ice slows the puck on the way.
+		var pace: float = maxf(speed - (t.ice_friction + t.ice_drag * speed) * time * 0.5, speed * 0.5)
+		target = blade + mate.vel * (from.distance_to(target) / pace)
 	var over: float = sim.rink.boards_distance(target) + sim.tuning.skater_radius
 	if over > 0.0:
 		target -= sim.rink.boards_normal(target) * over

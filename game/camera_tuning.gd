@@ -12,11 +12,19 @@ extends Resource
 @export_range(0.5, 20, 0.1) var follow_speed: float
 ## 0 stays on the centre line, 1 follows side to side fully.
 @export_range(0, 1, 0.01) var side_follow: float
-## Furthest a loose puck can pull the view away from your skater.
-@export_range(0, 15, 0.1) var puck_pull: float
+## 1 watches only the puck, 0 only your skater.
+@export_range(0, 1, 0.01) var puck_share: float
+## The puck can get this far ahead of your skater before he starts holding the view back.
+@export_range(0, 20, 0.1) var skater_margin: float
+## But the puck never gets further up the screen than this, even if you go out of view.
+@export_range(0, 40, 0.5) var puck_margin: float
 ## Seconds of puck movement it anticipates.
 @export_range(0, 1, 0.01) var lead_time: float
 ## Never further than this from centre ice.
 @export_range(25, 60, 0.5) var furthest_back: float
+## Never closer to the other team's net than this. 0 is centre ice.
+@export_range(-20, 20, 0.5) var furthest_forward: float
+## Metres the view jumps on the biggest hits. 0 turns shaking off.
+@export_range(0, 1, 0.01) var shake_size: float
 ## How much bigger the net is to the cursor than it looks.
 @export_range(1, 5, 0.1) var net_aim_assist: float

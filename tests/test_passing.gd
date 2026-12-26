@@ -109,3 +109,46 @@ func test_ai_teammates_spread_out_and_get_open() -> void:
 	var b: Vector2 = sim.skaters[1].pos
 	var c: Vector2 = sim.skaters[2].pos
 	check(minf(a.distance_to(b), minf(b.distance_to(c), a.distance_to(c))) > 3.5, "bunched up: %s %s %s" % [a, b, c])
+
+
+## Skater 1 taps a button and lets go just before the pass reaches him.
+func _tap_early(use_pass: bool) -> Dictionary[StringName, int]:
+	var sim: MatchSim = _practice()
+	var line: float = -sim.rink.goal_line_z()
+	sim.skaters[0].pos = Vector2(-6, line + 7)
+	sim.skaters[1].pos = Vector2(6, line + 7)
+	sim.skaters[2].pos = Vector2(0, 0)
+	for s: SkaterState in sim.skaters:
+		s.facing = -PI * 0.5
+	var inputs: Array[SkaterInput] = _blank(sim)
+	inputs[0].call_puck = true
+	inputs[0].aim = Vector3(6, 0, line + 7)
+	inputs[1].aim = Vector3(0, 0, 0) if use_pass else Vector3(0.6, 0.8, line)
+	sim.tick(inputs)
+	inputs[0].call_puck = false
+	inputs[0].pass_puck = true
+	sim.tick(inputs)
+	inputs[0].pass_puck = false
+	var seen: Dictionary[StringName, int] = {}
+	for i: int in 90:
+		var near: bool = sim.puck.carrier < 0 and sim.puck.flat_pos().distance_to(sim.skaters[1].pos) < 4.5
+		var tap: bool = near and sim.puck.pass_target == 1 and not seen.has(&"tapped")
+		inputs[1].shoot = tap and not use_pass
+		inputs[1].pass_puck = tap and use_pass
+		if tap:
+			seen[&"tapped"] = i
+		sim.tick(inputs)
+		for e: SimEvent in sim.events:
+			if e.skater == 1:
+				seen[e.type] = i
+	return seen
+
+
+func test_tapping_shoot_early_is_still_a_one_timer() -> void:
+	check(_tap_early(false).has(SimEvent.SHOT), "early shot press was lost")
+
+
+func test_tapping_pass_early_is_a_one_touch_pass() -> void:
+	var seen: Dictionary[StringName, int] = _tap_early(true)
+	check(seen.has(SimEvent.PASS), "early pass press was lost")
+	check(seen.get(SimEvent.PASS, 99) - seen.get(SimEvent.PICKUP, 0) <= 2, "one-touch pass was slow: %s" % seen)

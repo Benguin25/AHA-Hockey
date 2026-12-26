@@ -24,6 +24,9 @@ static func step(s: SkaterState, input: SkaterInput, puck: PuckState, t: SimTuni
 		top *= t.windup_speed_factor
 	if s.protecting:
 		top *= t.protect_speed_factor
+	_update_backskating(s, puck, t)
+	if s.backskating:
+		top *= t.backskate_speed_factor
 
 	s.stopping = false
 	var speed: float = s.vel.length()
@@ -35,7 +38,7 @@ static func step(s: SkaterState, input: SkaterInput, puck: PuckState, t: SimTuni
 	else:
 		_push(s, wish, top, t, dt)
 
-	_turn_body(s, wish, input, t, dt)
+	_turn_body(s, wish, input, puck, t, dt)
 	_swing_stick(s, input, puck, t, dt)
 	s.pos += s.vel * dt
 
@@ -72,10 +75,23 @@ static func _push(s: SkaterState, wish: Vector2, top: float, t: SimTuning, dt: f
 	s.vel = s.vel.normalized().rotated(turn) * speed
 
 
-static func _turn_body(s: SkaterState, wish: Vector2, input: SkaterInput, t: SimTuning, dt: float) -> void:
+## Defending at normal speed, a skater who retreats turns to face the puck.
+## Sprinting always means skating forwards.
+static func _update_backskating(s: SkaterState, puck: PuckState, t: SimTuning) -> void:
+	if not s.defending or s.sprinting or s.check_left > 0.0 or s.vel.length() < STANDING_SPEED:
+		s.backskating = false
+		return
+	var away: float = rad_to_deg(absf(s.vel.angle_to(puck.flat_pos() - s.pos)))
+	# Two angles, so he does not flip back and forth at the edge.
+	s.backskating = away > (t.backskate_angle - 25.0 if s.backskating else t.backskate_angle)
+
+
+static func _turn_body(s: SkaterState, wish: Vector2, input: SkaterInput, puck: PuckState, t: SimTuning, dt: float) -> void:
 	var look: Vector2 = wish
 	if s.windup > 0.0 or s.one_timer_ready:
 		look = Vector2(input.aim.x, input.aim.z) - s.pos
+	elif s.backskating or (s.defending and wish.length() < 0.1):
+		look = puck.flat_pos() - s.pos
 	elif s.vel.length() > STANDING_SPEED and not s.stopping:
 		look = s.vel
 	if look.length() < 0.1:

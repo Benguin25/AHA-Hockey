@@ -25,6 +25,9 @@ extends Resource
 ## Steering further than this away from travel is a hard stop.
 @export_range(90, 180, 1) var hard_stop_angle: float
 @export_range(90, 1440, 10) var body_turn_rate: float
+## Retreating at more than this angle from the puck, a defender skates backwards.
+@export_range(60, 180, 1) var backskate_angle: float
+@export_range(0.5, 1, 0.01) var backskate_speed_factor: float
 
 @export_group("Stamina")
 @export_range(0.5, 15, 0.1) var stamina_seconds: float
@@ -108,6 +111,8 @@ extends Resource
 @export_range(10, 60, 1) var receive_max_speed: float
 ## How strongly a human is steered onto a pass meant for him.
 @export_range(0, 1, 0.01) var receive_assist: float
+## A shoot or pass press this long before the puck arrives still counts.
+@export_range(0, 0.6, 0.01) var early_press_time: float
 
 @export_group("One-timers")
 @export_range(15, 60, 0.5) var one_timer_speed: float

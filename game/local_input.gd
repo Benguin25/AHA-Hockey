@@ -14,10 +14,8 @@ const BINDINGS: Dictionary[StringName, Array] = {
 	&"protect": [KEY_F],
 	&"call_puck": [KEY_R],
 	&"tuning_panel": [KEY_F1],
-	&"new_game": [KEY_F2],
-	&"resume": [KEY_F3],
 	&"fullscreen": [KEY_F11],
-	&"free_mouse": [KEY_ESCAPE],
+	&"pause": [KEY_ESCAPE],
 }
 
 ## Cursor in view coordinates, tracked from mouse events.
@@ -82,6 +80,18 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_shoot_down = false
 		_pass_down = false
+
+
+## Drops clicks made in the menu, so they do not become a shot or a pass.
+func forget() -> void:
+	_shoot_down = false
+	_shoot_pressed = false
+	_pass_down = false
+	_pass_pressed = false
+	_move_pressed = false
+	_lift_pressed = false
+	_switch_pressed = false
+	_call_pressed = false
 
 
 ## True once per press of the switch button.

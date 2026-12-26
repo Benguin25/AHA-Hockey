@@ -67,3 +67,21 @@ func test_stamina_runs_out_and_comes_back() -> void:
 	input.sprint = false
 	_skate(sim, input, sim.tuning.stamina_refill_seconds + 0.1)
 	check(s.stamina == 1.0 and not s.winded, "should be fresh")
+
+
+func test_a_retreating_defender_faces_the_puck_unless_sprinting() -> void:
+	for sprint: bool in [false, true]:
+		var t: SimTuning = tuning()
+		var s := SkaterState.new()
+		s.defending = true
+		s.facing = -PI * 0.5
+		var puck := PuckState.new()
+		puck.pos = Vector3(0, 0, -12)
+		var input := SkaterInput.new()
+		input.move = Vector2(0, 1)
+		input.sprint = sprint
+		for i: int in 90:
+			Skating.step(s, input, puck, t, MatchSim.DT)
+		var faces_puck: bool = s.facing_dir().dot(puck.flat_pos() - s.pos) > 0.0
+		check(faces_puck != sprint, "sprint %s, faces puck %s" % [sprint, faces_puck])
+		check(s.vel.y > 6.0, "retreat speed %f" % s.vel.y)

@@ -26,7 +26,8 @@ func follow_play(sim: MatchSim) -> void:
 ## The switch button: whoever is closest to the puck, or the next closest if
 ## that is already you.
 func switch_player(sim: MatchSim) -> void:
-	if sim.puck.carrier == skater:
+	# With a pass on its way to you, the button means a one-touch pass instead.
+	if sim.puck.carrier == skater or sim.puck.pass_target == skater:
 		return
 	var best: int = skater
 	var best_gap: float = INF
