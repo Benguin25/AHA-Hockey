@@ -1,0 +1,380 @@
+class_name JoinLink
+extends Link
+## The friend's end. It keeps a sim that is never run, only filled in from two
+## others: the host's match a moment ago (Playback, always true) and a guess at
+## how it is right now (Forecast). His own skater and whoever is close come from
+## now, everything far away from a moment ago, and in between it is blended.
+
+signal match_offered(offer: Offer)
+
+## Each message repeats this many ticks of input, in case others were lost.
+const REPEATS: int = 12
+## Moves by your own skater that are shown at once instead of when the host says so.
+const FORETOLD: Array[StringName] = [
+	SimEvent.SHOT, SimEvent.PASS, SimEvent.PICKUP, SimEvent.DEKE, SimEvent.HARD_STOP, SimEvent.FACEOFF_DROP]
+## The host has this many ticks to confirm one, or it was a mistake.
+const CONFIRM: int = 60
+
+
+## What the host wants to play.
+class Offer:
+	extends RefCounted
+	var mode: Link.Mode
+	## Which kit is team 0 on this side.
+	var team: int
+	var minutes: int
+	var level: int
+	var tuning: SimTuning
+
+
+var code: int = 0
+var playback: Playback
+var forecast: Forecast
+## What to draw this tick, and what to play sounds and effects for.
+var sim: MatchSim
+var shown: Array[SimEvent] = []
+## Biggest correction of our own skater so far, for tests.
+var corrections: Array[float] = []
+var _mail := EventMail.new()
+var _own_tick: int = 0
+var _heard: int = 0
+var _last := InputFrame.new()
+var _recent: Array[InputFrame] = []
+var _reader := PressReader.new()
+var _fresh: Snapshot
+var _said_hello: bool = false
+## Already told why it did not work out.
+var _over: bool = false
+var _foretold: Array[SimEvent] = []
+## Where each skater was drawn last, and how far he still is from where he should be.
+var _drawn: Array[Vector2] = []
+var _turned: Array[float] = []
+var _slide: Array[Vector2] = []
+var _twist: Array[float] = []
+var _was_me: int = -1
+## How much each skater is shown in the forecast, 0 to 1.
+var _here: Array[float] = []
+var _puck_mine: float = 0.0
+var _puck_slide := Vector3.ZERO
+var _puck_drawn := Vector3.ZERO
+var _puck_held_by: int = -1
+
+
+func open(addresses: PackedStringArray, port: int) -> Error:
+	return net.join(addresses, port)
+
+
+func poll(now: float) -> void:
+	super.poll(now)
+	if net.state == Transport.State.OPEN and not _said_hello:
+		_said_hello = true
+		var p := Packet.new()
+		p.put_u8(Say.HELLO)
+		p.put_u32(MAGIC)
+		p.put_u16(PROTOCOL)
+		p.put_text(version())
+		p.put_u32(code)
+		net.send(p.bytes, true)
+	elif net.state == Transport.State.CLOSED and not connected and not _over:
+		_over = true
+		failed.emit("Could not reach your friend's game.")
+
+
+
+## Every number the host may have tuned, always in the same order.
+static func tuning_names(tuning_file: Resource) -> Array[StringName]:
+	var names: Array[StringName] = []
+	for property: Dictionary in tuning_file.get_property_list():
+		if int(property["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE and int(property["type"]) == TYPE_FLOAT:
+			names.append(StringName(property["name"]))
+	return names
+
+
+## Call when the match on this side is built. Config and levels are already
+## turned to this side.
+func begin(p_sim: MatchSim, ahead: MatchSim) -> void:
+	sim = p_sim
+	var mine: int = 0
+	var host_seat := HumanSeat.new(side.team(0), sim.centre_of(side.team(0)).id)
+	var seat := HumanSeat.new(mine, sim.centre_of(mine).id)
+	if mode == Mode.COOP:
+		HumanSeat.share(host_seat, seat, sim)
+	forecast = Forecast.new(ahead, seat, host_seat)
+	playback = Playback.new(tuning)
+	_mail = EventMail.new()
+	_last = InputFrame.new()
+	_recent.clear()
+	_reader = PressReader.new()
+	_fresh = null
+	_foretold.clear()
+	_own_tick = 0
+	_heard = 0
+	_was_me = -1
+	_puck_mine = 0.0
+	_puck_slide = Vector3.ZERO
+	_puck_held_by = -1
+	_slide.resize(sim.skaters.size())
+	_slide.fill(Vector2.ZERO)
+	_twist.resize(sim.skaters.size())
+	_twist.fill(0.0)
+	_here.resize(sim.skaters.size())
+	_here.fill(0.0)
+	_drawn.resize(sim.skaters.size())
+	_turned.resize(sim.skaters.size())
+
+
+## Nothing new from the host for about a second.
+func is_quiet() -> bool:
+	return playback.newest != null and _own_tick - _heard > 60
+
+
+func seat_now() -> HumanSeat:
+	return forecast.seat
+
+
+## One tick: send our input, move our own skater at once and everyone else along.
+func step(input: SkaterInput, switched: bool) -> void:
+	_own_tick += 1
+	_last = InputFrame.take(input, switched, _last)
+	_send_input()
+	shown.clear()
+	if _fresh != null:
+		_correct()
+	var me: int = forecast.seat.skater
+	if playback.newest != null:
+		forecast.step(_reader.read(_last))
+		_foretell(me)
+	playback.step(_own_tick, sim)
+	for e: SimEvent in sim.events:
+		if not _was_foretold(e):
+			shown.append(e)
+	_combine()
+
+
+func _correct() -> void:
+	var me: int = forecast.seat.skater
+	var was: Array[Vector2] = []
+	var faced: Array[float] = []
+	for s: SkaterState in forecast.sim.skaters:
+		was.append(s.pos)
+		faced.append(s.facing)
+	var puck_was: Vector3 = forecast.sim.puck.pos
+	forecast.correct(_fresh)
+	_fresh = null
+	if _was_me < 0 or forecast.seat.skater != me:
+		return
+	var puck_off: Vector3 = puck_was - forecast.sim.puck.pos
+	if puck_off.length() < tuning.longest_slide:
+		_puck_slide += puck_off * _puck_mine
+	# Everyone keeps his place on the screen and slides to the better guess.
+	for s: SkaterState in forecast.sim.skaters:
+		var off: Vector2 = was[s.id] - s.pos
+		if s.id == me:
+			corrections.append(off.length())
+		if off.length() < tuning.longest_slide:
+			_slide[s.id] += off * _here[s.id]
+			_twist[s.id] += angle_difference(s.facing, faced[s.id]) * _here[s.id]
+
+
+## Our own moves of this tick are heard and seen now.
+func _foretell(me: int) -> void:
+	for e: SimEvent in forecast.sim.events:
+		if e.type not in FORETOLD or (e.skater != me and e.type != SimEvent.FACEOFF_DROP):
+			continue
+		var again: bool = false
+		for old: SimEvent in _foretold:
+			again = again or (old.type == e.type and old.skater == e.skater and _own_tick - old.tick < 12)
+		if not again:
+			e.tick = _own_tick
+			_foretold.append(e)
+			shown.append(e)
+
+
+func _was_foretold(e: SimEvent) -> bool:
+	while not _foretold.is_empty() and _own_tick - _foretold[0].tick > CONFIRM:
+		_foretold.pop_front()
+	for old: SimEvent in _foretold:
+		if old.type == e.type and old.skater == e.skater:
+			_foretold.erase(old)
+			return true
+	return false
+
+
+func _combine() -> void:
+	if playback.newest == null:
+		return
+	var ahead: MatchSim = forecast.sim
+	var me: int = forecast.seat.skater
+	# While players are being placed for a faceoff, stay with what is certain.
+	var lining_up: bool = (ahead.phase == MatchSim.Phase.FACEOFF) != (sim.phase == MatchSim.Phase.FACEOFF)
+	var mine: int = -1 if lining_up else me
+	var fade: float = exp(-MatchSim.DT / tuning.settle_time)
+	var shifts: Array[Vector2] = []
+	for s: SkaterState in sim.skaters:
+		var now: SkaterState = ahead.skaters[s.id]
+		var sure: Vector2 = s.pos
+		if mine < 0:
+			_here[s.id] = 0.0
+		elif s.id == me:
+			_here[me] = 1.0
+			var defending: bool = s.defending if sim.phase != MatchSim.Phase.PLAY else now.defending
+			s.copy_from(now)
+			s.defending = defending
+		else:
+			var here: float = 1.0 - smoothstep(tuning.skater_near, tuning.skater_far, now.pos.distance_to(ahead.skaters[me].pos))
+			_here[s.id] = here
+			s.pos = s.pos.lerp(now.pos, here)
+			s.vel = s.vel.lerp(now.vel, here)
+			s.facing = lerp_angle(s.facing, now.facing, here)
+			s.stick_angle = lerpf(s.stick_angle, now.stick_angle, here)
+		if mine != _was_me:
+			# You switched players, so everyone's share changed. Slide, do not jump.
+			_slide[s.id] = _drawn[s.id] + s.vel * MatchSim.DT - s.pos
+			_twist[s.id] = angle_difference(s.facing, _turned[s.id])
+			if _slide[s.id].length() > tuning.longest_slide or _own_tick < 5:
+				_slide[s.id] = Vector2.ZERO
+				_twist[s.id] = 0.0
+		_slide[s.id] *= fade
+		_twist[s.id] *= fade
+		s.pos += _slide[s.id]
+		s.facing += _twist[s.id]
+		_drawn[s.id] = s.pos
+		_turned[s.id] = s.facing
+		shifts.append(s.pos - sure)
+	_was_me = mine
+	_place_puck(ahead, me, mine >= 0, shifts)
+	_place_goalies(ahead)
+
+
+## The puck is in our time while we have it or it is close, and in the host's
+## time by the time it gets to a goalie or somebody far away.
+func _place_puck(ahead: MatchSim, me: int, playing: bool, shifts: Array[Vector2]) -> void:
+	var there: PuckState = sim.puck
+	var here: PuckState = ahead.puck
+	var want: float = 0.0
+	if playing and sim.phase == MatchSim.Phase.PLAY and ahead.phase == MatchSim.Phase.PLAY:
+		if here.carrier == me:
+			want = 1.0
+		elif there.carrier == PuckState.NOBODY or there.carrier == me:
+			# A shot has to be in the others' time by the time it reaches the goalie.
+			var net := Vector2(0.0, sim.rink.goal_line_z() * signf(here.pos.z))
+			var far: float = clampf(sim.skaters[me].pos.distance_to(net) * 0.8, tuning.puck_near + 0.5, tuning.puck_far)
+			want = 1.0 - smoothstep(tuning.puck_near, far, here.flat_pos().distance_to(sim.skaters[me].pos))
+		if there.carrier == me and here.carrier != me:
+			there.carrier = PuckState.NOBODY
+	if there.carrier >= 0 and there.carrier != me:
+		# It stays on the stick of whoever has it, wherever he is drawn.
+		there.pos += Vector3(shifts[there.carrier].x, 0.0, shifts[there.carrier].y)
+	_puck_mine = move_toward(_puck_mine, want, tuning.puck_blend_rate * MatchSim.DT) if playing else 0.0
+	if here.carrier == me and playing and want > 0.0:
+		there.carrier = me
+		there.clear_pass()
+	elif here.carrier == PuckState.NOBODY and playing:
+		there.pass_from = here.pass_from
+		there.pass_target = here.pass_target
+	var slide := Vector3(_slide[me].x, 0.0, _slide[me].y) if there.carrier == me else Vector3.ZERO
+	there.pos = there.pos.lerp(here.pos + slide, _puck_mine)
+	there.vel = there.vel.lerp(here.vel, _puck_mine)
+	if there.carrier != _puck_held_by:
+		# On or off a stick, it starts from where it was seen last.
+		_puck_slide = _puck_drawn + there.vel * MatchSim.DT - there.pos
+		_puck_held_by = there.carrier
+	if _placed_now() or _puck_slide.length() > tuning.longest_slide:
+		_puck_slide = Vector3.ZERO
+	_puck_slide *= exp(-MatchSim.DT / tuning.settle_time)
+	there.pos += _puck_slide
+	there.pos.y = maxf(there.pos.y, sim.tuning.puck_half_height)
+	_puck_drawn = there.pos
+
+
+func _placed_now() -> bool:
+	for e: SimEvent in sim.events:
+		if e.type == SimEvent.FACEOFF_SET or e.type == SimEvent.PUCK_RESET:
+			return true
+	return sim.phase == MatchSim.Phase.FACEOFF
+
+
+## Goalies share the puck's time, so saves look like saves.
+func _place_goalies(ahead: MatchSim) -> void:
+	if _puck_mine == 0.0:
+		return
+	for g: GoalieState in sim.goalies:
+		var now: GoalieState = ahead.goalies[g.team]
+		g.pos = g.pos.lerp(now.pos, _puck_mine)
+		g.facing = lerp_angle(g.facing, now.facing, _puck_mine)
+		g.drop = lerpf(g.drop, now.drop, _puck_mine)
+		for i: int in 2:
+			g.hands[i] = g.hands[i].lerp(now.hands[i], _puck_mine)
+		GoalieBrain.place_parts(g, sim.tuning)
+
+
+func _send_input() -> void:
+	_recent.append(_last)
+	if _recent.size() > REPEATS:
+		_recent.pop_front()
+	var p := Packet.new()
+	p.put_u8(Say.INPUT)
+	p.put_u8(match_number)
+	p.put_u32(_mail.last)
+	p.put_u32(_recent[0].number)
+	p.put_u8(_recent.size())
+	for f: InputFrame in _recent:
+		f.write(p, side)
+	net.send(p.bytes, false)
+
+
+func _hear(what: int, p: Packet) -> void:
+	super._hear(what, p)
+	match what:
+		Say.WELCOME:
+			connected = true
+			friend_joined.emit()
+		Say.REFUSE:
+			_over = true
+			failed.emit(p.get_text())
+		Say.START:
+			if connected:
+				_read_offer(p)
+		Say.SNAPSHOT:
+			if connected and playback != null and p.get_u8() == match_number:
+				_read_snapshot(p)
+
+
+func _read_offer(p: Packet) -> void:
+	var offer := Offer.new()
+	var number: int = p.get_u8()
+	var raw_mode: int = p.get_u8()
+	var team: int = p.get_u8()
+	offer.minutes = p.get_u8()
+	offer.level = p.get_u8()
+	offer.tuning = (load("res://tuning/sim.tres") as SimTuning).duplicate() as SimTuning
+	var names: Array[StringName] = tuning_names(offer.tuning)
+	if p.get_u16() != names.size():
+		p.bad = true
+	for name: StringName in names:
+		offer.tuning.set(name, p.get_float())
+	if p.bad or raw_mode >= Mode.size() or team > 1 or offer.level > 2 or offer.minutes < 1:
+		_over = true
+		failed.emit("Your friend's game sent something this one does not understand.")
+		return
+	mode = raw_mode as Mode
+	offer.mode = mode
+	offer.team = 1 - team if mode == Mode.VERSUS else team
+	match_number = number
+	playback = null
+	_begin_match()
+	match_offered.emit(offer)
+
+
+func _read_snapshot(p: Packet) -> void:
+	var snapshot: Snapshot = Snapshot.read(p, side, sim.tuning)
+	if snapshot == null:
+		return
+	var events: Array[SimEvent] = _mail.read(p, side)
+	if p.bad:
+		return
+	var newer: bool = playback.newest == null or snapshot.tick > playback.newest.tick
+	_heard = _own_tick
+	playback.add(snapshot, events, _own_tick)
+	if newer:
+		_fresh = snapshot

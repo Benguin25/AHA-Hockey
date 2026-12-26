@@ -57,6 +57,10 @@ var _fall_time: float = 99.0
 ## The fall is turned this far, so he goes down the way he was hit.
 var _fall_turn: float = 0.0
 var _cheer: SkaterMoves.Move
+const YOUR_RING := Color(0.02, 0.42, 0.95)
+## Co-op: the skater your friend is playing.
+const FRIEND_RING := Color(0.10, 0.72, 0.22)
+
 var _cheer_time: float = 0.0
 var _cheering: float = 0.0
 ## Smoothed so nothing snaps from one pose to the next.
@@ -113,9 +117,10 @@ func build(team: int, id: int) -> void:
 
 
 ## Ring with a tip: this is you. Four dashes: a pass now would go here.
-func show_marks(is_you: bool, is_target: bool) -> void:
-	_marks.visible = is_you or is_target
-	_marks_paint.set_shader_parameter("target", 0.0 if is_you else 1.0)
+func show_marks(is_you: bool, is_target: bool, is_friend: bool = false) -> void:
+	_marks.visible = is_you or is_target or is_friend
+	_marks_paint.set_shader_parameter("target", 0.0 if is_you or (is_friend and not is_target) else 1.0)
+	_marks_paint.set_shader_parameter("you", FRIEND_RING if is_friend else YOUR_RING)
 
 
 ## Starts a move from SkaterMoves, aimed at a world direction.

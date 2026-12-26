@@ -93,7 +93,7 @@ Build it in this order:
 
 **Design**
 - The host runs the sim. The joiner sends inputs every tick, including the last few in case some are lost.
-- The host sends snapshots about 30 times a second. The joiner draws everyone else slightly in the past, interpolated.
+- The host sends snapshots about 30 times a second. The joiner draws far-away players slightly in the past, interpolated, and close ones where they should be by now (see `PROGRESS.md`).
 - The joiner predicts his own skater, then corrects smoothly when the host disagrees. The carried puck follows the predicted skater.
 - Buttons like shoot and pass are sent as counters so a lost packet never eats a shot.
 - Both games compare versions before joining.

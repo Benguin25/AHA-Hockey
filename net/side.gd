@@ -1,0 +1,50 @@
+class_name Side
+extends RefCounted
+## In a versus game the friend sees the rink turned half way round, with his own
+## team as team 0. So camera, HUD, sounds and arena never need to know. This
+## turns everything that crosses the wire.
+
+var turned: bool
+## Skaters on the host's team 0 and team 1.
+var sizes: Array[int]
+
+
+func _init(p_turned: bool, p_sizes: Array[int]) -> void:
+	turned = p_turned
+	sizes = p_sizes
+
+
+func count() -> int:
+	return sizes[0] + sizes[1]
+
+
+## From the host's number for a skater to ours.
+func skater(id: int) -> int:
+	if not turned or id < 0:
+		return id
+	return id + sizes[1] if id < sizes[0] else id - sizes[0]
+
+
+func team(which: int) -> int:
+	return 1 - which if turned and which >= 0 else which
+
+
+func flat(at: Vector2) -> Vector2:
+	return -at if turned else at
+
+
+func place(at: Vector3) -> Vector3:
+	return Vector3(-at.x, at.y, -at.z) if turned else at
+
+
+func angle(value: float) -> float:
+	return wrapf(value + PI, -PI, PI) if turned else value
+
+
+## The same match from this side.
+func config(theirs: MatchConfig) -> MatchConfig:
+	var ours: MatchConfig = theirs.duplicate() as MatchConfig
+	if turned:
+		ours.skaters_team_0 = theirs.skaters_team_1
+		ours.skaters_team_1 = theirs.skaters_team_0
+	return ours

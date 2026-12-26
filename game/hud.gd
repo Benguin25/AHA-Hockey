@@ -36,6 +36,14 @@ class Marker:
 
 
 var tutorial: bool = false
+## Online: the ping, and anything your friend is doing that holds up the game.
+var ping: float = -1.0
+var waiting_for: String = ""
+var _ping_text: Label
+var _wait: Control
+var _notice: String = ""
+var _notice_left: float = 0.0
+var _wait_text: Label
 
 var _bug: Control
 var _scores: Array[Label] = []
@@ -86,6 +94,10 @@ func new_match(practice: bool) -> void:
 	_shot_counts.clear()
 	_build_bug()
 	_build_plate()
+	_ping_text = UiKit.placed(_root, "", 28, Rect2(0, 24, 160, 40), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	_wait = _group(Vector2.ZERO)
+	UiKit.plate(_wait, Rect2(-420, 0, 840, 74), UiKit.DARK)
+	_wait_text = UiKit.placed(_wait, "", 44, Rect2(-420, 0, 840, 74), Color.WHITE, UiKit.HEAVY)
 	_call = _group(Vector2(0, 0))
 	UiKit.plate(_call, Rect2(-170, 0, 340, 58), UiKit.DARK)
 	UiKit.plate(_call, Rect2(-176, 0, 12, 58), UiKit.ICE)
@@ -214,6 +226,13 @@ func show_state(s: SkaterState, sim: MatchSim, stats: MatchStats, over_head: Vec
 
 ## Runs on every frame, whichever camera is showing.
 func tick(dt: float) -> void:
+	_ping_text.visible = ping >= 0.0
+	_ping_text.text = "%d MS" % roundi(ping)
+	_ping_text.position.x = _middle() * 2.0 - 200.0
+	_notice_left -= dt
+	_wait.visible = waiting_for != "" or _notice_left > 0.0
+	_wait_text.text = waiting_for if waiting_for != "" else _notice
+	_wait.position = Vector2(_middle(), _bottom() * 0.42)
 	_call_left -= dt
 	_call.visible = _call_left > 0.0 and not _banner.visible and not _break.visible
 	_call.position = Vector2(_middle(), 24.0)
@@ -223,6 +242,12 @@ func tick(dt: float) -> void:
 		# Slides in from the left and leaves the same way.
 		var shown: float = minf(BANNER_TIME - _banner_left, _banner_left)
 		_banner.position.x = -1500.0 * pow(1.0 - clampf(shown / 0.28, 0.0, 1.0), 2.0)
+
+
+## A longer message across the middle.
+func notice(words: String, seconds: float) -> void:
+	_notice = words
+	_notice_left = seconds
 
 
 func _say(words: String, seconds: float, important: bool = false) -> void:

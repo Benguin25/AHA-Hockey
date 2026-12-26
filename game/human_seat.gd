@@ -5,6 +5,10 @@ extends RefCounted
 
 var team: int
 var skater: int
+## Co-op: the other human on this team. He never gets your skater, or you his.
+var mate: HumanSeat = null
+## The one of the two who takes the faceoffs.
+var first: bool = true
 
 
 func _init(p_team: int, p_skater: int) -> void:
@@ -12,15 +16,52 @@ func _init(p_team: int, p_skater: int) -> void:
 	skater = p_skater
 
 
-## Call after every sim tick.
+## Two humans on one team. The first keeps the centre.
+static func share(a: HumanSeat, b: HumanSeat, sim: MatchSim) -> void:
+	a.mate = b
+	b.mate = a
+	b.first = false
+	b.skater = b._closest(sim, a.skater)
+
+
+## Call after every sim tick. With two humans, the first one first.
 func follow_play(sim: MatchSim) -> void:
 	for e: SimEvent in sim.events:
-		if e.type == SimEvent.PASS and e.skater == skater and e.other >= 0:
+		if e.type == SimEvent.PASS and e.skater == skater and e.other >= 0 and not _is_mates(e.other):
 			skater = e.other
-		elif e.type == SimEvent.PICKUP and e.team == team:
+		elif e.type == SimEvent.PICKUP and e.team == team and not _is_mates(e.skater) and _should_take(e.skater, sim):
 			skater = e.skater
 		elif e.type == SimEvent.FACEOFF_SET:
-			skater = sim.centre_of(team).id
+			var centre: int = sim.centre_of(team).id
+			skater = centre if first else _closest(sim, centre)
+
+
+func _is_mates(id: int) -> bool:
+	return mate != null and mate.skater == id
+
+
+## Somebody nobody was playing got the puck: the closer human takes him.
+func _should_take(id: int, sim: MatchSim) -> bool:
+	if mate == null or id == skater:
+		return true
+	var spot: Vector2 = sim.skaters[id].pos
+	var ours: float = sim.skaters[skater].pos.distance_to(spot)
+	var his: float = sim.skaters[mate.skater].pos.distance_to(spot)
+	return ours < his or (ours == his and first)
+
+
+## Whoever is closest to the puck, leaving out one and whoever your friend has.
+func _closest(sim: MatchSim, but: int) -> int:
+	var best: int = skater
+	var best_gap: float = INF
+	for s: SkaterState in sim.skaters:
+		if s.team != team or s.id == but or _is_mates(s.id):
+			continue
+		var gap: float = s.pos.distance_to(sim.puck.flat_pos())
+		if gap < best_gap:
+			best_gap = gap
+			best = s.id
+	return best
 
 
 ## The switch button: whoever is closest to the puck, or the next closest if
@@ -29,16 +70,7 @@ func switch_player(sim: MatchSim) -> void:
 	# With a pass on its way to you, the button means a one-touch pass instead.
 	if sim.puck.carrier == skater or sim.puck.pass_target == skater:
 		return
-	var best: int = skater
-	var best_gap: float = INF
-	for s: SkaterState in sim.skaters:
-		if s.team != team or s.id == skater:
-			continue
-		var gap: float = s.pos.distance_to(sim.puck.flat_pos())
-		if gap < best_gap:
-			best_gap = gap
-			best = s.id
-	skater = best
+	skater = _closest(sim, skater)
 
 
 ## Helps you onto a pass: with no keys held you skate to it, and with keys held

@@ -1,0 +1,191 @@
+extends TestCase
+## The pieces of online play: messages, invites, turning the rink, lost presses.
+
+
+func _match() -> MatchSim:
+	var pro: AiLevel = load("res://tuning/ai_pro.tres") as AiLevel
+	var levels: Array[AiLevel] = [pro, pro]
+	var sim := MatchSim.new(rink(), tuning(), load("res://tuning/match.tres") as MatchConfig, 5, levels,
+		load("res://tuning/ai.tres") as AiTuning)
+	var none: Array[SkaterInput] = []
+	none.resize(sim.skaters.size())
+	for i: int in 900:
+		sim.tick(none)
+	return sim
+
+
+func test_no_fake_bad_internet_is_shipped() -> void:
+	var t: NetTuning = load("res://tuning/net.tres") as NetTuning
+	check(t.fake_ping == 0.0 and t.fake_jitter == 0.0 and t.fake_loss == 0.0, "tuning/net.tres still fakes a bad connection")
+
+
+func test_invite_survives_copying_and_catches_mistakes() -> void:
+	var a := Invite.new()
+	a.addresses = ["127.0.0.1", "127.0.0.2", "127.255.0.9"]
+	a.port = 24816
+	a.code = 0xfedcba98
+	var words: String = a.to_text()
+	var b: Invite = Invite.from_text("  " + words.to_lower().insert(9, " ") + "\n")
+	check(b != null, "a good invite was refused")
+	if b != null:
+		check(b.addresses == a.addresses and b.port == a.port and b.code == a.code, "the invite changed on the way")
+	for wrong: String in ["", "hello", words.left(-3), words.left(12) + "7" + words.substr(13), words + "AAAA", "AHA-"]:
+		if wrong != words:
+			check(Invite.from_text(wrong) == null, "accepted a broken invite: " + wrong)
+
+
+func test_snapshot_says_what_the_host_has() -> void:
+	var sim: MatchSim = _match()
+	for turned: bool in [false, true]:
+		var side := Side.new(turned, [3, 3])
+		var p := Packet.new()
+		Snapshot.write(p, sim, [0, 3], 12, 3)
+		check(p.bytes.size() < 600, "a snapshot is %d bytes" % p.bytes.size())
+		var n: Snapshot = Snapshot.read(Packet.from(p.bytes), side, sim.tuning)
+		check(n != null, "a good snapshot was refused")
+		for s: SkaterState in sim.skaters:
+			var there: SkaterState = n.skaters[side.skater(s.id)]
+			check(there.pos.distance_to(side.flat(s.pos)) < 0.002, "position changed")
+			check(there.vel.distance_to(side.flat(s.vel)) < 0.004, "speed changed")
+			check(there.team == side.team(s.team), "team changed")
+			check(absf(angle_difference(there.facing, side.angle(s.facing))) < 0.001, "facing changed")
+			var stick: Vector2 = Skating.blade(there, sim.tuning)
+			check(stick.distance_to(side.flat(Skating.blade(s, sim.tuning))) < 0.01, "the stick is on the wrong side")
+			for name: StringName in Snapshot.SKATER_TIMERS:
+				check(absf(float(there.get(name)) - float(s.get(name))) < 0.002, "%s changed" % name)
+			for name: StringName in Snapshot.SKATER_FLAGS:
+				check(there.get(name) == s.get(name), "%s changed" % name)
+		for g: GoalieState in sim.goalies:
+			var there: GoalieState = n.goalies[side.team(g.team)]
+			for i: int in g.parts.size():
+				check(there.parts[i].b.distance_to(side.place(g.parts[i].b)) < 0.01, "a goalie's %s moved" % g.parts[i].name)
+		check(n.score[side.team(0)] == sim.score[0], "score changed")
+
+
+## Anything from outside may be broken or made up. It must never crash or get in.
+func test_junk_messages_are_ignored() -> void:
+	var sim: MatchSim = _match()
+	var good := Packet.new()
+	Snapshot.write(good, sim, [0, 3], 12, 3)
+	var side := Side.new(true, [3, 3])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	for cut: int in good.bytes.size():
+		check(Snapshot.read(Packet.from(good.bytes.slice(0, cut)), side, sim.tuning) == null, "took a snapshot cut at %d" % cut)
+	var m := NetMatch.new(0.0, 0.0, 0.0)
+	for i: int in 3000:
+		var junk := PackedByteArray()
+		junk.append(rng.randi_range(0, 12))
+		junk.append(m.host.match_number)
+		for k: int in rng.randi_range(0, 400):
+			junk.append(rng.randi() & 0xff)
+		# A real goodbye is not junk.
+		if junk[0] != Link.Say.BYE and junk[0] != Link.Say.START and junk[0] != Link.Say.REFUSE and junk[0] != Link.Say.PAUSE:
+			m.host._hear(junk[0], _after_type(junk))
+			m.friend._hear(junk[0], _after_type(junk))
+		if i % 20 == 0:
+			m.tick()
+	check(m.stats.bad_numbers == 0 and m.friend_stats.bad_numbers == 0, "junk became a bad number")
+	check(m.sim.skaters[0].pos.is_finite(), "junk broke the host's game")
+
+
+func _after_type(junk: PackedByteArray) -> Packet:
+	var p: Packet = Packet.from(junk)
+	p.get_u8()
+	return p
+
+
+func test_a_press_whose_messages_were_lost_still_happens() -> void:
+	var reader := PressReader.new()
+	var last := InputFrame.new()
+	var input := SkaterInput.new()
+	last = InputFrame.take(input, false, last)
+	check(not reader.read(last).down[0], "shoot is down before any press")
+	# Pressed and let go in frames that never arrive.
+	input.shoot = true
+	last = InputFrame.take(input, true, last)
+	input.shoot = false
+	last = InputFrame.take(input, false, last)
+	var order: PressReader.Order = reader.read(last)
+	check(order.down[0] and order.switched, "the lost press never came")
+	order = reader.read(last)
+	check(not order.down[0] and not order.switched, "the lost press came twice")
+	# Held, then let go and pressed again out of sight: that is a new press.
+	input.shoot = true
+	last = InputFrame.take(input, false, last)
+	check(reader.read(last).down[0], "a normal press is late")
+	input.shoot = false
+	last = InputFrame.take(input, false, last)
+	input.shoot = true
+	last = InputFrame.take(input, false, last)
+	check(not reader.read(last).down[0], "no gap between two presses")
+	check(reader.read(last).down[0], "the second press got lost")
+
+
+func test_wrong_code_or_version_is_refused() -> void:
+	for wrong: String in ["code", "version"]:
+		var ends: Array[LoopTransport] = LoopTransport.pair()
+		var t: NetTuning = load("res://tuning/net.tres") as NetTuning
+		var host := HostLink.new(ends[0], t)
+		host.code = 5
+		var said := PackedStringArray()
+		var friend := JoinLink.new(ends[1], t)
+		friend.failed.connect(func(why: String) -> void: said.append(why))
+		var hello := Packet.new()
+		hello.put_u8(Link.Say.HELLO)
+		hello.put_u32(Link.MAGIC)
+		hello.put_u16(Link.PROTOCOL)
+		hello.put_text(Link.version() if wrong == "code" else "0.0.1")
+		hello.put_u32(6 if wrong == "code" else 5)
+		friend._said_hello = true
+		ends[1].send(hello.bytes, true)
+		host.poll(0.0)
+		friend.poll(0.0)
+		check(not host.connected and not friend.connected, "let in with the wrong " + wrong)
+		check(said.size() == 1, "was not told about the wrong %s once, but %s" % [wrong, said])
+
+
+## When the friend goes quiet the AI plays his skater, and he gets him back.
+func test_ai_minds_the_skater_while_the_friend_is_silent() -> void:
+	var m := NetMatch.new(60.0, 0.0, 0.0)
+	for i: int in 200:
+		m.tick()
+	check(m.host.take_order() != null, "the friend had no control to begin with")
+	for i: int in 120:
+		m.now += 1000.0 / 60.0
+		m._tick_host()
+	check(m.host.take_order() == null, "nobody took over the silent friend's skater")
+	for i: int in 60:
+		m.tick()
+	check(m.host.take_order() != null, "he did not get his skater back")
+
+
+## The same connection the real game uses, on this PC only.
+func test_two_ends_meet_over_enet() -> void:
+	var a := EnetTransport.new()
+	var b := EnetTransport.new()
+	var port: int = 24900 + OS.get_process_id() % 500
+	check(a.host(port, "127.0.0.1") == OK, "could not host")
+	# One wrong address in the invite must not matter.
+	check(b.join(["127.0.0.3", "127.0.0.1"], port) == OK, "could not join")
+	var heard: Array[PackedByteArray] = []
+	var sent: bool = false
+	for i: int in 300:
+		a.poll(0.0)
+		b.poll(0.0)
+		if b.state == Transport.State.OPEN and not sent:
+			sent = true
+			b.send(PackedByteArray([1, 2, 3]), true)
+		heard.append_array(a.receive())
+		if not heard.is_empty():
+			break
+		OS.delay_msec(5)
+	check(heard.size() == 1 and heard[0] == PackedByteArray([1, 2, 3]), "the message did not arrive")
+	b.close()
+	for i: int in 100:
+		a.poll(0.0)
+		if a.state != Transport.State.OPEN:
+			break
+		OS.delay_msec(5)
+	check(a.state == Transport.State.OPENING, "the host did not notice him leave")
+	a.close()

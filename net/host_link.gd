@@ -1,0 +1,168 @@
+class_name HostLink
+extends Link
+## The host's end. His game is the real one: it takes the friend's inputs, one
+## per tick, and sends back what happened.
+
+## A stranger who connects without saying the right hello is dropped after this.
+const HELLO_MSEC: float = 4000.0
+## Ticks over which the smallest number of waiting inputs is watched.
+const WATCH: int = 90
+const FURTHEST: int = 240
+const AWAY: int = 45
+
+var code: int = 0
+var mail := EventMail.new()
+## Ticks on which no new input was there yet.
+var late: int = 0
+## Ticks in a row without one. After a while the AI minds his skater until he is back.
+var silent: int = 0
+var _frames: Dictionary[int, InputFrame] = {}
+var _newest: int = 0
+var _used: int = 0
+var _last := InputFrame.new()
+var _reader := PressReader.new()
+var _least: int = 1000
+var _watched: int = 0
+var _placed: int = 0
+var _met_at: float = -1.0
+
+
+func open(port: int, bind: String = "*") -> Error:
+	return net.host(port, bind)
+
+
+func poll(now: float) -> void:
+	super.poll(now)
+	if connected or net.state != Transport.State.OPEN:
+		_met_at = -1.0
+	elif _met_at < 0.0:
+		_met_at = now
+	elif now - _met_at > HELLO_MSEC:
+		net.drop()
+
+
+## Tells the friend what to load. Team is the host's kit, and the tuning is the
+## host's, because his rules are the ones that count.
+func start_match(p_mode: Mode, team: int, minutes: int, level: int, config: MatchConfig, sim_tuning: SimTuning) -> void:
+	mode = p_mode
+	match_number = (match_number + 1) & 0xff
+	side = Side.new(false, [config.skaters_team_0, config.skaters_team_1])
+	mail = EventMail.new()
+	_frames.clear()
+	_newest = 0
+	_used = 0
+	_last = InputFrame.new()
+	_reader = PressReader.new()
+	_least = 1000
+	_watched = 0
+	_placed = 0
+	silent = 0
+	_begin_match()
+	var p := Packet.new()
+	p.put_u8(Say.START)
+	for value: int in [match_number, mode, team, minutes, level]:
+		p.put_u8(value)
+	var names: Array[StringName] = JoinLink.tuning_names(sim_tuning)
+	p.put_u16(names.size())
+	for name: StringName in names:
+		p.put_float(sim_tuning.get(name))
+	net.send(p.bytes, true)
+
+
+## The friend's input for this tick, or null when he is gone and the AI should play.
+func take_order() -> PressReader.Order:
+	if not connected:
+		return null
+	var waiting: int = _newest - _used
+	_least = mini(_least, waiting)
+	_watched += 1
+	if _watched >= WATCH:
+		# More in hand than we ever needed only adds delay.
+		if _least > int(tuning.input_spare):
+			_use_next()
+		_least = 1000
+		_watched = 0
+	if _use_next():
+		silent = 0
+	else:
+		late += 1
+		silent += 1
+		if silent > AWAY:
+			return null
+	return _reader.read(_last)
+
+
+func _use_next() -> bool:
+	while _used < _newest:
+		_used += 1
+		if _frames.has(_used):
+			_last = _frames[_used]
+			_frames.erase(_used)
+			return true
+	return false
+
+
+## Call after every tick of the sim.
+func after_tick(sim: MatchSim, seats: Array[int]) -> void:
+	if not connected:
+		return
+	mail.post(sim.events)
+	for e: SimEvent in sim.events:
+		if e.type == SimEvent.FACEOFF_SET or e.type == SimEvent.PUCK_RESET:
+			_placed = sim.tick_count
+	if sim.tick_count % int(tuning.send_every) != 0:
+		return
+	var p := Packet.new()
+	p.put_u8(Say.SNAPSHOT)
+	p.put_u8(match_number)
+	Snapshot.write(p, sim, seats, _used, _placed)
+	mail.write(p)
+	net.send(p.bytes, false)
+
+
+func _hear(what: int, p: Packet) -> void:
+	super._hear(what, p)
+	if what == Say.HELLO and not connected:
+		_greet(p)
+	elif what == Say.INPUT and connected and p.get_u8() == match_number and side != null:
+		_take_inputs(p)
+
+
+func _greet(p: Packet) -> void:
+	var magic: int = p.get_u32()
+	var protocol: int = p.get_u16()
+	var theirs: String = p.get_text()
+	var their_code: int = p.get_u32()
+	var why: String = ""
+	if p.bad or magic != MAGIC or their_code != code:
+		why = "That invite is not for this game. Ask for a new one."
+	elif protocol != PROTOCOL or theirs != version():
+		why = "You have different versions of the game. The host has %s." % version()
+	if why != "":
+		var no := Packet.new()
+		no.put_u8(Say.REFUSE)
+		no.put_text(why)
+		net.send(no.bytes, true)
+		net.drop()
+		return
+	connected = true
+	_send(Say.WELCOME)
+	friend_joined.emit()
+
+
+func _take_inputs(p: Packet) -> void:
+	var got_events: int = p.get_u32()
+	var first: int = p.get_u32()
+	var count: int = p.get_u8()
+	if count > JoinLink.REPEATS:
+		return
+	var frames: Array[InputFrame] = []
+	for i: int in count:
+		frames.append(InputFrame.read(p, first + i))
+	if p.bad:
+		return
+	mail.confirm(got_events)
+	for f: InputFrame in frames:
+		if f.number > _used and f.number <= _used + FURTHEST:
+			_frames[f.number] = f
+			_newest = maxi(_newest, f.number)

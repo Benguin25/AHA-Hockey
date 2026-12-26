@@ -9,6 +9,10 @@ signal resumed
 signal quit_to_menu
 signal clicked
 signal settings_changed
+signal host_opened
+signal host_started
+signal invite_pasted(words: String)
+signal online_closed
 
 const LEFT: float = 120.0
 const WIDE: float = 560.0
@@ -30,7 +34,9 @@ const CONTROLS: Array[Array] = [
 	["F11 / F1", "Fullscreen on or off / tuning sliders", ""],
 ]
 
-enum Page { MAIN, TEAMS, SETTINGS, CONTROLS, PAUSE, RESULT }
+enum Page { MAIN, TEAMS, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, HOST, JOIN }
+## Playing alone, or which end of an online game this is.
+enum Role { ALONE, HOST, FRIEND }
 
 var settings: GameSettings
 
@@ -49,6 +55,15 @@ var _screen: Button
 var _cards: Array[Button] = []
 var _yours: Array[Label] = []
 var _result: Control
+## Versus or co-op, for the next online game you host.
+var mode: Link.Mode = Link.Mode.VERSUS
+var _mode: Button
+var _side: Button
+var _copy: Button
+var _start: Button
+var _statuses: Array[Label] = []
+var _new_game: Button
+var _online_level: Button
 
 
 func build(p_settings: GameSettings) -> void:
@@ -76,6 +91,7 @@ func build(p_settings: GameSettings) -> void:
 	_build_settings()
 	_build_controls()
 	_build_pause()
+	_build_online()
 	_result = _pages[Page.RESULT]
 	_refresh()
 
@@ -85,8 +101,9 @@ func open_main() -> void:
 	_show(Page.MAIN)
 
 
-func open_pause() -> void:
+func open_pause(role: Role = Role.ALONE) -> void:
 	_home = Page.PAUSE
+	_new_game.visible = role == Role.ALONE
 	_show(Page.PAUSE)
 
 
@@ -95,8 +112,12 @@ func go_back() -> bool:
 	if _page == Page.SETTINGS or _page == Page.CONTROLS:
 		_show(_home)
 		return true
-	if _page == Page.TEAMS:
+	if _page == Page.TEAMS or _page == Page.ONLINE:
 		_show(Page.MAIN)
+		return true
+	if _page == Page.HOST or _page == Page.JOIN:
+		online_closed.emit()
+		_show(Page.ONLINE)
 		return true
 	return false
 
@@ -116,7 +137,7 @@ func _show(page: Page) -> void:
 	for i: int in _pages.size():
 		_pages[i].visible = i == page
 	# The mouse may be resting on a button of the page that just closed.
-	if _first[page] != null:
+	if _first[page] != null and not _first[page].disabled:
 		_first[page].grab_focus()
 
 
@@ -127,6 +148,7 @@ func _build_main() -> void:
 	UiKit.picture(page, load("res://assets/textures/league.png") as Texture2D, Rect2(LEFT - 10, 110, 560, 270)).stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 	var column: VBoxContainer = _column(page, 450)
 	_first[Page.MAIN] = _button(column, "PLAY", func() -> void: _show(Page.TEAMS), 54)
+	_button(column, "PLAY ONLINE", func() -> void: _show(Page.ONLINE))
 	_button(column, "PRACTICE", func() -> void: practice_chosen.emit())
 	_button(column, "SETTINGS", func() -> void: _show(Page.SETTINGS))
 	_button(column, "CONTROLS", func() -> void: _show(Page.CONTROLS))
@@ -213,14 +235,85 @@ func _build_pause() -> void:
 	_heading(page, "PAUSED")
 	var column: VBoxContainer = _column(page, 260)
 	_first[Page.PAUSE] = _button(column, "RESUME", func() -> void: resumed.emit(), 54)
-	_button(column, "NEW GAME", func() -> void: play_chosen.emit())
+	_new_game = _button(column, "NEW GAME", func() -> void: play_chosen.emit())
 	_button(column, "SETTINGS", func() -> void: _show(Page.SETTINGS))
 	_button(column, "CONTROLS", func() -> void: _show(Page.CONTROLS))
 	_button(column, "MAIN MENU", func() -> void: quit_to_menu.emit())
 
 
+## Playing with a friend: who hosts, what the host picks, and the invite.
+func _build_online() -> void:
+	var page: Control = _pages[Page.ONLINE]
+	_heading(page, "PLAY ONLINE")
+	var column: VBoxContainer = _column(page, 260)
+	_first[Page.ONLINE] = _button(column, "HOST A GAME", func() -> void:
+		_show(Page.HOST)
+		host_opened.emit(), 54, 700)
+	_button(column, "JOIN A FRIEND", func() -> void:
+		_show(Page.JOIN), 54, 700)
+	_button(column, "BACK", go_back, 34, 700)
+	_note(page, "One of you hosts and sends an invite. The other joins with it.", 620)
+
+	page = _pages[Page.HOST]
+	_heading(page, "HOST A GAME")
+	column = _column(page, 215)
+	_mode = _button(column, "", func() -> void:
+		mode = Link.Mode.COOP if mode == Link.Mode.VERSUS else Link.Mode.VERSUS
+		_refresh(), 38, 760)
+	_side = _button(column, "", func() -> void:
+		settings.team = 1 - settings.team
+		_changed(), 38, 760)
+	_minutes.append(_button(column, "", _next_minutes, 38, 760))
+	_online_level = _button(column, "", _next_level, 38, 760)
+	_level.append(_online_level)
+	_copy = _button(column, "COPY INVITE", func() -> void:
+		DisplayServer.clipboard_set(_copy.get_meta("invite", ""))
+		_copy.text = "COPIED. SEND IT TO YOUR FRIEND", 46, 760)
+	_first[Page.HOST] = _copy
+	_start = _button(column, "START GAME", func() -> void: host_started.emit(), 54, 760)
+	_button(column, "BACK", go_back, 34, 760)
+	_statuses.append(_note(page, "", 800))
+
+	page = _pages[Page.JOIN]
+	_heading(page, "JOIN A FRIEND")
+	column = _column(page, 260)
+	_first[Page.JOIN] = _button(column, "PASTE INVITE", func() -> void:
+		invite_pasted.emit(DisplayServer.clipboard_get()), 54, 700)
+	_button(column, "BACK", go_back, 34, 700)
+	_note(page, "Copy the invite your friend sent you, then press PASTE INVITE.", 500)
+	_statuses.append(_note(page, "", 580))
+
+
+func _note(page: Control, words: String, y: float) -> Label:
+	var label: Label = UiKit.placed(page, words, 34, Rect2(LEFT, y, 1500, 100), UiKit.SOFT, UiKit.LIGHT, HORIZONTAL_ALIGNMENT_LEFT)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	return label
+
+
+## Where hosting or joining has got to.
+func show_online(online: Online) -> void:
+	for label: Label in _statuses:
+		label.text = online.status
+	_copy.set_meta("invite", online.invite)
+	_copy.text = "COPY INVITE" if online.invite != "" else "GETTING YOUR INVITE..." if online.host != null else "NO INVITE"
+	for button: Button in [_copy, _start]:
+		button.disabled = online.invite == "" if button == _copy else not online.connected()
+		button.modulate.a = 0.4 if button.disabled else 1.0
+		button.focus_mode = Control.FOCUS_NONE if button.disabled else Control.FOCUS_ALL
+	if _page == Page.HOST and online.connected():
+		_start.grab_focus()
+
+
+func open_host() -> void:
+	_show(Page.HOST)
+
+
+func open_join() -> void:
+	_show(Page.JOIN)
+
+
 ## The final score, with everything that was counted.
-func open_result(sim: MatchSim, stats: MatchStats) -> void:
+func open_result(sim: MatchSim, stats: MatchStats, role: Role = Role.ALONE) -> void:
 	for child: Node in _result.get_children():
 		child.queue_free()
 	var ours: int = sim.score[0]
@@ -228,8 +321,18 @@ func open_result(sim: MatchSim, stats: MatchStats) -> void:
 	_heading(_result, "YOU WIN" if ours > theirs else "YOU LOSE" if ours < theirs else "TIE GAME")
 	stats_table(_result, Vector2(LEFT, 215), sim, stats, "FINAL" if not sim.is_overtime() else "FINAL / OT")
 	var column: VBoxContainer = _column(_result, 860)
-	_first[Page.RESULT] = _button(column, "PLAY AGAIN", func() -> void: play_chosen.emit(), 46)
-	_button(column, "MAIN MENU", func() -> void: quit_to_menu.emit(), 34)
+	if role == Role.FRIEND:
+		UiKit.placed(_result, "Your friend can start another game.", 34, Rect2(LEFT + 600, 860, 700, 60), UiKit.SOFT,
+			UiKit.LIGHT, HORIZONTAL_ALIGNMENT_LEFT)
+	else:
+		_first[Page.RESULT] = _button(column, "PLAY AGAIN", func() -> void:
+			if role == Role.HOST:
+				host_started.emit()
+			else:
+				play_chosen.emit(), 46)
+	var out: Button = _button(column, "MAIN MENU", func() -> void: quit_to_menu.emit(), 34)
+	if role == Role.FRIEND:
+		_first[Page.RESULT] = out
 	_show(Page.RESULT)
 
 
@@ -315,6 +418,9 @@ func _refresh() -> void:
 		button.text = "PERIODS   3 x %d MIN" % settings.minutes
 	_volume.text = "SOUND   " + ("OFF" if settings.volume == 0 else "%d" % settings.volume)
 	_crowd.text = "CROWD   " + ("OFF" if settings.crowd == 0 else "%d" % settings.crowd)
+	_mode.text = "MODE   " + ("VERSUS, AGAINST EACH OTHER" if mode == Link.Mode.VERSUS else "CO-OP, SAME TEAM")
+	_side.text = "YOUR TEAM   " + (load(SkaterView.TEAMS[settings.team]) as TeamData).nickname.to_upper()
+	_online_level.visible = mode == Link.Mode.COOP
 	_graphics.text = "GRAPHICS   " + GameSettings.GRAPHICS[settings.graphics].to_upper()
 	_screen.text = "SCREEN   " + ("FULLSCREEN" if settings.fullscreen else "WINDOW")
 	for i: int in 2:

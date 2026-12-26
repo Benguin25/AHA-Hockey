@@ -8,7 +8,8 @@
 - **Milestone 3 (full 3-on-3 game against the AI): done.**
 - **Milestone 4 (feel, sound, animation, menu): done.** Ben played it: skating, passing, shooting and physics are good. Keep the game.
 - **Milestone 8 (looks and sound): built, waiting for Ben to play it.** Full arena with a crowd that reacts, new ice and nets, new animation, camera shots, menus and HUD, graphics levels, all new sound.
-- **Order from here:** 5 (online), 6 (rules and refs), 7 (arcade layer), 9 (teams and created players).
+- **Milestone 5 (online): built and tested on one PC. Not proven between two houses yet**, so it is not tagged as finished. Versus and co-op both work.
+- **Order from here:** finish 5 with the two-house test, then 6 (rules and refs), 7 (arcade layer), 9 (teams and created players).
 
 ## Commands
 
@@ -19,6 +20,7 @@
 | 40 AI-vs-AI games (about 2 minutes) | `powershell -ExecutionPolicy Bypass -File tools\ai_games.ps1 -Games 40 -Team0 pro -Team1 pro` |
 | Screenshots (real game, fake keys and mouse) | `powershell -ExecutionPolicy Bypass -File tools\screenshots.ps1` |
 | Make the sounds again (needs Python with numpy) | `python tools\make_sounds.py` |
+| Two real copies playing each other on this PC, with fake ping. Pictures in `screenshots\online` | `powershell -ExecutionPolicy Bypass -File tools\online_check.ps1 -Mode versus -Ping 120 -Leaver friend` (or `coop`, and `host` or `crash`) |
 | Build `build\AHAHockey.exe` | `powershell -ExecutionPolicy Bypass -File tools\export.ps1` |
 | Look screenshots with close-ups, plus drawing speed | `godot --path . --windowed --resolution 1920x1080 res://tools/look.tscn -- name 3` |
 | Rebuild models (needs numpy, and the MakeHuman files from `ASSETS.md` in `.tools/mh`) | `python tools\models\skater.py`, also `goalie.py`, `stick.py`, `fans.py` |
@@ -26,6 +28,7 @@
 
 ## Waiting on Ben
 
+- **Two-house test with Zach:** one full versus game and one full co-op game. Both need the same `AHAHockey.exe`. Write down what the host screen says about the router and the ping shown top right.
 - **Play it** and say what looks or sounds wrong. The sound most of all: nobody on this side can hear.
 - **The name** is AHA Hockey. No game called exactly that turned up on Steam. The closest is "Amanaha Hockey". A US college conference also uses the letters AHA (from memory, not checked). Look into both before selling anything.
 
@@ -74,6 +77,21 @@
 - `tuning/*.tres` holds every value and the scripts hold none. A new ranged value in `sim_tuning.gd` or `camera_tuning.gd` appears in the F1 panel by itself.
 - F1 Save writes to `tuning/` when started with `play.bat`. The exported exe cannot write inside itself, so it saves its own copy in Godot's user folder. That copy then wins over new values shipped in later builds.
 
+## Online (milestone 5)
+
+- The host runs the real sim. The friend sends his keys every tick with the last 12 repeated, and every press is also counted, so a lost message never eats a shot.
+- The friend's game never runs the match. `net/playback.gd` shows the host's snapshots (30 a second) a few ticks late. `net/forecast.gd` takes the newest one and runs the real rules forward with his own keys, so his skater, shots, passes and dekes answer at once.
+- **Changed from the plan:** the plan said to show everyone else in the past. At 120 ms that made the friend chase where the puck used to be. Now whoever is within 5 m is shown where he should be by now, beyond 14 m in the past, and blended in between. In a rough test with the computer playing the friend, using the present instead of the past gave about twice the shots and completed passes. The puck works the same way, and goalies share the puck's time.
+- In versus, the friend's game turns the rink half way round and makes his team "team 0" (`net/side.gd`). Camera, HUD, crowd and sounds needed no changes.
+- Faceoffs: the friend sees the drop early by exactly his delay, so both have the same chance.
+- The host's `sim.tres` values are sent to the friend, so both play by the same rules.
+- One invite holds every address of the host (opened router port, Tailscale, house), the port and a secret code. The friend's game tries all of them at once.
+- Same version needed on both sides (`config/version` in `project.godot` and `PROTOCOL` in `net/link.gd`). **Raise `PROTOCOL` whenever messages or rules change.**
+- Pausing pauses both. No slow motion on goals online, because both games must run at the same speed.
+- If someone leaves, the AI takes his skater and the other plays on, on either side. A crash is noticed after about 7 s, and the AI covers for him after 0.75 s of silence. Coming back into a running game is not possible yet.
+- Fake bad internet: F1 panel, "Fake bad internet" (ping, jitter, loss). A test fails if it is left on in `tuning/net.tres`.
+- `tuning/net.tres` is new. No gameplay value changed.
+
 ## Milestone 8 tuning changes
 
 Camera only. No gameplay value changed.
@@ -116,8 +134,13 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 - Pro goalie, set, perfect aim: best spot on the ice scores about 50% (6 m out). A cross-crease one-timer scores 56%, a straight wrist shot from the same spot 7%.
 - Assisted one-timers, 600 test shots from all over the zone: 93% on net. The rest miss through normal shot error.
 
+- Online, computer players on both sides, 10 minutes at 120 ms with 15 ms jitter and 2% loss: both games agree on every tick to within 1 cm, all presses arrived exactly once, all events in order. The friend's own skater is corrected by 1 mm on a typical snapshot, 15 cm at the worst 5%, 1.1 m at worst (when hit). At 60 ms: 7 cm at the worst 5%. At 200 ms with 5% loss it still works, with corrections up to 2.4 m.
+- Working out the friend's present costs his PC about 1.5 ms a frame on average (4 ms at worst).
+
 ## Known issues
 
+- Online between two houses, opening a router port, and Tailscale have never been tried. Only one PC was available.
+- Online, the friend may briefly see a pick-up, steal or shot that the host then takes back. More often with a higher ping.
 - Limbs can still snap for one frame on the sharpest turns and on pokes, because the sim turns players up to 9 degrees a tick.
 - Players can pass through each other in goal shots and scrums.
 - Fans in the front rows look plain up close.
@@ -130,6 +153,8 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 
 ## Later (ideas, not built)
 
+- Rejoining a game after losing the connection.
+- Getting through routers without Tailscale (hole punching or Steam).
 - Changing the controls in the menu.
 - See-through shot cone from the look reference in `SPEC.md` section 14.
 - More teams to pick from.

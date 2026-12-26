@@ -7,8 +7,10 @@ Invoke-Godot @("--headless", "--import", "--quiet")
 $godot = Find-Godot
 $logs = Join-Path $Project ".tools\test-logs"
 New-Item -ItemType Directory -Force $logs | Out-Null
-$slow = "test_goalies.gd", "test_puck.gd"
-$jobs = foreach ($file in Get-ChildItem "$Project\tests\test_*.gd" | Where-Object Name -ne "test_case.gd") {
+$slow = "test_net_play.gd", "test_goalies.gd", "test_puck.gd"
+$jobs = foreach ($file in Get-ChildItem "$Project\tests\test_*.gd" | Where-Object Name -ne "test_case.gd" |
+    # The longest first, so nothing is left waiting for it at the end.
+    Sort-Object { $_.Name -ne "test_net_play.gd" }) {
     if ($file.Name -in $slow) {
         Select-String -Path $file.FullName -Pattern "^func (test_\w+)" |
             ForEach-Object { "$($file.Name):$($_.Matches[0].Groups[1].Value)" }

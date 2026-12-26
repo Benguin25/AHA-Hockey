@@ -4,6 +4,8 @@ extends Node3D
 
 const SIM_FILE := "sim.tres"
 const CAMERA_FILE := "camera.tres"
+const NET_FILE := "net.tres"
+## Yours, always. Online, a friend on the other team sees the rink turned round.
 const HUMAN_TEAM: int = 0
 
 var sim: MatchSim
@@ -22,9 +24,15 @@ var benches: BenchView
 var roof: RoofView
 var light: ArenaLight
 var shots: CameraShots
+var online: Online
 
 var _sim_tuning: SimTuning
 var _camera_tuning: CameraTuning
+var _net_tuning: NetTuning
+## Which made-up team is yours in this match.
+var _kit: int = 0
+## The co-op or versus friend's seat, on the host only.
+var _friend_seat: HumanSeat
 var _input: LocalInput
 ## Holds everything that belongs to one match, so a new one can replace it.
 var _players: Node3D
@@ -48,9 +56,12 @@ var _until_goal_shot: float = 0.0
 func _ready() -> void:
 	LocalInput.register_bindings()
 	settings.read()
-	SkaterView.yours = settings.team
+	_kit = settings.team
+	SkaterView.yours = _kit
 	_sim_tuning = TuningStore.load_tuning(SIM_FILE) as SimTuning
 	_camera_tuning = TuningStore.load_tuning(CAMERA_FILE) as CameraTuning
+	_net_tuning = TuningStore.load_tuning(NET_FILE) as NetTuning
+	online = Online.new(_net_tuning)
 	_rink = load("res://tuning/rink.tres") as RinkSpec
 	light = ArenaLight.new()
 	add_child(light)
@@ -68,7 +79,7 @@ func _ready() -> void:
 	hud.build()
 	panel = TuningPanel.new()
 	add_child(panel)
-	var files: Dictionary[String, Resource] = {SIM_FILE: _sim_tuning, CAMERA_FILE: _camera_tuning}
+	var files: Dictionary[String, Resource] = {SIM_FILE: _sim_tuning, CAMERA_FILE: _camera_tuning, NET_FILE: _net_tuning}
 	panel.build(files)
 	sounds = SoundBoard.new()
 	add_child(sounds)
@@ -81,6 +92,21 @@ func _ready() -> void:
 	menu.clicked.connect(func() -> void: sounds.play("click", 0.6))
 	menu.quit_to_menu.connect(_open_main_menu)
 	menu.settings_changed.connect(_use_settings)
+	online.changed.connect(func() -> void: menu.show_online(online))
+	menu.host_opened.connect(func() -> void:
+		online.open_host()
+		if online.host != null:
+			online.host.friend_left.connect(_on_friend_left)
+			online.host.friend_paused.connect(_on_friend_paused))
+	menu.invite_pasted.connect(func(words: String) -> void:
+		online.open_join(words)
+		if online.join != null:
+			online.join.friend_left.connect(_on_friend_left)
+			online.join.friend_paused.connect(_on_friend_paused)
+			online.join.match_offered.connect(_start_as_friend))
+	menu.host_started.connect(_start_as_host)
+	menu.online_closed.connect(func() -> void: online.close())
+	menu.show_online(online)
 	_use_settings()
 	Input.set_default_cursor_shape(Input.CURSOR_CROSS)
 	_open_main_menu()
@@ -98,16 +124,24 @@ func _use_settings() -> void:
 
 
 func _open_main_menu() -> void:
-	start(false)
-	_demo = true
-	_cut_to(CameraShots.Show.MENU)
+	online.close()
+	_start_demo()
 	menu.open_main()
 	_update_mouse()
 
 
+## A match behind the menu. It may start again while you wait for a friend.
+func _start_demo() -> void:
+	_kit = settings.team
+	_open_match(_new_sim(_match_config(settings.minutes), [_level(1), _level(settings.level)], _sim_tuning), false, false)
+	_demo = true
+	_cut_to(CameraShots.Show.MENU)
+
+
 ## Hands the picture to another camera, or back to the play camera.
 func _cut_to(show: CameraShots.Show) -> void:
-	Engine.time_scale = CameraShots.GOAL_SPEED if show == CameraShots.Show.GOAL else 1.0
+	# Two games have to run at the same speed.
+	Engine.time_scale = CameraShots.GOAL_SPEED if show == CameraShots.Show.GOAL and not online.connected() else 1.0
 	var playing: bool = show == CameraShots.Show.NONE
 	if playing:
 		shots.finish()
@@ -125,7 +159,7 @@ func _cut_to(show: CameraShots.Show) -> void:
 	roof.show_board(not playing)
 	hud.set_playing(playing)
 	hud.visible = show != CameraShots.Show.MENU and show != CameraShots.Show.FINAL
-	hud.show_title(show == CameraShots.Show.INTRO, GameSettings.LEVEL_NAMES[settings.level])
+	hud.show_title(show == CameraShots.Show.INTRO, _title())
 	_aim_marker.visible = playing
 	_puck_view.show_mark(playing)
 	effects.show_trail(playing)
@@ -135,6 +169,10 @@ func _cut_to(show: CameraShots.Show) -> void:
 func _skip_shot() -> void:
 	if shots.showing == CameraShots.Show.GOAL or _until_goal_shot > 0.0:
 		_until_goal_shot = 0.0
+		if online.connected():
+			_cut_to(CameraShots.Show.NONE)
+			_input.forget()
+			return
 		var none: Array[SkaterInput] = []
 		none.resize(sim.skaters.size())
 		for i: int in 600:
@@ -149,35 +187,125 @@ func _skip_shot() -> void:
 ## Starts a new match with the menu's settings, or a practice. The level is the
 ## opponents'. Your own team always plays at Pro.
 func start(practice: bool, intro: bool = false) -> void:
+	online.close()
+	_kit = settings.team
+	var levels: Array[AiLevel] = [_level(1), _level(1 if practice else settings.level)]
+	var config: MatchConfig = load("res://tuning/practice.tres") as MatchConfig if practice else _match_config(settings.minutes)
+	_open_match(_new_sim(config, levels, _sim_tuning), practice, intro)
+	hud.tutorial = not practice and not settings.taught
+
+
+## The real game runs here, and the friend gets told about it.
+func _start_as_host() -> void:
+	if not online.connected() or online.host == null:
+		return
+	_kit = settings.team
+	var versus: bool = menu.mode == Link.Mode.VERSUS
+	var levels: Array[AiLevel] = [_level(1), _level(1 if versus else settings.level)]
+	var config: MatchConfig = _match_config(settings.minutes)
+	online.host.start_match(menu.mode, _kit, settings.minutes, settings.level, config, _sim_tuning)
+	_open_match(_new_sim(config, levels, _sim_tuning), false, true)
+	_friend_seat = HumanSeat.new(1 if versus else 0, sim.centre_of(1 if versus else 0).id)
+	if not versus:
+		HumanSeat.share(seat, _friend_seat, sim)
+
+
+## The host started a match. This side only shows it.
+func _start_as_friend(offer: JoinLink.Offer) -> void:
+	_kit = offer.team
+	var versus: bool = offer.mode == Link.Mode.VERSUS
+	var theirs: MatchConfig = _match_config(offer.minutes)
+	online.join.side = Side.new(versus, [theirs.skaters_team_0, theirs.skaters_team_1])
+	var config: MatchConfig = online.join.side.config(theirs)
+	var levels: Array[AiLevel] = [_level(1), _level(1 if versus else offer.level)]
+	var shown: MatchSim = _new_sim(config, levels, offer.tuning)
+	online.join.begin(shown, _new_sim(config, levels, offer.tuning))
+	_open_match(shown, false, true)
+	seat = online.join.seat_now()
+
+
+func _level(which: int) -> AiLevel:
+	return load("res://tuning/ai_%s.tres" % GameSettings.LEVELS[which]) as AiLevel
+
+
+func _match_config(minutes: int) -> MatchConfig:
+	var config: MatchConfig = (load("res://tuning/match.tres") as MatchConfig).duplicate() as MatchConfig
+	config.period_seconds = minutes * 60.0
+	return config
+
+
+func _new_sim(config: MatchConfig, levels: Array[AiLevel], tuning: SimTuning) -> MatchSim:
+	return MatchSim.new(_rink, tuning, config, int(Time.get_unix_time_from_system()), levels,
+		load("res://tuning/ai.tres") as AiTuning)
+
+
+func _title() -> String:
+	if not online.connected():
+		return GameSettings.LEVEL_NAMES[settings.level]
+	return "Online versus" if online.link().mode == Link.Mode.VERSUS else "Online co-op"
+
+
+func _role() -> Menu.Role:
+	if not online.connected():
+		return Menu.Role.ALONE
+	return Menu.Role.HOST if online.host != null else Menu.Role.FRIEND
+
+
+func _open_match(p_sim: MatchSim, practice: bool, intro: bool) -> void:
 	_demo = false
 	_until_goal_shot = 0.0
-	if _built_for != settings.team:
-		SkaterView.yours = settings.team
+	_friend_seat = null
+	if _built_for != _kit:
+		SkaterView.yours = _kit
 		_build_world(_rink)
-	var pro: AiLevel = load("res://tuning/ai_pro.tres") as AiLevel
-	var theirs: AiLevel = pro
-	if not practice:
-		theirs = load("res://tuning/ai_%s.tres" % GameSettings.LEVELS[settings.level]) as AiLevel
-	var levels: Array[AiLevel] = [pro, theirs]
-	var config: MatchConfig = load("res://tuning/%s.tres" % ("practice" if practice else "match")) as MatchConfig
-	if not practice:
-		config = config.duplicate() as MatchConfig
-		config.period_seconds = settings.minutes * 60.0
-	sim = MatchSim.new(_rink, _sim_tuning, config, int(Time.get_unix_time_from_system()), levels,
-		load("res://tuning/ai.tres") as AiTuning)
+	sim = p_sim
 	stats = MatchStats.new()
 	rink_view.marks.clean()
 	seat = HumanSeat.new(HUMAN_TEAM, sim.centre_of(HUMAN_TEAM).id)
 	_build_players()
 	camera.setup(_camera_tuning, _attack_dir(), sim.skaters[seat.skater].pos)
 	hud.new_match(practice)
-	hud.tutorial = not practice and not settings.taught
+	hud.tutorial = false
+	hud.ping = -1.0
+	hud.waiting_for = ""
 	_star = 0
 	_cut_to(CameraShots.Show.INTRO if intro else CameraShots.Show.NONE)
 	_resume()
 
 
+## Nobody has to stop playing: the computer takes the empty spot.
+func _on_friend_left(why: String) -> void:
+	var was_friend: bool = online.join != null
+	var in_match: bool = not _demo
+	# Closing from inside the link's own message would pull it away under itself.
+	online.close.call_deferred()
+	_friend_seat = null
+	seat.mate = null
+	hud.ping = -1.0
+	hud.waiting_for = ""
+	if not in_match:
+		menu.show_online.call_deferred(online)
+		return
+	if was_friend:
+		# What was only shown until now becomes the real game.
+		sim._period_over = sim.phase == MatchSim.Phase.DEAD and sim.clock <= 0.0
+		for g: GoalieState in sim.goalies:
+			g.forget(sim.puck)
+	if sim.phase == MatchSim.Phase.OVER:
+		menu.open_result.call_deferred(sim, stats)
+	else:
+		hud.notice(why.to_upper() + " THE COMPUTER PLAYS ON.", 4.0)
+
+
+func _on_friend_paused(on: bool) -> void:
+	_input.forget()
+	if not on:
+		_update_mouse()
+
+
 func _resume() -> void:
+	if online.connected():
+		online.link().set_paused(false)
 	menu.visible = false
 	_input.forget()
 	_update_mouse()
@@ -214,14 +342,23 @@ func _build_players() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if (menu.visible and menu.can_pause_play(_demo)) or shots.showing == CameraShots.Show.INTRO:
+	online.poll()
+	if online.connected() and not _demo:
+		if _is_held_up():
+			_stand_still()
+			return
+	elif (menu.visible and menu.can_pause_play(_demo)) or shots.showing == CameraShots.Show.INTRO:
 		return
 	_remember()
+	if online.join != null and not _demo:
+		_follow_host()
+		return
 	var inputs: Array[SkaterInput] = []
 	inputs.resize(sim.skaters.size())
 	if _demo:
 		_step(inputs)
 		return
+	var order: PressReader.Order = online.host.take_order() if _friend_seat != null else null
 	if sim.phase == MatchSim.Phase.OVER:
 		# Glide to a stop behind the final score.
 		for i: int in inputs.size():
@@ -230,21 +367,76 @@ func _physics_process(_delta: float) -> void:
 		return
 	if _input.take_switch():
 		seat.switch_player(sim)
-	inputs[seat.skater] = _input.read(_aim_point(), _attack_dir())
-	if _is_one_timer(inputs[seat.skater].shoot):
-		inputs[seat.skater].aim = _one_timer_point()
-	if sim.config.periods > 0:
-		inputs[seat.skater].call_puck = false
+	if order != null and order.switched:
+		_friend_seat.switch_player(sim)
+	inputs[seat.skater] = _read_input()
 	seat.assist(inputs[seat.skater], sim)
+	if order != null:
+		inputs[_friend_seat.skater] = order.input()
+		_friend_seat.assist(inputs[_friend_seat.skater], sim)
 	_step(inputs)
+
+
+## Both games start together, and one pause stops both.
+func _is_held_up() -> bool:
+	var link: Link = online.link()
+	hud.ping = link.ping()
+	if shots.showing != CameraShots.Show.INTRO:
+		link.set_ready()
+	hud.waiting_for = ""
+	if link.playing() and not link.paused():
+		if online.join != null and online.join.is_quiet():
+			hud.waiting_for = "WAITING FOR THE CONNECTION"
+		return false
+	if link.paused_there:
+		hud.waiting_for = "YOUR FRIEND PAUSED"
+	elif link.ready_here and not link.playing():
+		hud.waiting_for = "WAITING FOR YOUR FRIEND"
+	return true
+
+
+func _stand_still() -> void:
+	_remember()
+	for i: int in sim.goalies.size():
+		_goalie_views[i].remember(sim.goalies[i])
+
+
+func _read_input() -> SkaterInput:
+	var input: SkaterInput = _input.read(_aim_point(), _attack_dir())
+	if _is_one_timer(input.shoot):
+		input.aim = _one_timer_point()
+	if sim.config.periods > 0:
+		input.call_puck = false
+	return input
+
+
+## The friend's side of a tick: the host runs the game, this shows it.
+func _follow_host() -> void:
+	var switched: bool = _input.take_switch()
+	var input: SkaterInput = _read_input()
+	if sim.phase == MatchSim.Phase.OVER:
+		input = SkaterInput.new()
+	online.join.step(input, switched)
+	_tell_everyone(online.join.shown)
+	for s: SkaterState in sim.skaters:
+		if s.pos.distance_to(_before_skaters[s.id].pos) > _net_tuning.longest_slide:
+			_before_skaters[s.id].copy_from(s)
 
 
 ## One tick of the sim and everything that listens to it.
 func _step(inputs: Array[SkaterInput]) -> void:
 	sim.tick(inputs)
 	seat.follow_play(sim)
+	if _friend_seat != null:
+		_friend_seat.follow_play(sim)
+		online.host.after_tick(sim, [seat.skater, _friend_seat.skater])
+	_tell_everyone(sim.events)
+
+
+## Events are what happened this tick, as far as this screen should show.
+func _tell_everyone(events: Array[SimEvent]) -> void:
 	stats.update(sim)
-	for e: SimEvent in sim.events:
+	for e: SimEvent in events:
 		hud.on_event(e, sim, stats)
 		if not _demo:
 			sounds.on_event(e, HUMAN_TEAM)
@@ -352,7 +544,9 @@ func _process(delta: float) -> void:
 ## The winners get the picture, and the final score comes up beside them.
 func _end_game() -> void:
 	if _demo:
-		_open_main_menu()
+		_start_demo()
+		menu.visible = true
+		_update_mouse()
 		return
 	var won: int = 0 if sim.score[0] >= sim.score[1] else 1
 	for s: SkaterState in sim.skaters:
@@ -361,7 +555,7 @@ func _end_game() -> void:
 	for i: int in _skater_views.size():
 		_skater_views[i].celebrate(sim.skaters[i].team == won and sim.score[0] != sim.score[1], i)
 	_cut_to(CameraShots.Show.FINAL)
-	menu.open_result(sim, stats)
+	menu.open_result(sim, stats, _role())
 	_update_mouse()
 
 
@@ -369,9 +563,12 @@ func _mark_skaters() -> void:
 	var target: SkaterState = null
 	if sim.puck.carrier == seat.skater:
 		target = Passing.pick_receiver(sim, sim.skaters[seat.skater], _aim_point())
+	# In co-op, your friend has a ring too.
+	var friend: int = seat.mate.skater if seat.mate != null else -1
 	for i: int in _skater_views.size():
 		var playing: bool = shots.showing == CameraShots.Show.NONE
-		_skater_views[i].show_marks(playing and i == seat.skater, playing and target != null and target.id == i)
+		_skater_views[i].show_marks(playing and i == seat.skater, playing and target != null and target.id == i,
+			playing and friend == i)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -385,7 +582,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_update_mouse()
 	elif event.is_action_pressed(&"pause"):
 		if not menu.visible:
-			menu.open_pause()
+			menu.open_pause(_role())
+			if online.connected():
+				online.link().set_paused(true)
 			_update_mouse()
 		elif not menu.go_back() and menu.can_resume():
 			_resume()
@@ -435,7 +634,7 @@ func _build_world(rink: RinkSpec) -> void:
 		_world.queue_free()
 	_world = Node3D.new()
 	add_child(_world)
-	_built_for = settings.team
+	_built_for = _kit
 	var home: TeamData = SkaterView.team_data(HUMAN_TEAM)
 	rink_view = RinkView.new()
 	_world.add_child(rink_view)
@@ -460,3 +659,9 @@ func _build_aim_marker() -> void:
 	face.size = Vector2(0.62, 0.62)
 	_aim_marker = Materials.add(self, face, paint)
 	_aim_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _notification(what: int) -> void:
+	# Say goodbye, and close the router's port again.
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and online != null:
+		online.close()
