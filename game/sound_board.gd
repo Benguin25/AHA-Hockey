@@ -118,7 +118,7 @@ func hush() -> void:
 
 
 ## Loudness is 0 to 1. With a place, it comes from there.
-func play(sound: String, loudness: float = 1.0, pitch_spread: float = 0.05, at := Vector3.INF) -> void:
+func play(sound: String, loudness: float = 1.0, pitch_spread: float = 0.05, at := Vector3.INF, slower: float = 1.0) -> void:
 	var now: float = Time.get_ticks_msec() / 1000.0
 	if loudness < 0.03 or now - _last_played.get(sound, -1.0) < REPEAT_GAP:
 		return
@@ -128,7 +128,7 @@ func play(sound: String, loudness: float = 1.0, pitch_spread: float = 0.05, at :
 	var take: int = (_last_take.get(sound, 0) + randi_range(1, maxi(takes.size() - 1, 1))) % takes.size()
 	_last_take[sound] = take
 	var volume: float = linear_to_db(clampf(loudness, 0.0, 1.0))
-	var pitch: float = randf_range(1.0 - pitch_spread, 1.0 + pitch_spread)
+	var pitch: float = randf_range(1.0 - pitch_spread, 1.0 + pitch_spread) * slower
 	if at.is_finite():
 		var placed: AudioStreamPlayer3D = _on_ice[_next_on_ice]
 		_next_on_ice = (_next_on_ice + 1) % VOICES
@@ -145,6 +145,21 @@ func play(sound: String, loudness: float = 1.0, pitch_spread: float = 0.05, at :
 	voice.volume_db = volume
 	voice.pitch_scale = pitch
 	voice.play()
+
+
+## The same moment again, slow and quiet. No crowd: they saw it already.
+func on_replay(e: SimEvent) -> void:
+	match e.type:
+		SimEvent.SHOT:
+			play("shot" if e.detail == "wrist" else "slap", 0.4, 0.04, e.pos, 0.7)
+		SimEvent.HIT:
+			play("hit_big" if e.flattened() else "hit", 0.75, 0.04, e.pos, 0.6)
+		SimEvent.GLASS_BREAK:
+			play("shatter", 0.75, 0.04, e.pos, 0.6)
+		SimEvent.POST:
+			play("post", 0.5, 0.02, e.pos, 0.8)
+		SimEvent.GOAL, SimEvent.GOALIE_DOWN:
+			play("net", 0.7, 0.04, e.pos, 0.7)
 
 
 func on_event(e: SimEvent, our_team: int) -> void:

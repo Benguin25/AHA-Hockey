@@ -54,6 +54,14 @@ var _demo: bool = false
 ## Who the goal and final shots follow, and seconds until the goal shot starts.
 var _star: int = 0
 var _until_goal_shot: float = 0.0
+var _replay: Replay
+## Panes that were out before the replay started, and seconds it has been on.
+var _panes := PackedFloat32Array()
+var _replay_time: float = 0.0
+## The sim is held for the replay when this little of the stop is left.
+const REPLAY_AT: float = 0.05
+## A click this soon after it starts was meant for something else.
+const REPLAY_GUARD: float = 0.4
 
 
 func _ready() -> void:
@@ -108,6 +116,7 @@ func _ready() -> void:
 		if online.join != null:
 			online.join.friend_left.connect(_on_friend_left)
 			online.join.friend_paused.connect(_on_friend_paused)
+			online.join.replay_called.connect(_on_replay_called)
 			online.join.match_offered.connect(_start_as_friend))
 	menu.host_started.connect(_start_as_host)
 	menu.online_closed.connect(func() -> void: online.close())
@@ -206,6 +215,15 @@ func _cut_to(show: CameraShots.Show) -> void:
 
 ## Any click or key ends a camera shot. After a goal it also jumps ahead to the faceoff.
 func _skip_shot() -> void:
+	if _replay.showing:
+		if _replay_time < REPLAY_GUARD:
+			return
+		if online.connected():
+			online.link().set_skip()
+			hud.show_replay(true, "WAITING FOR %s TO SKIP" % online.friend_name())
+		else:
+			_end_replay()
+		return
 	if shots.showing == CameraShots.Show.GOAL or _until_goal_shot > 0.0:
 		_until_goal_shot = 0.0
 		if online.connected():
@@ -215,7 +233,7 @@ func _skip_shot() -> void:
 		var none: Array[SkaterInput] = []
 		none.resize(sim.skaters.size())
 		for i: int in 600:
-			if sim.phase != MatchSim.Phase.DEAD:
+			if sim.phase != MatchSim.Phase.DEAD or _is_replay_due():
 				break
 			_step(none)
 	if shots.showing != CameraShots.Show.FINAL:
@@ -334,6 +352,8 @@ func _open_match(p_sim: MatchSim, practice: bool, intro: bool) -> void:
 	hud.ping = -1.0
 	hud.waiting_for = ""
 	_star = 0
+	_replay = Replay.new(sim)
+	arena.mend_glass()
 	_cut_to(CameraShots.Show.INTRO if intro else CameraShots.Show.NONE)
 	_resume()
 
@@ -419,7 +439,17 @@ func _physics_process(_delta: float) -> void:
 		if _is_held_up():
 			_stand_still()
 			return
-	elif (menu.visible and menu.can_pause_play(_demo)) or shots.showing == CameraShots.Show.INTRO:
+		if _replay.showing or online.link().in_replay():
+			if not _replay.showing:
+				hud.waiting_for = "WAITING FOR " + online.friend_name()
+			_stand_still()
+			return
+	elif (menu.visible and menu.can_pause_play(_demo)) or shots.showing == CameraShots.Show.INTRO or _replay.showing:
+		return
+	if online.join == null and _is_replay_due():
+		if online.host != null:
+			online.host.call_replay()
+		_start_replay()
 		return
 	_remember()
 	if online.join != null and not _demo:
@@ -512,9 +542,118 @@ func _step(inputs: Array[SkaterInput]) -> void:
 	_tell_everyone(sim.events)
 
 
+## The stop is nearly over, and something in the last stretch is worth seeing again.
+func _is_replay_due() -> bool:
+	return (not _demo and sim.config.periods > 0 and sim.phase == MatchSim.Phase.DEAD
+		and sim.dead_timer <= REPLAY_AT and _replay.ready())
+
+
+## The host's game stopped for a replay. This side shows its own copy of it.
+func _on_replay_called() -> void:
+	if _replay.ready():
+		_start_replay()
+	else:
+		online.link().set_seen()
+
+
+func _start_replay() -> void:
+	_until_goal_shot = 0.0
+	_replay_time = 0.0
+	_panes = arena.broken_glass()
+	arena.mend_glass()
+	_replay.begin()
+	_clear_views()
+	_put_on_stage(_replay.stage)
+	officials.place(_replay.stage)
+	_cut_to(CameraShots.Show.REPLAY)
+	shots.begin_replay(_replay.best, _replay.first_look(), _replay.in_the_way())
+	hud.show_replay(true)
+	sounds.play("sweep", 0.6)
+
+
+func _end_replay() -> void:
+	_replay.finish()
+	arena.leave_broken(_panes)
+	_clear_views()
+	_put_on_stage(sim)
+	officials.place(sim)
+	effects.set_speed(1.0)
+	hud.show_replay(false)
+	_cut_to(CameraShots.Show.NONE)
+	_input.forget()
+	sounds.play("sweep", 0.4)
+	if online.connected():
+		online.link().set_seen()
+
+
+## Nobody is in the middle of a move any more.
+func _clear_views() -> void:
+	effects.clear_trail()
+	for view: SkaterView in _skater_views:
+		view.calm_down()
+	for view: GoalieView in _goalie_views:
+		view.recover()
+		view.feel(0.0)
+
+
+## Both ends of the next drawn moment are this one, so nothing slides there.
+func _put_on_stage(shown: MatchSim) -> void:
+	_before_puck.copy_from(shown.puck)
+	for s: SkaterState in shown.skaters:
+		_before_skaters[s.id].copy_from(s)
+	for i: int in shown.goalies.size():
+		_goalie_views[i].remember(shown.goalies[i])
+		_goalie_views[i].remember(shown.goalies[i])
+
+
+## One drawn frame of the replay.
+func _show_replay(delta: float) -> void:
+	_replay_time += delta
+	var going: bool = _replay.advance(delta)
+	var stage: MatchSim = _replay.stage
+	while true:
+		var last: Replay.Frame = _replay.next_frame()
+		if last == null:
+			break
+		_before_puck.copy_from(last.puck)
+		for s: SkaterState in stage.skaters:
+			_before_skaters[s.id].copy_from(last.skaters[s.id])
+			effects.spray_from(last.skaters[s.id], s)
+		for i: int in stage.goalies.size():
+			_goalie_views[i].remember(stage.goalies[i])
+		effects.track_puck(stage.puck)
+		officials.step(stage)
+		for e: SimEvent in stage.events:
+			SkaterView.act(e, stage, _skater_views)
+			sounds.on_replay(e)
+			if e.type == SimEvent.GLASS_BREAK:
+				arena.break_glass(e.pos, e.power)
+			elif e.type == SimEvent.GOALIE_DOWN:
+				_goalie_views[e.team].flatten(e.power)
+			if e.flattened():
+				# Less of it than live: slow snow hangs in front of him.
+				effects.burst(e.pos, 0.35)
+	effects.set_speed(_replay.speed)
+	_draw_play(stage, _replay.blend(), delta * _replay.speed)
+	shots.advance(delta, _replay_subject())
+	if not going or (online.connected() and online.link().skipped()):
+		_end_replay()
+
+
+func _replay_subject() -> Vector3:
+	var m: Replay.Moment = _replay.best
+	if m.kind == SimEvent.GOAL:
+		return _puck_view.spot()
+	if m.kind == SimEvent.GOALIE_DOWN:
+		return _goalie_views[m.team].position
+	return _skater_views[m.skater].position if m.skater >= 0 else Vector3(m.spot.x, 0.0, m.spot.y)
+
+
 ## Events are what happened this tick, as far as this screen should show.
 func _tell_everyone(events: Array[SimEvent]) -> void:
 	stats.update(sim)
+	if not _demo and sim.config.periods > 0:
+		_replay.record(sim, events)
 	for e: SimEvent in events:
 		hud.on_event(e, sim, stats)
 		if not _demo:
@@ -555,7 +694,8 @@ func _show_event(e: SimEvent) -> void:
 		SimEvent.BUMP:
 			effects.burst(e.pos, 0.3)
 		SimEvent.GLASS_BREAK, SimEvent.OVER_BOARDS:
-			effects.burst(e.pos, 1.0)
+			if e.type == SimEvent.OVER_BOARDS:
+				effects.burst(e.pos, 1.0)
 			camera.shake(1.0)
 		SimEvent.GOALIE_DOWN:
 			camera.shake(1.0)
@@ -586,7 +726,7 @@ func _show_event(e: SimEvent) -> void:
 
 func _process(delta: float) -> void:
 	sounds.follow_play(sim, null if _demo or shots.showing == CameraShots.Show.INTRO else sim.skaters[seat.skater], delta)
-	arena.follow_play(sim, delta)
+	arena.follow_play(sim, delta * (_replay.speed if _replay.showing else 1.0))
 	roof.show_score(sim, Hud.clock_text(sim), Hud.period_name(sim))
 	if menu.visible and menu.can_pause_play(_demo):
 		sounds.hush()
@@ -596,27 +736,11 @@ func _process(delta: float) -> void:
 		if _until_goal_shot <= 0.0:
 			_cut_to(CameraShots.Show.GOAL)
 	hud.tick(delta)
+	if _replay.showing:
+		_show_replay(delta)
+		return
 	var blend: float = Engine.get_physics_interpolation_fraction()
-	var puck_at: Vector3 = _before_puck.pos.lerp(sim.puck.pos, blend)
-	_scene.puck = puck_at
-	_scene.puck_vel = sim.puck.vel
-	_scene.carrier = sim.puck.carrier
-	_scene.faceoff = sim.phase == MatchSim.Phase.FACEOFF
-	_scene.rink = sim.rink
-	for i: int in _skater_views.size():
-		_skater_views[i].show_state(_before_skaters[i], sim.skaters[i], blend, _sim_tuning, delta, _scene)
-		_skater_views[i].mark_ice(rink_view.marks)
-		if _skater_views[i].stride_landed:
-			if not _demo:
-				sounds.play("stride", 0.34 if i == seat.skater else 0.10, 0.10, _skater_views[i].position)
-	officials.show_state(blend, _sim_tuning, delta, _scene)
-	_mark_skaters()
-	for i: int in _goalie_views.size():
-		_goalie_views[i].holding = sim.held_by == i
-		_goalie_views[i].show_state(blend, puck_at, delta)
-	var held: bool = sim.puck.carrier != PuckState.NOBODY
-	_puck_view.show_state(puck_at + (_skater_views[sim.puck.carrier].puck_sway if held else Vector3.ZERO))
-	effects.draw_trail(puck_at)
+	var puck_at: Vector3 = _draw_play(sim, blend, delta)
 	var me: SkaterState = sim.skaters[seat.skater]
 	camera.follow(puck_at, sim.puck.vel,
 		_before_skaters[seat.skater].pos.lerp(me.pos, blend) if me.place == SkaterState.Place.ICE else sim.puck.flat_pos(), delta)
@@ -631,6 +755,32 @@ func _process(delta: float) -> void:
 		settings.taught = true
 		settings.write()
 	_aim_marker.position = (_one_timer_point() if _is_one_timer(false) else _aim_point()) + Vector3(0, 0.03, 0)
+
+
+## Everyone and the puck, somewhere between the last tick and this one. Returns
+## where the puck was drawn.
+func _draw_play(shown: MatchSim, blend: float, delta: float) -> Vector3:
+	var puck_at: Vector3 = _before_puck.pos.lerp(shown.puck.pos, blend)
+	_scene.puck = puck_at
+	_scene.puck_vel = shown.puck.vel
+	_scene.carrier = shown.puck.carrier
+	_scene.faceoff = shown.phase == MatchSim.Phase.FACEOFF
+	_scene.rink = shown.rink
+	for i: int in _skater_views.size():
+		_skater_views[i].show_state(_before_skaters[i], shown.skaters[i], blend, _sim_tuning, delta, _scene)
+		_skater_views[i].mark_ice(rink_view.marks)
+		if _skater_views[i].stride_landed:
+			if not _demo:
+				sounds.play("stride", 0.34 if i == seat.skater else 0.10, 0.10, _skater_views[i].position)
+	officials.show_state(blend, _sim_tuning, delta, _scene)
+	_mark_skaters()
+	for i: int in _goalie_views.size():
+		_goalie_views[i].holding = shown.held_by == i
+		_goalie_views[i].show_state(blend, puck_at, delta)
+	var held: bool = shown.puck.carrier != PuckState.NOBODY
+	_puck_view.show_state(puck_at + (_skater_views[shown.puck.carrier].puck_sway if held else Vector3.ZERO))
+	effects.draw_trail(puck_at)
+	return puck_at
 
 
 ## The winners get the picture, and the final score comes up beside them.
@@ -668,7 +818,7 @@ func _mark_skaters() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
 	var any: bool = click != null and click.pressed or event.is_action_pressed(&"pause") or event.is_action_pressed(&"stick_move") or event.is_action_pressed(&"ui_accept")
-	if any and not menu.visible and (shots.showing == CameraShots.Show.INTRO or shots.showing == CameraShots.Show.GOAL):
+	if any and not menu.visible and shots.showing in [CameraShots.Show.INTRO, CameraShots.Show.GOAL, CameraShots.Show.REPLAY]:
 		_skip_shot()
 		return
 	if lessons != null and not menu.visible and event.is_action_pressed(&"skip_lesson"):

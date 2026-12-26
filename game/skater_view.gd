@@ -158,6 +158,7 @@ func celebrate(happy: bool, style: int) -> void:
 ## Back to normal, for when everyone is placed somewhere.
 func calm_down() -> void:
 	_cheer = null
+	_move = null
 	_doll = null
 	_launch = Vector3.ZERO
 	_fall = null

@@ -7,10 +7,12 @@ signal friend_joined
 signal friend_left(why: String)
 signal friend_paused(on: bool)
 signal failed(why: String)
+## The host says it is time for a replay.
+signal replay_called
 ## A name, a status or what the host picked is different now.
 signal lobby_changed
 
-enum Say { HELLO, WELCOME, REFUSE, START, READY, INPUT, SNAPSHOT, PAUSE, BYE, SETUP, STAGE }
+enum Say { HELLO, WELCOME, REFUSE, START, READY, INPUT, SNAPSHOT, PAUSE, BYE, SETUP, STAGE, REPLAY, SEEN, SKIP }
 ## Where somebody is. Loading and paused follow from the match itself.
 enum Stage { LOBBY, READY, PLAYING, RESULTS }
 enum Mode { VERSUS, COOP }
@@ -42,6 +44,11 @@ var stage_there: Stage = Stage.LOBBY
 var setup: LobbySetup
 ## Counts changes to it, so READY never counts for something he had not seen yet.
 var setup_number: int = 0
+## Who is done with the replay, or wants to skip it.
+var seen_here: bool = true
+var seen_there: bool = true
+var skip_here: bool = false
+var skip_there: bool = false
 var _now: float = 0.0
 
 
@@ -86,6 +93,40 @@ func set_paused(on: bool) -> void:
 	if paused_here != on:
 		paused_here = on
 		_send_flag(Say.PAUSE, on)
+
+
+## Nobody plays on until both have seen the replay.
+func in_replay() -> bool:
+	return connected and not (seen_here and seen_there)
+
+
+## Both have had enough.
+func skipped() -> bool:
+	return skip_here and skip_there
+
+
+func call_replay() -> void:
+	_start_replay()
+	_send_flag(Say.REPLAY, true)
+
+
+func _start_replay() -> void:
+	seen_here = false
+	seen_there = false
+	skip_here = false
+	skip_there = false
+
+
+func set_seen() -> void:
+	if not seen_here:
+		seen_here = true
+		_send_flag(Say.SEEN, true)
+
+
+func set_skip() -> void:
+	if not skip_here and not seen_here:
+		skip_here = true
+		_send_flag(Say.SKIP, true)
 
 
 func set_stage(stage: Stage) -> void:
@@ -157,6 +198,16 @@ func _hear(what: int, p: Packet) -> void:
 			p.get_u8()
 			paused_there = p.get_u8() == 1
 			friend_paused.emit(paused_there)
+		Say.REPLAY:
+			if p.get_u8() == match_number:
+				_start_replay()
+				replay_called.emit()
+		Say.SEEN:
+			if p.get_u8() == match_number:
+				seen_there = true
+		Say.SKIP:
+			if p.get_u8() == match_number:
+				skip_there = true
 		Say.STAGE:
 			_hear_stage(p)
 		Say.BYE:
@@ -166,6 +217,7 @@ func _hear(what: int, p: Packet) -> void:
 func _lose(why: String) -> void:
 	connected = false
 	paused_there = false
+	seen_there = true
 	friend_left.emit(why)
 
 
@@ -176,6 +228,8 @@ func _begin_match() -> void:
 	ready_there = false
 	paused_here = false
 	paused_there = false
+	seen_here = true
+	seen_there = true
 
 
 func _send(what: Say) -> void:

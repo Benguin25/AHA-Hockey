@@ -25,6 +25,11 @@ func show_mark(on: bool) -> void:
 	_ring.visible = on
 
 
+## Where it was drawn last.
+func spot() -> Vector3:
+	return _disc.position
+
+
 func show_state(at: Vector3) -> void:
 	_disc.position = at
 	_disc.position.y = at.y * DRAW_SCALE if at.y < 0.05 else at.y

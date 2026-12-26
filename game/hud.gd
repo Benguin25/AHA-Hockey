@@ -80,6 +80,8 @@ var _advantage: Control
 var _advantage_text: Label
 var _advantage_plates: Array[Panel] = []
 var _tries: Control
+var _replay: Control
+var _replay_text: Label
 var _tries_shown: int = -1
 
 
@@ -125,7 +127,12 @@ func new_match(practice: bool) -> void:
 	_hint_time = 0.0
 	_tries = _group(Vector2.ZERO)
 	_tries_shown = -1
-	for part: Control in [_call, _hint, _banner, _break, _title]:
+	_replay = _group(Vector2(60, 44))
+	UiKit.plate(_replay, Rect2(0, 0, 230, 64), UiKit.DARK)
+	UiKit.plate(_replay, Rect2(-8, 0, 14, 64), UiKit.GOLD)
+	UiKit.placed(_replay, "REPLAY", 46, Rect2(0, 0, 230, 64), Color.WHITE, UiKit.HEAVY)
+	_replay_text = UiKit.placed(_replay, "", 28, Rect2(6, 70, 500, 40), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
+	for part: Control in [_call, _hint, _banner, _break, _title, _replay]:
 		part.visible = false
 	_bug.visible = not practice
 	_practice_line.visible = practice
@@ -137,6 +144,16 @@ func set_playing(on: bool) -> void:
 	_marker.visible = on
 	_bug.visible = on and not _practice
 	_tries.visible = on
+
+
+## The corner sign during a replay. Under it, how to get out of it.
+func show_replay(on: bool, words: String = "CLICK TO SKIP") -> void:
+	_replay.visible = on
+	_replay_text.text = words
+	if on:
+		_break.visible = false
+		_banner_left = 0.0
+		_call_left = 0.0
 
 
 ## Who is playing who, along the bottom of the intro.

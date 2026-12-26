@@ -241,6 +241,17 @@ func break_glass(at: Vector3, speed: float) -> void:
 	_shards.burst(at, PANE, speed)
 
 
+## Which panes are out right now, and putting them back that way.
+func broken_glass() -> PackedFloat32Array:
+	return _broken.duplicate()
+
+
+func leave_broken(panes: PackedFloat32Array) -> void:
+	mend_glass()
+	_broken = panes
+	_glass_paint.set_shader_parameter("broken", _broken)
+
+
 func mend_glass() -> void:
 	_broken.resize(MOST_BROKEN)
 	_broken.fill(-1.0)

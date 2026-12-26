@@ -3,7 +3,7 @@ extends Camera3D
 ## Every view that is not the play camera: behind the menu, the walk-up to the
 ## first faceoff, the goal, and the end of the game.
 
-enum Show { NONE, MENU, INTRO, GOAL, FINAL }
+enum Show { NONE, MENU, INTRO, GOAL, FINAL, REPLAY }
 
 ## Seconds after the puck crosses the line before the picture cuts.
 const GOAL_DELAY: float = 0.45
@@ -12,6 +12,10 @@ const GOAL_SPEED: float = 0.55
 ## Metres from the scorer, and how far round from straight ahead the shot starts.
 const REACH: float = 5.0
 const DRIFT: float = 0.35
+## A replay watches a hit from this close and low, and a goal from behind the net.
+const REPLAY_REACH: float = 4.6
+const REPLAY_HEIGHT: float = 0.85
+const BEHIND_NET := Vector3(2.3, 1.75, 2.35)
 
 
 ## A move from one spot to another.
@@ -43,6 +47,8 @@ var _clock: float = 0.0
 var _seen := Vector3.ZERO
 var _angle: float = 0.0
 var _rink: RinkSpec
+## A replay that stays in one place looks from here.
+var _fixed := Vector3.INF
 
 
 func setup(rink: RinkSpec) -> void:
@@ -86,13 +92,13 @@ func begin(show: Show, subject := Vector3.ZERO, facing := Vector2.UP, others: Ar
 
 
 ## The angle nearest the one we want that has nobody in the way.
-static func _clear_side(at: Vector2, wanted: float, others: Array[Vector2]) -> float:
+func _clear_side(at: Vector2, wanted: float, others: Array[Vector2], reach: float = REACH) -> float:
 	var best: float = wanted
 	var best_score: float = -INF
 	for i: int in 25:
 		var angle: float = wanted + (i - 12) * PI / 14.0
-		var eye: Vector2 = at + Vector2.from_angle(angle + DRIFT * 0.5) * REACH
-		var room: float = 1.5
+		var eye: Vector2 = at + Vector2.from_angle(angle + DRIFT * 0.5) * reach
+		var room: float = 1.5 - maxf(_rink.boards_distance(eye) + 0.5, 0.0)
 		for other: Vector2 in others:
 			var near: Vector2 = Geometry2D.get_closest_point_to_segment(other, at.lerp(eye, 0.12), eye)
 			room = minf(room, near.distance_to(other))
@@ -101,6 +107,31 @@ static func _clear_side(at: Vector2, wanted: float, others: Array[Vector2]) -> f
 			best_score = score
 			best = angle
 	return best
+
+
+## Picks where to watch a moment from. others are in the way.
+func begin_replay(m: Replay.Moment, subject: Vector3, others: Array[Vector2]) -> void:
+	showing = Show.REPLAY
+	_clock = 0.0
+	_seen = subject
+	_fixed = Vector3.INF
+	h_offset = 0.0
+	if m.kind == SimEvent.GOAL:
+		# From behind the net, on the side the shot came from.
+		var end: float = signf(m.spot.y)
+		var side: float = -1.0 if subject.x < 0.0 else 1.0
+		_fixed = Vector3(BEHIND_NET.x * side, BEHIND_NET.y, (_rink.goal_line_z() + BEHIND_NET.z) * end)
+	else:
+		# Across the hit, from the side with the most ice.
+		var spot := Vector2(subject.x, subject.z)
+		var inside: Vector2 = -spot.normalized() if spot.length() > 1.0 else Vector2.RIGHT
+		var wanted: Vector2 = inside
+		if m.way.length() > 0.1:
+			var across: Vector2 = m.way.normalized().orthogonal()
+			wanted = (across * (1.0 if across.dot(inside) >= 0.0 else -1.0) + inside * 0.5).normalized()
+		_angle = _clear_side(spot, wanted.angle(), others, REPLAY_REACH)
+	current = true
+	advance(0.0, subject)
 
 
 func finish() -> void:
@@ -114,6 +145,10 @@ func advance(dt: float, subject: Vector3) -> bool:
 	if showing == Show.NONE:
 		return false
 	_clock += dt
+	if showing == Show.REPLAY:
+		_seen = _seen.lerp(subject, 1.0 - exp(-9.0 * dt))
+		_replay_view()
+		return true
 	if showing == Show.GOAL or showing == Show.FINAL:
 		_seen = _seen.lerp(subject, 1.0 - exp(-14.0 * dt))
 		_goal_view(_seen, _clock)
@@ -136,6 +171,19 @@ func _moved() -> void:
 	var t: float = smoothstep(-0.15, 1.15, _clock / move.time)
 	fov = move.lens
 	look_at_from_position(move.from.lerp(move.to, t), _seen + Vector3(0, 0.8, 0) if move.tracks else move.look_from.lerp(move.look_to, t))
+
+
+func _replay_view() -> void:
+	if _fixed.is_finite():
+		fov = 46.0
+		look_at_from_position(_fixed, _seen.lerp(Vector3(0, 0, _fixed.z), 0.12) + Vector3(0, 0.55, 0))
+		return
+	fov = 44.0
+	var at := Vector2(_seen.x, _seen.z) + Vector2.from_angle(_angle + _clock * 0.10) * REPLAY_REACH
+	var over: float = _rink.boards_distance(at) + 0.7
+	if over > 0.0:
+		at -= _rink.boards_normal(at) * over
+	look_at_from_position(Vector3(at.x, REPLAY_HEIGHT, at.y), _seen + Vector3(0.001, 0.85, 0.001))
 
 
 ## Low and in front of him, drifting round slowly.

@@ -129,6 +129,12 @@ func burst(at: Vector3, strength: float) -> void:
 	node.restart()
 
 
+## Snow in slow motion.
+func set_speed(speed: float) -> void:
+	for node: GPUParticles3D in _sprays + _bursts:
+		node.speed_scale = speed
+
+
 func show_trail(on: bool) -> void:
 	_trail_node.visible = on
 

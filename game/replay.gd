@@ -1,0 +1,241 @@
+class_name Replay
+extends RefCounted
+## Remembers the last few seconds of play, picks the moment worth another look
+## and plays it back in slow motion. It never touches the real match: it fills in
+## a match of its own that is only there to be drawn.
+
+## Ticks kept.
+const KEEP: int = 420
+## A moment older than this at the next whistle is not shown any more.
+const TOO_OLD: int = 1500
+## Ticks before and after the moment, and before a shot that went in.
+const BEFORE: int = 64
+const AFTER: int = 78
+const BEFORE_SHOT: int = 60
+const LONGEST_BUILD_UP: int = 170
+const AFTER_GOAL: int = 34
+## Two things this close together are one moment: a hit, and the glass he went through.
+const TOGETHER: int = 90
+## Speed of the picture before and after, and around the moment.
+const FAST: float = 0.85
+const SLOW: float = 0.32
+## Ticks it takes to slow down and speed up.
+const EASE: float = 14.0
+## How good a moment is. The best one since the last whistle is shown.
+const RANKS: Dictionary[StringName, int] = {
+	SimEvent.GOAL: 6, SimEvent.GLASS_BREAK: 5, SimEvent.OVER_BOARDS: 5, SimEvent.INJURY: 5, SimEvent.HIT: 4,
+	SimEvent.GOALIE_DOWN: 3, SimEvent.ARM_UP: 2}
+const OBVIOUS: Array[String] = ["tripping", "boarding", "charging", "cross_checking", "slashing"]
+
+
+class Frame:
+	extends RefCounted
+	var skaters: Array[SkaterState] = []
+	var goalies: Array[GoalieState] = []
+	var puck := PuckState.new()
+	var events: Array[SimEvent] = []
+
+	func _init(sim: MatchSim, p_events: Array[SimEvent]) -> void:
+		for s: SkaterState in sim.skaters:
+			var copy := SkaterState.new()
+			copy.copy_from(s)
+			skaters.append(copy)
+		for g: GoalieState in sim.goalies:
+			var copy := GoalieState.new()
+			copy.copy_from(g)
+			goalies.append(copy)
+		puck.copy_from(sim.puck)
+		events = p_events.duplicate()
+
+
+class Moment:
+	extends RefCounted
+	var kind: StringName
+	var rank: int
+	## Tick numbers, counted by this recorder: the clip, and its slow part.
+	var from: int
+	var until: int
+	var slow_from: int
+	var slow_until: int
+	## Who the picture follows, or -1 for the goalie or a shot at the glass.
+	var skater: int
+	var team: int
+	## The way the hit or shot went, and where.
+	var way := Vector2.ZERO
+	var spot := Vector2.ZERO
+
+
+## Only there to be drawn. Its clock and score mean nothing.
+var stage: MatchSim
+var best: Moment
+var showing: bool = false
+## How fast it is running right now, 1 is real time.
+var speed: float = FAST
+var _frames: Array[Frame] = []
+## Number of the frame that comes next.
+var _count: int = 0
+var _shot_at: int = -10000
+var _clip: Array[Frame] = []
+var _clip_from: int = 0
+## Which frame of the clip is showing, with a fraction.
+var _at: float = 0.0
+var _passed: int = 0
+
+
+func _init(sim: MatchSim) -> void:
+	stage = MatchSim.new(sim.rink, sim.tuning, sim.config, 1, sim.levels, sim.ai)
+	stage.events.clear()
+
+
+## Call once a tick with what happened in it.
+func record(sim: MatchSim, events: Array[SimEvent]) -> void:
+	for e: SimEvent in events:
+		if e.type in [SimEvent.FACEOFF_SET, SimEvent.SOLO_SET]:
+			# Everyone was put somewhere else.
+			_frames.clear()
+			_clip.clear()
+			best = null
+	_frames.append(Frame.new(sim, events))
+	_count += 1
+	if _frames.size() > KEEP:
+		_frames.pop_front()
+	for e: SimEvent in events:
+		_notice(e, sim)
+	if best != null and _clip.is_empty() and _count >= best.until:
+		_cut()
+
+
+func _notice(e: SimEvent, sim: MatchSim) -> void:
+	if e.type == SimEvent.SHOT:
+		_shot_at = _count
+	var worth: bool = RANKS.has(e.type)
+	if e.type == SimEvent.HIT:
+		worth = e.detail == "smash"
+	elif e.type == SimEvent.ARM_UP:
+		worth = e.detail in OBVIOUS
+	elif e.type == SimEvent.GOAL:
+		worth = e.detail != "shootout"
+	if not worth:
+		return
+	var now := Moment.new()
+	now.kind = e.type
+	now.rank = RANKS[e.type]
+	if best != null and best.rank > now.rank:
+		return
+	now.skater = e.skater
+	now.team = e.team
+	now.spot = Vector2(e.pos.x, e.pos.z)
+	now.from = _count - BEFORE
+	now.until = _count + AFTER
+	now.slow_from = _count - 6
+	now.slow_until = _count + 42
+	match e.type:
+		SimEvent.HIT, SimEvent.ARM_UP:
+			now.skater = e.other
+			now.way = sim.skaters[e.other].pos - sim.skaters[e.skater].pos
+		SimEvent.GOAL:
+			now.skater = Hud.scorer_of(e, sim)
+			var build_up: int = _count - _shot_at
+			if build_up > LONGEST_BUILD_UP - BEFORE_SHOT:
+				# Not from a shot: carried in, or off somebody.
+				build_up = 0
+			now.from = _count - build_up - BEFORE_SHOT
+			now.slow_from = _count - mini(build_up, 26) - 4
+			now.until = _count + AFTER_GOAL
+			now.slow_until = _count + 8
+		_:
+			if e.skater >= 0:
+				now.way = sim.skaters[e.skater].vel
+	if best != null and best.skater == now.skater and _count - best.slow_from < TOGETHER and e.type != SimEvent.GOAL:
+		# The end of the same story: it starts where the first part did.
+		now.from = best.from
+		now.slow_from = best.slow_from
+		now.way = best.way
+	best = now
+	_clip.clear()
+
+
+func _cut() -> void:
+	var first: int = _count - _frames.size()
+	_clip_from = maxi(best.from, first)
+	_clip = _frames.slice(_clip_from - first, mini(best.until, _count) - first)
+
+
+## There is something to show at this whistle.
+func ready() -> bool:
+	if best == null or showing or _count - best.until > TOO_OLD:
+		return false
+	if _clip.is_empty():
+		_cut()
+	return _clip.size() > 20
+
+
+func begin() -> void:
+	showing = true
+	speed = FAST
+	_at = 0.0
+	_passed = 0
+	_load(0)
+
+
+## What the picture should point at when it starts.
+func first_look() -> Vector3:
+	if best.kind == SimEvent.GOAL:
+		return stage.puck.pos
+	if best.kind == SimEvent.GOALIE_DOWN:
+		return stage.goalies[best.team].to_world(0.0, 0.0)
+	return Vector3(best.spot.x, 0.0, best.spot.y)
+
+
+## Everywhere the others are during the clip.
+func in_the_way() -> Array[Vector2]:
+	var found: Array[Vector2] = []
+	for i: int in range(0, _clip.size(), 12):
+		for s: SkaterState in _clip[i].skaters:
+			if s.id != best.skater and s.place == SkaterState.Place.ICE:
+				found.append(s.pos)
+	return found
+
+
+func finish() -> void:
+	showing = false
+	best = null
+	_clip.clear()
+
+
+## Moves the picture on. Returns false when the clip is over.
+func advance(dt: float) -> bool:
+	var tick: float = _clip_from + _at
+	var off: float = maxf(maxf(best.slow_from - tick, tick - best.slow_until), 0.0)
+	speed = lerpf(SLOW, FAST, smoothstep(0.0, EASE, off))
+	_at += dt * MatchSim.TICKS_PER_SECOND * speed
+	return _at < _clip.size() - 1
+
+
+## Puts the next frame on the stage and returns the one before it, or null when
+## the picture is up to date.
+func next_frame() -> Frame:
+	if _passed >= mini(floori(_at) + 1, _clip.size() - 1):
+		return null
+	_passed += 1
+	_load(_passed)
+	return _clip[_passed - 1]
+
+
+## How far the picture is from the last frame to the one on the stage.
+func blend() -> float:
+	return clampf(_at - (_passed - 1), 0.0, 1.0)
+
+
+func _load(i: int) -> void:
+	var f: Frame = _clip[i]
+	for s: SkaterState in f.skaters:
+		stage.skaters[s.id].copy_from(s)
+	for g: GoalieState in f.goalies:
+		stage.goalies[g.team].copy_from(g)
+		GoalieBrain.place_parts(stage.goalies[g.team], stage.tuning)
+	stage.puck.copy_from(f.puck)
+	stage.phase = MatchSim.Phase.PLAY
+	stage.held_by = -1
+	stage.events = f.events
+	stage.count_players()

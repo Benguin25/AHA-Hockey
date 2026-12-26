@@ -90,7 +90,7 @@ func _run() -> void:
 	while not _main.online.link().playing():
 		await get_tree().process_frame
 	_frames.clear()
-	if _args[3] == "crash":
+	if _args[3] in ["crash", "none", "both", "one"]:
 		await _to_the_end(hosting)
 		return
 	# The same moments of the match on both screens.
