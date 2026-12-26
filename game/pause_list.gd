@@ -1,62 +1,67 @@
 class_name PauseList
 extends Control
-## The pause: a list over the frozen game, and the score in the corner.
+## The pause: the two teams face to face with the score, and the list between them.
 
 signal chosen(which: Item)
 
 enum Item { RESUME, NEW_GAME, SETTINGS, CONTROLS, MAIN_MENU }
 
 const WORDS: Array[String] = ["Resume", "New game", "Settings", "Controls", "Main menu"]
-const LEFT: float = 101.0
-const TOP: float = 252.0
-const ROW: float = 125.0
+const TOP: float = 343.0
+const ROW: float = 120.0
 const PERIODS: Dictionary[String, String] = {"1ST": "1st period", "2ND": "2nd period", "3RD": "3rd period", "OT": "Overtime", "SO": "Shootout"}
+const DIM := Color(1, 1, 1, 0.6)
 
 var _at: Item = Item.RESUME
-var _names: Array[Label] = []
 var _buttons: Array[Button] = []
-var _score: Label
+var _scene: FaceToFace
+var _score: Array[int] = []
 var _time: Label
 var _friend: Label
 var _opened_at: int = 0
 
 
-func build() -> void:
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UiKit.fade(self, Rect2(), Vector2.RIGHT, Vector2(0.24, 0), Color(UiKit.NIGHT, 0.95), Color(UiKit.NIGHT, 0.28), Vector2(0.64, 0))
-	var stage: Control = UiKit.stage(self)
-	UiKit.placed(stage, "Paused", 101, Rect2(LEFT, 77, 1000, 101), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
+func build(men: MenuMen) -> void:
+	_scene = FaceToFace.new()
+	add_child(_scene)
+	var stage: Control = _scene.build(men)
+	UiKit.placed(stage, "Paused", 144, Rect2(560, 62, 800, 150), Color.WHITE, UiKit.HEAVY)
+	_time = UiKit.placed(stage, "", 42, Rect2(560, 216, 800, 52), UiKit.SOFT)
+	_friend = UiKit.placed(stage, "", 38, Rect2(560, 268, 800, 48), Color.WHITE)
 	for i: int in WORDS.size():
-		var name: Label = UiKit.placed(stage, WORDS[i], 89, Rect2(LEFT, 0, 640, ROW), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
-		name.pivot_offset = Vector2(0, ROW * 0.5)
-		_names.append(name)
-		var button: Button = UiKit.clear_button(stage, WORDS[i], Rect2(LEFT - 20, 0, 680, ROW))
+		var button: Button = UiKit.pill(stage, WORDS[i], 86, Rect2(600, 0, 720, ROW), Color.WHITE, UiKit.INK, 0)
 		button.mouse_entered.connect(func() -> void:
 			if Time.get_ticks_msec() - _opened_at > UiKit.SETTLE_MSEC:
 				_go_to(i))
 		button.pressed.connect(func() -> void: chosen.emit(i as Item))
 		_buttons.append(button)
-	_score = UiKit.placed(stage, "", 168, Rect2(1019, 780, 800, 170), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_RIGHT)
-	_time = UiKit.placed(stage, "", 46, Rect2(819, 950, 1000, 60), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-	_friend = UiKit.placed(stage, "", 46, Rect2(819, 720, 1000, 60), Color.WHITE, UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 ## Practice has no score, and only a game on your own can be started again.
-func open(sim: MatchSim, alone: bool) -> void:
-	_opened_at = Time.get_ticks_msec()
+func set_game(sim: MatchSim, alone: bool) -> void:
 	var y: float = TOP
 	for i: int in WORDS.size():
-		var here: bool = alone or i != Item.NEW_GAME
-		_names[i].visible = here
-		_buttons[i].visible = here
-		if here:
-			_names[i].position.y = y
+		_buttons[i].visible = alone or i != Item.NEW_GAME
+		if _buttons[i].visible:
 			_buttons[i].position.y = y
 			y += ROW
 	var counts: bool = sim != null and sim.config.periods > 0
-	_score.text = "%d \u2013 %d" % [sim.score[0], sim.score[1]] if counts else ""
+	_score.clear()
+	if counts:
+		_score.assign(sim.score)
 	_time.text = "%s, %s left" % [PERIODS.get(Hud.period_name(sim), Hud.period_name(sim)), Hud.clock_text(sim)] if counts else ""
-	_go_to(Item.RESUME)
+	_at = Item.RESUME
+
+
+## Also when he comes back from the settings, on the line he left.
+func open() -> void:
+	_opened_at = Time.get_ticks_msec()
+	_scene.open(_score)
+	_go_to(_at)
+
+
+func close() -> void:
+	_scene.close()
 
 
 ## The friend's name and what he is doing, or nothing.
@@ -66,9 +71,8 @@ func show_friend(words: String) -> void:
 
 func _go_to(which: int) -> void:
 	_at = which as Item
-	for i: int in _names.size():
-		_names[i].modulate.a = 1.0 if i == _at else 0.55
-		_names[i].scale = Vector2.ONE * (1.06 if i == _at else 1.0)
+	for i: int in _buttons.size():
+		UiKit.tint(_buttons[i], Color.WHITE if i == _at else Color(1, 1, 1, 0), UiKit.INK if i == _at else DIM)
 
 
 func steer(way: Vector2i) -> void:
@@ -77,7 +81,7 @@ func steer(way: Vector2i) -> void:
 	var to: int = _at
 	while true:
 		to = posmod(to + way.y, WORDS.size())
-		if _names[to].visible:
+		if _buttons[to].visible:
 			break
 	_go_to(to)
 

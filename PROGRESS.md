@@ -22,7 +22,13 @@
 ## Version 0.11.1: idle men fixed, pause and controls under review
 
 - **Idle men (Ben: still buggy):** the "both hands on the stick" move put his arm through his chest. Gone, he now looks down and slides the blade instead. His stick arm was at full stretch, so the hand jumped along the stick: fastest hand in 5 minutes of standing 7.4 to 1.7 m/s. The shorts no longer come through the front of the sweater, in play too (`vertex()` in `kit.gdshader`).
-- **Ben does not like Pause, and three tabs in Controls is too much.** Six mockups wait for his pick: `screenshots/mockups/pause/index.html`, on his PC only. Nothing built yet.
+
+## Version 0.11.2: pause and controls
+
+- Ben picked **Pause 1** (the two teams face to face, the list between them) and **Controls 2** (three short lists on one page, no tabs).
+- Pause and the final score share `game/face_to_face.gd`. The arena is not drawn behind the pause any more.
+- F11 (fullscreen) and F1 (tuning sliders) still work but are no longer listed on the controls page.
+- Frame rate with nothing else running: 106 fps in a match, High, 1080p, RTX 2060 Super.
 
 ## Version 0.11.0: new players, the rest of the screens
 
@@ -35,7 +41,7 @@ Protocol 12. Older copies cannot join.
 - **Bug fixed:** the camera looked at empty boards when the star of the game was a lefty.
 - Menu pictures are new photographs with the new players. The check tools no longer change Ben's saved settings (`GameSettings.keep_file`).
 - Checked: all tests, versus and co-op with two copies on this PC, a second game after the first, a crash, pictures of every screen.
-- **Not checked:** the frame rate with nothing else running. It read 45 to 48 fps while Ben's own copy was open and using the graphics card. Hiding the skaters took 2.6 ms off 20.8 ms. Measure again with `tools/look.tscn`. Also not looked at: goalie saves up close with the new body.
+- **Not checked:** goalie saves up close with the new body.
 - The sim did not change, so no new AI-vs-AI run.
 - `tools/export.ps1 -Name something` builds beside a copy that is still open.
 

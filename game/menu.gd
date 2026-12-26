@@ -86,7 +86,7 @@ func open_main() -> void:
 
 func open_pause(role: Role = Role.ALONE, sim: MatchSim = null) -> void:
 	_home = Page.PAUSE
-	_pause.open(sim, role == Role.ALONE)
+	_pause.set_game(sim, role == Role.ALONE)
 	if _online != null:
 		show_online(_online)
 	_show(Page.PAUSE)
@@ -144,13 +144,15 @@ func _show(page: Page) -> void:
 	_rest_the_game()
 	for i: int in _pages.size():
 		_pages[i].visible = i == page
+	if page == Page.PAUSE:
+		_pause.open()
 	if page == Page.HOST or page == Page.JOIN:
 		(_screens[page] as InvitePage).open()
 
 
-## Nothing is drawn in the arena while nobody can see it. Only the pause shows it.
+## Nothing is drawn in the arena while a menu covers it.
 func _rest_the_game() -> void:
-	get_viewport().disable_3d = visible and _page != Page.PAUSE
+	get_viewport().disable_3d = visible
 
 
 ## The pictures are big, so they only stay in memory while they are looked at.
@@ -166,7 +168,7 @@ func _on_shown() -> void:
 
 
 func _drop_pictures() -> void:
-	if _page == Page.TEAMS or _page == Page.RESULT or _screens[_page] is MenuList:
+	if _page in [Page.TEAMS, Page.PAUSE, Page.RESULT] or _screens[_page] is MenuList:
 		_screens[_page].call(&"close")
 
 
@@ -347,7 +349,6 @@ func _build_controls() -> void:
 	_controls = ControlsPage.new()
 	_fill(Page.CONTROLS, _controls)
 	_controls.build()
-	_controls.clicked.connect(func() -> void: clicked.emit())
 	_controls.back_pressed.connect(_click_back)
 
 
@@ -364,7 +365,7 @@ func _click_back() -> void:
 func _build_pause() -> void:
 	_pause = PauseList.new()
 	_fill(Page.PAUSE, _pause)
-	_pause.build()
+	_pause.build(_men)
 	_pause.chosen.connect(_choose_in_pause)
 
 
