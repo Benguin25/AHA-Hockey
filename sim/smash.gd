@@ -1,0 +1,166 @@
+class_name Smash
+extends RefCounted
+## What happens after the biggest hits: men flying into the glass, over the
+## boards or out of the game, and shots that take the goalie into his net.
+
+
+## Once a tick, after everyone has moved.
+static func step(sim: MatchSim) -> void:
+	for s: SkaterState in sim.skaters:
+		if s.wall_speed > 0.0:
+			_into_boards(sim, s, s.wall_speed)
+			s.wall_speed = 0.0
+		if s.stun_left == 0.0:
+			s.flying = false
+		if s.place == SkaterState.Place.OVER:
+			_climb_back(sim, s)
+	if sim.phase != MatchSim.Phase.PLAY:
+		return
+	if sim.trouble_left > 0.0:
+		sim.trouble_left -= MatchSim.DT
+		if sim.trouble_left <= 0.0:
+			sim.blow(sim.tuning.trouble_pause, sim.rink.nearest_dot(sim.puck.flat_pos()), sim.trouble)
+
+
+## The referee stops play in a moment, not at once, so everyone sees what happened.
+static func _stop_soon(sim: MatchSim, why: String) -> void:
+	if sim.phase != MatchSim.Phase.PLAY or sim.config.periods == 0 or sim.solo != null:
+		return
+	if sim.trouble_left <= 0.0 or why == "injury":
+		sim.trouble = why
+	if sim.trouble_left <= 0.0:
+		sim.trouble_left = sim.tuning.trouble_wait
+
+
+## A man who was knocked down slid into the boards at this speed.
+static func _into_boards(sim: MatchSim, s: SkaterState, speed: float) -> void:
+	var t: SimTuning = sim.tuning
+	if not s.flying or s.place != SkaterState.Place.ICE or sim.solo != null:
+		return
+	s.flying = false
+	var over: bool = speed > t.over_speed and sim.rng.randf() < t.over_chance
+	if not sim.rink.at_bench(s.pos):
+		if speed < t.glass_break_speed or sim.rng.randf() > t.glass_break_chance:
+			return
+		_break_glass(sim, s.pos, speed, s.id)
+	if over:
+		_send_over(sim, s, speed)
+
+
+static func _break_glass(sim: MatchSim, at: Vector2, speed: float, id: int) -> void:
+	var wall: Vector2 = at - sim.rink.boards_normal(at) * sim.rink.boards_distance(at)
+	sim.emit(SimEvent.GLASS_BREAK, Vector3(wall.x, sim.rink.board_height + sim.rink.glass_height * 0.4, wall.y), id, speed)
+	_stop_soon(sim, "glass")
+
+
+## His team plays on without him until he has climbed back.
+static func _send_over(sim: MatchSim, s: SkaterState, speed: float) -> void:
+	s.place = SkaterState.Place.OVER
+	s.stun_left = maxf(s.stun_left, sim.tuning.down_time)
+	s.away_left = s.stun_left + sim.tuning.climb_time
+	s.vel = sim.rink.boards_normal(s.pos) * sim.tuning.over_flight
+	if sim.puck.carrier == s.id:
+		sim.lose_puck(s)
+	sim.count_players()
+	sim.emit(SimEvent.OVER_BOARDS, sim.on_ice(s.pos), s.id, speed, "bench" if sim.rink.at_bench(s.pos) else "glass", s.team)
+
+
+static func _climb_back(sim: MatchSim, s: SkaterState) -> void:
+	var t: SimTuning = sim.tuning
+	var out: Vector2 = sim.rink.boards_normal(s.pos)
+	var depth: float = sim.rink.boards_distance(s.pos)
+	if s.stun_left > 0.0:
+		if not s.hurt:
+			s.stun_left = maxf(s.stun_left - MatchSim.DT, 0.0)
+			s.away_left -= MatchSim.DT
+		s.pos += s.vel * MatchSim.DT
+		if sim.rink.boards_distance(s.pos) >= t.over_depth:
+			s.pos -= out * (sim.rink.boards_distance(s.pos) - t.over_depth)
+			s.vel = Vector2.ZERO
+		if s.stun_left == 0.0:
+			s.down = false
+			s.facing = (-out).angle()
+		return
+	s.away_left -= MatchSim.DT
+	var way: float = (depth + t.skater_radius) / maxf(s.away_left, MatchSim.DT)
+	s.pos -= out * way * MatchSim.DT
+	if s.away_left > 0.0:
+		return
+	s.away_left = 0.0
+	s.place = SkaterState.Place.ICE
+	s.pos -= out * maxf(sim.rink.boards_distance(s.pos) + t.skater_radius, 0.0)
+	s.vel = Vector2.ZERO
+	s.steady_left = t.steady_time
+	sim.count_players()
+	sim.emit(SimEvent.BACK_ON, sim.on_ice(s.pos), s.id, 0.0, "", s.team)
+
+
+## The puck went into the glass this hard.
+static func shot_at_glass(sim: MatchSim, at: Vector3, speed: float) -> void:
+	var spot := Vector2(at.x, at.z)
+	if speed > sim.tuning.glass_shot_speed and not sim.rink.at_bench(spot) and sim.solo == null \
+			and sim.rng.randf() < sim.tuning.glass_shot_chance:
+		_break_glass(sim, spot, speed, PuckState.NOBODY)
+
+
+## A hit that ends his night. Somebody has to be left on the bench to take his spot.
+static func maybe_hurt(sim: MatchSim, victim: SkaterState, force: float) -> void:
+	var t: SimTuning = sim.tuning
+	if sim.config.periods == 0 or force < t.injury_force or sim.rng.randf() > t.injury_chance or next_man(sim, victim.team) < 0:
+		return
+	victim.hurt = true
+	sim.emit(SimEvent.INJURY, sim.on_ice(victim.pos), victim.id, force, "", victim.team)
+	_stop_soon(sim, "injury")
+
+
+## The first name on the roster who has not played yet, or -1.
+static func next_man(sim: MatchSim, team: int) -> int:
+	var last: int = -1
+	for s: SkaterState in sim.skaters:
+		if s.team == team:
+			last = maxi(last, s.man)
+	return last + 1 if last + 1 < sim.config.dressed else -1
+
+
+## At a stop, whoever is hurt goes off and somebody from the bench takes his spot.
+static func send_in(sim: MatchSim) -> void:
+	for s: SkaterState in sim.skaters:
+		if not s.hurt:
+			continue
+		s.hurt = false
+		s.stun_left = 0.0
+		s.down = false
+		var fresh: int = next_man(sim, s.team)
+		if fresh >= 0:
+			s.man = fresh
+			s.stamina = 1.0
+			sim.emit(SimEvent.SUBSTITUTE, sim.on_ice(s.pos), s.id, 0.0, "", s.team)
+
+
+## A shot this hard can put him on his back in the net. The puck drops dead in front.
+static func shot_at_goalie(sim: MatchSim, g: GoalieState, speed: float) -> bool:
+	var t: SimTuning = sim.tuning
+	if speed < t.goalie_knock_speed or g.knocked_left > 0.0 or sim.rng.randf() > t.goalie_knock_chance:
+		return false
+	g.knocked_left = t.goalie_knock_time
+	g.vel = Vector2(0.0, g.end * t.goalie_knock_push)
+	g.reading = false
+	g.cover_clock = 0.0
+	sim.puck.vel *= t.goalie_knock_rebound
+	sim.emit(SimEvent.GOALIE_DOWN, g.to_world(0.0, 0.8), -1, speed, "", g.team)
+	return true
+
+
+## He slides back over his line and lies there until his head clears.
+static func slide_goalie(sim: MatchSim, g: GoalieState) -> void:
+	var t: SimTuning = sim.tuning
+	g.knocked_left = maxf(g.knocked_left - MatchSim.DT, 0.0)
+	var deepest: float = sim.rink.goal_line_z() + sim.rink.net_depth * 0.5
+	g.pos.y += g.vel.y * MatchSim.DT
+	g.pos.x = move_toward(g.pos.x, 0.0, MatchSim.DT)
+	if g.pos.y * g.end > deepest:
+		g.pos.y = deepest * g.end
+		g.vel = Vector2.ZERO
+	g.vel = g.vel.move_toward(Vector2.ZERO, t.stun_friction * MatchSim.DT)
+	g.drop = move_toward(g.drop, 1.0, MatchSim.DT / t.goalie_drop_time)
+	GoalieBrain.place_parts(g, t)

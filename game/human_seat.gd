@@ -31,6 +31,8 @@ func follow_play(sim: MatchSim) -> void:
 			skater = e.other
 		elif e.type == SimEvent.PICKUP and e.team == team and not _is_mates(e.skater) and _should_take(e.skater, sim):
 			skater = e.skater
+		elif e.type in [SimEvent.OVER_BOARDS, SimEvent.INJURY] and e.skater == skater and sim.solo == null:
+			skater = _closest(sim, skater)
 		elif e.type == SimEvent.SOLO_SET and e.team == team and not _is_mates(e.skater) and (mate == null or first or e.skater == skater):
 			skater = e.skater
 		elif e.type == SimEvent.FACEOFF_SET:

@@ -77,6 +77,11 @@ var _beacons: Array[MeshInstance3D] = []
 var _beacon_lights: Array[OmniLight3D] = []
 var _beacon_left: Array[float] = [0.0, 0.0]
 var _clock: float = 0.0
+const PANE: float = 1.22
+const MOST_BROKEN: int = 8
+var _glass_paint: ShaderMaterial
+var _broken := PackedFloat32Array()
+var _shards: GlassShards
 
 
 func build(rink: RinkSpec, home: TeamData, away: TeamData) -> void:
@@ -148,7 +153,15 @@ func on_event(e: SimEvent, home_team: int) -> void:
 		SimEvent.POST:
 			_home_noise = maxf(_home_noise, 0.62)
 		SimEvent.HIT:
-			_home_noise = maxf(_home_noise, 0.58 if e.detail == "down" else 0.3)
+			_home_noise = maxf(_home_noise, 0.9 if e.detail == "smash" else 0.58 if e.flattened() else 0.3)
+		SimEvent.GLASS_BREAK, SimEvent.OVER_BOARDS:
+			_home_noise = maxf(_home_noise, 1.0)
+			if e.type == SimEvent.GLASS_BREAK:
+				break_glass(e.pos, e.power)
+		SimEvent.GOALIE_DOWN:
+			_home_noise = maxf(_home_noise, 0.8)
+		SimEvent.FACEOFF_SET, SimEvent.SOLO_SET:
+			mend_glass()
 		SimEvent.GAME_END:
 			_home_noise = 1.0
 			_hold = 6.0
@@ -162,6 +175,7 @@ func follow_play(sim: MatchSim, dt: float) -> void:
 	if _hold == 0.0:
 		_home_noise = maxf(_home_noise - dt * 0.35, 0.0)
 	_away_noise = maxf(_away_noise - dt * 0.22, 0.0)
+	_shards.advance(minf(dt, 0.05))
 	for paint: ShaderMaterial in [_fan_paint, _stand_paint]:
 		paint.set_shader_parameter("home_noise", maxf(_home_noise, _tension))
 		paint.set_shader_parameter("away_noise", _away_noise)
@@ -202,6 +216,12 @@ func _build_glass() -> void:
 	var paint := ShaderMaterial.new()
 	paint.shader = load("res://game/shaders/glass.gdshader") as Shader
 	paint.set_shader_parameter("height", _rink.glass_height)
+	paint.set_shader_parameter("pane", PANE)
+	_glass_paint = paint
+	_shards = GlassShards.new()
+	add_child(_shards)
+	_shards.build(_rink)
+	mend_glass()
 	# No glass in front of the team benches.
 	paint.set_shader_parameter("bench_x", -_rink.half_width())
 	paint.set_shader_parameter("bench_z", _rink.half_length() / 3.0 - _rink.corner_radius / 3.0)
@@ -209,6 +229,43 @@ func _build_glass() -> void:
 	var node: MeshInstance3D = Materials.add(self, tool.commit(), paint)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.sorting_offset = 2.0
+
+
+## The pane nearest this spot is gone until the next faceoff.
+func break_glass(at: Vector3, speed: float) -> void:
+	var which: float = floorf(_along_glass(Vector2(at.x, at.z)) / PANE + 0.5)
+	if which in _broken:
+		return
+	_broken[_broken.find(-1.0) if -1.0 in _broken else 0] = which
+	_glass_paint.set_shader_parameter("broken", _broken)
+	_shards.burst(at, PANE, speed)
+
+
+func mend_glass() -> void:
+	_broken.resize(MOST_BROKEN)
+	_broken.fill(-1.0)
+	_glass_paint.set_shader_parameter("broken", _broken)
+	_shards.clear()
+
+
+## Metres round the glass to a spot, counted the way RinkView.strip draws it.
+func _along_glass(at: Vector2) -> float:
+	var loop: PackedVector2Array = _rink.perimeter(24)
+	var along: float = 0.0
+	var best: float = INF
+	var found: float = 0.0
+	for i: int in loop.size():
+		var from: Vector3 = RinkView._off(loop[i], _rink, Vector2(0.09, 0.0))
+		var to: Vector3 = RinkView._off(loop[(i + 1) % loop.size()], _rink, Vector2(0.09, 0.0))
+		var a := Vector2(from.x, from.z)
+		var b := Vector2(to.x, to.z)
+		var near: Vector2 = Geometry2D.get_closest_point_to_segment(at, a, b)
+		if near.distance_to(at) < best:
+			best = near.distance_to(at)
+			found = along + a.distance_to(near)
+		if a.distance_to(b) >= 0.0001:
+			along += a.distance_to(b)
+	return found
 
 
 # ---- concrete ----

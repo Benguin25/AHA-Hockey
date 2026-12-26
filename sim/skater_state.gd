@@ -1,13 +1,15 @@
 class_name SkaterState
 extends RefCounted
 
-## On the ice, in the penalty box, on the bench, or standing by while one man
-## takes a penalty shot.
-enum Place { ICE, BOX, BENCH, ASIDE }
+## On the ice, in the penalty box, on the bench, standing by while one man takes
+## a penalty shot, or on the wrong side of the boards after a hit.
+enum Place { ICE, BOX, BENCH, ASIDE, OVER }
 
 var id: int = 0
 var place: Place = Place.ICE
 var team: int = 0
+## Which name on his team's roster is playing this spot.
+var man: int = 0
 var pos := Vector2.ZERO
 var vel := Vector2.ZERO
 ## Direction the body faces, in radians. 0 is +x, PI/2 is +z.
@@ -64,6 +66,14 @@ var lifted_left: float = 0.0
 var stun_left: float = 0.0
 ## Flat on the ice rather than just staggered.
 var down: bool = false
+## Knocked down and still sliding from it: the boards may not hold him.
+var flying: bool = false
+## Out of the game. Stays down until the next stop.
+var hurt: bool = false
+## Seconds until he is back from over the boards.
+var away_left: float = 0.0
+## He slid into the boards this fast in this tick. Used up straight away.
+var wall_speed: float = 0.0
 ## After getting up, he cannot be knocked over again for this long.
 var steady_left: float = 0.0
 ## Seconds since he had the puck, and at full speed without a break. The referee
@@ -93,6 +103,9 @@ func stand_ready(p_facing: float) -> void:
 	lifted_left = 0.0
 	stun_left = 0.0
 	down = false
+	flying = false
+	away_left = 0.0
+	wall_speed = 0.0
 	pickup_wait = 0.0
 	fumble_left = 0.0
 	early_shot = 0.0
@@ -105,6 +118,7 @@ func stand_ready(p_facing: float) -> void:
 func copy_from(other: SkaterState) -> void:
 	id = other.id
 	team = other.team
+	man = other.man
 	place = other.place
 	pos = other.pos
 	vel = other.vel
@@ -145,5 +159,8 @@ func copy_from(other: SkaterState) -> void:
 	steady_left = other.steady_left
 	poke_used = other.poke_used
 	down = other.down
+	flying = other.flying
+	hurt = other.hurt
+	away_left = other.away_left
 	since_puck = other.since_puck
 	run_up = other.run_up

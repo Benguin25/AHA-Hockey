@@ -7,6 +7,8 @@ uniform float height = 1.8;
 uniform float bench_x;
 uniform float bench_z;
 uniform float pane = 1.22;
+// Which panes are broken, counted along the glass. -1 is none.
+uniform float broken[8];
 uniform sampler2D wear : filter_linear_mipmap_anisotropic, repeat_enable;
 
 float line(float d, float width) {
@@ -26,6 +28,22 @@ void fragment() {
 		n = -n;
 	}
 	float x = fract(UV.x / pane) * pane;
+	float which = floor(UV.x / pane + 0.5);
+	float cut = 0.0;
+	for (int i = 0; i < 8; i++) {
+		if (broken[i] >= 0.0 && abs(which - broken[i]) < 0.5) {
+			// Teeth of glass still stand in the frame.
+			float side = abs(x - pane * 0.5);
+			float along = side < UV.y ? UV.y : UV.x;
+			float tooth = abs(fract(along * 5.3 + sin(along * 9.0) * 0.4) - 0.5) * 2.0;
+			tooth *= 0.05 + 0.20 * abs(sin(along * 7.7 + broken[i]));
+			float gap = min(side, UV.y) - tooth;
+			if (gap > 0.0) {
+				discard;
+			}
+			cut = 1.0 - smoothstep(0.0, 0.02, -gap);
+		}
+	}
 	float joint = line(x - pane * 0.5, 0.020);
 	float rim = line(UV.y - height + 0.010, 0.022);
 	float fresnel = 0.03 + 0.6 * pow(1.0 - abs(dot(eye, n)), 4.0);
@@ -37,7 +55,7 @@ void fragment() {
 	}
 	float haze = 0.035 + 0.05 * smear.g + 0.10 * smear.r + 0.10 * fresnel;
 	ALBEDO = mix(vec3(0.72, 0.82, 0.86), vec3(0.86, 0.95, 0.96), max(rim, joint));
-	ALPHA = clamp(haze + joint * 0.42 + rim * 0.65, 0.0, 0.9);
+	ALPHA = clamp(haze + joint * 0.42 + rim * 0.65 + cut * 0.6, 0.0, 0.9);
 	EMISSION = vec3(1.0, 0.98, 0.95) * glint * fresnel * 3.0;
 	ROUGHNESS = 0.1;
 	SPECULAR = 0.3;

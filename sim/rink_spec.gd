@@ -34,6 +34,16 @@ func half_width() -> float:
 	return width * 0.5
 
 
+## How far the team benches run from the middle. There is no glass there.
+func bench_half() -> float:
+	return (half_length() - corner_radius) / 3.0
+
+
+## Right in front of the benches, along the -x boards.
+func at_bench(p: Vector2) -> bool:
+	return p.x < 0.0 and absf(p.y) < bench_half() and boards_normal(p).x < -0.9
+
+
 ## Distance from centre ice to either goal line.
 func goal_line_z() -> float:
 	return length * 0.5 - goal_line_from_end

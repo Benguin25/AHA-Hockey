@@ -1,0 +1,125 @@
+extends TestCase
+## The biggest hits: over the boards, through the glass, out of the game, and
+## shots that flatten the goalie.
+
+
+## Play is on, nobody presses anything, and every chance is certain or off.
+func _calm(seed_value: int = 1, spare: int = 9) -> MatchSim:
+	var config: MatchConfig = (load("res://tuning/match.tres") as MatchConfig).duplicate() as MatchConfig
+	config.dressed = spare
+	config.ref_strictness = 0.0
+	var sim: MatchSim = match_sim(seed_value, config)
+	sim.phase = MatchSim.Phase.PLAY
+	for s: SkaterState in sim.skaters:
+		s.pos = Vector2(-10 + s.id * 4, 15)
+	sim.puck.pos = sim.on_ice(Vector2(0, 10))
+	sim.tuning.over_chance = 1.0
+	sim.tuning.glass_break_chance = 1.0
+	sim.tuning.injury_chance = 0.0
+	return sim
+
+
+func _idle(sim: MatchSim) -> Array[SkaterInput]:
+	var inputs: Array[SkaterInput] = []
+	for i: int in sim.skaters.size():
+		inputs.append(SkaterInput.new())
+	return inputs
+
+
+## Skater 0 flattens skater 3 at a spot, straight at a direction.
+func _smash(sim: MatchSim, at: Vector2, way: Vector2, force: float) -> SkaterState:
+	var victim: SkaterState = sim.skaters[3]
+	victim.pos = at
+	victim.vel = Vector2.ZERO
+	victim.facing = (-way).angle()
+	sim.skaters[0].pos = at - way * 0.95
+	Contact._hit(sim, sim.skaters[0], victim, force)
+	return victim
+
+
+func _run(sim: MatchSim, ticks: int, wanted: StringName = &"") -> SimEvent:
+	var inputs: Array[SkaterInput] = _idle(sim)
+	for i: int in ticks:
+		sim.tick(inputs)
+		for e: SimEvent in sim.events:
+			if e.type == wanted:
+				return e
+	return null
+
+
+func test_a_huge_hit_at_the_bench_sends_him_over_and_he_climbs_back() -> void:
+	var sim: MatchSim = _calm()
+	var man: SkaterState = _smash(sim, Vector2(-sim.rink.half_width() + 1.5, 3.0), Vector2.LEFT, 13.0)
+	var over: SimEvent = _run(sim, 60, SimEvent.OVER_BOARDS)
+	check(over != null and over.skater == 3 and over.detail == "bench", "he never went over")
+	check(sim.count_of(1) == 2, "his team should be a man short, has %d" % sim.count_of(1))
+	_run(sim, 30)
+	check(sim.rink.boards_distance(man.pos) > 0.3, "he is not on the other side of the boards")
+	var back: SimEvent = _run(sim, 600, SimEvent.BACK_ON)
+	check(back != null and man.place == SkaterState.Place.ICE and sim.count_of(1) == 3, "he never came back")
+	check(sim.rink.boards_distance(man.pos) <= 0.0, "he came back inside the boards")
+	check(sim.phase == MatchSim.Phase.PLAY, "going into the bench should not stop play")
+
+
+func test_broken_glass_stops_play_a_moment_later() -> void:
+	var sim: MatchSim = _calm()
+	_smash(sim, Vector2(sim.rink.half_width() - 1.5, -8.0), Vector2.RIGHT, 13.0)
+	check(_run(sim, 60, SimEvent.GLASS_BREAK) != null, "the glass held")
+	check(sim.phase == MatchSim.Phase.PLAY, "play stopped before anyone could see it")
+	var whistle: SimEvent = _run(sim, 200, SimEvent.WHISTLE)
+	check(whistle != null and whistle.detail == "glass", "no whistle for the glass")
+	check(_run(sim, 400, SimEvent.FACEOFF_SET) != null, "no faceoff afterwards")
+	check(sim.count_of(1) == 3 and sim.skaters[3].place == SkaterState.Place.ICE, "he missed the faceoff")
+
+
+func test_a_hit_in_open_ice_breaks_nothing() -> void:
+	var sim: MatchSim = _calm()
+	var man: SkaterState = _smash(sim, Vector2(0, -5), Vector2.RIGHT, 13.0)
+	check(man.down and man.flying, "he should be on his back")
+	check(_run(sim, 200, SimEvent.GLASS_BREAK) == null and man.place == SkaterState.Place.ICE and not man.down, "he should just get up")
+
+
+func test_an_injured_man_stays_down_and_a_new_one_comes_on() -> void:
+	for spare: int in [9, 3]:
+		var sim: MatchSim = _calm(1, spare)
+		sim.tuning.injury_chance = 1.0
+		var man: SkaterState = _smash(sim, Vector2(0, -5), Vector2.RIGHT, 13.0)
+		if spare == 3:
+			check(not man.hurt, "nobody is left to replace him, so he cannot be hurt")
+			continue
+		check(man.hurt, "he should be hurt")
+		var whistle: SimEvent = _run(sim, 400, SimEvent.WHISTLE)
+		check(whistle != null and whistle.detail == "injury" and man.down, "play should stop with him still down")
+		check(_run(sim, 400, SimEvent.SUBSTITUTE) != null and man.man == 3, "the fourth name should have his spot, not %d" % man.man)
+		check(not man.hurt and not man.down, "the new man should be on his feet")
+
+
+func test_a_big_shot_flattens_the_goalie_and_he_gets_up() -> void:
+	var sim: MatchSim = _calm()
+	sim.tuning.goalie_knock_chance = 1.0
+	var line: float = -sim.rink.goal_line_z()
+	sim.puck.pos = Vector3(0, 0.1, line + 8.0)
+	sim.puck.vel = Vector3(0, 1.2, -40.0)
+	sim.puck.last_touch = 0
+	sim._shot_live = true
+	var down: SimEvent = _run(sim, 60, SimEvent.GOALIE_DOWN)
+	check(down != null and down.team == 1, "he kept his feet")
+	check(sim.puck.vel.length() < 20.0, "the puck should drop, not fly off at %.1f" % sim.puck.vel.length())
+	var g: GoalieState = sim.goalies[1]
+	_run(sim, 60)
+	check(g.pos.y < line, "he should be in his net, not at %.1f" % g.pos.y)
+	for i: int in 240:
+		sim.tick(_idle(sim))
+	check(g.knocked_left == 0.0 and g.pos.y > line, "he should be back in his crease")
+
+
+func test_a_weak_shot_never_does() -> void:
+	var sim: MatchSim = _calm()
+	sim.tuning.goalie_knock_chance = 1.0
+	check(not Smash.shot_at_goalie(sim, sim.goalies[1], 25.0), "25 m/s should not knock him over")
+
+
+func test_practice_never_stops_for_glass_or_injuries() -> void:
+	var sim: MatchSim = practice_sim()
+	Smash._break_glass(sim, Vector2(sim.rink.half_width() - 0.5, 0.0), 10.0, 0)
+	check(sim.trouble_left == 0.0, "practice has no whistles")

@@ -15,6 +15,9 @@ static func step(g: GoalieState, sim: MatchSim, level: AiLevel, rng: RandomNumbe
 	var t: SimTuning = sim.tuning
 	var dt: float = MatchSim.DT
 	g.watch(sim.tick_count, sim.puck)
+	if g.knocked_left > 0.0:
+		Smash.slide_goalie(sim, g)
+		return
 	var late: float = level.goalie_reaction + (level.goalie_screen_delay if g.screened else 0.0)
 	var delay: int = roundi(late / dt)
 	var seen: Vector3 = g.seen_pos(sim.tick_count, delay)
@@ -65,6 +68,7 @@ static func reset(g: GoalieState, sim: MatchSim) -> void:
 	g.vel = Vector2.ZERO
 	g.facing = Vector2(0.0, -g.end).angle()
 	g.drop = 0.0
+	g.knocked_left = 0.0
 	g.reading = false
 	g.cover_clock = 0.0
 	g.hands = _rest_hands(g, t)

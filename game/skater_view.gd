@@ -21,6 +21,10 @@ const BLADE_HALF: float = 0.15
 ## The puck sits against the front of the blade, not inside it.
 const BLADE_BACK: float = 0.075
 const SKATE_HEIGHT: float = 0.15
+## The moment in both falls where he starts to get up, and how long he takes to
+## get there from any other way of lying.
+const RISE_FROM: float = 0.80
+const RISE_BLEND: float = 0.32
 const CHEERS: Array[StringName] = [&"cheer_sky", &"cheer_pump", &"cheer_wide"]
 const SKINS: Array[Vector3] = [Vector3(1, 1, 1), Vector3(0.94, 0.9, 0.86), Vector3(1.04, 1.02, 1.0),
 	Vector3(0.42, 0.36, 0.34), Vector3(0.72, 0.66, 0.6), Vector3(1.0, 0.96, 0.92)]
@@ -34,6 +38,7 @@ class Scene:
 	var carrier: int = PuckState.NOBODY
 	## Lined up for a faceoff.
 	var faceoff: bool = false
+	var rink: RinkSpec
 
 
 ## Set for one frame each time a skate digs in.
@@ -56,6 +61,17 @@ var _fall: SkaterMoves.Move
 var _fall_time: float = 99.0
 ## The fall is turned this far, so he goes down the way he was hit.
 var _fall_turn: float = 0.0
+## Limp after the biggest hits, until it is time to get up.
+var _doll: Ragdoll
+## The hit that starts it: direction and force. It starts from the next pose drawn.
+var _launch := Vector3.ZERO
+## The pose he is leaving, and how much of it is left.
+var _old_pose: Array[Transform3D] = []
+var _old_stick: Array[Transform3D] = []
+var _old_left: float = 0.0
+var _over: bool = false
+var _kit: TeamData
+var _man: int = -1
 var _cheer: SkaterMoves.Move
 const YOUR_RING := Color(0.02, 0.42, 0.95)
 ## Co-op: the skater your friend is playing.
@@ -94,6 +110,8 @@ static func team_data(team: int) -> TeamData:
 
 ## Spot is his place on the team's roster.
 func build(kit: TeamData, spot: int, id: int) -> void:
+	_kit = kit
+	_man = spot
 	_rig = PlayerRig.new(self, "res://assets/models/skater.glb", kit, spot, SKINS[id % SKINS.size()])
 	_clock = id * 1.7
 	_gait.phase = id * 0.37
@@ -137,12 +155,29 @@ func celebrate(happy: bool, style: int) -> void:
 	_cheer_time = 0.0
 
 
+## Back to normal, for when everyone is placed somewhere.
 func calm_down() -> void:
 	_cheer = null
+	_doll = null
+	_launch = Vector3.ZERO
+	_fall = null
+	_old_left = 0.0
 
 
-func knocked(push: Vector2, facing: float, down: bool) -> void:
-	if not down:
+## Another man from the bench has this spot now.
+func become(man: int) -> void:
+	_man = man
+	_rig.paint.set_shader_parameter("back_print", null)
+	_rig.paint.set_shader_parameter("skin_tint", SKINS[(man * 5 + 2) % SKINS.size()])
+	KitPrint.put_on(_rig.paint, self, _kit, man)
+
+
+func knocked(push: Vector2, facing: float, hit: SimEvent) -> void:
+	if hit.detail == "smash":
+		_move = null
+		_launch = Vector3(push.x, 0.0, push.y).normalized() * hit.power
+		return
+	if not hit.flattened():
 		play(&"stagger")
 		return
 	var way: float = angle_difference(facing, push.angle())
@@ -170,7 +205,7 @@ static func act(e: SimEvent, sim: MatchSim, views: Array[SkaterView]) -> void:
 		SimEvent.HIT:
 			var victim: SkaterState = sim.skaters[e.other]
 			views[e.skater].play(&"hit", sim.skaters[e.skater].facing, victim.pos - sim.skaters[e.skater].pos)
-			views[e.other].knocked(victim.vel, victim.facing, e.detail == "down")
+			views[e.other].knocked(victim.vel, victim.facing, e)
 		SimEvent.GOAL:
 			for i: int in views.size():
 				views[i].celebrate(sim.skaters[i].team == e.team, i + sim.score[0] + sim.score[1])
@@ -217,6 +252,8 @@ func show_state(before: SkaterState, now: SkaterState, blend: float, t: SimTunin
 	rotation.y = -lerp_angle(before.facing, now.facing, blend) - PI * 0.5
 	_clock += dt
 	visible = now.place != SkaterState.Place.BENCH
+	if now.man != _man and _man >= 0 and _kit != null:
+		become(now.man)
 	var boxed: bool = now.place == SkaterState.Place.BOX
 	if boxed or _boxed:
 		_boxed = boxed
@@ -236,7 +273,52 @@ func show_state(before: SkaterState, now: SkaterState, blend: float, t: SimTunin
 	_bend_body()
 	_bend_legs()
 	_bend_arms()
+	_go_limp(now, t, dt, scene)
 	_marks.rotation.y = -rotation.y
+
+
+## Hangs over the ordinary pose for as long as he is out cold.
+func _go_limp(now: SkaterState, t: SimTuning, dt: float, scene: Scene) -> void:
+	if now.place == SkaterState.Place.OVER and _doll == null:
+		# On his feet again: up onto the boards and back down on the ice.
+		var past: float = scene.rink.boards_distance(now.pos)
+		position.y = Ragdoll.FLOOR * smoothstep(0.1, 0.5, past) + 0.95 * exp(-pow(past / 0.40, 2.0))
+	if _launch != Vector3.ZERO and now.down:
+		var speed := Vector3(now.vel.x, 0.0, now.vel.y)
+		_doll = Ragdoll.new(_rig, global_transform, _shaft.transform, _blade.transform, speed, _launch.normalized(), _launch.length())
+		_over = false
+	_launch = Vector3.ZERO
+	if _doll != null:
+		var over: bool = now.place == SkaterState.Place.OVER
+		if over and not _over:
+			var out: Vector2 = scene.rink.boards_normal(now.pos)
+			_doll.throw_over(Vector3(out.x, 0.0, out.y), t.over_flight)
+		_over = over
+		_doll.step(minf(dt, 0.1), now.pos, scene.rink, over)
+		_doll.show(global_transform, _shaft, _blade)
+		if not now.down or now.stun_left < t.down_time - RISE_FROM and not now.hurt:
+			_get_up(now)
+	elif _old_left > 0.0:
+		_old_left = maxf(_old_left - dt / RISE_BLEND, 0.0)
+		var amount: float = smoothstep(0.0, 1.0, _old_left)
+		_rig.blend_from(_old_pose, amount)
+		_shaft.transform = _shaft.transform.interpolate_with(_old_stick[0], amount)
+		_blade.transform = _blade.transform.interpolate_with(_old_stick[1], amount)
+
+
+## From wherever he came to rest into the second half of the ordinary fall.
+func _get_up(now: SkaterState) -> void:
+	_old_pose = _rig.snapshot()
+	_old_stick = [_shaft.transform, _blade.transform]
+	_old_left = 1.0
+	if now.down:
+		var up: bool = _doll.face_up()
+		_fall = SkaterMoves.get_move(&"fall_back" if up else &"fall_front")
+		_fall_time = RISE_FROM
+		# Flat on his back his head points behind him, on his face it points ahead.
+		var head: float = _doll.lies().angle()
+		_fall_turn = -angle_difference(now.facing + (PI if up else 0.0), head)
+	_doll = null
 
 
 func _smooth(before: SkaterState, now: SkaterState, t: SimTuning, dt: float, scene: Scene) -> void:
@@ -389,7 +471,7 @@ func _lay_moves(now: SkaterState, t: SimTuning, dt: float) -> void:
 		_world_tilt *= exp(-10.0 * dt)
 		if now.down:
 			# The sim decides how long he is down, so getting up always fits.
-			_fall_time = maxf(t.down_time - now.stun_left, _fall_time)
+			_fall_time = maxf(minf(t.down_time - now.stun_left, t.down_time), _fall_time)
 		else:
 			_fall_time = maxf(_fall_time, t.down_time)
 		_fall.lay_over(_pose, _fall_time, 1.0)

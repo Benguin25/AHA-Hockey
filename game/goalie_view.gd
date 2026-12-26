@@ -24,6 +24,20 @@ var _hug: float = 0.0
 var _mood: float = 0.0
 var holding: bool = false
 var _mood_goal: float = 0.0
+var rink: RinkSpec
+## Flattened by a shot: his spot and how long he stays there, from the sim.
+var _spot := Vector2.ZERO
+var _end: float = 1.0
+var _knocked: float = 0.0
+var _doll: Ragdoll
+var _launch: float = 0.0
+## The pose he is getting up from, and how much of it is left.
+var _old_pose: Array[Transform3D] = []
+var _old_stick: Transform3D
+var _old_left: float = 0.0
+## He starts getting up this long before the sim gives him back, and takes this long.
+const RISE_FROM: float = 0.30
+const RISE_TIME: float = 0.55
 
 
 func build(team: int) -> void:
@@ -45,6 +59,9 @@ func remember(g: GoalieState) -> void:
 		_before = _now
 		_look.y = g.facing
 		_drops.y = g.drop
+	_spot = g.pos
+	_end = g.end
+	_knocked = g.knocked_left
 	_look = Vector2(_look.y, g.facing)
 	_drops = Vector2(_drops.y, g.drop)
 
@@ -52,6 +69,18 @@ func remember(g: GoalieState) -> void:
 ## A shot hit him this hard, 0 to 1.
 func jolt(strength: float) -> void:
 	_jolt = maxf(_jolt, strength)
+
+
+## A shot this fast takes him off his feet.
+func flatten(speed: float) -> void:
+	_launch = speed
+
+
+## Back on his skates at once, for when everyone is placed somewhere.
+func recover() -> void:
+	_doll = null
+	_launch = 0.0
+	_old_left = 0.0
 
 
 ## 1 arms up, -1 beaten and hanging his head, 0 back to work.
@@ -143,3 +172,25 @@ func show_state(blend: float, puck: Vector3, dt: float) -> void:
 	var heel: Vector3 = grip - up * (grip.y / up.y)
 	_stick.transform = Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, lean), heel)
 	_rig.hold(1, chest, grip, -up)
+	_go_limp(dt)
+
+
+## Off his feet and into the netting, then up again.
+func _go_limp(dt: float) -> void:
+	if _launch > 0.0 and _knocked > 0.0:
+		var into := Vector3(0.0, 0.0, _end)
+		_doll = Ragdoll.new(_rig, global_transform, _stick.transform, _stick.transform, into * 2.5, into, _launch * 0.42)
+	_launch = 0.0
+	if _doll != null:
+		_doll.step(minf(dt, 0.1), _spot, rink, false, _end)
+		_doll.show(global_transform, null, _stick)
+		if _knocked < RISE_FROM:
+			_old_pose = _rig.snapshot()
+			_old_stick = _stick.transform
+			_old_left = 1.0
+			_doll = null
+	elif _old_left > 0.0:
+		_old_left = maxf(_old_left - dt / RISE_TIME, 0.0)
+		var amount: float = smoothstep(0.0, 1.0, _old_left)
+		_rig.blend_from(_old_pose, amount)
+		_stick.transform = _stick.transform.interpolate_with(_old_stick, amount)

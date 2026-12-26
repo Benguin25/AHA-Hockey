@@ -5,9 +5,9 @@ extends Node
 
 const FOLDER := "res://assets/audio/"
 ## Sounds with three takes each.
-const TAKES: Array[String] = ["pass", "catch", "shot", "slap", "stick", "boards", "glass", "hit", "hit_big", "stop", "stride"]
+const TAKES: Array[String] = ["pass", "catch", "shot", "slap", "stick", "boards", "glass", "hit", "hit_big", "stop", "stride", "punch"]
 const SINGLE: Array[String] = ["post", "net", "pad", "glove", "whistle", "drop", "horn", "buzzer", "cheer", "ooh", "groan",
-	"claps", "organ_1", "organ_2", "click"]
+	"claps", "organ_1", "organ_2", "click", "shatter", "clatter", "sweep"]
 ## These come from the stands and follow the crowd slider.
 const STANDS: Array[String] = ["cheer", "ooh", "groan", "claps", "organ_1", "organ_2"]
 const VOICES: int = 24
@@ -175,9 +175,23 @@ func on_event(e: SimEvent, our_team: int) -> void:
 			if e.type == SimEvent.SAVE and e.power > 15.0:
 				_react("ooh", 0.45)
 		SimEvent.HIT:
-			play("hit_big" if e.detail == "down" else "hit", 1.0 if e.detail == "down" else 0.75, 0.05, e.pos)
-			if e.detail == "down":
-				_react("ooh", 0.55)
+			play("hit_big" if e.flattened() else "hit", 1.0 if e.flattened() else 0.75, 0.05, e.pos)
+			if e.flattened():
+				_react("ooh", 0.9 if e.detail == "smash" else 0.55)
+			if e.detail == "smash":
+				play("clatter", 0.5, 0.05, e.pos)
+		SimEvent.GLASS_BREAK:
+			play("shatter", 1.0, 0.04, e.pos)
+			_react("ooh", 0.9)
+		SimEvent.OVER_BOARDS:
+			play("boards", 0.9, 0.06, e.pos)
+			_react("ooh", 0.9)
+		SimEvent.GOALIE_DOWN:
+			play("hit_big", 0.9, 0.05, e.pos)
+			play("net", 0.8, 0.05, e.pos)
+			_react("ooh", 0.8)
+		SimEvent.INJURY:
+			play("groan", 0.6)
 		SimEvent.BUMP:
 			play("hit", _by_power(e.power, 3.0, 11.0) * 0.55, 0.05, e.pos)
 		SimEvent.POKE, SimEvent.STICK_LIFT:

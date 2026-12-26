@@ -331,5 +331,30 @@ def main():
 
     save("click", ring(0.06, [(1400, 1, 0.006), (2100, 0.4, 0.004)]), 0.35)
 
+    # New sounds go below here, so the ones above come out the same as before.
+    # A pane going: the bang, then hundreds of pieces ringing as they land.
+    long = 2.4
+    bang = thump(long, 190, 45, 0.12) * 1.6 + noise(long, 900, 12000) * decay(long, 0.030) * 2.0
+    for i in range(420):
+        at = min(rng.exponential(0.32), long - 0.2)
+        f = rng.uniform(2200, 9500)
+        piece = ring(0.16, [(f, 1, rng.uniform(0.006, 0.03)), (f * 1.52, 0.5, 0.012)])
+        j = int(at * RATE)
+        bang[j:j + len(piece)] += piece * rng.uniform(0.05, 0.42) * (1 - at / long)
+    save("shatter", arena(bang, 0.35), 0.98, 0.2)
+    # A stick left behind, rattling on the ice.
+    fall = np.zeros(int(1.0 * RATE))
+    for at, loud in [(0.0, 1.0), (0.17, 0.7), (0.29, 0.5), (0.37, 0.35), (0.43, 0.25), (0.47, 0.15)]:
+        knock = ring(0.2, [(430 * rng.uniform(0.95, 1.05), 0.7, 0.02), (980, 1, 0.014), (2300, 0.5, 0.008)])
+        fall[int(at * RATE):int(at * RATE) + len(knock)] += knock * loud
+    save("clatter", arena(fall, 0.2), 0.7)
+    # Bare knuckles on a face or a shoulder.
+    for take in range(3):
+        k = [1.0, 0.92, 1.09][take]
+        save(f"punch_{take + 1}", arena(thump(0.3, 240 * k, 80, 0.04) * 1.8 + noise(0.3, 300, 3600 * k) * decay(0.3, 0.012) * 1.6, 0.2), 0.9)
+    # The picture sweeping over to a replay and back.
+    x = t(0.55)
+    save("sweep", (noise(0.55, 300, 2200) * swell(0.55, 0.30, 0.25) + noise(0.55, 2500, 9000) * swell(0.55, 0.42, 0.12) * 0.6), 0.45)
+
 
 main()

@@ -5,6 +5,8 @@ extends CanvasLayer
 
 const CALL_TIME: float = 0.8
 const BANNER_TIME: float = 3.2
+## What to call a stop, if it is not just a whistle.
+const WHISTLES: Dictionary[String, String] = {"offside": "OFFSIDE", "icing": "ICING", "glass": "BROKEN GLASS", "injury": "INJURY"}
 const TUTORIAL: Array[Array] = [
 	["W A S D", "to skate. Hold SHIFT to sprint"],
 	["RIGHT CLICK", "on a teammate to pass"],
@@ -171,10 +173,18 @@ func on_event(e: SimEvent, sim: MatchSim, stats: MatchStats) -> void:
 		SimEvent.POST:
 			_say("POST", CALL_TIME)
 		SimEvent.HIT:
-			if e.detail == "down":
-				_say("BIG HIT", CALL_TIME)
+			if e.flattened():
+				_say("HUGE HIT" if e.detail == "smash" else "BIG HIT", CALL_TIME)
+		SimEvent.GLASS_BREAK:
+			_say("THROUGH THE GLASS" if e.skater >= 0 else "BROKEN GLASS", 1.6)
+		SimEvent.OVER_BOARDS:
+			_say("INTO THE BENCH" if e.detail == "bench" else "OVER THE BOARDS", 1.6)
+		SimEvent.GOALIE_DOWN:
+			_say("GOALIE DOWN", 1.4)
+		SimEvent.INJURY, SimEvent.SUBSTITUTE:
+			_show_hurt(e, sim)
 		SimEvent.FREEZE, SimEvent.WHISTLE:
-			_say(e.detail.to_upper() if e.detail in ["offside", "icing"] else "WHISTLE", sim.tuning.freeze_pause, e.detail != "")
+			_say(WHISTLES.get(e.detail, "WHISTLE"), sim.tuning.freeze_pause, e.detail != "")
 		SimEvent.PENALTY:
 			_show_penalty(e, sim)
 		SimEvent.SOLO_SET:
@@ -316,6 +326,19 @@ func _show_penalty(e: SimEvent, sim: MatchSim) -> void:
 	UiKit.placed(_banner, "PENALTY SHOT" if e.power <= 0.0 else "PENALTY  %s" % _short_time(e.power), 34, Rect2(460, y + 128, 290, 58), UiKit.GOLD,
 		UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 	_banner_left = BANNER_TIME
+
+
+## He is hurt, and later who comes on for him.
+func _show_hurt(e: SimEvent, sim: MatchSim) -> void:
+	_clear(_banner)
+	var kit: TeamData = SkaterView.team_data(e.team)
+	var who: int = sim.roster_spot(e.skater)
+	var y: float = _bottom() - 250.0
+	UiKit.plate(_banner, Rect2(90, y, 700, 84), kit.brand_colour)
+	UiKit.picture(_banner, kit.crest, Rect2(112, y + 4, 76, 76))
+	UiKit.placed(_banner, "%s  #%d %s" % ["INJURED" if e.type == SimEvent.INJURY else "COMING ON", kit.player_numbers[who], kit.player_names[who]],
+		46, Rect2(210, y, 560, 84), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
+	_banner_left = 2.4
 
 
 static func _short_time(seconds: float) -> String:

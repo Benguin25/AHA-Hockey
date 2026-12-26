@@ -254,6 +254,7 @@ func _on_lesson_placed() -> void:
 	for i: int in sim.goalies.size():
 		_goalie_views[i].remember(sim.goalies[i])
 		_goalie_views[i].feel(0.0)
+		_goalie_views[i].recover()
 	camera.setup(_camera_tuning, _attack_dir(), sim.puck.flat_pos())
 	_input.forget()
 
@@ -399,6 +400,7 @@ func _build_players() -> void:
 		var view := GoalieView.new()
 		_players.add_child(view)
 		view.build(g.team)
+		view.rink = sim.rink
 		_goalie_views.append(view)
 	_puck_view = PuckView.new()
 	_players.add_child(_puck_view)
@@ -547,11 +549,17 @@ func _show_event(e: SimEvent) -> void:
 			if e.detail != "wrist":
 				camera.shake(0.35)
 		SimEvent.HIT:
-			var big: bool = e.detail == "down"
+			var big: bool = e.flattened()
 			effects.burst(e.pos, 1.0 if big else 0.45)
-			camera.shake(0.85 if big else 0.5)
+			camera.shake(1.3 if e.detail == "smash" else 0.85 if big else 0.5)
 		SimEvent.BUMP:
 			effects.burst(e.pos, 0.3)
+		SimEvent.GLASS_BREAK, SimEvent.OVER_BOARDS:
+			effects.burst(e.pos, 1.0)
+			camera.shake(1.0)
+		SimEvent.GOALIE_DOWN:
+			camera.shake(1.0)
+			_goalie_views[e.team].flatten(e.power)
 		SimEvent.POST:
 			camera.shake(0.45)
 		SimEvent.SAVE:
@@ -573,6 +581,7 @@ func _show_event(e: SimEvent) -> void:
 				_cut_to(CameraShots.Show.NONE)
 			for view: GoalieView in _goalie_views:
 				view.feel(0.0)
+				view.recover()
 
 
 func _process(delta: float) -> void:
@@ -593,6 +602,7 @@ func _process(delta: float) -> void:
 	_scene.puck_vel = sim.puck.vel
 	_scene.carrier = sim.puck.carrier
 	_scene.faceoff = sim.phase == MatchSim.Phase.FACEOFF
+	_scene.rink = sim.rink
 	for i: int in _skater_views.size():
 		_skater_views[i].show_state(_before_skaters[i], sim.skaters[i], blend, _sim_tuning, delta, _scene)
 		_skater_views[i].mark_ice(rink_view.marks)
