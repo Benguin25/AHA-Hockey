@@ -50,6 +50,8 @@ static func step(g: GoalieState, sim: MatchSim, level: AiLevel, rng: RandomNumbe
 		hand_goal[hand] = Vector2(clampf(at.x, -t.goalie_reach, t.goalie_reach),
 			clampf(at.y, t.goalie_pad_radius, t.goalie_body_height))
 
+	elif _can_fetch(g, sim, flat):
+		want = flat
 	var top: float = level.goalie_speed * lerpf(1.0, t.goalie_down_speed_factor, g.drop)
 	g.vel = g.vel.move_toward(((want - g.pos) * STEER).limit_length(top), t.goalie_acceleration * dt)
 	g.pos += g.vel * dt
@@ -120,6 +122,15 @@ static func _spot(g: GoalieState, puck: Vector2, rink: RinkSpec, t: SimTuning) -
 	spot.x = clampf(spot.x, -half, half)
 	spot.y = minf(spot.y * g.end, line - inside) * g.end
 	return spot
+
+
+## A puck lying just out of reach with nobody near it: he comes out and gets it.
+static func _can_fetch(g: GoalieState, sim: MatchSim, puck: Vector2) -> bool:
+	var t: SimTuning = sim.tuning
+	return (sim.puck.carrier == PuckState.NOBODY and sim.phase == MatchSim.Phase.PLAY and sim.solo == null
+		and sim.puck.vel.length() < t.cover_max_speed and puck.y * g.end < sim.rink.goal_line_z()
+		and puck.distance_to(g.pos) < t.goalie_fetch_reach
+		and IceSense.opponent_gap(sim, puck, g.team) > t.goalie_fetch_gap)
 
 
 static func _is_shot(g: GoalieState, from: Vector3, vel: Vector3, sim: MatchSim) -> bool:

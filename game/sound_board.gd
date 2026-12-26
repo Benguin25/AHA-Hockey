@@ -195,7 +195,7 @@ func on_event(e: SimEvent, our_team: int) -> void:
 		SimEvent.BUMP:
 			play("hit", _by_power(e.power, 3.0, 11.0) * 0.55, 0.05, e.pos)
 		SimEvent.POKE, SimEvent.STICK_LIFT:
-			play("stick", 0.6 if e.detail == "won" else 0.35, 0.05, e.pos)
+			play("stick", 0.9 if e.detail == "slash" else 0.6 if e.detail == "won" else 0.35, 0.05, e.pos)
 		SimEvent.HARD_STOP:
 			play("stop", _by_power(e.power, 2.0, 10.0) * 0.45, 0.06, e.pos)
 		SimEvent.FREEZE, SimEvent.WHISTLE:

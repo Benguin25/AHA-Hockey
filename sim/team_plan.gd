@@ -103,8 +103,9 @@ func _lead(sim: MatchSim, mine: Array[SkaterState]) -> SkaterState:
 			var puck: Vector2 = sim.puck.flat_pos()
 			if s.pos.distance_to(net) > puck.distance_to(net):
 				time += sim.ai.beaten_cost
-		if jobs.get(s.id, Job.NONE) in [Job.CHASE, Job.PRESSURE]:
-			time -= 0.25  # Do not keep swapping between two who are equally close.
+		# Do not keep swapping between two who are equally close, unless he is stuck.
+		if jobs.get(s.id, Job.NONE) in [Job.CHASE, Job.PRESSURE] and s.vel.length() > sim.ai.stuck_speed:
+			time -= 0.25
 		if time < best_time:
 			best_time = time
 			best = s

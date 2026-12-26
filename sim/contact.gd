@@ -87,19 +87,21 @@ static func _hit(sim: MatchSim, hitter: SkaterState, victim: SkaterState, closin
 	elif Dekes.spinning(victim):
 		force *= t.spin_hit_factor
 	var had_puck: bool = sim.puck.carrier == victim.id
-	sim.ref.check_hit(sim, hitter, victim, force, had_puck)
+	# In the back without the speed for a real hit, it is all arms and stick.
+	var cross: bool = force <= t.knock_down_force and Referee.is_from_behind(sim, hitter, victim)
+	sim.ref.check_hit(sim, hitter, victim, force, had_puck, cross)
 	if had_puck:
 		sim.lose_puck(victim)
 		hitter.pickup_wait = t.stripped_wait
 	var huge: bool = force > t.smash_force
-	victim.down = force > t.knock_down_force
+	victim.down = cross or force > t.knock_down_force
 	victim.flying = victim.down
 	victim.stun_left = t.smash_time if huge else t.down_time if victim.down else t.stagger_time
 	victim.vel += way * force * (t.smash_push if huge else t.hit_push)
 	victim.check_left = 0.0
 	victim.poke_left = 0.0
 	sim.emit(SimEvent.HIT, sim.on_ice(victim.pos), hitter.id, force,
-		"smash" if huge else "down" if victim.down else "stagger", hitter.team, victim.id)
+		"smash" if huge else "cross" if cross else "down" if victim.down else "stagger", hitter.team, victim.id)
 	if huge:
 		Smash.maybe_hurt(sim, victim, force)
 
@@ -120,6 +122,9 @@ static func _try_poke(sim: MatchSim, s: SkaterState) -> void:
 		_trip(sim, s, foe)
 		return
 	if through_him or sim.rng.randf() > t.poke_chance * _steal_factor(foe, t):
+		if sim.config.ref_strictness > 0.0 and sim.rng.randf() < t.slash_chance:
+			_slash(sim, s, foe)
+			return
 		sim.emit(SimEvent.POKE, sim.puck.pos, s.id, 0.0, "missed", s.team, foe.id)
 		return
 	sim.lose_puck(foe)
@@ -140,6 +145,15 @@ static func _trip(sim: MatchSim, s: SkaterState, foe: SkaterState) -> void:
 	foe.down = true
 	foe.stun_left = sim.tuning.down_time
 	sim.emit(SimEvent.POKE, sim.on_ice(foe.pos), s.id, 0.0, "trip", s.team, foe.id)
+
+
+## The stick came down on his hands. The puck is loose and he cannot use his
+## stick for a moment.
+static func _slash(sim: MatchSim, s: SkaterState, foe: SkaterState) -> void:
+	sim.ref.foul(sim, "slashing", s, foe, true)
+	sim.lose_puck(foe)
+	foe.lifted_left = sim.tuning.slash_time
+	sim.emit(SimEvent.POKE, sim.on_ice(foe.pos), s.id, 0.0, "slash", s.team, foe.id)
 
 
 ## Lifts the stick of the nearest opponent in reach. The carrier loses the puck,

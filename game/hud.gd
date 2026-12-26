@@ -174,7 +174,7 @@ func on_event(e: SimEvent, sim: MatchSim, stats: MatchStats) -> void:
 			_say("POST", CALL_TIME)
 		SimEvent.HIT:
 			if e.flattened():
-				_say("HUGE HIT" if e.detail == "smash" else "BIG HIT", CALL_TIME)
+				_say("HUGE HIT" if e.detail == "smash" else "CROSS-CHECK" if e.detail == "cross" else "BIG HIT", CALL_TIME)
 		SimEvent.GLASS_BREAK:
 			_say("THROUGH THE GLASS" if e.skater >= 0 else "BROKEN GLASS", 1.6)
 		SimEvent.OVER_BOARDS:
@@ -319,7 +319,7 @@ func _show_penalty(e: SimEvent, sim: MatchSim) -> void:
 	UiKit.plate(_banner, Rect2(90, y, 760, 120), kit.brand_colour)
 	UiKit.plate(_banner, Rect2(824, y, 22, 120), UiKit.GOLD)
 	UiKit.picture(_banner, kit.crest, Rect2(116, y + 5, 110, 110))
-	UiKit.placed(_banner, e.detail.replace("_", " ").to_upper(), 78, Rect2(240, y, 560, 120), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
+	UiKit.placed(_banner, e.detail.replace("_", " ").to_upper(), 78 if e.detail.length() < 13 else 66, Rect2(240, y, 560, 120), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
 	UiKit.plate(_banner, Rect2(70, y + 128, 700, 58), UiKit.DARK)
 	UiKit.placed(_banner, "#%d  %s" % [kit.player_numbers[who], kit.player_names[who]], 42, Rect2(100, y + 128, 360, 58),
 		Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)

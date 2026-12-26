@@ -284,6 +284,10 @@ extends Resource
 @export_range(0.3, 1.6, 0.01) var goalie_reach: float
 @export_range(0, 1, 0.01) var goalie_bounce: float
 @export_range(0, 1, 0.01) var goalie_slide: float
+## A slow loose puck this close brings him out to cover it, if no opponent is
+## within the gap of it.
+@export_range(0, 6, 0.1) var goalie_fetch_reach: float
+@export_range(0, 15, 0.5) var goalie_fetch_gap: float
 @export_range(0, 1, 0.01) var glove_catch_chance: float
 @export_range(0, 1, 0.01) var body_hold_chance: float
 @export_range(0.3, 3, 0.05) var goalie_poke_reach: float
@@ -330,6 +334,10 @@ extends Resource
 @export_range(1, 5, 0.1) var major_factor: float
 ## A poke that has to go through his legs trips him this often.
 @export_range(0, 1, 0.01) var trip_chance: float
+## A poke that misses catches his hands this often, and how long he cannot use
+## his stick after that.
+@export_range(0, 1, 0.01) var slash_chance: float
+@export_range(0, 3, 0.1) var slash_time: float
 ## A stick lift that misses catches him this often: his hands from behind, his
 ## face from the front.
 @export_range(0, 1, 0.01) var hook_chance: float

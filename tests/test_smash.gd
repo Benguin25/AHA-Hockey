@@ -123,3 +123,38 @@ func test_practice_never_stops_for_glass_or_injuries() -> void:
 	var sim: MatchSim = practice_sim()
 	Smash._break_glass(sim, Vector2(sim.rink.half_width() - 0.5, 0.0), 10.0, 0)
 	check(sim.trouble_left == 0.0, "practice has no whistles")
+
+
+func test_a_slow_check_in_the_back_is_a_cross_check() -> void:
+	for behind: bool in [true, false]:
+		var sim: MatchSim = _calm()
+		sim.config.ref_strictness = 1.0
+		var victim: SkaterState = sim.skaters[3]
+		victim.pos = Vector2(0, -5)
+		victim.facing = 0.0 if behind else PI
+		sim.skaters[0].pos = Vector2(-0.95, -5)
+		sim._give_puck(victim)
+		sim.events.clear()
+		Contact._hit(sim, sim.skaters[0], victim, 5.0)
+		var said: Array = sim.events.map(func(e: SimEvent) -> String: return e.detail)
+		check(victim.down == behind and sim.puck.carrier != 3, "from behind %s: down %s" % [behind, victim.down])
+		check(("cross" in said and "cross_checking" in said) == behind, "from behind %s: %s" % [behind, said])
+
+
+func test_a_missed_poke_can_be_a_slash() -> void:
+	for chance: float in [0.0, 1.0]:
+		var sim: MatchSim = _calm()
+		sim.config.ref_strictness = 1.0
+		sim.tuning.slash_chance = chance
+		sim.tuning.poke_chance = 0.0
+		var foe: SkaterState = sim.skaters[3]
+		foe.pos = Vector2(0, -5)
+		foe.facing = PI
+		sim._give_puck(foe)
+		sim.skaters[0].pos = Vector2(sim.puck.pos.x - 1.2, sim.puck.pos.z)
+		sim.skaters[0].facing = 0.0
+		sim.events.clear()
+		Contact._try_poke(sim, sim.skaters[0])
+		var said: Array = sim.events.map(func(e: SimEvent) -> String: return e.detail)
+		check(("slash" in said and "slashing" in said) == (chance == 1.0), "chance %.0f gave %s" % [chance, said])
+		check((sim.puck.carrier == 3) == (chance == 0.0) and (foe.lifted_left > 0.0) == (chance == 1.0), "the puck and his stick at chance %.0f" % chance)

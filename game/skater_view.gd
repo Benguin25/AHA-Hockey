@@ -202,9 +202,12 @@ static func act(e: SimEvent, sim: MatchSim, views: Array[SkaterView]) -> void:
 			views[e.other].play(&"receive")
 		SimEvent.STICK_LIFT:
 			views[e.skater].play(&"lift")
+		SimEvent.POKE:
+			if e.detail == "slash":
+				views[e.skater].play(&"slash")
 		SimEvent.HIT:
 			var victim: SkaterState = sim.skaters[e.other]
-			views[e.skater].play(&"hit", sim.skaters[e.skater].facing, victim.pos - sim.skaters[e.skater].pos)
+			views[e.skater].play(&"cross" if e.detail == "cross" else &"hit", sim.skaters[e.skater].facing, victim.pos - sim.skaters[e.skater].pos)
 			views[e.other].knocked(victim.vel, victim.facing, e)
 		SimEvent.GOAL:
 			for i: int in views.size():
@@ -239,7 +242,7 @@ func doing() -> String:
 	if _fall != null:
 		return "falling"
 	if _move != null:
-		for title: StringName in [&"wrist", &"slap", &"pass", &"saucer", &"receive", &"lift", &"hit", &"stagger"]:
+		for title: StringName in [&"wrist", &"slap", &"pass", &"saucer", &"receive", &"lift", &"hit", &"cross", &"slash", &"stagger"]:
 			if _move == SkaterMoves.get_move(title):
 				return "%s at %.2f" % [title, _move_time]
 	return "celebrating" if _cheering > 0.0 else "stopping" if _stop > 0.3 else "skating"

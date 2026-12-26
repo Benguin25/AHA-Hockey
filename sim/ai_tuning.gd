@@ -96,6 +96,8 @@ extends Resource
 @export_range(0.1, 0.9, 0.01) var guard_share: float
 @export_range(1, 20, 0.5) var guard_gap_max: float
 @export_range(2, 30, 0.5) var guard_zone: float
+## Slower than this, the man sent after the puck is stuck, and a closer one takes over.
+@export_range(0, 3, 0.1) var stuck_speed: float
 
 @export_group("Penalties")
 ## Facing this much the same way as the hitter (1 is exactly) is a hit he should

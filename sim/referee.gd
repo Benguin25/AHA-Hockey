@@ -54,16 +54,21 @@ static func _was_clear(sim: MatchSim, by: SkaterState, on: SkaterState) -> bool:
 	return true
 
 
+static func is_from_behind(sim: MatchSim, hitter: SkaterState, victim: SkaterState) -> bool:
+	return (victim.pos - hitter.pos).normalized().dot(victim.facing_dir()) > cos(deg_to_rad(sim.tuning.behind_angle))
+
+
 ## A hit is clean on the man with the puck, or who just had it, from the front
 ## or side, without a long run at him.
-static func check_hit(sim: MatchSim, hitter: SkaterState, victim: SkaterState, force: float, had_puck: bool) -> void:
+static func check_hit(sim: MatchSim, hitter: SkaterState, victim: SkaterState, force: float, had_puck: bool, cross: bool = false) -> void:
 	var t: SimTuning = sim.tuning
-	var way: Vector2 = (victim.pos - hitter.pos).normalized()
-	var from_behind: bool = way.dot(victim.facing_dir()) > cos(deg_to_rad(t.behind_angle))
+	var from_behind: bool = is_from_behind(sim, hitter, victim)
 	var by_the_boards: bool = sim.rink.boards_distance(victim.pos) > -t.boarding_distance
 	var fair: bool = had_puck or victim.since_puck < t.finish_check_time or victim.pos.distance_to(sim.puck.flat_pos()) < t.battle_distance
 	if from_behind and by_the_boards:
 		sim.ref.foul(sim, "boarding", hitter, victim, had_puck, force > t.major_force)
+	elif cross:
+		sim.ref.foul(sim, "cross_checking", hitter, victim, had_puck)
 	elif not fair:
 		sim.ref.foul(sim, "interference", hitter, victim, had_puck)
 	elif from_behind or hitter.run_up > t.charge_time:

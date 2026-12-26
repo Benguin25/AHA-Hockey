@@ -75,7 +75,7 @@ func update(sim: MatchSim) -> void:
 
 
 func _count(e: SimEvent, sim: MatchSim) -> void:
-	if e.type in MOMENTS or e.detail in ["smash", "cross"]:
+	if e.type in MOMENTS or e.detail in ["smash", "cross", "slash"]:
 		var word: String = String(e.type) if e.type in MOMENTS else e.detail
 		moments[word] = moments.get(word, 0) + 1
 	match e.type:
