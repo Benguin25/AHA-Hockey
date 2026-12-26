@@ -4,14 +4,10 @@ extends Node3D
 
 const PARTS: int = 4
 
-var _body: MeshInstance3D
-var _pads: Array[MeshInstance3D] = []
-var _thighs: Array[MeshInstance3D] = []
-var _arms: Array[MeshInstance3D] = []
-var _hands: Array[MeshInstance3D] = []
-var _head: Node3D
+const LEAN: float = 0.62
+
+var _rig: PlayerRig
 var _stick: MeshInstance3D
-var _stick_blade: MeshInstance3D
 ## Both ends of every part, last tick and this tick.
 var _before := PackedVector3Array()
 var _now := PackedVector3Array()
@@ -19,28 +15,12 @@ var _look := Vector2.ZERO
 var _drops := Vector2.ZERO
 
 
-func build(team: int, t: SimTuning) -> void:
-	var colour: Color = SkaterView.TEAM_COLOURS[team % SkaterView.TEAM_COLOURS.size()]
-	var jersey: StandardMaterial3D = Materials.flat(colour)
-	var white: StandardMaterial3D = Materials.flat(Color(0.94, 0.94, 0.96))
-	var tan: StandardMaterial3D = Materials.flat(Color(0.55, 0.36, 0.20))
-	var dark: StandardMaterial3D = Materials.flat(Color(0.10, 0.11, 0.14))
-	_body = Materials.add(self, Materials.capsule(t.goalie_body_radius, 1.0), jersey)
-	for i: int in 2:
-		_thighs.append(Materials.add(self, Materials.capsule(0.13, 1.0), dark))
-		var pad: MeshInstance3D = Materials.add(self, Materials.box(Vector3(0.28, 1.0, t.goalie_pad_radius * 1.6)), white)
-		Materials.add(pad, Materials.box(Vector3(0.29, 0.10, t.goalie_pad_radius * 1.65)), jersey, Vector3(0, 0.18, 0))
-		_pads.append(pad)
-		_arms.append(Materials.add(self, Materials.capsule(t.goalie_hand_radius * 0.85, 1.0), jersey))
-	# Round glove on the left, flat blocker on the right.
-	_hands.append(Materials.add(self, Materials.sphere(t.goalie_hand_radius * 1.15), tan))
-	_hands.append(Materials.add(self, Materials.box(Vector3(0.24, 0.36, 0.13)), white))
-	_head = Node3D.new()
-	add_child(_head)
-	Materials.add(_head, Materials.sphere(0.17), white)
-	Materials.add(_head, Materials.box(Vector3(0.20, 0.15, 0.08)), dark, Vector3(0, -0.02, -0.14))
-	_stick = Materials.add(self, Materials.cylinder(0.025, 1.0), tan)
-	_stick_blade = Materials.add(self, Materials.box(Vector3(0.42, 0.12, 0.05)), tan)
+func build(team: int) -> void:
+	var kit: TeamData = SkaterView.team_data(team)
+	# The last name on the roster is the goalie.
+	_rig = PlayerRig.new(self, "res://assets/models/goalie.glb", kit, kit.player_names.size() - 1, Vector3.ONE)
+	_stick = find_child("Stick", true, false) as MeshInstance3D
+	_stick.material_override = Materials.painted(0.45)
 
 
 ## Call once per tick, so drawing can blend between ticks.
@@ -64,31 +44,60 @@ func show_state(blend: float) -> void:
 		at.append(_before[i].lerp(_now[i], blend))
 	var yaw: float = -lerp_angle(_look.x, _look.y, blend) - PI * 0.5
 	var drop: float = lerpf(_drops.x, _drops.y, blend)
-	var facing := Basis(Vector3.UP, yaw)
-	var up := Vector3(0, 0.12, 0)
-	Materials.span(_body, at[0] - up * 1.6, at[1] + up * 1.6)
-
+	# Everything below is in his own space: -z towards the puck.
 	var middle: Vector3 = (at[2] + at[3]) * 0.5
+	transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(middle.x, 0, middle.z))
+	var here: Transform3D = transform.affine_inverse()
+	for i: int in at.size():
+		at[i] = here * at[i]
+
+	# Crouched and bent forward when standing, upright on his knees when down.
+	var bend: float = lerpf(LEAN, 0.30, drop)
+	var hip := Vector3(at[0].x, lerpf(0.86, 0.56, drop), lerpf(0.16, 0.12, drop))
+	var tip: float = clampf((at[1].x - at[0].x) * -0.8, -0.4, 0.4)
+	var pelvis := Basis(Vector3.BACK, tip * 0.5) * Basis(Vector3.RIGHT, -bend * 0.5)
+	var ribs := Basis(Vector3.BACK, tip) * Basis(Vector3.RIGHT, -bend)
+	_rig.set_bone(&"hips", pelvis, hip)
+	var spot: Vector3 = hip + pelvis * _rig.offset(&"hips", &"spine")
+	_rig.set_bone(&"spine", Basis(Vector3.BACK, tip * 0.8) * Basis(Vector3.RIGHT, -bend * 0.8), spot)
+	spot += ribs * _rig.offset(&"spine", &"chest")
+	_rig.set_bone(&"chest", ribs, spot)
+	var chest := Transform3D(ribs, spot)
+	spot += ribs * _rig.offset(&"chest", &"neck")
+	var look := Basis(Vector3.RIGHT, -0.16)
+	_rig.set_bone(&"neck", Basis(ribs.get_rotation_quaternion().slerp(look.get_rotation_quaternion(), 0.5)), spot)
+	spot += look * _rig.offset(&"neck", &"head")
+	_rig.set_bone(&"head", look, spot)
+
 	for i: int in 2:
+		var side: float = -1.0 if i == 0 else 1.0
+		var word: String = "_L" if i == 0 else "_R"
 		var foot: Vector3 = at[2 + i]
-		# Standing, the pads run from knee to skate. Down, they lie along the ice.
-		var hip: Vector3 = middle.lerp(foot, 0.4) + Vector3(0, 0.55, 0)
-		var knee: Vector3 = (foot + Vector3(0, 0.42, 0)).lerp(middle.lerp(foot, 0.12) + facing * Vector3(0, 0, -0.10), drop)
-		var toe: Vector3 = (foot + Vector3(0, -0.12, 0)).lerp(foot + (foot - middle).normalized() * 0.12, drop)
-		Materials.span(_thighs[i], hip, knee)
-		_lay_pad(_pads[i], knee, toe, facing * Vector3.FORWARD)
-		Materials.span(_arms[i], at[4 + i * 2], at[5 + i * 2])
-		_hands[i].transform = Transform3D(facing, at[5 + i * 2])
-	_head.transform = Transform3D(facing, at[1] + Vector3(0, 0.40, 0) + facing * Vector3(0, 0, -0.05))
-	var blade: Vector3 = middle + facing * Vector3(0.05, 0, -0.42)
-	blade.y = 0.06
-	Materials.span(_stick, at[7], blade)
-	_stick_blade.transform = Transform3D(facing, blade)
+		var top: Vector3 = hip + pelvis * _rig.offset(&"hips", StringName("thigh" + word))
+		# Standing, he is on his edges with knees in. Down, the shins lie out along the ice.
+		var stand := Vector3(foot.x + side * 0.05, 0.15, foot.z + 0.02)
+		var out: float = maxf(absf(foot.x - top.x), 0.30)
+		var lying := Vector3(top.x + side * (out + 0.16), 0.12, foot.z + 0.10)
+		var ankle: Vector3 = stand.lerp(lying, drop)
+		var knee_up: Vector3 = PlayerRig.joint(top, ankle, 0.43, 0.45, Vector3(-side * 0.25, 0, -1))
+		var knee: Vector3 = knee_up.lerp(Vector3(top.x + side * 0.02, 0.13, foot.z - 0.04), drop)
+		# Pads do not stretch: the skate goes where the shin ends.
+		ankle = knee + (ankle - knee).normalized() * 0.45
+		var front: Vector3 = Vector3(-side * 0.10, 0, -1).lerp(Vector3(0, 0.10, -1), drop)
+		_rig.point_limb(StringName("thigh" + word), StringName("shin" + word), StringName("foot" + word), top, knee, ankle, front)
+		# The skate stays in line with the pad when he is down.
+		var flat := Basis(Vector3.UP, side * -0.25)
+		var shin: Vector3 = (knee - ankle).normalized()
+		var folded := Basis(shin.cross(Vector3.BACK).normalized(), shin, Vector3.BACK).orthonormalized() * Basis(Vector3.RIGHT, -0.8)
+		_rig.set_bone(StringName("foot" + word), flat.slerp(folded, drop), ankle)
 
-
-## Stretches a flat pad between two points with its face to the front.
-static func _lay_pad(pad: Node3D, from: Vector3, to: Vector3, front: Vector3) -> void:
-	var along: Vector3 = to - from
-	var up: Vector3 = along.normalized()
-	var side: Vector3 = up.cross(front).normalized()
-	pad.transform = Transform3D(Basis(side, up * (along.length() + 0.15), side.cross(up)), (from + to) * 0.5)
+	# The sim says where the hands are. The blocker side also holds the stick.
+	_rig.open_hand(0, chest, at[5], Vector3(0.15, 0.2, -1.0))
+	# The blade lies flat across the ice in front of him. The shaft leans up to
+	# the blocker at the angle the stick is made with, so that decides the spot.
+	var grip: Vector3 = at[7]
+	var lean: float = clampf((grip.z + 0.52) / maxf(grip.y, 0.2), 0.0, 0.9)
+	var up: Vector3 = Vector3(0.60, 0.80 * cos(lean), 0.80 * sin(lean))
+	var heel: Vector3 = grip - up * (grip.y / up.y)
+	_stick.transform = Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, lean), heel)
+	_rig.hold(1, chest, grip, -up)

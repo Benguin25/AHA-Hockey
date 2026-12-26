@@ -110,7 +110,7 @@ func _build_players() -> void:
 	for g: GoalieState in sim.goalies:
 		var view := GoalieView.new()
 		_players.add_child(view)
-		view.build(g.team, _sim_tuning)
+		view.build(g.team)
 		_goalie_views.append(view)
 	_puck_view = PuckView.new()
 	_players.add_child(_puck_view)
@@ -272,25 +272,15 @@ func _remember() -> void:
 
 
 func _build_world(rink: RinkSpec) -> void:
+	var home: TeamData = SkaterView.team_data(HUMAN_TEAM)
 	var rink_view := RinkView.new()
 	add_child(rink_view)
-	rink_view.build(rink)
-
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-70, 25, 0)
-	sun.light_energy = 0.55
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 80.0
-	add_child(sun)
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0.03, 0.04, 0.07)
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.80, 0.86, 1.0)
-	environment.ambient_light_energy = 0.45
-	var world := WorldEnvironment.new()
-	world.environment = environment
-	add_child(world)
+	rink_view.build(rink, home)
+	var arena := ArenaView.new()
+	add_child(arena)
+	# Milestone 8, step 1: only the end we attack is finished.
+	arena.build(rink, home, SkaterView.team_data(1 - HUMAN_TEAM), [-1.0])
+	add_child(ArenaLight.new())
 
 	_aim_marker = Materials.add(self, Materials.sphere(0.09), Materials.marker(Color(0.0, 0.85, 0.35, 0.9)))
 	(_aim_marker.material_override as StandardMaterial3D).no_depth_test = true

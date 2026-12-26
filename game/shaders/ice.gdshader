@@ -1,0 +1,138 @@
+shader_type spatial;
+render_mode cull_disabled;
+// Real rink ice: painted markings under a scratched, half-shiny surface that
+// mirrors the lamps and the boards.
+#include "res://game/shaders/arena_light.gdshaderinc"
+
+uniform vec2 half_size;
+uniform float corner;
+uniform float goal_z;
+uniform float blue_z;
+uniform float circle_r;
+uniform float dot_x;
+uniform float end_dot_z;
+uniform float neutral_dot_z;
+uniform float crease_r;
+uniform float board_height = 1.07;
+uniform sampler2D wear : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D centre_crest : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+
+const vec3 ICE = vec3(0.60, 0.625, 0.63);
+const vec3 RED = vec3(0.56, 0.010, 0.025);
+const vec3 BLUE = vec3(0.015, 0.075, 0.42);
+const vec3 CREASE = vec3(0.20, 0.52, 0.80);
+
+varying vec2 spot;
+
+void vertex() {
+	spot = VERTEX.xz;
+}
+
+float fill(float d) {
+	float w = max(fwidth(d), 0.0001);
+	return 1.0 - smoothstep(-w, w, d);
+}
+
+float line(float d, float width) {
+	return fill(abs(d) - width * 0.5);
+}
+
+// A straight mark from a to b.
+float dash(vec2 p, vec2 a, vec2 b, float width) {
+	vec2 ab = b - a;
+	float t = clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0);
+	return fill(length(p - a - ab * t) - width * 0.5);
+}
+
+float boards(vec2 p) {
+	vec2 q = abs(p) - (half_size - corner);
+	return length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - corner;
+}
+
+void fragment() {
+	vec2 a = abs(spot);
+	float edge = boards(spot);
+	if (edge > 0.0) {
+		discard;
+	}
+	vec3 worn = texture(wear, spot / 14.0).rgb;
+	vec3 worn2 = texture(wear, spot.yx / 23.0 + 0.37).rgb;
+	float scratch = max(worn.r, worn2.r * 0.7);
+	float snow = worn.g * 0.6 + worn2.g * 0.4;
+
+	// ---- paint, under the ice ----
+	vec3 paint = ICE;
+	float painted = 0.0;
+
+	// Crease: straight sides, then an arc.
+	float out_z = goal_z - a.y;
+	float crease = max(max(a.x - 1.22, length(vec2(a.x, out_z)) - crease_r), -out_z);
+	paint = mix(paint, CREASE, fill(crease) * 0.85);
+	painted = max(painted, line(crease, 0.05) * step(-0.03, out_z));
+	// Inner corners of the crease.
+	painted = max(painted, dash(vec2(a.x, out_z), vec2(1.22, 1.22), vec2(1.09, 1.22), 0.05));
+
+	painted = max(painted, line(a.y - goal_z, 0.055));
+	// Trapezoid behind the net.
+	float behind = a.y - goal_z;
+	painted = max(painted, dash(vec2(a.x, behind), vec2(3.35, 0.0), vec2(4.27, half_size.y - goal_z), 0.05));
+
+	// End circles with their hash marks and the brackets round the dot.
+	vec2 e = vec2(a.x - dot_x, a.y - end_dot_z);
+	vec2 f = abs(e);
+	painted = max(painted, line(length(e) - circle_r, 0.055));
+	painted = max(painted, dash(f, vec2(circle_r - 0.02, 0.85), vec2(circle_r + 0.60, 0.85), 0.05));
+	painted = max(painted, dash(f, vec2(0.38, 0.55), vec2(1.28, 0.55), 0.05));
+	painted = max(painted, dash(f, vec2(0.38, 0.55), vec2(0.38, 1.45), 0.05));
+	float spot_d = min(length(e), length(vec2(a.x - dot_x, a.y - neutral_dot_z)));
+	float dot_side = min(abs(e.x) + step(0.5, length(e)), abs(a.x - dot_x) + step(0.5, spot_d));
+	painted = max(painted, fill(spot_d - 0.305) - fill(spot_d - 0.27) * (1.0 - fill(dot_side - 0.20)));
+	paint = mix(paint, RED, clamp(painted, 0.0, 1.0));
+
+	paint = mix(paint, BLUE, line(a.y - blue_z, 0.3));
+	float broken = smoothstep(-0.05, 0.05, abs(fract(spot.x / 0.6) - 0.5) - 0.10);
+	paint = mix(paint, RED, line(spot.y, 0.3) * mix(1.0, broken, line(spot.y, 0.12)));
+	float centre = length(spot);
+	vec4 crest = texture(centre_crest, spot / 7.4 + 0.5);
+	paint = mix(paint, crest.rgb, crest.a * 0.92 * step(centre, 3.7));
+	paint = mix(paint, BLUE, line(centre - circle_r, 0.055));
+	// Referee's half circle at the scorer's table.
+	paint = mix(paint, RED, line(length(spot - vec2(half_size.x, 0.0)) - 3.05, 0.05));
+
+	// ---- the surface ----
+	// Paint sits under milky ice, so it is never quite solid, and snow covers it.
+	paint = mix(paint, ICE, 0.05 + 0.14 * snow);
+	paint *= 0.95 + 0.08 * worn2.b;
+	paint = mix(paint, vec3(0.90, 0.93, 0.95), clamp(scratch * 0.55 + snow * snow * 0.16, 0.0, 1.0));
+	// Grime and shade along the boards.
+	paint *= mix(0.62, 1.0, smoothstep(0.0, 0.9, -edge)) * mix(0.93, 1.0, smoothstep(0.5, 4.0, -edge));
+	ALBEDO = paint;
+	ROUGHNESS = 0.55;
+	SPECULAR = 0.25;
+
+	// ---- mirror ----
+	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 eye = normalize(world - CAMERA_POSITION_WORLD);
+	vec2 tilt = (vec2(worn.b, worn2.b) - 0.5) * 0.012 + (vec2(worn2.g, worn.g) - 0.5) * 0.012;
+	vec3 up = normalize(vec3(tilt.x, 1.0, tilt.y));
+	vec3 r = reflect(eye, up);
+	r.y = max(r.y, 0.02);
+	float grazing = pow(1.0 - clamp(dot(-eye, up), 0.0, 1.0), 4.0);
+	float shine = 0.035 + 0.55 * grazing;
+	vec2 hit = world.xz + r.xz * (LAMP_HEIGHT / r.y);
+	float clean = 1.0 - 0.55 * snow - 0.3 * scratch;
+	vec3 glow = vec3(1.0, 0.985, 0.95) * lamps(hit, 0.85) * (24.0 + 30.0 * scratch) * shine * clean;
+
+	// Step along the ice to the boards and see what is mirrored there.
+	vec2 way = normalize(r.xz);
+	float far = 0.0;
+	for (int i = 0; i < 7; i++) {
+		far += max(-boards(world.xz + way * far), 0.0);
+	}
+	float height = far * r.y / max(length(r.xz), 0.001);
+	float soft = 0.03 + far * 0.10;
+	vec3 wall = mix(vec3(0.62, 0.46, 0.04), vec3(0.62, 0.64, 0.66), smoothstep(0.2 - soft, 0.2 + soft, height));
+	wall *= 1.0 - smoothstep(board_height - soft, board_height + soft, height);
+	glow += wall * (0.06 + 0.7 * grazing) * clean * exp(-far * 0.5);
+	EMISSION = glow;
+}

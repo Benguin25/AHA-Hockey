@@ -13,3 +13,5 @@ screenshots/
 .env*
 *.pem
 *.key
+# Python leftovers
+__pycache__/

@@ -1,0 +1,52 @@
+class_name KitPrint
+extends RefCounted
+## Prints a player's name and number onto a picture for the back of his jersey.
+
+const SIZE: int = 512
+
+static var _done: Dictionary[String, Texture2D] = {}
+
+
+## Puts the print on the material as soon as it has been drawn (a frame or two).
+static func put_on(material: ShaderMaterial, host: Node, team: TeamData, index: int) -> void:
+	var who: String = team.player_names[index % team.player_names.size()]
+	var number: int = team.player_numbers[index % team.player_numbers.size()]
+	var key: String = "%s %d %s" % [who, number, team.short_name]
+	if not _done.has(key):
+		if DisplayServer.get_name() == "headless":
+			return
+		_done[key] = await _draw(host, team, who, number)
+	material.set_shader_parameter("back_print", _done[key])
+
+
+static func _draw(host: Node, team: TeamData, who: String, number: int) -> Texture2D:
+	var page := SubViewport.new()
+	page.size = Vector2i(SIZE, SIZE)
+	page.transparent_bg = true
+	page.disable_3d = true
+	page.render_target_update_mode = SubViewport.UPDATE_ONCE
+	# Deferred: the first players are made while the window is still being set up.
+	host.get_tree().root.add_child.call_deferred(page)
+	_text(page, who, "res://assets/fonts/BarlowCondensed-Bold.ttf", 82, Rect2(0, 6, SIZE, 100), team, 0)
+	_text(page, str(number), "res://assets/fonts/SairaCondensed-ExtraBold.ttf", 400, Rect2(0, 78, SIZE, 440), team, 22)
+	await page.ready
+	await RenderingServer.frame_post_draw
+	var picture: Image = page.get_texture().get_image()
+	page.queue_free()
+	picture.generate_mipmaps()
+	return ImageTexture.create_from_image(picture)
+
+
+static func _text(page: SubViewport, text: String, font: String, size: int, box: Rect2, team: TeamData, edge: int) -> void:
+	var label := Label.new()
+	label.text = text
+	label.position = box.position
+	label.size = box.size
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_override("font", load(font) as Font)
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", team.print_colour)
+	label.add_theme_color_override("font_outline_color", team.print_edge)
+	label.add_theme_constant_override("outline_size", edge)
+	page.add_child(label)

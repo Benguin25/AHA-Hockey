@@ -1,0 +1,39 @@
+shader_type spatial;
+render_mode cull_disabled, depth_draw_never, shadows_disabled;
+// Rink glass: almost clear, with polished edges, joints, smears and lamp glints.
+// UV = (metres along, metres up from the boards).
+#include "res://game/shaders/arena_light.gdshaderinc"
+uniform float height = 1.8;
+uniform float pane = 1.22;
+uniform sampler2D wear : filter_linear_mipmap_anisotropic, repeat_enable;
+
+float line(float d, float width) {
+	float w = max(fwidth(d), 0.0001);
+	// Thin lines fade with distance instead of flickering.
+	return (1.0 - smoothstep(-w, w, abs(d) - width * 0.5)) * min(1.0, width / w * 1.2);
+}
+
+void fragment() {
+	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 eye = normalize(world - CAMERA_POSITION_WORLD);
+	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	if (dot(n, eye) > 0.0) {
+		n = -n;
+	}
+	float x = fract(UV.x / pane) * pane;
+	float joint = line(x - pane * 0.5, 0.020);
+	float rim = line(UV.y - height + 0.010, 0.022);
+	float fresnel = 0.03 + 0.6 * pow(1.0 - abs(dot(eye, n)), 4.0);
+	vec3 smear = texture(wear, vec2(UV.x * 0.11, UV.y * 0.23)).rgb;
+	vec3 r = reflect(eye, n);
+	float glint = 0.0;
+	if (r.y > 0.02) {
+		glint = lamps(world.xz + r.xz * ((LAMP_HEIGHT - world.y) / r.y), 0.8);
+	}
+	float haze = 0.035 + 0.05 * smear.g + 0.10 * smear.r + 0.10 * fresnel;
+	ALBEDO = mix(vec3(0.72, 0.82, 0.86), vec3(0.86, 0.95, 0.96), max(rim, joint));
+	ALPHA = clamp(haze + joint * 0.42 + rim * 0.65, 0.0, 0.9);
+	EMISSION = vec3(1.0, 0.98, 0.95) * glint * fresnel * 3.0;
+	ROUGHNESS = 0.1;
+	SPECULAR = 0.3;
+}

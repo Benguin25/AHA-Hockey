@@ -2,26 +2,22 @@ class_name RinkView
 extends Node3D
 ## Draws the rink from a RinkSpec: ice, boards, glass and nets.
 
-const CORNER_STEPS: int = 16
+const CORNER_STEPS: int = 24
 const BOARD_THICKNESS: float = 0.2
 
 
-func build(rink: RinkSpec) -> void:
-	_build_ice(rink)
+func build(rink: RinkSpec, home: TeamData) -> void:
+	_build_ice(rink, home)
 	_build_boards(rink)
 	for end: float in [-1.0, 1.0]:
 		_build_net(rink, end)
-	# Dark floor so the rink stands out.
-	var floor_mesh := PlaneMesh.new()
-	floor_mesh.size = Vector2(rink.width + 60.0, rink.length + 80.0)
-	Materials.add(self, floor_mesh, Materials.flat(Color(0.05, 0.06, 0.09), 1.0), Vector3(0, -0.05, 0))
 
 
-func _build_ice(rink: RinkSpec) -> void:
+func _build_ice(rink: RinkSpec, home: TeamData) -> void:
 	var mesh := PlaneMesh.new()
 	mesh.size = Vector2(rink.width, rink.length)
 	var material := ShaderMaterial.new()
-	material.shader = load("res://game/ice.gdshader") as Shader
+	material.shader = load("res://game/shaders/ice.gdshader") as Shader
 	material.set_shader_parameter("half_size", Vector2(rink.half_width(), rink.half_length()))
 	material.set_shader_parameter("corner", rink.corner_radius)
 	material.set_shader_parameter("goal_z", rink.goal_line_z())
@@ -31,50 +27,76 @@ func _build_ice(rink: RinkSpec) -> void:
 	material.set_shader_parameter("end_dot_z", rink.goal_line_z() - rink.end_dot_from_goal_line)
 	material.set_shader_parameter("neutral_dot_z", rink.blue_line_z() - rink.neutral_dot_from_blue_line)
 	material.set_shader_parameter("crease_r", rink.crease_radius)
+	material.set_shader_parameter("board_height", rink.board_height)
+	material.set_shader_parameter("wear", load("res://assets/textures/ice_wear.png"))
+	material.set_shader_parameter("centre_crest", home.crest)
 	Materials.add(self, mesh, material)
 
 
 func _build_boards(rink: RinkSpec) -> void:
-	var inner: PackedVector2Array = rink.perimeter(CORNER_STEPS)
-	var outer := PackedVector2Array()
-	for p: Vector2 in inner:
-		outer.append(p + rink.boards_normal(p * 0.9999) * BOARD_THICKNESS)
+	var loop: PackedVector2Array = rink.perimeter(CORNER_STEPS)
 	var top: float = rink.board_height
-	var kick: float = 0.2
-	var white: StandardMaterial3D = Materials.flat(Color(0.93, 0.94, 0.96))
-	var yellow: StandardMaterial3D = Materials.flat(Color(0.95, 0.77, 0.12))
-	var cap: StandardMaterial3D = Materials.flat(Color(0.10, 0.22, 0.50))
-	var glass: StandardMaterial3D = Materials.flat(Color(0.75, 0.88, 1.0, 0.07), 0.1)
-	# Boards only show from the inside, so the near ones never hide the play
-	# when the camera sits behind them.
-	white.cull_mode = BaseMaterial3D.CULL_FRONT
-	yellow.cull_mode = BaseMaterial3D.CULL_FRONT
-	cap.cull_mode = BaseMaterial3D.CULL_DISABLED
-	Materials.add(self, _wall(inner, inner, 0.0, kick), yellow)
-	Materials.add(self, _wall(inner, inner, kick, top), white)
-	Materials.add(self, _wall(inner, outer, top, top), cap)
-	var glass_node: MeshInstance3D = Materials.add(self, _wall(inner, inner, top, top + rink.glass_height), glass)
-	glass_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-## A closed strip between two loops at two heights.
-func _wall(low: PackedVector2Array, high: PackedVector2Array, y0: float, y1: float) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i: int in low.size():
-		var j: int = (i + 1) % low.size()
-		var a := Vector3(low[i].x, y0, low[i].y)
-		var b := Vector3(low[j].x, y0, low[j].y)
-		var c := Vector3(high[j].x, y1, high[j].y)
-		var d := Vector3(high[i].x, y1, high[i].y)
-		for v: Vector3 in [a, b, c, a, c, d]:
-			tool.add_vertex(v)
+	var around: float = strip(tool, loop, 0.0, rink, 0.0, top, 0.0, top)
 	tool.generate_normals()
-	return tool.commit()
+	var paint := ShaderMaterial.new()
+	paint.shader = load("res://game/shaders/boards.gdshader") as Shader
+	paint.set_shader_parameter("top", top)
+	paint.set_shader_parameter("goal_z", rink.goal_line_z())
+	paint.set_shader_parameter("blue_z", rink.blue_line_z())
+	paint.set_shader_parameter("around", around)
+	paint.set_shader_parameter("ads", load("res://assets/textures/board_ads.png"))
+	paint.set_shader_parameter("wear", load("res://assets/textures/ice_wear.png"))
+	Materials.add(self, tool.commit(), paint)
+
+	# The ledge on top, rounded over on the ice side.
+	var ledge := SurfaceTool.new()
+	ledge.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var shape: Array[Vector2] = [Vector2(-0.012, top - 0.045), Vector2(-0.012, top + 0.008), Vector2(0.0, top + 0.02), Vector2(BOARD_THICKNESS, top + 0.02)]
+	for i: int in shape.size() - 1:
+		for j: int in loop.size():
+			var k: int = (j + 1) % loop.size()
+			var a: Vector3 = _off(loop[j], rink, shape[i])
+			var b: Vector3 = _off(loop[k], rink, shape[i])
+			var c: Vector3 = _off(loop[k], rink, shape[i + 1])
+			var d: Vector3 = _off(loop[j], rink, shape[i + 1])
+			for v: Vector3 in [a, b, c, a, c, d]:
+				ledge.add_vertex(v)
+	ledge.generate_normals()
+	var cap: StandardMaterial3D = Materials.flat(Color(0.02, 0.07, 0.24), 0.35)
+	cap.cull_mode = BaseMaterial3D.CULL_DISABLED
+	Materials.add(self, ledge.commit(), cap)
+
+
+static func _off(p: Vector2, rink: RinkSpec, shape: Vector2) -> Vector3:
+	var out: Vector2 = p + rink.boards_normal(p * 0.9999) * shape.x
+	return Vector3(out.x, shape.y, out.y)
+
+
+## A closed wall round the rink, `out` metres outside the boards, with UVs in
+## metres that read left to right from the ice. Returns the distance round it.
+static func strip(tool: SurfaceTool, loop: PackedVector2Array, out: float, rink: RinkSpec,
+		y0: float, y1: float, v0: float, v1: float) -> float:
+	var along: float = 0.0
+	for i: int in loop.size():
+		var p: Vector3 = _off(loop[i], rink, Vector2(out, y0))
+		var q: Vector3 = _off(loop[(i + 1) % loop.size()], rink, Vector2(out, y0))
+		var step: float = p.distance_to(q)
+		if step < 0.0001:
+			continue
+		var lift := Vector3(0, y1 - y0, 0)
+		var points: Array[Vector3] = [p, q, q + lift, p + lift]
+		var uvs: Array[Vector2] = [Vector2(along, v0), Vector2(along + step, v0), Vector2(along + step, v1), Vector2(along, v1)]
+		for k: int in [0, 1, 2, 0, 2, 3]:
+			tool.set_uv(uvs[k])
+			tool.add_vertex(points[k])
+		along += step
+	return along
 
 
 func _build_net(rink: RinkSpec, end: float) -> void:
-	var red: StandardMaterial3D = Materials.flat(Color(0.85, 0.08, 0.10), 0.4)
+	var red: StandardMaterial3D = Materials.flat(Color(0.62, 0.02, 0.035), 0.3)
 	var x: float = rink.net_width * 0.5 + rink.post_radius
 	var y: float = rink.net_height + rink.post_radius
 	var front: float = rink.goal_line_z() * end
@@ -105,7 +127,7 @@ func _build_net(rink: RinkSpec, end: float) -> void:
 	_quad(tool, Vector3(x, 0, front), Vector3(x, 0, back), Vector3(x, y, back), Vector3(x, y, front))
 	_quad(tool, Vector3(-x, y, front), Vector3(x, y, front), Vector3(x, y, back), Vector3(-x, y, back))
 	var netting := ShaderMaterial.new()
-	netting.shader = load("res://game/netting.gdshader") as Shader
+	netting.shader = load("res://game/shaders/netting.gdshader") as Shader
 	var node: MeshInstance3D = Materials.add(self, tool.commit(), netting)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

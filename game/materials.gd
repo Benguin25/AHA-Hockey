@@ -36,12 +36,12 @@ static func box(size: Vector3) -> BoxMesh:
 	return mesh
 
 
-static func cylinder(radius: float, height: float) -> CylinderMesh:
+static func cylinder(radius: float, height: float, sides: int = 24) -> CylinderMesh:
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = radius
 	mesh.bottom_radius = radius
 	mesh.height = height
-	mesh.radial_segments = 24
+	mesh.radial_segments = sides
 	return mesh
 
 
@@ -75,3 +75,18 @@ static func span(node: Node3D, from: Vector3, to: Vector3) -> void:
 	var up: Vector3 = along / length
 	var side: Vector3 = up.cross(Vector3.FORWARD if absf(up.y) > 0.9 else Vector3.UP).normalized()
 	node.transform = Transform3D(Basis(side, up * length, side.cross(up)), (from + to) * 0.5)
+
+
+## Clear plastic with a sharp shine.
+static func visor() -> StandardMaterial3D:
+	var m: StandardMaterial3D = flat(Color(0.80, 0.90, 1.0, 0.16), 0.04)
+	m.metallic_specular = 0.9
+	return m
+
+
+## Takes its colour from the mesh.
+static func painted(roughness: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = roughness
+	return m

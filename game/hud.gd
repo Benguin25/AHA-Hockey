@@ -7,8 +7,6 @@ const MESSAGE_TIME: float = 1.4
 const SMALL_TEXT: int = 44
 const BIG_TEXT: int = 96
 
-const TEAM_NAMES: Array[String] = ["BLUE", "RED"]
-
 var _board: Array[Label] = []
 var _shots: Label
 var _time: Label
@@ -140,12 +138,12 @@ func _build_board() -> void:
 	row.add_child(teams)
 	for team: int in 2:
 		var strip := PanelContainer.new()
-		strip.add_theme_stylebox_override("panel", _fill(SkaterView.TEAM_COLOURS[team]))
+		strip.add_theme_stylebox_override("panel", _fill(SkaterView.team_data(team).brand_colour))
 		teams.add_child(strip)
 		var line := HBoxContainer.new()
 		strip.add_child(line)
 		var team_name: Label = _cell(line, 28)
-		team_name.text = "  " + TEAM_NAMES[team]
+		team_name.text = "  " + SkaterView.team_data(team).short_name
 		team_name.custom_minimum_size.x = 120
 		var goals: Label = _cell(line, 32)
 		goals.custom_minimum_size.x = 56

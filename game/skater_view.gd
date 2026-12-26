@@ -1,40 +1,36 @@
 class_name SkaterView
 extends Node3D
-## Draws one skater out of plain shapes and moves him with code: skating
-## strides, crouching, stick work, falls. Reads the sim, never changes it.
+## Draws one skater: a rigged model in full gear, posed by code from the sim
+## state (strides, crouch, lean, stick work, falls). Never changes the sim.
 ## Local axes: -z is forward, +x is the skater's right, y = 0 is the ice.
 
-const TEAM_COLOURS: Array[Color] = [Color(0.07, 0.24, 0.78), Color(0.82, 0.13, 0.10)]
-const NUMBERS: Array[int] = [9, 27, 14, 71, 88, 4]
+const TEAMS: Array[String] = ["res://data/teams/breakers.tres", "res://data/teams/stags.tres"]
 const STRIDE_RATE: float = 0.85
 const MAX_LEAN: float = 0.42
-const THIGH: float = 0.47
-const SHIN: float = 0.46
-const UPPER_ARM: float = 0.33
-const FOREARM: float = 0.32
 const FOLLOW_TIME: float = 0.4
+## How the stick is held.
+const SHAFT_LENGTH: float = 1.42
+const HANDS_APART: float = 0.42
+## Shoulder to the middle of a closed glove, just short of a locked elbow.
+const ARM_REACH: float = 0.60
+const BLADE_HALF: float = 0.15
+## The puck sits against the front of the blade, not inside it.
+const BLADE_BACK: float = 0.075
+const SKINS: Array[Vector3] = [Vector3(1, 1, 1), Vector3(0.94, 0.9, 0.86), Vector3(1.04, 1.02, 1.0),
+	Vector3(0.42, 0.36, 0.34), Vector3(0.72, 0.66, 0.6), Vector3(1.0, 0.96, 0.92)]
 
 ## Set for one frame each time a skate digs in.
 var stride_landed: bool = false
 
 ## Everything that tips over in a fall.
 var _body: Node3D
-var _torso: Node3D
-var _head: Node3D
-var _pants: MeshInstance3D
-var _thighs: Array[MeshInstance3D] = []
-var _shins: Array[MeshInstance3D] = []
-var _stripes: Array[MeshInstance3D] = []
-var _knees: Array[MeshInstance3D] = []
-var _skates: Array[Node3D] = []
-var _uppers: Array[MeshInstance3D] = []
-var _forearms: Array[MeshInstance3D] = []
-var _gloves: Array[MeshInstance3D] = []
+var _rig: PlayerRig
 var _shaft: MeshInstance3D
 var _blade: MeshInstance3D
-var _you: MeshInstance3D
-var _target: MeshInstance3D
-
+var _marks: MeshInstance3D
+var _marks_paint: ShaderMaterial
+var _hip := Vector3.ZERO
+var _chest := Transform3D.IDENTITY
 var _stride: float = 0.0
 var _effort: float = 0.0
 var _roll: float = 0.0
@@ -54,76 +50,41 @@ var _cheer: float = 0.0
 var _feet: Array[Vector3] = [Vector3(-0.16, 0, 0), Vector3(0.16, 0, 0)]
 
 
-func build(team: int, id: int) -> void:
-	var colour: Color = TEAM_COLOURS[team % TEAM_COLOURS.size()]
-	var jersey: StandardMaterial3D = Materials.flat(colour)
-	var white: StandardMaterial3D = Materials.flat(Color(0.94, 0.94, 0.96))
-	var dark: StandardMaterial3D = Materials.flat(Color(0.08, 0.09, 0.12))
-	var skin: StandardMaterial3D = Materials.flat(Color(0.84, 0.65, 0.52))
-	var steel: StandardMaterial3D = Materials.flat(Color(0.75, 0.78, 0.82), 0.25)
-	var helmet: StandardMaterial3D = Materials.flat(colour.darkened(0.25), 0.35)
 
+static func team_data(team: int) -> TeamData:
+	return load(TEAMS[team % TEAMS.size()]) as TeamData
+
+
+func build(team: int, id: int) -> void:
+	var kit: TeamData = team_data(team)
 	_body = Node3D.new()
 	add_child(_body)
-	_pants = Materials.add(_body, Materials.capsule(0.19, 0.50), dark)
-	for i: int in 2:
-		_thighs.append(Materials.add(_body, Materials.capsule(0.125, 1.0), dark))
-		_knees.append(Materials.add(_body, Materials.sphere(0.10), jersey))
-		_shins.append(Materials.add(_body, Materials.capsule(0.092, 1.0), jersey))
-		_stripes.append(Materials.add(_body, Materials.cylinder(0.097, 0.09), white))
-		var skate := Node3D.new()
-		_body.add_child(skate)
-		Materials.add(skate, Materials.box(Vector3(0.11, 0.13, 0.27)), dark, Vector3(0, 0.12, -0.03))
-		Materials.add(skate, Materials.box(Vector3(0.02, 0.06, 0.31)), steel, Vector3(0, 0.03, -0.03))
-		_skates.append(skate)
+	# Players of the second team start again at the top of their own roster.
+	_rig = PlayerRig.new(_body, "res://assets/models/skater.glb", kit, id % 3, SKINS[id % SKINS.size()])
 
-	_torso = Node3D.new()
-	_body.add_child(_torso)
-	Materials.add(_torso, Materials.capsule(0.225, 0.66), jersey, Vector3(0, 0.26, 0))
-	Materials.add(_torso, Materials.cylinder(0.234, 0.07), white, Vector3(0, 0.10, 0))
-	var shoulders: MeshInstance3D = Materials.add(_torso, Materials.capsule(0.135, 0.62), jersey, Vector3(0, 0.50, 0))
-	shoulders.rotation.z = PI * 0.5
-	var number := Label3D.new()
-	number.text = str(NUMBERS[id % NUMBERS.size()])
-	number.font_size = 120
-	number.outline_size = 0
-	number.pixel_size = 0.0031
-	number.modulate = Color.WHITE
-	number.position = Vector3(0, 0.34, 0.236)
-	_torso.add_child(number)
+	var stick: Node3D = (load("res://assets/models/stick.glb") as PackedScene).instantiate() as Node3D
+	_shaft = stick.get_node("Shaft") as MeshInstance3D
+	_blade = stick.get_node("Blade") as MeshInstance3D
+	for piece: MeshInstance3D in [_shaft, _blade]:
+		piece.owner = null
+		stick.remove_child(piece)
+		_body.add_child(piece)
+		piece.material_override = Materials.painted(0.42)
+	stick.free()
 
-	_head = Node3D.new()
-	_body.add_child(_head)
-	Materials.add(_head, Materials.sphere(0.115), skin, Vector3(0, -0.02, -0.03))
-	var shell: MeshInstance3D = Materials.add(_head, Materials.sphere(0.145), helmet, Vector3(0, 0.045, 0.01))
-	shell.scale = Vector3(0.95, 0.90, 1.12)
-	Materials.add(_head, Materials.box(Vector3(0.19, 0.06, 0.03)),
-		Materials.flat(Color(0.55, 0.70, 0.85), 0.1), Vector3(0, 0.0, -0.135))
-
-	for i: int in 2:
-		_uppers.append(Materials.add(_body, Materials.capsule(0.088, 1.0), jersey))
-		_forearms.append(Materials.add(_body, Materials.capsule(0.078, 1.0), jersey))
-		_gloves.append(Materials.add(_body, Materials.sphere(0.092), dark))
-	_shaft = Materials.add(_body, Materials.cylinder(0.02, 1.0), Materials.flat(Color(0.88, 0.70, 0.34)))
-	_blade = Materials.add(_body, Materials.box(Vector3(0.05, 0.10, 0.36)), Materials.flat(Color(0.06, 0.06, 0.07)))
-
-	_you = _ground_ring(0.62, 0.74, Color(0.10, 0.80, 0.35, 0.95))
-	_target = _ground_ring(0.50, 0.58, Color(1.0, 0.80, 0.10, 0.95))
+	var ground := PlaneMesh.new()
+	ground.size = Vector2(1.9, 1.9)
+	_marks_paint = ShaderMaterial.new()
+	_marks_paint.shader = load("res://game/shaders/player_mark.gdshader") as Shader
+	_marks = Materials.add(self, ground, _marks_paint, Vector3(0, 0.012, 0))
+	_marks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_marks.visible = false
 
 
-func _ground_ring(inner: float, outer: float, colour: Color) -> MeshInstance3D:
-	var ring: MeshInstance3D = Materials.add(self, Materials.ring(inner, outer),
-		Materials.marker(colour), Vector3(0, 0.012, 0))
-	ring.scale.y = 0.05
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	ring.visible = false
-	return ring
-
-
-## Green ring: this is you. Yellow ring: a pass now would go here.
+## Bright ring: this is you. Broken ring: a pass now would go here.
 func show_marks(is_you: bool, is_target: bool) -> void:
-	_you.visible = is_you
-	_target.visible = is_target
+	_marks.visible = is_you or is_target
+	_marks_paint.set_shader_parameter("target", 0.0 if is_you else 1.0)
 
 
 ## Swing through after a shot (1) or a pass (less).
@@ -151,6 +112,7 @@ func show_state(before: SkaterState, now: SkaterState, blend: float, t: SimTunin
 	_pose_legs(now, t, dt)
 	_pose_top(stick)
 	_pose_stick(stick, now, t)
+	_marks.rotation.y = -rotation.y
 
 
 ## Smooths everything that would otherwise snap from one pose to the next.
@@ -188,67 +150,96 @@ func _pose_legs(now: SkaterState, t: SimTuning, dt: float) -> void:
 	_stride += lerpf(0.9, STRIDE_RATE * (0.9 + speed / t.sprint_speed), minf(speed / 4.0, 1.0)) * dt * (1.0 if _effort > 0.05 else 0.0)
 	stride_landed = floori(_stride * 2.0) != floori(before * 2.0) and _effort > 0.4
 
-	var hip := _lean(Vector3(0, 0.90 - 0.13 * _crouch - 0.10 * _stop - 0.08 * _lunge, 0.08))
-	_pants.position = hip
-	_pants.rotation = Vector3(0, 0, PI * 0.5 + _roll)
+	_hip = _lean(Vector3(0, 0.93 - 0.14 * _crouch - 0.10 * _stop - 0.08 * _lunge + 0.06 * _cheer, 0.08 + 0.05 * _crouch))
+	var tilt: float = _hunch() * 0.45
+	var pelvis := Basis(Vector3.BACK, _roll) * Basis(Vector3.RIGHT, -tilt)
+	_rig.set_bone(&"hips", pelvis, _hip)
 	for i: int in 2:
 		var side: float = -1.0 if i == 0 else 1.0
+		var word: String = "_L" if i == 0 else "_R"
 		var phase: float = fposmod(_stride + 0.5 * i, 1.0)
 		# First half: push out and back. Second half: bring the foot home.
 		var push: float = sin(minf(phase * 2.0, 1.0) * PI * 0.5) if phase < 0.5 else 0.5 + 0.5 * cos((phase - 0.5) * TAU)
 		var lift: float = sin((phase - 0.5) * TAU) if phase > 0.5 else 0.0
 		push *= _effort
-		var foot := Vector3(side * (0.15 + 0.34 * push), 0.13 * lift * _effort, -0.10 + 0.55 * push)
+		var foot := Vector3(side * (0.17 + 0.36 * push), 0.13 * lift * _effort, -0.06 - 0.05 * side * (1.0 - _effort) + 0.58 * push)
 		if now.backskating:
 			# Backwards: skates stay on the ice and carve wide half circles.
-			foot = Vector3(side * (0.20 + 0.26 * push), 0.0, 0.10 - 0.30 * push)
-		var yaw: float = -side * 0.55 * push
+			foot = Vector3(side * (0.22 + 0.26 * push), 0.0, 0.10 - 0.30 * push)
+		var yaw: float = -side * (0.12 + 0.55 * push)
 		# Hard stop: both skates sideways, one ahead of the other.
 		foot = foot.lerp(Vector3(side * 0.13, 0.0, -0.30 + 0.26 * side), _stop)
 		yaw = lerpf(yaw, -1.25, _stop)
 		_feet[i] = _feet[i].lerp(foot, 1.0 - exp(-22.0 * dt))
-		var ankle: Vector3 = _feet[i] + Vector3(0, 0.16, 0.02)
-		var top: Vector3 = hip + Vector3(side * 0.11, -0.03, 0).rotated(Vector3.BACK, _roll)
-		var knee: Vector3 = _joint(top, ankle, THIGH, SHIN, Vector3(side * 0.25, 0, -1))
-		Materials.span(_thighs[i], top, knee)
-		Materials.span(_shins[i], knee, ankle)
-		_knees[i].position = knee
-		_stripes[i].transform = Transform3D(_shins[i].transform.basis.orthonormalized(), knee.lerp(ankle, 0.55))
-		_skates[i].position = _feet[i]
-		_skates[i].rotation = Vector3(0.0, yaw, _roll * 0.7)
+		var skate := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, _roll * 0.7) * Basis(Vector3.RIGHT, -0.5 * lift * _effort)
+		var ankle: Vector3 = _feet[i] + skate * Vector3(0, 0.15, 0.03)
+		var top: Vector3 = _hip + pelvis * (_rig.rest[StringName("thigh" + word)] - _rig.rest[&"hips"])
+		var pole: Vector3 = Vector3(side * 0.30, 0, -1).lerp(skate * Vector3.FORWARD, 0.35)
+		_rig.pose_limb(StringName("thigh" + word), StringName("shin" + word), StringName("foot" + word), top, ankle, pole, Vector3.FORWARD)
+		_rig.set_bone(StringName("foot" + word), skate, ankle)
+
+
+func _hunch() -> float:
+	return 0.56 + 0.34 * _crouch + 0.25 * _lunge - 0.42 * _stop - 0.55 * _cheer
 
 
 func _pose_top(stick_angle: float) -> void:
-	var hunch: float = 0.32 + 0.42 * _crouch + 0.25 * _lunge - 0.45 * _stop - 0.45 * _cheer
-	var twist: float = -stick_angle * 0.35 - 0.6 * _charge + 0.5 * _swing()
-	_torso.position = _pants.position + Vector3(0, 0.05, 0)
-	_torso.basis = (Basis(Vector3.BACK, _roll) * Basis(Vector3.RIGHT, -hunch) * Basis(Vector3.UP, twist)).orthonormalized()
-	_head.position = _torso.transform * Vector3(0, 0.76, -0.05)
-	_head.rotation = Vector3(-0.12 + 0.2 * _cheer, -stick_angle * 0.45, _roll * 0.5)
+	var hunch: float = _hunch()
+	var twist: float = -stick_angle * 0.42 - 0.6 * _charge + 0.5 * _swing()
+	var lean := Basis(Vector3.BACK, _roll)
+	var pelvis: Basis = lean * Basis(Vector3.RIGHT, -hunch * 0.45)
+	var waist: Basis = lean * Basis(Vector3.UP, twist * 0.4) * Basis(Vector3.RIGHT, -hunch * 0.75)
+	var ribs: Basis = lean * Basis(Vector3.UP, twist) * Basis(Vector3.RIGHT, -hunch)
+	var at: Vector3 = _hip + pelvis * (_rig.rest[&"spine"] - _rig.rest[&"hips"])
+	_rig.set_bone(&"spine", waist, at)
+	at += waist * (_rig.rest[&"chest"] - _rig.rest[&"spine"])
+	_rig.set_bone(&"chest", ribs, at)
+	_chest = Transform3D(ribs, at)
+	at += ribs * (_rig.rest[&"neck"] - _rig.rest[&"chest"])
+	# Eyes stay up the ice however bent over he is.
+	var look := Basis(Vector3.UP, -stick_angle * 0.5) * Basis(Vector3.RIGHT, -0.10 + 0.25 * _cheer) * Basis(Vector3.BACK, _roll * 0.4)
+	var neck := Basis(ribs.get_rotation_quaternion().slerp(look.get_rotation_quaternion(), 0.5))
+	_rig.set_bone(&"neck", neck, at)
+	at += neck * (_rig.rest[&"head"] - _rig.rest[&"neck"])
+	_rig.set_bone(&"head", look, at)
 
 
 func _pose_stick(stick_angle: float, now: SkaterState, t: SimTuning) -> void:
-	var tip: Vector3 = Vector3(t.stick_side, 0.05, -Skating.reach_of(now, t)).rotated(Vector3.UP, -stick_angle)
+	var swing := Basis(Vector3.UP, -stick_angle)
+	var tip: Vector3 = swing * Vector3(t.stick_side + BLADE_BACK * 0.4, 0.0, -Skating.reach_of(now, t) + BLADE_BACK)
 	# Blade up and back for a slap shot, then through and up after it.
 	tip = tip.lerp(Vector3(t.stick_side + 0.70, 1.45, 0.75), _charge)
 	tip = tip.lerp(Vector3(-0.45, 1.15, -1.25), _swing())
-	var butt: Vector3 = _torso.transform * Vector3(-0.16, 0.16, -0.46)
-	if _cheer > 0.01:
-		butt = butt.lerp(Vector3(-0.38, 1.98, -0.12), _cheer)
-		tip = tip.lerp(Vector3(-0.15, 3.05, -0.55), _cheer)
-	var grip: Vector3 = butt.lerp(tip, 0.40)
-	grip = grip.lerp(Vector3(0.42, 1.95, -0.15), _cheer)
-	Materials.span(_shaft, butt, tip)
-	_blade.position = tip
-	_blade.rotation = Vector3(0, -stick_angle + 0.25, 0)
-	var hands: Array[Vector3] = [butt, grip]
-	for i: int in 2:
-		var side: float = -1.0 if i == 0 else 1.0
-		var shoulder: Vector3 = _torso.transform * Vector3(side * 0.27, 0.50, 0)
-		var elbow: Vector3 = _joint(shoulder, hands[i], UPPER_ARM, FOREARM, Vector3(side, -0.5, 0.5))
-		Materials.span(_uppers[i], shoulder, elbow)
-		Materials.span(_forearms[i], elbow, hands[i])
-		_gloves[i].position = hands[i]
+	tip = tip.lerp(Vector3(0.05, 2.75, -0.75), _cheer)
+	# The top hand sits by the far hip, the shaft runs from the blade through it.
+	var top: Vector3 = _chest * Vector3(-0.15, -0.24, -0.38)
+	top = top.lerp(Vector3(-0.30, 1.72, -0.30), _cheer)
+	var flat: Vector3 = Vector3(tip.x - top.x, 0, tip.z - top.z).normalized()
+	var air: float = clampf(tip.y * 4.0, 0.0, 1.0)
+	var heel: Vector3 = tip - flat * BLADE_HALF * (1.0 - air)
+	var up: Vector3 = (top - heel).normalized()
+	# On the ice the blade lies flat. In the air it follows the shaft.
+	var toe: Vector3 = flat
+	if air > 0.0:
+		var across: Vector3 = (flat - up * flat.dot(up)).normalized()
+		toe = flat.slerp((across - up).normalized(), air)
+	var blade_side: Vector3 = toe.cross(Vector3.UP.slerp(up, air * 0.5)).normalized()
+	_blade.transform = Transform3D(Basis(blade_side, blade_side.cross(toe), -toe), heel)
+	var start: Vector3 = _blade.transform * Vector3(0, 0.135, 0.09)
+	up = (top - start).normalized()
+	_shaft.transform = Transform3D(Basis(up.cross(blade_side.cross(up)), up * SHAFT_LENGTH, -blade_side.cross(up)).orthonormalized().scaled_local(Vector3(1, SHAFT_LENGTH, 1)), start)
+	var high: float = _reachable(0, start, up, minf(start.distance_to(top), SHAFT_LENGTH - 0.07))
+	_rig.hold(0, _chest, start + up * high, -up)
+	_rig.hold(1, _chest, start + up * _reachable(1, start, up, high - lerpf(HANDS_APART, 0.34, _cheer)), -up)
+
+
+## Slides a hand along the shaft from the wanted spot to one his arm can reach.
+func _reachable(i: int, start: Vector3, up: Vector3, wanted: float) -> float:
+	var shoulder: Vector3 = _chest * (_rig.rest[&"upper_arm_L" if i == 0 else &"upper_arm_R"] - _rig.rest[&"chest"])
+	var nearest: float = (shoulder - start).dot(up)
+	var off: float = shoulder.distance_to(start + up * nearest)
+	var room: float = sqrt(maxf(ARM_REACH * ARM_REACH - off * off, 0.0))
+	return clampf(wanted, maxf(nearest - room, 0.25), minf(nearest + room, SHAFT_LENGTH - 0.05))
 
 
 ## 0 to 1 and back over the follow-through.
@@ -259,16 +250,6 @@ func _swing() -> float:
 ## Tips a point sideways into a turn, and back against a hard stop.
 func _lean(p: Vector3) -> Vector3:
 	return p.rotated(Vector3.BACK, _roll) + Vector3(0, 0, 0.22 * _stop - 0.14 * _lunge)
-
-
-## Where a knee or elbow goes so both halves keep their length.
-static func _joint(from: Vector3, to: Vector3, first: float, second: float, bend: Vector3) -> Vector3:
-	var along: Vector3 = to - from
-	var length: float = clampf(along.length(), 0.05, first + second)
-	var way: Vector3 = along.normalized()
-	var reach: float = (first * first - second * second + length * length) / (2.0 * length)
-	var out: Vector3 = (bend - way * bend.dot(way)).normalized()
-	return from + way * reach + out * sqrt(maxf(first * first - reach * reach, 0.0))
 
 
 static func _ease(value: float, target: float, rate: float, dt: float) -> float:

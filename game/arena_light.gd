@@ -1,0 +1,55 @@
+class_name ArenaLight
+extends Node3D
+## Lights and picture settings for the whole arena. Bright on the ice, dim in the
+## stands, with several soft shadows under each player like real rink lighting.
+
+const ICE_LAYER: int = 1
+
+
+func _ready() -> void:
+	# One light from nearly overhead and two from the sides.
+	_lamp(Vector3(-66, 24, 0), 0.62, Color(1.0, 0.985, 0.95), 2.2)
+	_lamp(Vector3(-50, 128, 0), 0.24, Color(0.96, 0.98, 1.0), 3.5)
+	_lamp(Vector3(-50, -118, 0), 0.24, Color(0.96, 0.98, 1.0), 3.5)
+	# The stands get what spills off the ice.
+	var spill := DirectionalLight3D.new()
+	spill.rotation_degrees = Vector3(-58, 0, 0)
+	spill.light_energy = 0.55
+	spill.light_color = Color(0.86, 0.92, 1.0)
+	spill.light_cull_mask = ArenaView.STANDS_LAYER
+	add_child(spill)
+
+	var picture := Environment.new()
+	picture.background_mode = Environment.BG_COLOR
+	picture.background_color = Color(0.012, 0.014, 0.02)
+	picture.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	picture.ambient_light_color = Color(0.82, 0.88, 1.0)
+	picture.ambient_light_energy = 0.20
+	picture.tonemap_mode = Environment.TONE_MAPPER_AGX
+	picture.tonemap_exposure = 1.1
+	picture.ssao_enabled = true
+	picture.ssao_radius = 0.7
+	picture.ssao_intensity = 2.2
+	picture.glow_enabled = true
+	picture.glow_intensity = 0.35
+	picture.glow_hdr_threshold = 1.15
+	picture.adjustment_enabled = true
+	picture.adjustment_contrast = 1.06
+	picture.adjustment_saturation = 1.12
+	var world := WorldEnvironment.new()
+	world.environment = picture
+	add_child(world)
+
+
+func _lamp(turn: Vector3, energy: float, colour: Color, softness: float) -> void:
+	var lamp := DirectionalLight3D.new()
+	lamp.rotation_degrees = turn
+	lamp.light_energy = energy
+	lamp.light_color = colour
+	lamp.light_angular_distance = softness
+	lamp.light_cull_mask = ICE_LAYER
+	lamp.shadow_enabled = true
+	lamp.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	lamp.directional_shadow_max_distance = 62.0
+	lamp.shadow_blur = 1.4
+	add_child(lamp)

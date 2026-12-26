@@ -1,6 +1,6 @@
 # INSTRUCTIONS: build order
 
-Do these in order. Ben's prompt says which milestones to build. Finish, test and commit each one before the next, then stop after the last one named so he can play it. When a prompt covers several milestones, do the "Ben checks" for all of them at the end.
+Do these in the order they appear here: 0 to 4, then **8 (looks and sound)**, then 5, 6, 7 and 9. Ben's prompt says which milestones to build. Finish, test and commit each one before the next, then stop after the last one named so he can play it. When a prompt covers several milestones, do the "Ben checks" for all of them at the end.
 
 Milestones 1 to 4 are the MVP. **Milestone 4 is the keep-or-scrap decision.** Use plain shapes and simple colours until then. No time goes into art before the game is fun.
 
@@ -59,6 +59,30 @@ Milestones 1 to 4 are the MVP. **Milestone 4 is the keep-or-scrap decision.** Us
 
 **Decision:** Ben plays at least five full games. If it is fun, continue. If not, spend one more round on tuning. If it still isn't fun, stop here.
 
+## 8. Looks and sound (moved up: comes before 5)
+
+Ben moved this ahead of online on 2026-12-25. It keeps its number so older notes still make sense.
+
+Only visuals, animation, camera, UI and sound. `sim/` and the gameplay tuning do not change, and every existing test still passes.
+
+**Step 1, the look:** finish one end of the rink (stands, crowd, glass, lighting, real ice) and two players. Send Ben screenshots from the gameplay camera. **Stop until he says yes.**
+
+**Step 2, everything else,** one commit each, in this order:
+
+1. Arena: full stands with a crowd that reacts, glass, benches, penalty boxes, scoreboard, made-up ads, lighting. No black void.
+2. Ice: all markings, centre logo, reflections, skate marks that build up during a period.
+3. Players and goalies: real proportions, detailed jerseys with names and numbers, full gear.
+4. Animation (matters most): strides, leaning, crossovers, stops, backwards, stickhandling, shots, passes, pokes, checks, falls, saves, celebrations. No sliding feet, blade on the ice, hands on the stick.
+5. Camera: tuned view, intro shot, faceoff framing, goal shot that can be skipped.
+6. UI: one broadcast style everywhere. Hints and F1 text move to the pause menu, plus a short first-game tutorial.
+7. Sound: full set, with a crowd that follows the game.
+
+- Use the "Look reference" in `SPEC.md` section 14.
+- One art style. Free assets only, logged in `ASSETS.md`.
+- 60 frames a second at 1080p on Ben's PC. Low, medium and high graphics settings.
+- Not yet: fights, breaking glass, replays, penalties, online.
+- Every part: play the real game, screenshot it, compare with a modern NHL game, fix the worst things, at least three rounds.
+
 ## 5. Online with Zach
 
 Build it in this order:
@@ -107,14 +131,6 @@ One at a time, each playable before the next:
 8. Fights
 
 Every one has to work online and obey the sliders. Physics for show can look different on each PC, but the result (who fell, where the puck went) must match.
-
-## 8. Looks and sound
-
-- Pick one art direction with Ben from two or three screenshots before replacing anything.
-- Start from the "Look reference" in `SPEC.md` section 14.
-- Player models, hockey animations, arena, crowd, lighting, full sound set.
-- Mixamo covers general human movement. It has little or no real skating or stickhandling, so expect to build skating from code-driven animation on top of free clips.
-- Hold 60 frames a second at 1080p on Ben's and Zach's PCs.
 
 ## 9. Teams and created players
 

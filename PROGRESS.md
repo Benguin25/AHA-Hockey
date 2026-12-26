@@ -6,8 +6,11 @@
 - **Milestone 1 (skating and the puck): done.**
 - **Milestone 2 (passing, goalies, one-timers): done.** Practice mode is choice 4 on the start screen.
 - **Milestone 3 (full 3-on-3 game against the AI): done.**
-- **Milestone 4 (feel, sound, animation, menu): built, waiting for Ben's playtest.** This is the keep-or-scrap version.
-- **Next:** Ben plays at least five full games and decides. If it is not fun yet, one more round of tuning from his notes. If it is, milestone 5 (online).
+- **Milestone 4 (feel, sound, animation, menu): done.** Ben played it: skating, passing, shooting and physics are good. Keep the game.
+- **Milestone 8 (looks and sound): in progress.** Ben moved it ahead of online.
+  - Step 1 (one finished end of the rink and two finished players): **built, waiting for Ben's yes.** Only the end you attack has stands. Our own end is still bare and dark.
+  - Step 2 (arena, ice, players, animation, camera, UI, sound): waits for Ben's yes on step 1.
+- **Order from here:** 8, then 5 (online), 6 (rules and refs), 7 (arcade layer), 9 (teams and created players).
 
 ## Commands
 
@@ -19,6 +22,14 @@
 | Screenshots (real game, fake keys and mouse) | `powershell -ExecutionPolicy Bypass -File tools\screenshots.ps1` |
 | Make the sounds again (needs Python with numpy) | `python tools\make_sounds.py` |
 | Build `build\ArcadeHockey.exe` | `powershell -ExecutionPolicy Bypass -File tools\export.ps1` |
+| Look screenshots with close-ups, plus drawing speed | `godot --path . --windowed --resolution 1920x1080 res://tools/look.tscn -- name 3` |
+| Rebuild models (needs numpy, and the MakeHuman files from `ASSETS.md` in `.tools/mh`) | `python tools\models\skater.py`, also `goalie.py`, `stick.py`, `fans.py` |
+| Rebuild textures (needs numpy, Pillow) | `python tools\make_textures.py` |
+
+## Waiting on Ben
+
+- **One-timer aiming.** He finds it hard: the mouse is on the receiver for the pass, then has to reach the net in time. Today the shot goes exactly where the cursor is. Proposal: in the attacking zone a one-timer always goes on net, and a small mouse nudge after the pass picks the corner. Can live in `game/` with no change to `sim/`.
+- **The name.** He asked for options.
 
 ## Decisions
 
@@ -44,6 +55,11 @@
 - Menu: Esc pauses. Difficulty, period length and sound level are remembered in Godot's user folder (`settings.cfg`).
 - The horn is for our goals only. Theirs get a buzzer and a groan.
 - All sounds are made by our own script, so there are no licences to track.
+- Look (milestone 8): gear is sculpted by our own scripts as distance shapes, faces and fans come from the CC0 MakeHuman body. One source, so one style.
+- Skaters and goalies share one 17-bone skeleton (`game/player_rig.gd`). Kits are painted by a shader from team data (`data/teams/*.tres`), so a new team needs no new textures.
+- Teams are the Ironport Breakers (navy, sky blue) and the Redfall Stags (white, red). Placeholder names Ben can change.
+- Lamp and board reflections in the ice are worked out in the ice shader, not by screen-space reflections. Cheaper, and never flickers.
+- `tools/screenshots.ps1` reports a low fps now because each picture takes about 0.6 s to save. Trust `tools/look.tscn`.
 - Players are animated by code from the sim state (`game/skater_view.gd`): no animation files. The blade is always drawn where the sim says it is.
 - A shoot or pass press up to 0.3 s before a pass arrives still counts (one-timer or one-touch pass). While a pass is on its way to you, right click no longer switches player.
 - Defenders who back up without sprinting turn to face the puck, like Chell. Sprinting always skates forwards. It is slightly slower (88%).
@@ -72,6 +88,7 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 
 ## Measured
 
+- Milestone 8 step 1, 1080p, RTX 2060 Super: steady 60 fps with vsync (99% of frames under 20 ms). With vsync off 130 to 250 fps. Occasional single slow frame (34 to 91 ms), not traced yet.
 - 56 to 60 fps at 1080p on an RTX 2060 Super, while also saving screenshots.
 - In the scripted run of the real game, the puck and your skater were on screen in every frame.
 - Pro vs Pro, 40 games: 4.3 goals per team, 80.7% saves, 70.0% passes completed, puck never still over 2.5 s, no crashes or bad numbers. 5 went to overtime, 1 tie.
@@ -82,6 +99,8 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 
 ## Known issues
 
+- Animation is still the milestone 4 set on the new bodies: feet slide, some poses look like sitting. That is step 2, part 4.
+- The crowd only fidgets. It does not react to play yet.
 - All-Star vs Rookie is lopsided (10.2 goals to 1.3).
 - The puck cannot leave the rink. High shots bounce off the air above the glass.
 - AI defenders never block shots on purpose.
