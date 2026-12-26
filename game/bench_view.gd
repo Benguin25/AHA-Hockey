@@ -56,7 +56,7 @@ func build(rink: RinkSpec, teams: Array[TeamData], first: int) -> void:
 			holder.rotation.y = -PI * 0.5
 			add_child(holder)
 			var man := Sitter.new()
-			man.rig = PlayerRig.new(holder, "res://assets/models/skater.glb", kit, first + i, SkaterView.SKINS[(i * 5 + team * 2) % SkaterView.SKINS.size()])
+			man.rig = PlayerRig.new(holder, "res://assets/models/skater.glb", kit, first + i, i * 5 + team * 2)
 			man.team = team
 			man.phase = i * 1.9 + team
 			_sitters.append(man)

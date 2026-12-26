@@ -28,7 +28,7 @@ static func _draw(host: Node, team: TeamData, who: String, number: int) -> Textu
 	# Deferred: the first players are made while the window is still being set up.
 	host.get_tree().root.add_child.call_deferred(page)
 	_text(page, who, "res://assets/fonts/BarlowCondensed-Bold.ttf", 82, Rect2(0, 6, SIZE, 100), team, 0)
-	_text(page, str(number), "res://assets/fonts/SairaCondensed-ExtraBold.ttf", 400, Rect2(0, 78, SIZE, 440), team, 22)
+	_text(page, str(number), "res://assets/fonts/SairaCondensed-ExtraBold.ttf", 372, Rect2(0, 72, SIZE, 420), team, 20)
 	await page.ready
 	await RenderingServer.frame_post_draw
 	var picture: Image = page.get_texture().get_image()

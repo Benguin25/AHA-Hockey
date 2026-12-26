@@ -43,7 +43,7 @@ const RISE_TIME: float = 0.55
 func build(team: int) -> void:
 	var kit: TeamData = SkaterView.team_data(team)
 	# The last name on the roster is the goalie.
-	_rig = PlayerRig.new(self, "res://assets/models/goalie.glb", kit, kit.player_names.size() - 1, Vector3.ONE)
+	_rig = PlayerRig.new(self, "res://assets/models/goalie.glb", kit, kit.player_names.size() - 1, team)
 	_stick = find_child("Stick", true, false) as MeshInstance3D
 	_stick.material_override = Materials.painted(0.45)
 

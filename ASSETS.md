@@ -16,6 +16,8 @@ Every outside asset goes here before it is used: source link, licence, date.
 |---|---|
 | Sounds in `assets/audio/` | `tools/make_sounds.py` (pure maths, no samples) |
 | Hockey gear, sticks and goalie gear in `assets/models/` | `tools/models/skater.py`, `goalie.py`, `stick.py` |
+| Player faces in `assets/textures/faces/` (made-up men) and the shapes of their heads | `tools/models/faces.py`, on the MakeHuman base above |
+| Jersey creases and weave (`cloth.png`, `knit.png`) | `tools/models/cloth.py` |
 | Crowd poses and clothes | `tools/models/fans.py` |
 | Ice wear, board and ice ads, ribbon messages and the AHA logo in `assets/textures/` | `tools/make_textures.py` |
 | Team crests | Drawn in code. The teams and sponsors are made up |

@@ -12,6 +12,7 @@
 - **Tutorial (Ben asked for it): built, waiting for Ben to play it.** 17 playable lessons from TUTORIAL in the main menu. Every one can be skipped.
 - **Ben's big request (loose-puck physics, one-button moves, skating backwards, refs, penalties, rules menu, 5-on-5, online lobby): built, waiting for Ben to play it.** This covers most of milestone 6. Still open there: sliders and the Sim and Arcade presets.
 - **Fixes (offside, boards, passing room) and milestone 7 (arcade layer): built, waiting for Ben to play them.** Huge hits, glass, over the boards, injuries, flattened goalies, cross-checks, slashes, replays and fights. All of it works online in tests on one machine.
+- **Ben's feedback on 0.6.0 (smoother hits, fights during play, faceoffs, real-looking players): built, waiting for Ben to play it.** Version 0.7.0, protocol 7. See "Version 0.7.0" below.
 - **Order from here:** Ben's feedback, the two-house test for 5, then teams, created players, and the Sim and Arcade presets with sliders (rest of 6, and 9). After that, Be a Pro.
 
 ## Commands
@@ -34,6 +35,9 @@
 | Build `build\AHAHockey.exe` | `powershell -ExecutionPolicy Bypass -File tools\export.ps1` |
 | Look screenshots with close-ups, plus drawing speed | `godot --path . --windowed --resolution 1920x1080 res://tools/look.tscn -- name 3` |
 | Rebuild models (needs numpy, and the MakeHuman files from `ASSETS.md` in `.tools/mh`) | `python tools\models\skater.py`, also `goalie.py`, `stick.py`, `fans.py` |
+| Rebuild the six faces, or the jersey creases | `python tools\models\faces.py`, `python tools\models\cloth.py` |
+| Pictures of the six men, their faces, backs and a goalie | `godot --path . --windowed --resolution 1920x1080 res://tools/people_look.tscn` |
+| Film strips of a faceoff, the glass crew and a fight offer | the same with `res://tools/stops_look.tscn` |
 | Rebuild textures (needs numpy, Pillow) | `python tools\make_textures.py` |
 
 ## Waiting on Ben
@@ -138,6 +142,31 @@ New values: "Fights" group, the hit, glass and goalie values in `tuning/sim.tres
 
 Measured, Pro vs Pro, 40 games of 3-on-3: 3.2 goals per team, 81.0% saves, 66.9% passes, puck never still over 1.6 s, no bad numbers. Per game: 1.6 huge hits, 1.1 panes, 0.7 over the boards, 0.3 injuries, 1.1 goalies knocked over, 0.8 fight offers, 0.45 fights between computers. All-Star beat Rookie 40-0. 5-on-5, 20 games: 1.8 goals per team, 81.6% saves, 71% passes.
 
+## Version 0.7.0: Ben's feedback on hits, stops and looks
+
+- **Limp bodies** were drawn only at their own steps, and arms and legs could flip round in one frame. Now they are drawn between steps, and a limb cannot twist faster than 14 rad/s. A probe counted 1107 frozen frames of 3804 in slow motion before, 0 after, and 14 flips at normal speed before, 0 after.
+- **Hits by distance (Ben):** over the boards only when hit right at them, glass only from within 6 m. A huge hit alone never stops play.
+- **Fights (Ben):** the offer comes up during play, 0.6 s after a big or dirty hit, with a 3 second bar. Nobody stops for it. F says yes for your team's man whoever you are skating as, and you become him only when both said yes. If he says no it says HE SKATES AWAY. At most one offer a minute.
+- **Injuries (Ben):** play goes on until his own team has the puck.
+- **Broken glass:** two men carry in a new pane before the faceoff. A click skips the shot of it, not the time.
+- **Replays (Ben):** anything but a goal is shown only if it was within 15 s of the whistle.
+- **Faceoffs (Ben):** players skate the last 3.5 m in, the linesman bends down and drops the puck. About 2 s from start to drop. Pressing early only counts once everyone is set.
+- **Toe drag (Ben):** slower, wider and pulled in closer, with a pose of its own and the blade turned over the puck.
+- **Players (Ben):** six different men with painted faces, hair and beards (`tools/models/faces.py`), all made up. Bigger pads and gloves, real creases, a collar, seams, crests on the helmets. The numbers no longer smear down to the hem. White dots on players came from too few shadow samples.
+
+| Tuning | From | To |
+|---|---|---|
+| Over the boards: furthest slide after the hit (`over_slide`, new) | about 12 m | 1.8 m |
+| Over the boards: chance when it is possible (`over_chance`) | 0.6 | 1.0 |
+| Glass: furthest slide after the hit (`glass_slide`, new) | about 12 m | 6 m |
+| Stop after glass or an injury (`trouble_pause`), plus the repair (`glass_fix_time`, new) | 2.5 s | 2.0 s, + 3.2 s for glass |
+| Time to answer a fight (`fight_offer_time`) | 2.4 s | 3.0 s |
+| How often a computer player says yes (`fight_will`) | 0.75 | 0.9 |
+| Wait before the drop (`faceoff_wait_min` to `max`), after skating in | 0.9 to 1.9 s | 0.6 to 1.2 s |
+| Toe drag: time (`toe_time`) / width (`toe_swing`) / how close (`toe_reach`) | 0.5 s / 65 / 0.55 | 0.66 s / 78 / 0.42 |
+
+Measured, Pro vs Pro, 100 games of 3-on-3 in two runs: 3.1 and 3.4 goals per team, 81% and 80% saves, 68% and 67% passes, puck never still over 1.7 s, no bad numbers, 50 wins each. Per game (first 40): 1.5 huge hits, 0.7 panes, 0.07 over the boards, 0.4 injuries, 2.9 fight offers, 1.3 fights between computers. 5-on-5, 10 games: 2.35 goals per team, 76% saves, 70% passes. High quality, 1080p, RTX 2060 Super: 99 fps (was 119 before the new models).
+
 ## Tutorial
 
 - Ben's calls: all the moves, not dwelling on the basics, each done once with a skip, started only from the menu, no online page.
@@ -218,9 +247,10 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 - Players can pass through each other in goal shots and scrums.
 - Fans in the front rows look plain up close.
 - All-Star vs Rookie is lopsided (8.9 goals to 1.2, was 6.9 to 1.8).
-- 5-on-5 scores little: 1.8 goals per team, was 2.5. It came with the passing-room change, not the hits or fights. Not tuned, because Ben prefers 3-on-3.
+- 5-on-5 scores little: about 2.4 goals per team over 10 games. It came with the passing-room change, not the hits or fights. Not tuned, because Ben prefers 3-on-3.
 - In a fight the two fighters' replacements appear at the faceoff. Nobody is drawn in the box for the five minutes.
-- The new arcade layer has only run on Linux without a graphics card, so its speed on Ben's PC is not measured.
+- Going over the boards is now rare: about once in 14 games between computers.
+- Fighters keep their helmets on.
 - Referees never touch the puck or get in the way. Players skate through them.
 - The puck cannot leave the rink. High shots bounce off the air above the glass.
 - AI defenders never block shots on purpose.

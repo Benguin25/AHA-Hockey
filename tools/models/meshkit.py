@@ -175,7 +175,7 @@ class Glb:
                     "bufferViews": [], "buffers": [{}], "materials": []}
         self.blob = bytearray()
 
-    def _put(self, array, kind, component, target=None, limits=False):
+    def _put(self, array, kind, component, target=None, limits=False, unit_range=False):
         while len(self.blob) % 4:
             self.blob.append(0)
         view = {"buffer": 0, "byteOffset": len(self.blob), "byteLength": array.nbytes}
@@ -185,6 +185,8 @@ class Glb:
         self.doc["bufferViews"].append(view)
         accessor = {"bufferView": len(self.doc["bufferViews"]) - 1, "componentType": component,
                     "count": len(array), "type": kind}
+        if unit_range:
+            accessor["normalized"] = True
         if limits:
             accessor["min"] = array.min(axis=0).tolist()
             accessor["max"] = array.max(axis=0).tolist()
@@ -202,10 +204,13 @@ class Glb:
             "NORMAL": self._put(f(normals), "VEC3", 5126, 34962),
             "TEXCOORD_0": self._put(f(uv), "VEC2", 5126, 34962),
             "TEXCOORD_1": self._put(f(uv2), "VEC2", 5126, 34962),
-            "COLOR_0": self._put(f(np.clip(colour, 0, 1)), "VEC4", 5126, 34962)}
+            "COLOR_0": self._put(np.ascontiguousarray(np.round(np.clip(colour, 0, 1) * 255), dtype="u1"), "VEC4", 5121, 34962, unit_range=True)}
         if joints is not None:
             attributes["JOINTS_0"] = self._put(np.ascontiguousarray(joints, dtype="u1"), "VEC4", 5121, 34962)
-            attributes["WEIGHTS_0"] = self._put(f(weights), "VEC4", 5126, 34962)
+            # Whole steps of 1/255 that still add up to one.
+            w = np.round(weights * 255).astype(int)
+            w[np.arange(len(w)), w.argmax(axis=1)] += 255 - w.sum(axis=1)
+            attributes["WEIGHTS_0"] = self._put(np.ascontiguousarray(w, dtype="u1"), "VEC4", 5121, 34962, unit_range=True)
         return {"attributes": attributes, "material": names.index(material),
                 "indices": self._put(np.ascontiguousarray(tris.reshape(-1), dtype="<u4"), "SCALAR", 5125, 34963)}
 

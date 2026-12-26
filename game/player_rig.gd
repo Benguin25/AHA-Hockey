@@ -5,15 +5,22 @@ extends RefCounted
 
 ## Where the shaft runs through a closed glove, in hand space (see tools/models/skater.py).
 const GRIP := Vector3(0.0, -0.034, 0.078)
+## How many different men there are, and the skin of each for bare hands (see tools/models/faces.py).
+const TONES: Array[Color] = [Color8(205, 156, 130), Color8(222, 172, 148), Color8(182, 130, 100), Color8(134, 92, 69), Color8(206, 160, 126), Color8(218, 164, 140)]
+
+static var _skins: Dictionary[int, ShaderMaterial] = {}
 
 var skeleton: Skeleton3D
 ## Joint positions in the resting pose. The resting pose has no turns in it.
 var rest: Dictionary[StringName, Vector3] = {}
 var paint: ShaderMaterial
+## Which of the men he is.
+var face: int = 0
+var _heads: Array[MeshInstance3D] = []
 var _bone: Dictionary[StringName, int] = {}
 
 
-func _init(parent: Node3D, file: String, team: TeamData, player: int, skin_tint: Vector3) -> void:
+func _init(parent: Node3D, file: String, team: TeamData, player: int, p_face: int) -> void:
 	var model: Node3D = (load(file) as PackedScene).instantiate() as Node3D
 	parent.add_child(model)
 	skeleton = model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
@@ -29,15 +36,42 @@ func _init(parent: Node3D, file: String, team: TeamData, player: int, skin_tint:
 	paint.set_shader_parameter("pants_colour", team.pants_colour)
 	paint.set_shader_parameter("helmet_colour", team.helmet_colour)
 	paint.set_shader_parameter("glove_colour", team.glove_colour)
-	paint.set_shader_parameter("skin_tint", skin_tint)
 	paint.set_shader_parameter("crest", team.crest)
+	paint.set_shader_parameter("cloth_page", load("res://assets/textures/cloth.png"))
+	paint.set_shader_parameter("knit_page", load("res://assets/textures/knit.png"))
 	KitPrint.put_on(paint, parent, team, player)
-	var body: MeshInstance3D = skeleton.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	# The pose can reach well outside the resting shape.
+	var room := AABB(Vector3(-2, -0.2, -2), Vector3(4, 3.4, 4))
+	var body: MeshInstance3D
+	for node: Node in skeleton.find_children("*", "MeshInstance3D", true, false):
+		var mesh: MeshInstance3D = node as MeshInstance3D
+		mesh.custom_aabb = room
+		if String(mesh.name).begins_with("Head"):
+			_heads.append(mesh)
+		elif mesh.skin != null:
+			body = mesh
 	body.set_surface_override_material(0, paint)
 	if body.mesh.get_surface_count() > 1:
 		body.set_surface_override_material(1, Materials.visor())
-	# The pose can reach well outside the resting shape.
-	body.custom_aabb = AABB(Vector3(-2, -0.2, -2), Vector3(4, 3.4, 4))
+	be(p_face)
+
+
+## Puts another man in the same kit.
+func be(who: int) -> void:
+	face = posmod(who, TONES.size())
+	for i: int in _heads.size():
+		_heads[i].visible = i == face % _heads.size()
+		if _heads[i].visible:
+			_heads[i].set_surface_override_material(0, _skin(i))
+
+
+static func _skin(which: int) -> ShaderMaterial:
+	if not _skins.has(which):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://game/shaders/skin.gdshader") as Shader
+		m.set_shader_parameter("face", load("res://assets/textures/faces/face_%d.webp" % which))
+		_skins[which] = m
+	return _skins[which]
 
 
 func set_bone(bone: StringName, turn: Basis, at: Vector3) -> void:

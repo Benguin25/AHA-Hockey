@@ -22,6 +22,8 @@ func set_quality(level: int) -> void:
 	_picture.glow_enabled = level > 0
 	for i: int in _lamps.size():
 		_lamps[i].shadow_enabled = i == 0 or level > 0
+	# Too few samples and the soft edge of a shadow breaks up into dots.
+	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][level])
 	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096][level], true)
 
 
@@ -72,5 +74,6 @@ func _lamp(turn: Vector3, energy: float, colour: Color, softness: float) -> void
 	lamp.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	lamp.directional_shadow_max_distance = 62.0
 	lamp.shadow_blur = 1.4
+	lamp.shadow_normal_bias = 1.6
 	add_child(lamp)
 	_lamps.append(lamp)

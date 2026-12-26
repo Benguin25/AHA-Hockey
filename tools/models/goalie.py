@@ -18,10 +18,12 @@ def jersey(p):
     """The skater's jersey pulled over a chest protector: wider, deeper, fatter arms."""
     q = s.mirrored(p)
     d = s.jersey(p * np.array([0.90, 1.0, 0.88]))
+    # Only the body of it. The arms are his own.
+    d = both(d, q[:, 0] - 0.265, 0.04)
     belly = ellipsoid(q, np.array([0.0, 1.18, -0.05]), np.array([0.235, 0.24, 0.17]))
-    arm = tube(q, [s.SHOULDER + [0.02, 0.01, 0], s.ELBOW, s.WRIST - 0.05 * unit(s.WRIST - s.ELBOW)], [0.115, 0.108, 0.092])
+    arm = tube(q, [s.SHOULDER + [0.02, 0.01, 0], s.ELBOW, s.WRIST - 0.05 * unit(s.WRIST - s.ELBOW)], [0.122, 0.115, 0.098])
     folds = s.wave(p, unit(s.WRIST - s.SHOULDER), 0.10, 0.5, 3.0) * smooth(q[:, 0], 0.24, 0.32)
-    return join(join(d, belly, 0.05), arm - 0.012 * folds + 0.004, 0.04)
+    return join(join(d, belly, 0.05), arm - 0.020 * folds + 0.008, 0.04)
 
 
 def pants(p):
@@ -86,7 +88,7 @@ def hands(p):
     return out
 
 
-def main():
+def gear():
     head = s.Head()
 
     def mask(p):
@@ -118,49 +120,41 @@ def main():
         (s.JERSEY, jersey, [-0.68, 0.84, -0.46], [0.68, 1.70, 0.30], 0.0105, s.body_weights),
         (s.PANTS, pants, [-0.34, 0.60, -0.26], [0.34, 1.22, 0.26], 0.0115, s.leg_weights),
         (s.SOCK, s.sock, [-0.24, 0.17, -0.14], [0.24, 0.80, 0.14], 0.011, s.sock_weights),
-        (PAD, pad, [-0.32, 0.02, -0.24], [0.32, 0.93, 0.06], 0.0085, s.rigid("shin")),
+        (PAD, pad, [-0.32, 0.02, -0.24], [0.32, 0.93, 0.06], 0.0075, s.rigid("shin")),
         (s.BOOT, s.boot, [-0.21, 0.05, -0.24], [0.21, 0.34, 0.12], 0.0075, s.rigid("foot")),
         (s.HOLDER, s.holder, [-0.19, 0.02, -0.24], [0.19, 0.085, 0.14], 0.0060, s.rigid("foot")),
         (s.STEEL, s.blade, [-0.16, -0.005, -0.24], [0.16, 0.045, 0.14], 0.0045, s.rigid("foot")),
         (LEATHER, hands, [-0.78, 0.76, -0.66], [0.78, 1.42, -0.06], 0.0078, s.rigid("hand")),
-        (MASK, mask, [-0.16, 1.58, -0.24], [0.16, 1.98, 0.18], 0.0055, s.rigid("head")),
+        (MASK, mask, [-0.16, 1.58, -0.24], [0.16, 1.98, 0.18], 0.0046, s.rigid("head")),
         (CAGE, cage, [-0.10, 1.68, -0.24], [0.10, 1.85, -0.06], 0.0022, s.rigid("head")),
     ]
 
-    def everything(p):
-        return np.minimum.reduce([part[1](p) for part in parts[:5]] + [hands(p), mask(p)])
+    return head, parts, [part[1] for part in parts[:5]] + [hands, mask], mask
 
-    lumps = []
-    for number, shape, lo, hi, cell, weigh in parts:
-        v, n, t = mesh_of(shape, lo, hi, cell)
-        colour = np.zeros((len(v), 4))
-        colour[:, 3] = 0.9 if number == CAGE else shade(everything, v, n)
-        if number == PAD:
-            colour[:, 0], colour[:, 1] = pad_paint(v)
-        if number == LEATHER:
-            blocker = v[:, 0] > 0
-            rows, at = s.hand_frame(1)
-            q = (v - at) @ rows.T
-            colour[:, 0] = blocker * smooth(q[:, 1], 0.092, 0.098)
-            colour[:, 1] = blocker * smooth(-q[:, 1], -0.050, -0.046)
-            colour[:, 2] = blocker * 1.0
-        joints, weights = weigh(v)
-        lumps.append((v, n, t, number, colour, joints, weights))
-        print("part", number, len(t), "triangles")
-    ao = shade(mask, head.v, head.n, 0.12)
-    joints, weights = s.head_weights(head.v)
-    lumps.append((head.v, head.n, head.t, s.SKIN, np.concatenate([head.paint(), ao[:, None] * 0.8], axis=1), joints, weights))
 
+def colours(number, v, n):
+    colour = np.zeros((len(v), 4))
+    if number in (s.JERSEY, s.PANTS, s.SOCK):
+        colour[:, :3] = np.abs(n)
+    if number == PAD:
+        colour[:, 0], colour[:, 1] = pad_paint(v)
+    if number == LEATHER:
+        blocker = v[:, 0] > 0
+        rows, at = s.hand_frame(1)
+        q = (v - at) @ rows.T
+        colour[:, 0] = blocker * smooth(q[:, 1], 0.092, 0.098)
+        colour[:, 1] = blocker * smooth(-q[:, 1], -0.050, -0.046)
+        colour[:, 2] = blocker * 1.0
+    return colour
+
+
+def main():
+    lumps, men = s.everything("goalie", len(gear()[1]), 2)
     glb = Glb()
     skin = glb.skeleton(s.BONES)
-    shift, tris = 0, []
-    for lump in lumps:
-        tris.append(lump[2] + shift)
-        shift += len(lump[0])
-    cat = lambda i: np.concatenate([l[i] for l in lumps])
-    v = cat(0)
-    part = np.concatenate([np.full(len(l[0]), float(l[3])) for l in lumps])
-    glb.mesh("Goalie", [glb.surface("kit", v, cat(1), np.concatenate(tris), v[:, :2], np.stack([v[:, 2], part], axis=1), cat(4), cat(5), cat(6))], skin)
+    glb.mesh("Goalie", [s.pack(glb, lumps, "kit")], skin)
+    for i, some in enumerate(men):
+        glb.mesh("Head%d" % i, [s.pack(glb, some, "skin")], skin)
 
     # His stick, in the skater stick's space: heel at the origin, toe to -z, paddle up the shaft.
     def goal_stick(p):

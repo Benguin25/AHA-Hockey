@@ -3,15 +3,19 @@
 Bind pose, metres: feet on y = 0, facing -z, his right is +x. The game poses the
 bones from code (game/skater_view.gd), so there are no animations in here.
 The shader paints the kit from bind-pose coordinates, stored in the two UV sets:
-UV = (x, y), UV2 = (z, part number). COLOR is skin colour on the head, and its
-alpha is baked shading everywhere.
+UV = (x, y), UV2 = (z, part number). COLOR is which way cloth faces in the bind
+pose, trim and palm on the gloves, and its alpha is baked shading everywhere.
+The heads are meshes of their own (Head0, Head1...), and the game shows one.
 """
+import importlib
 import os
 import sys
+from multiprocessing import Pool
 
 import numpy as np
 
-from human import Base, compact, normals_of
+import faces
+from human import normals_of
 from meshkit import (Glb, along, both, box, cone, cut, ellipsoid, join, length, mesh_of, shade,
                      smooth, tube, unit)
 
@@ -55,20 +59,27 @@ def mirrored(p):
 # ---- cloth ----
 
 def wave(p, way, size, bend=0.35, seed=0.0):
-    """Soft ripples that wander and fade in and out, like folds in heavy cloth."""
-    warp = np.sin(p[:, 0] * 15 + seed) + np.sin(p[:, 1] * 11 + seed * 2.1) + np.sin(p[:, 2] * 17 + seed * 0.7)
-    s = 0.5 + 0.5 * np.sin((p @ unit(way)) * (2 * np.pi / size) + warp * bend * 2.6 + seed)
-    patch = 0.55 + 0.45 * np.sin(p[:, 0] * 23 + p[:, 2] * 9 + seed * 3.0) * np.sin(p[:, 1] * 19 + p[:, 2] * 21 + seed * 1.7)
-    return s ** 1.6 * patch
+    """Folds in heavy cloth, 0 where it lies flat to 1 on a ridge. The ridges are
+    long, narrow and round. They stand across way, wander, end and split."""
+    way = unit(way)
+    out = p @ way
+    rest = p - out[:, None] * way
+    warp = faces.noise3(p * 7.0 + seed * 3.1, 1) - 0.5
+    q = rest / (size * 6.5) + ((out + warp * size * bend * 3.0) / size)[:, None] * way
+    fold = lambda at, s: 1 / (1 + ((faces.noise3(at + seed * 1.7, s) - 0.5) / 0.13) ** 2)
+    where = 0.35 + 0.65 * smooth(faces.noise3(p * 6.0 + seed * 5.0, 6), 0.30, 0.65)
+    return where * (0.75 * fold(q * 1.1, 2) + 0.25 * fold(q * 2.3 + 9.0, 4))
 
 
 def profile(y, table):
     return np.interp(y, [r[0] for r in table], [r[1] for r in table])
 
 
-CHEST_X = [(0.86, 0.236), (0.95, 0.230), (1.10, 0.208), (1.25, 0.212), (1.40, 0.226), (1.50, 0.205), (1.56, 0.13), (1.62, 0.075), (1.7, 0.06)]
-CHEST_Z = [(0.86, 0.186), (0.95, 0.180), (1.10, 0.160), (1.25, 0.163), (1.40, 0.170), (1.50, 0.145), (1.56, 0.105), (1.62, 0.078), (1.7, 0.06)]
+CHEST_X = [(0.86, 0.250), (0.95, 0.244), (1.10, 0.224), (1.25, 0.228), (1.40, 0.240), (1.50, 0.215), (1.56, 0.13), (1.62, 0.075), (1.7, 0.06)]
+CHEST_Z = [(0.86, 0.196), (0.95, 0.190), (1.10, 0.170), (1.25, 0.172), (1.40, 0.178), (1.50, 0.150), (1.56, 0.105), (1.62, 0.078), (1.7, 0.06)]
 SKIRT = 0.905
+# The middle of his neck.
+NECK_Z = -0.022
 
 
 def jersey(p):
@@ -77,12 +88,12 @@ def jersey(p):
     k = ((q[:, 0] / rx) ** 2.5 + (np.abs(q[:, 2]) / rz) ** 2.5) ** (1 / 2.5)
     torso = (k - 1.0) * np.minimum(rx, rz) * 0.85
     torso = np.maximum(torso, q[:, 1] - 1.66)
-    pad = ellipsoid(q, SHOULDER + [-0.022, 0.006, 0.0], np.array([0.100, 0.074, 0.102]))
+    pad = ellipsoid(q, SHOULDER + [-0.004, 0.004, 0.0], np.array([0.112, 0.080, 0.114]))
     chest = ellipsoid(q, np.array([0.085, 1.40, -0.075]), np.array([0.12, 0.13, 0.105]))
     body = join(join(torso, pad, 0.05), chest, 0.05)
     t, _ = along(q, SHOULDER, ELBOW)
     arm = tube(q, [SHOULDER, ELBOW * 0.55 + SHOULDER * 0.45, ELBOW, ELBOW * 0.4 + WRIST * 0.6, WRIST - 0.01 * unit(WRIST - ELBOW)],
-               [0.094, 0.088, 0.083, 0.074, 0.071])
+               [0.106, 0.099, 0.095, 0.086, 0.080])
     d = join(body, arm, 0.045)
     # Folds: hanging from the shoulders, bunched at the elbow and waist.
     upper, fore = unit(ELBOW - SHOULDER), unit(WRIST - ELBOW)
@@ -92,9 +103,13 @@ def jersey(p):
     pull = wave(q, [0.75, 0.65, 0.0], 0.13, 0.4, 2.2) * smooth(-length(q - np.array([0.2, 1.36, 0])), -0.17, -0.05)
     bunch = wave(p, upper, 0.095, 0.5, 0.4) * smooth(-length(q - ELBOW), -0.17, -0.03)
     cuff = wave(p, fore, 0.075, 0.5, 5.0) * smooth(-length(q - WRIST), -0.20, -0.04)
-    d = d + 0.006 - 0.019 * (drape + waist * 0.8 + pull * 0.8) * (1 - near_arm) - 0.016 * (bunch * 1.2 + cuff * 0.9) * near_arm
-    # Open neck and a hem that hangs below the waist.
-    d = cut(d, ellipsoid(q, np.array([0, 1.665, -0.028]), np.array([0.074, 0.075, 0.072])), 0.006)
+    d = d + 0.010 - 0.022 * (drape + waist * 0.9 + pull * 0.7) * (1 - near_arm) - 0.021 * (bunch * 1.2 + cuff * 0.9) * near_arm
+    # Open neck with a ribbed collar round it, lower in front, and a hem that hangs below the waist.
+    lean = p[:, 1] - 1.612 - 0.42 * (p[:, 2] - NECK_Z)
+    round_neck = np.hypot(q[:, 0] / 0.98, p[:, 2] - NECK_Z)
+    d = cut(d, np.maximum(round_neck - 0.074, -0.05 - lean), 0.006)
+    ring = np.hypot(round_neck - 0.080, lean * 0.62) - 0.0105
+    d = join(d, ring, 0.010)
     hem = SKIRT + 0.012 * np.sin(p[:, 0] * 14 + 1.0) - 0.02 * smooth(p[:, 2], -0.1, 0.15)
     d = both(d, hem - q[:, 1], 0.006)
     # Hollow, so you see up inside the hem instead of a flat lid.
@@ -106,10 +121,10 @@ def pants(p):
     q = mirrored(p)
     seat = ellipsoid(q, np.array([0.0, 1.03, 0.015]), np.array([0.185, 0.14, 0.158]))
     leg = tube(q, [np.array([0.10, 1.0, 0.0]), np.array([0.122, 0.80, 0.0]), np.array([0.13, 0.62, -0.005])],
-               [0.128, 0.128, 0.116])
+               [0.136, 0.138, 0.126])
     thigh_pad = box(q, np.array([0.165, 0.84, -0.03]), np.array([0.075, 0.13, 0.10]), 0.06)
     d = join(join(seat, leg, 0.05), thigh_pad, 0.04)
-    d = d - 0.006 * wave(p, [0.2, 1.0, 0.2], 0.09, 0.5, 2.0) * smooth(-q[:, 1], -0.98, -0.8)
+    d = d + 0.003 - 0.011 * wave(p, [0.2, 1.0, 0.2], 0.10, 0.5, 2.0) * smooth(-q[:, 1], -1.02, -0.86)
     d = both(d, 0.655 - 0.10 * (0.12 - q[:, 2]) * 0.25 - q[:, 1], 0.014)
     return cut(d, np.maximum(leg + 0.022, q[:, 1] - 0.72), 0.006)
 
@@ -117,12 +132,12 @@ def pants(p):
 def sock(p):
     q = mirrored(p)
     leg = tube(q, [np.array([0.122, 0.74, 0.0]), KNEE, np.array([0.13, 0.42, 0.012]), np.array([0.134, 0.20, 0.018])],
-               [0.074, 0.072, 0.066, 0.052])
-    cap = ellipsoid(q, KNEE + [0, 0.005, -0.035], np.array([0.066, 0.082, 0.058]))
-    shin = box(q, np.array([0.130, 0.40, -0.028]), np.array([0.052, 0.155, 0.040]), 0.034)
+               [0.080, 0.078, 0.071, 0.055])
+    cap = ellipsoid(q, KNEE + [0, 0.005, -0.035], np.array([0.074, 0.090, 0.064]))
+    shin = box(q, np.array([0.130, 0.40, -0.030]), np.array([0.058, 0.160, 0.046]), 0.034)
     calf = ellipsoid(q, np.array([0.132, 0.44, 0.045]), np.array([0.052, 0.10, 0.042]))
     d = join(join(join(leg, cap, 0.03), shin, 0.03), calf, 0.03)
-    d = d - 0.0035 * wave(p, [0.1, 1, 0.1], 0.06, 0.5, 1.0) * smooth(-np.abs(q[:, 1] - 0.22), -0.12, 0.0)
+    d = d + 0.002 - 0.006 * wave(p, [0.1, 1, 0.1], 0.055, 0.5, 1.0) * smooth(-np.abs(q[:, 1] - 0.24), -0.16, 0.0)
     return both(d, 0.205 - q[:, 1], 0.008)
 
 
@@ -176,6 +191,11 @@ def hand_frame(side):
 
 
 def glove_local(q):
+    """A bit bigger than the hand in it. The hole for the stick stays where it was."""
+    return 1.13 * hand_shape((q - GRIP) / 1.13 + GRIP)
+
+
+def hand_shape(q):
     cuff = tube(q, [np.array([0, 0.0, -0.075]), np.array([0, 0.002, 0.0])], [0.066, 0.052])
     cuff = both(cuff, -0.085 - q[:, 2], 0.01)
     back = box(q, np.array([0.0, 0.014, 0.050]), np.array([0.052, 0.032, 0.056]), 0.024)
@@ -220,48 +240,23 @@ def glove_paint(p):
 # ---- head ----
 
 class Head:
+    """The skull every helmet and mask is made for. Every man's head fits it."""
     def __init__(self):
-        base = Base()
-        v = base.shaped([("caucasian-male-young", 1.0), ("universal-male-young-averagemuscle-averageweight", 0.5),
-                         ("universal-male-young-maxmuscle-averageweight", 0.5)])
-        scale = 1.07
-        joint = base.head_of(v, "head") * scale
-        eye = 0.5 * (base.head_of(v, "eye.L") + base.head_of(v, "eye.R")) * scale
-        v = v * scale + (np.array([0.0, 1.765, -0.128]) - eye)
-        self.eye = np.array([0.0, 1.765, -0.128])
-        tris = base.tris("body")
-        keep = (v[tris][:, :, 1].min(axis=1) > 1.545) & (np.abs(v[tris][:, :, 0]).max(axis=1) < 0.13)
-        self.v, self.t = compact(v, tris[keep])
-        self.n = normals_of(self.v, self.t)
-        eyes = np.concatenate([base.tris("helper-l-eye"), base.tris("helper-r-eye")])
-        self.ev, self.et = compact(v, eyes)
-        self.en = normals_of(self.ev, self.et)
-        skull = self.v[self.v[:, 1] > self.eye[1] + 0.02]
-        self.top = skull[:, 1].max()
-        self.mid = np.array([0.0, self.eye[1] + 0.025, 0.5 * (skull[:, 2].min() + skull[:, 2].max())])
-        self.half = np.array([skull[:, 0].max(), self.top - self.mid[1], 0.5 * (skull[:, 2].max() - skull[:, 2].min())])
-        print("skull", self.mid, self.half, joint)
+        self.v, self.n, self.t = faces.build(faces.MEN[0])[:3]
+        self.eye = faces.EYE
+        self.mid, self.half = faces.skull_of(self.v)
+        print("skull", self.mid, self.half)
 
-    def paint(self):
-        """Colour per vertex: skin, lips, brows, stubble and hair."""
-        p, e = self.v, self.eye
-        c = np.tile(np.array([0.72, 0.48, 0.37]), (len(p), 1))
-        x, y, z = np.abs(p[:, 0]), p[:, 1] - e[1], p[:, 2]
-        front = smooth(-z, 0.06, 0.10)
-
-        def mix(colour, amount):
-            c[:] = c + (np.array(colour) - c) * np.clip(amount, 0, 1)[:, None]
-
-        mix([0.74, 0.40, 0.32], 0.35 * front * smooth(-np.abs(y + 0.042), -0.022, 0.0) * smooth(x, 0.02, 0.045))
-        beard = front * smooth(-y, 0.045, 0.062) * smooth(y, -0.135, -0.10)
-        mix([0.36, 0.25, 0.20], 0.42 * beard)
-        mix([0.62, 0.30, 0.27], 0.75 * front * smooth(-x, -0.027, -0.018) * smooth(-np.abs(y + 0.078), -0.010, -0.004))
-        mix([0.20, 0.13, 0.09], 0.8 * front * smooth(-np.abs(y - 0.019 - 0.004 * np.sin(x * 60)), -0.0075, -0.003) * smooth(x, 0.010, 0.016) * smooth(-x, -0.052, -0.044))
-        mix([0.45, 0.28, 0.22], 0.5 * front * smooth(-np.abs(y), -0.013, -0.006) * smooth(-np.abs(x - 0.031), -0.02, -0.01))
-        back = smooth(z, -0.035, -0.01) * smooth(y, -0.085, -0.06)
-        ear = smooth(x, 0.076, 0.082)
-        mix([0.16, 0.10, 0.07], np.maximum(back * (1 - ear), smooth(y, 0.06, 0.075)))
-        return c
+    def lumps(self, men, cover):
+        """A list of surfaces for each man. cover is what throws shade on him."""
+        out = []
+        for man in men:
+            v, n, t, ev, en, et = faces.build(faces.MEN[man], (self.mid, self.half))
+            colour = np.zeros((len(v), 4))
+            colour[:, 3] = shade(cover, v, n, 0.12)
+            eye = np.tile([1.0, 0.0, 0.0, 0.85], (len(ev), 1))
+            out.append([(v, n, t, SKIN, colour, *head_weights(v)), (ev, en, et, SKIN, eye, *rigid("head")(ev))])
+        return out
 
     def shell(self, p, grow):
         r = self.half + grow
@@ -273,16 +268,18 @@ class Head:
         q = p.copy()
         q[:, 0] = np.abs(q[:, 0])
         r = q - self.mid
-        d = self.shell(q, 0.020)
+        d = self.shell(q, 0.017)
         # Raised centre plate and side ridges, the way real helmets are built in layers.
-        plate = np.maximum(self.shell(q, 0.027), r[:, 0] - 0.034 - 0.05 * np.clip(r[:, 2], 0, 1))
-        rear = np.maximum(self.shell(q, 0.027), 0.045 - r[:, 2])
-        d = join(join(d, plate, 0.004), rear, 0.004)
-        for z in (-0.035, 0.005, 0.045):
-            slot = box(q, self.mid + [0.052, 0.095, z], np.array([0.007, 0.06, 0.013]), 0.006)
-            d = cut(d, np.maximum(slot, -self.shell(q, 0.012)), 0.003)
-        slot = box(q, self.mid + [0.0, 0.10, -0.045], np.array([0.016, 0.06, 0.006]), 0.005)
-        d = cut(d, np.maximum(slot, -self.shell(q, 0.012)), 0.003)
+        plate = both(self.shell(q, 0.0225), r[:, 0] - 0.036 - 0.05 * np.clip(r[:, 2], 0, 1), 0.006)
+        rear = both(self.shell(q, 0.0225), 0.045 - r[:, 2], 0.006)
+        bump = both(self.shell(q, 0.024), np.abs(r[:, 0] - 0.060) - 0.010, 0.010)
+        d = join(join(join(d, plate, 0.006), rear, 0.006), both(bump, 0.050 - r[:, 1], 0.012), 0.008)
+        # Air vents, cut right through as clean slots.
+        for z, long in ((-0.030, 0.011), (0.004, 0.012), (0.040, 0.012)):
+            slot = box(q, self.mid + [0.046, 0.095, z], np.array([0.0062, 0.06, long]), 0.006)
+            d = cut(d, np.maximum(slot, -self.shell(q, 0.010)), 0.003)
+        slot = box(q, self.mid + [0.0, 0.10, -0.048], np.array([0.019, 0.06, 0.0055]), 0.005)
+        d = cut(d, np.maximum(slot, -self.shell(q, 0.010)), 0.003)
         # Lower edge: high over the brow, down round the ears and back of the head.
         edge = np.interp(r[:, 2], [-0.12, -0.075, -0.045, -0.01, 0.035, 0.075, 0.13], [0.030, 0.026, 0.0, -0.060, -0.066, -0.062, -0.058])
         d = both(d, edge - r[:, 1], 0.006)
@@ -298,7 +295,7 @@ class Head:
             for r in rows:
                 y = 0.038 + (low - 0.038) * r
                 grow = 0.026 + 0.012 * r
-                verts.append(self.mid + [np.sin(a) * (self.half[0] + grow), y, -np.cos(a) * (self.half[2] + grow)])
+                verts.append(self.mid + [np.sin(a) * (self.half[0] + grow - 0.003), y, -np.cos(a) * (self.half[2] + grow - 0.003)])
         tris = []
         for i in range(len(turns) - 1):
             for j in range(len(rows) - 1):
@@ -386,63 +383,90 @@ def head_weights(p):
     return blend(p, [("neck", 1 - up), ("head", up)])
 
 
-def main():
+def pack(glb, some, material):
+    """Several lumps as one surface."""
+    shift = 0
+    tris = []
+    for lump in some:
+        tris.append(lump[2] + shift)
+        shift += len(lump[0])
+    cat = lambda i: np.concatenate([l[i] for l in some])
+    v = cat(0)
+    part = np.concatenate([np.full(len(l[0]), float(l[3])) for l in some])
+    return glb.surface(material, v, cat(1), np.concatenate(tris), v[:, :2], np.stack([v[:, 2], part], axis=1),
+                       cat(4), cat(5), cat(6))
+
+
+def gear():
+    """What he wears: part number, shape, box round it, cell size and bone weights. Then what throws shade."""
     head = Head()
     parts = [
-        (JERSEY, jersey, [-0.60, 0.86, -0.42], [0.60, 1.70, 0.26], 0.0095, body_weights),
-        (PANTS, pants, [-0.30, 0.60, -0.22], [0.30, 1.22, 0.22], 0.0105, leg_weights),
-        (SOCK, sock, [-0.24, 0.17, -0.14], [0.24, 0.80, 0.14], 0.009, sock_weights),
+        (JERSEY, jersey, [-0.63, 0.86, -0.44], [0.63, 1.70, 0.28], 0.0085, body_weights),
+        (PANTS, pants, [-0.32, 0.60, -0.24], [0.32, 1.22, 0.24], 0.0105, leg_weights),
+        (SOCK, sock, [-0.25, 0.17, -0.16], [0.25, 0.80, 0.14], 0.009, sock_weights),
         (BOOT, boot, [-0.21, 0.05, -0.24], [0.21, 0.34, 0.12], 0.0065, rigid("foot")),
         (HOLDER, holder, [-0.19, 0.02, -0.24], [0.19, 0.085, 0.14], 0.0055, rigid("foot")),
         (STEEL, blade, [-0.16, -0.005, -0.24], [0.16, 0.045, 0.14], 0.0040, rigid("foot")),
-        (GLOVE, glove, [-0.64, 0.88, -0.50], [0.64, 1.36, -0.12], 0.0062, rigid("hand")),
-        (HELMET, head.helmet, [-0.15, 1.66, -0.20], [0.15, 1.98, 0.17], 0.0058, rigid("head")),
+        (GLOVE, glove, [-0.66, 0.84, -0.54], [0.66, 1.38, -0.10], 0.0060, rigid("hand")),
+        (HELMET, head.helmet, [-0.15, 1.66, -0.20], [0.15, 1.98, 0.17], 0.0040, rigid("head")),
         (STRAP, head.strap, [-0.13, 1.60, -0.16], [0.13, 1.80, 0.06], 0.0040, rigid("head")),
     ]
+    skull = lambda p: ellipsoid(p, head.mid + [0, -0.03, 0], head.half + [-0.01, 0.03, -0.01])
+    around = [part[1] for part in parts[:7]] + [head.helmet, skull]
+    cover = lambda p: np.minimum(head.helmet(p), jersey(p))
+    return head, parts, around, cover
 
-    def everything(p):
-        return np.minimum.reduce([part[1](p) for part in parts[:7]] + [
-            head.helmet(p), ellipsoid(p, head.mid + [0, -0.03, 0], head.half + [-0.01, 0.03, -0.01])])
 
-    lumps = []
-    for number, shape, lo, hi, cell, weigh in parts:
-        v, n, t = mesh_of(shape, lo, hi, cell)
-        joints, weights = weigh(v)
-        ao = shade(everything, v, n)
-        colour = np.concatenate([np.zeros((len(v), 3)), ao[:, None]], axis=1)
-        if number == GLOVE:
-            colour[:, :2] = glove_paint(v)
-        lumps.append((v, n, t, number, colour, joints, weights))
-        print("part", number, len(v), "vertices", len(t), "triangles")
-    ao = shade(lambda p: np.minimum(head.helmet(p), jersey(p)), head.v, head.n, 0.12)
-    joints, weights = head_weights(head.v)
-    lumps.append((head.v, head.n, head.t, SKIN, np.concatenate([head.paint(), ao[:, None]], axis=1), joints, weights))
-    centre = np.where(head.ev[:, :1] < 0, -1.0, 1.0) * np.array([[0.031, 0, 0]]) + head.eye
-    off = length((head.ev - centre)[:, :2])
-    eye = np.where((off < 0.0025)[:, None], [[0.02, 0.02, 0.02]], np.where((off < 0.0062)[:, None], [[0.16, 0.28, 0.38]], [[0.82, 0.80, 0.78]]))
-    joints, weights = rigid("head")(head.ev)
-    lumps.append((head.ev, head.en, head.et, SKIN, np.concatenate([eye, np.full((len(eye), 1), 0.7)], axis=1), joints, weights))
+def colours(number, v, n):
+    colour = np.zeros((len(v), 4))
+    if number == GLOVE:
+        colour[:, :2] = glove_paint(v)
+    elif number in (JERSEY, PANTS, SOCK):
+        colour[:, :3] = np.abs(n)
+    return colour
 
+
+_worn = {}
+
+
+def one(job):
+    """One piece of gear, or one man's head. Runs in a process of its own."""
+    module, kind, i = job
+    kit = importlib.import_module(module)
+    if module not in _worn:
+        _worn[module] = kit.gear()
+    head, parts, around, cover = _worn[module]
+    if kind == "head":
+        return head.lumps([i], cover)[0]
+    number, shape, lo, hi, cell, weigh = parts[i]
+    v, n, t = mesh_of(shape, lo, hi, cell)
+    colour = kit.colours(number, v, n)
+    colour[:, 3] = shade(lambda p: np.minimum.reduce([a(p) for a in around]), v, n)
+    print("part", number, len(t), "triangles", flush=True)
+    return (v, n, t, number, colour, *weigh(v))
+
+
+def everything(module, parts, heads):
+    """All the gear and all the heads, several at a time."""
+    jobs = [(module, "gear", i) for i in range(parts)] + [(module, "head", i) for i in range(heads)]
+    with Pool(min(8, max(os.cpu_count() - 3, 1))) as pool:
+        done = pool.map(one, jobs, chunksize=1)
+    return done[:parts], done[parts:]
+
+
+def main():
+    head, parts = gear()[:2]
+    lumps, men = everything("skater", len(parts), len(faces.MEN))
     glb = Glb()
     skin = glb.skeleton(BONES)
 
-    def pack(some, material):
-        shift = 0
-        tris = []
-        for lump in some:
-            tris.append(lump[2] + shift)
-            shift += len(lump[0])
-        cat = lambda i: np.concatenate([l[i] for l in some])
-        v = cat(0)
-        part = np.concatenate([np.full(len(l[0]), float(l[3])) for l in some])
-        return glb.surface(material, v, cat(1), np.concatenate(tris), v[:, :2], np.stack([v[:, 2], part], axis=1),
-                           cat(4), cat(5), cat(6))
-
-    surfaces = [pack(lumps, "kit")]
+    surfaces = [pack(glb, lumps, "kit")]
     v, n, t = head.visor()
     joints, weights = rigid("head")(v)
-    surfaces.append(pack([(v, n, t, HELMET, np.ones((len(v), 4)), joints, weights)], "visor"))
+    surfaces.append(pack(glb, [(v, n, t, HELMET, np.ones((len(v), 4)), joints, weights)], "visor"))
     glb.mesh("Skater", surfaces, skin)
+    for i, some in enumerate(men):
+        glb.mesh("Head%d" % i, [pack(glb, some, "skin")], skin)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     glb.save(OUT)
     print("saved", OUT, os.path.getsize(OUT) // 1024, "KB")

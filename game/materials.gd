@@ -79,8 +79,8 @@ static func span(node: Node3D, from: Vector3, to: Vector3) -> void:
 
 ## Clear plastic with a sharp shine.
 static func visor() -> StandardMaterial3D:
-	var m: StandardMaterial3D = flat(Color(0.80, 0.90, 1.0, 0.16), 0.04)
-	m.metallic_specular = 0.9
+	var m: StandardMaterial3D = flat(Color(0.70, 0.74, 0.78, 0.05), 0.05)
+	m.metallic_specular = 0.8
 	return m
 
 

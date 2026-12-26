@@ -30,10 +30,7 @@ const FIST_L := Vector3(-0.06, 0.16, -0.46)
 const FIST_R := Vector3(0.27, 0.12, -0.16)
 ## How hard the last punch throws him, like a hit.
 const KNOCKOUT: float = 5.0
-const BARE := Color(0.86, 0.62, 0.50)
 const CHEERS: Array[StringName] = [&"cheer_sky", &"cheer_pump", &"cheer_wide"]
-const SKINS: Array[Vector3] = [Vector3(1, 1, 1), Vector3(0.94, 0.9, 0.86), Vector3(1.04, 1.02, 1.0),
-	Vector3(0.42, 0.36, 0.34), Vector3(0.72, 0.66, 0.6), Vector3(1.0, 0.96, 0.92)]
 
 
 ## What a skater can see: enough to look at the puck and get ready for it.
@@ -129,7 +126,7 @@ static func team_data(team: int) -> TeamData:
 func build(kit: TeamData, spot: int, id: int) -> void:
 	_kit = kit
 	_man = spot
-	_rig = PlayerRig.new(self, "res://assets/models/skater.glb", kit, spot, SKINS[id % SKINS.size()])
+	_rig = PlayerRig.new(self, "res://assets/models/skater.glb", kit, spot, id)
 	_clock = id * 1.7
 	_gait.phase = id * 0.37
 
@@ -186,7 +183,7 @@ func calm_down() -> void:
 func become(man: int) -> void:
 	_man = man
 	_rig.paint.set_shader_parameter("back_print", null)
-	_rig.paint.set_shader_parameter("skin_tint", SKINS[(man * 5 + 2) % SKINS.size()])
+	_rig.be(man * 5 + 2)
 	KitPrint.put_on(_rig.paint, self, _kit, man)
 
 
@@ -510,8 +507,7 @@ func _drag_toe(now: SkaterState, t: SimTuning) -> void:
 
 func _bare_hands(on: bool) -> void:
 	_dropped.clear()
-	var skin: Vector3 = SKINS[_man * 5 % SKINS.size()]
-	_rig.paint.set_shader_parameter("glove_colour", Color(BARE.r * skin.x, BARE.g * skin.y, BARE.b * skin.z) if on else _kit.glove_colour)
+	_rig.paint.set_shader_parameter("glove_colour", PlayerRig.TONES[_rig.face] if on else _kit.glove_colour)
 	if on:
 		# The stick is thrown aside, flat on the ice.
 		var turn := Basis(Vector3.UP, -0.9) * Basis(Vector3.RIGHT, PI * 0.5)

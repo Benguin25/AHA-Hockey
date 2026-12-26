@@ -134,8 +134,8 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 ## 10. The arcade layer (after the core is proven)
 
 **Big hits**
-- Shatter the glass.
-- Send a player over the boards or into the bench.
+- Shatter the glass, from within about 6 m of it (Ben's call). Play stops and two men put in a new pane.
+- Send a player over the boards or into the bench, only when he is hit right next to them (Ben's call).
 - Knock a carrier flat, like trucking the catcher.
 - Ragdoll on the biggest ones.
 
@@ -149,18 +149,18 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 - Ref strictness decides what gets called.
 
 **Injuries**
-- A big enough hit can put a player out for the rest of the game. A bench player replaces him.
+- A big enough hit can put a player out for the rest of the game. A bench player replaces him. Play stops once his own team has the puck (Ben's call).
 
 **Fights**
 - Drop the gloves, both players must accept, simple punch, block and grab controls. Both get 5 minutes, and both teams stay at full strength. The winner's team gets a stamina boost **[default]**.
-- You are asked at the whistle after a huge or dirty hit. F accepts. Left click punches, holding right click blocks, Space grabs. A block beats a punch, a grab beats a block, a punch beats a grab **[default]**.
+- You are asked during play, right after a huge or dirty hit, with 3 seconds to answer. Play goes on unless both accept (Ben's call). F accepts. Left click punches, holding right click blocks, Space grabs. A block beats a punch, a grab beats a block, a punch beats a grab **[default]**.
 
 **Over-the-top shots**
 - A huge slap shot can knock the goalie back into the net or smash the glass.
 - **No power-up shots.** No flaming pucks or special meters. It is all exaggerated physics.
 
 **Replays**
-- Pop up on their own after goals, huge hits and obvious penalties, in slow motion from a dramatic angle, with a skip button.
+- Pop up on their own after goals, huge hits and obvious penalties, in slow motion from a dramatic angle, with a skip button. Hits only when the whistle came within 15 seconds (Ben's call).
 - Online, a replay ends early only when both players skip **[default]**.
 
 ## 11. Teams and players
