@@ -15,19 +15,31 @@
 - **Ben's feedback on 0.6.0 (smoother hits, fights during play, faceoffs, real-looking players): built, waiting for Ben to play it.** Version 0.7.0, protocol 7. See "Version 0.7.0" below.
 - **Ben's list after 0.7.0 (goalie holds, cellies, penalty replays, smoother everything): built, waiting for Ben to play it.** Version 0.8.0, protocol 9. See "Version 0.8.0" below.
 - **Ben's list after 0.8.0 (smooth online, Zach can host, lefties, sticks): built, waiting for Ben to play it.** Version 0.9.0, protocol 10. See "Version 0.9.0" below.
-- **Menu style: waiting for Ben to pick.** He rejected the first five ("look AI generated"). Ten new ones, made from real pictures shot inside the game, are in `screenshots/mockups/round2_*` (not in git). Nothing is built.
+- **Menu style: waiting for Ben to pick from round 3.** Four mockups built from what he liked in round 2, in `screenshots/mockups/round3_*` (not in git). Nothing is built.
 - **Order from here:** Ben's feedback, the two-house test for 5, then teams, created players, and the Sim and Arcade presets with sliders (rest of 6, and 9). After that, Be a Pro.
 
 ## Next: the menu redesign (handover)
 
-Mockups only so far. Ben has not picked yet: ask him which numbers he likes before building.
+Mockups only so far. Ben wants to agree on a mockup before any code changes.
 
-- **The ten:** 1 Centre Ice, 2 Game Hub (closest to NHL), 3 Names on Backs, 4 Painted on the Ice, 5 Scoreboard, 6 Hockey Poster, 7 Retro Console, 8 On the Boards, 9 Giant Letters, 10 Coach's Board. Each shows the main menu, game setup and player select. Files: `screenshots/mockups/round2_*.jpg`, on Ben's PC only.
-- **Claude's picks:** 6 and 9. Weakest: 3, the names on the jerseys are too small to read easily. Ben has not agreed to any of this.
+**What Ben said about round 2**
+- Giant Letters: likes it a lot, the glow and the menu along the bottom.
+- Centre Ice: likes it, clean, the main menu most of all.
+- Painted on the Ice: does not like it, except the idea of a team select with the logos in the ice. He wants the rink lying sideways, one team on the left and one on the right.
+- Game Hub: likes only the top screen (the picture tiles). Hates boxes on a settings page.
+
+**Round 3** (each: main menu, team select on a sideways rink, match settings without boxes). Files: `screenshots/mockups/round3_*.jpg`, on Ben's PC only.
+1. Giant Letters: glowing letters, white rink with a spotlight on the chosen team, the setting you are on stands on the ice as giant letters.
+2. Centre Ice: as he liked it, players standing on their crests in blue and red light, a plain list.
+3. Photo Wall: tall pictures edge to edge, rink from straight above, settings as one big sentence.
+4. Face the Light: number 9 looking up at the glowing word, each half painted in team colours, VS with a row of settings.
+
+- **Claude's pick:** main menu 4, team select 4, match settings 1, and the plain list from 2 for the game's Settings page. Ben has not agreed yet.
 - **What he hated in the first five:** stiff players pasted on gradients, plain lighting, generic panels. What replaced it: real arena shots with dramatic light and real hits, and the menu as part of the rink.
 - **Player select does not exist in the game.** It would be new. No made-up player stats.
 - **The menu today:** `game/menu.gd`. PLAY, PLAY ONLINE, TUTORIAL, PRACTICE, SETTINGS, CONTROLS, QUIT.
-- **How they were made** (`screenshots/mockups/source`, on Ben's PC only): `photo.tscn` shoots the pictures in the arena, `tex.py` draws the lettering, `mock2.py` lays out the screens, `final.py` makes the phone sheets. All take that folder's path as the argument, `photo.tscn` takes its `ph` folder.
+- **How round 3 was made** (`screenshots/mockups/round3`, on Ben's PC only): `tex3.py` paints the rinks, `photo3.tscn` shoots the pictures, `mock3.py` lays out the screens.
+- **How round 2 was made** (`screenshots/mockups/source`, on Ben's PC only): `photo.tscn` shoots the pictures in the arena, `tex.py` draws the lettering, `mock2.py` lays out the screens, `final.py` makes the phone sheets. All take that folder's path as the argument, `photo.tscn` takes its `ph` folder.
 
 ## Version 0.9.0: smooth online, lefties, sticks
 
@@ -124,7 +136,7 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 
 ## Waiting on Ben
 
-- **Pick a menu style** from the ten new mockups.
+- **Pick a menu style** from the four round 3 mockups. Parts can be mixed.
 - **Two-house test with Zach:** both ways, with Zach hosting by friend code once. One full versus game and one full co-op game. Both need the same `AHAHockey.exe`. Write down what the host screen says about the router and the ping shown top right.
 - **Same-house test with his brother:** host and join as normal, no Tailscale needed. If Windows asks about network access, allow it. Never tried between two real PCs yet.
 - **Play 3-on-3 and 5-on-5** and say whether the loose pucks, the penalties (how many, how fair) and the big rink feel right.
