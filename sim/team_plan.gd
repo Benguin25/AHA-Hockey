@@ -88,8 +88,7 @@ func _lead(sim: MatchSim, mine: Array[SkaterState]) -> SkaterState:
 	var best_time: float = INF
 	for s: SkaterState in mine:
 		var time: float = IceSense.meet_puck(sim, s).y
-		if s.id == sim.puck.last_touch and s.pickup_wait > 0.0:
-			time += s.pickup_wait
+		time = maxf(time, maxf(s.pickup_wait, s.fumble_left))
 		if s.stun_left > 0.0:
 			time += s.stun_left
 		if sim.team_in_control() == 1 - team:

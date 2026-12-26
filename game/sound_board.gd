@@ -155,6 +155,10 @@ func on_event(e: SimEvent, our_team: int) -> void:
 			play("catch", 0.6, 0.05, e.pos)
 		SimEvent.PICKUP:
 			play("catch", 0.3, 0.05, e.pos)
+		SimEvent.TOUCH:
+			play("stick", 0.25 + _by_power(e.power, 8.0, 30.0) * 0.4, 0.08, e.pos)
+		SimEvent.BODY:
+			play("pad", 0.15 + _by_power(e.power, 5.0, 25.0) * 0.5, 0.08, e.pos)
 		SimEvent.SHOT:
 			play("shot" if e.detail == "wrist" else "slap", 0.75 if e.detail == "wrist" else 0.98, 0.04, e.pos)
 		SimEvent.BOARDS:

@@ -17,6 +17,9 @@ var stopping: bool = false
 var windup: float = 0.0
 var shoot_was_down: bool = false
 var pickup_wait: float = 0.0
+## The puck just bounced off his stick or body: he cannot hold it yet, but he is
+## still in its way.
+var fumble_left: float = 0.0
 ## Seconds the pass button has been held with the puck.
 var pass_charge: float = 0.0
 var pass_was_down: bool = false
@@ -78,6 +81,7 @@ func stand_ready(p_facing: float) -> void:
 	stun_left = 0.0
 	down = false
 	pickup_wait = 0.0
+	fumble_left = 0.0
 	early_shot = 0.0
 	early_pass = 0.0
 	backskating = false
@@ -97,6 +101,7 @@ func copy_from(other: SkaterState) -> void:
 	windup = other.windup
 	shoot_was_down = other.shoot_was_down
 	pickup_wait = other.pickup_wait
+	fumble_left = other.fumble_left
 	pass_charge = other.pass_charge
 	pass_was_down = other.pass_was_down
 	early_shot = other.early_shot

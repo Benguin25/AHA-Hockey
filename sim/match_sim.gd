@@ -149,6 +149,7 @@ func _fill_inputs(given: Array[SkaterInput]) -> Array[SkaterInput]:
 func _move_skater(s: SkaterState, input: SkaterInput) -> void:
 	var has_puck: bool = puck.carrier == s.id
 	s.pickup_wait = maxf(s.pickup_wait - DT, 0.0)
+	s.fumble_left = maxf(s.fumble_left - DT, 0.0)
 	s.deke_wait = maxf(s.deke_wait - DT, 0.0)
 	s.deke_left = maxf(s.deke_left - DT, 0.0) if has_puck else 0.0
 	_remember_early_press(s, input)
@@ -474,7 +475,17 @@ func _report_hits() -> void:
 			if not _shot_live:
 				hit.type = SimEvent.GOALIE_TOUCH
 			_shot_live = false
+		elif hit.type == SimEvent.BODY:
+			_drop_off(skaters[hit.skater])
 		events.append(hit)
+
+
+## It hit him somewhere other than the stick. He has to find it first.
+func _drop_off(s: SkaterState) -> void:
+	s.fumble_left = tuning.body_drop_wait
+	puck.last_touch = s.id
+	if puck.pass_from != PuckState.NOBODY and skaters[puck.pass_from].team != s.team:
+		puck.clear_pass()
 
 
 ## The carried puck chases the blade instead of being glued to it, and still
@@ -496,6 +507,8 @@ func _move_carried_puck() -> void:
 		lose_puck(s)
 
 
+## A stick near a loose puck. Slow pucks and good passes stick to it. The faster
+## it comes, the more likely it jumps off or slips by.
 func _try_pickup(before: Vector2, inputs: Array[SkaterInput]) -> void:
 	if puck.pos.y > tuning.pickup_height:
 		return
@@ -504,16 +517,21 @@ func _try_pickup(before: Vector2, inputs: Array[SkaterInput]) -> void:
 	var best_spot := Vector2.ZERO
 	var speed := Vector2(puck.vel.x, puck.vel.z)
 	for s: SkaterState in skaters:
-		if s.pickup_wait > 0.0 or s.stun_left > 0.0 or s.lifted_left > 0.0:
+		if s.pickup_wait > 0.0 or s.fumble_left > 0.0 or s.stun_left > 0.0 or s.lifted_left > 0.0:
 			continue
 		var meant: bool = puck.pass_target == s.id
 		var closing: float = (speed - s.vel).length()
 		if closing > (tuning.receive_max_speed if meant else tuning.pickup_max_speed):
 			continue
-		var reach: float = tuning.pickup_radius
-		if not meant and closing > tuning.intercept_speed:
-			reach = tuning.intercept_radius
+		# Nobody gets in the way of a shot by his own team.
+		if _shot_live and closing > tuning.intercept_speed and skaters[puck.last_touch].team == s.team:
+			continue
+		var reach: float = tuning.receive_radius if meant else lerpf(tuning.pickup_radius, tuning.intercept_radius,
+			clampf(inverse_lerp(tuning.intercept_speed, tuning.intercept_hard_speed, closing), 0.0, 1.0))
 		var blade: Vector2 = Skating.blade(s, tuning)
+		if closing <= tuning.intercept_speed:
+			# A slow one at his feet counts too: anywhere along the stick will do.
+			blade = Geometry2D.get_closest_point_to_segment(puck.flat_pos(), s.pos, blade)
 		# The whole path this tick counts, so a crisp pass never skips a stick.
 		var spot: Vector2 = Geometry2D.get_closest_point_to_segment(blade, before, puck.flat_pos())
 		var gap: float = spot.distance_to(blade)
@@ -523,9 +541,44 @@ func _try_pickup(before: Vector2, inputs: Array[SkaterInput]) -> void:
 			best_spot = spot
 	if best == null:
 		return
+	var input: SkaterInput = inputs[best.id]
+	var hits_it: bool = pass_coming_to(best) and (input.shoot or best.early_shot > 0.0)
+	if not hits_it and rng.randf() > _holds_on(best, speed - best.vel):
+		_knock_off_stick(best, best_spot)
+		return
 	puck.pos.x = best_spot.x
 	puck.pos.z = best_spot.y
-	_take_puck(best, inputs[best.id])
+	_take_puck(best, input)
+
+
+## How likely he is to keep a puck coming at him this fast.
+func _holds_on(s: SkaterState, coming: Vector2) -> float:
+	var speed: float = coming.length() * (1.0 + tuning.behind_penalty * maxf(coming.normalized().dot(s.facing_dir()), 0.0))
+	if puck.pass_target == s.id:
+		return lerpf(1.0, tuning.receive_hard_chance,
+			clampf(inverse_lerp(tuning.receive_easy_speed, tuning.receive_max_speed, speed), 0.0, 1.0))
+	return lerpf(1.0, tuning.intercept_chance,
+		clampf(inverse_lerp(tuning.intercept_speed, tuning.intercept_hard_speed, speed), 0.0, 1.0))
+
+
+## It jumps off his stick, or gets past it. Either way he had his one try.
+func _knock_off_stick(s: SkaterState, spot: Vector2) -> void:
+	var meant: bool = puck.pass_target == s.id
+	s.fumble_left = tuning.bobble_wait
+	if not meant and rng.randf() < tuning.stick_miss_chance:
+		return
+	var off: Vector2 = Vector2(puck.vel.x, puck.vel.z) - s.vel
+	var power: float = off.length()
+	var turn: float = deg_to_rad(tuning.bobble_angle if meant else tuning.deflect_angle)
+	off = off.rotated(rng.randf_range(-turn, turn)) * (tuning.bobble_keep if meant else tuning.deflect_keep)
+	puck.pos.x = spot.x
+	puck.pos.z = spot.y
+	puck.vel = Vector3(s.vel.x + off.x, rng.randf_range(0.0, tuning.bobble_hop), s.vel.y + off.y)
+	puck.last_touch = s.id
+	if not meant:
+		puck.clear_pass()
+		_shot_live = false
+	emit(SimEvent.TOUCH, puck.pos, s.id, power, "bobble" if meant else "deflect", s.team)
 
 
 func _take_puck(s: SkaterState, input: SkaterInput) -> void:

@@ -84,6 +84,7 @@ static func _hit(sim: MatchSim, hitter: SkaterState, victim: SkaterState, closin
 		force *= t.protect_hit_factor
 	if sim.puck.carrier == victim.id:
 		sim.lose_puck(victim)
+		hitter.pickup_wait = t.stripped_wait
 	victim.down = force > t.knock_down_force
 	victim.stun_left = t.down_time if victim.down else t.stagger_time
 	victim.vel += way * force * t.hit_push
@@ -108,8 +109,11 @@ static func _try_poke(sim: MatchSim, s: SkaterState) -> void:
 		sim.emit(SimEvent.POKE, sim.puck.pos, s.id, 0.0, "missed", s.team, foe.id)
 		return
 	sim.lose_puck(foe)
+	# Loose, not stolen: the two of them have to race for it.
 	foe.pickup_wait = t.stripped_wait
-	var way: Vector2 = (puck - s.pos).normalized().rotated(sim.rng.randf_range(-1.0, 1.0))
+	s.pickup_wait = t.stripped_wait
+	var spread: float = deg_to_rad(t.poke_spread)
+	var way: Vector2 = (puck - s.pos).normalized().rotated(sim.rng.randf_range(-spread, spread))
 	var speed: Vector2 = foe.vel * 0.3 + way * t.poke_speed
 	sim.puck.vel = Vector3(speed.x, 0.0, speed.y)
 	sim.emit(SimEvent.POKE, sim.puck.pos, s.id, t.poke_speed, "won", s.team, foe.id)
@@ -130,6 +134,7 @@ static func _lift(sim: MatchSim, s: SkaterState) -> void:
 	if sim.puck.carrier == foe.id:
 		sim.lose_puck(foe)
 		foe.pickup_wait = t.stripped_wait
+		s.pickup_wait = t.stripped_wait
 	sim.emit(SimEvent.STICK_LIFT, sim.on_ice(foe.pos), s.id, 0.0, "won", s.team, foe.id)
 
 

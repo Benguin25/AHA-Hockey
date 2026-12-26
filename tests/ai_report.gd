@@ -60,6 +60,12 @@ static func print_report(files: PackedStringArray) -> bool:
 		totals["hits"] / n / 2, totals["knock_downs"] / n / 2, totals["steals"] / n / 2])
 	print("  per game: %.1f freezes, %.1f one-timers.  bad numbers %d, unfinished %d" % [
 		freezes / n, one_timers / n, bad, unfinished])
+	var loose: Array[float] = [0.0, 0.0, 0.0]
+	for g: Dictionary in games:
+		loose[0] += g["bobbles"]
+		loose[1] += g["deflections"]
+		loose[2] += g["body_hits"]
+	print("  per game: %.1f bobbled passes, %.1f deflections, %.1f off a body" % [loose[0] / n, loose[1] / n, loose[2] / n])
 	_flow(games)
 	_goal_table(goals)
 	return bad == 0 and unfinished == 0

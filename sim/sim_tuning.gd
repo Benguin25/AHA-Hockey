@@ -65,6 +65,11 @@ extends Resource
 @export_range(0, 1, 0.01) var post_bounce: float
 @export_range(0, 1, 0.01) var net_bounce: float
 @export_range(0, 1, 0.01) var body_bounce: float
+## Share of speed kept past a body or skates.
+@export_range(0, 1, 0.01) var body_slide: float
+## A puck hitting him harder than this drops to the ice before he can play it.
+@export_range(0, 20, 0.5) var body_drop_speed: float
+@export_range(0, 1.5, 0.05) var body_drop_wait: float
 
 @export_group("Shot power")
 @export_range(10, 60, 0.5) var wrist_speed_min: float
@@ -104,15 +109,36 @@ extends Resource
 ## Share of the distance a saucer pass flies before it lands.
 @export_range(0.1, 1, 0.01) var saucer_flight: float
 @export_range(0.2, 3, 0.05) var saucer_max_height: float
-## Fast pucks not meant for you are only caught this close to the blade.
-@export_range(0.1, 1.5, 0.05) var intercept_radius: float
-@export_range(1, 30, 0.5) var intercept_speed: float
-## The player a pass is meant for can take it this fast.
-@export_range(10, 60, 1) var receive_max_speed: float
 ## How strongly a human is steered onto a pass meant for him.
 @export_range(0, 1, 0.01) var receive_assist: float
 ## A shoot or pass press this long before the puck arrives still counts.
 @export_range(0, 0.6, 0.01) var early_press_time: float
+
+@export_group("Catching the puck")
+## The player a pass is meant for always holds on up to this speed.
+@export_range(5, 40, 0.5) var receive_easy_speed: float
+## He can take it this fast at most, and then holds on this often.
+@export_range(10, 60, 1) var receive_max_speed: float
+@export_range(0, 1, 0.01) var receive_hard_chance: float
+@export_range(0.2, 2, 0.05) var receive_radius: float
+## A puck from behind him counts as this much faster.
+@export_range(0, 2, 0.05) var behind_penalty: float
+## Anyone holds on to a loose puck up to this speed, and seldom from the hard speed up.
+@export_range(1, 30, 0.5) var intercept_speed: float
+@export_range(5, 40, 0.5) var intercept_hard_speed: float
+@export_range(0, 1, 0.01) var intercept_chance: float
+## Fast pucks not meant for you are only touched this close to the blade.
+@export_range(0.1, 1.5, 0.05) var intercept_radius: float
+## When not caught, how often it gets past the stick untouched.
+@export_range(0, 1, 0.01) var stick_miss_chance: float
+## Speed kept off the stick, and how far it turns, for a bobble and a deflection.
+@export_range(0, 1, 0.01) var bobble_keep: float
+@export_range(0, 180, 1) var bobble_angle: float
+@export_range(0, 1, 0.01) var deflect_keep: float
+@export_range(0, 180, 1) var deflect_angle: float
+## How fast it hops off the ice.
+@export_range(0, 5, 0.1) var bobble_hop: float
+@export_range(0, 1.5, 0.05) var bobble_wait: float
 
 @export_group("One-timers")
 @export_range(15, 60, 0.5) var one_timer_speed: float
@@ -158,6 +184,8 @@ extends Resource
 @export_range(0.1, 1.5, 0.05) var poke_radius: float
 @export_range(0, 1, 0.01) var poke_chance: float
 @export_range(0, 15, 0.1) var poke_speed: float
+## A poked puck squirts out up to this far off straight.
+@export_range(0, 180, 1) var poke_spread: float
 @export_range(0.1, 4, 0.05) var lift_cooldown: float
 @export_range(0.5, 4, 0.05) var lift_range: float
 @export_range(0, 1, 0.01) var lift_chance: float
@@ -165,7 +193,7 @@ extends Resource
 ## Protecting or deking multiplies the chance of losing the puck by this.
 @export_range(0, 1, 0.01) var protect_steal_factor: float
 @export_range(0, 1, 0.01) var deke_steal_factor: float
-## After losing the puck to a stick, wait this long to take it back.
+## After a puck is knocked loose, neither of the two can take it for this long.
 @export_range(0, 2, 0.05) var stripped_wait: float
 
 @export_group("Goalie position")

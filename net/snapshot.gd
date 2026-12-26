@@ -5,7 +5,7 @@ extends RefCounted
 const SKATER_TIMERS: Array[StringName] = [
 	&"windup", &"pickup_wait", &"pass_charge", &"early_shot", &"early_pass", &"deke_left", &"deke_wait",
 	&"check_left", &"check_wait", &"poke_left", &"poke_wait", &"lift_wait", &"lifted_left", &"stun_left",
-	&"steady_left", &"stamina"]
+	&"steady_left", &"stamina", &"fumble_left"]
 const SKATER_FLAGS: Array[StringName] = [
 	&"winded", &"sprinting", &"stopping", &"shoot_was_down", &"pass_was_down", &"defending", &"backskating",
 	&"saucer_was_down", &"deke_was_down", &"protecting", &"one_timer_ready", &"poke_used", &"down"]
@@ -74,12 +74,12 @@ static func _write_skater(p: Packet, s: SkaterState) -> void:
 	var flags: int = int(s.deke_side > 0.0) << SKATER_FLAGS.size()
 	for i: int in SKATER_FLAGS.size():
 		flags |= int(bool(s.get(SKATER_FLAGS[i]))) << i
-	p.put_u16(flags)
+	p.put_u32(flags)
 	# Most timers are at zero, so only the running ones are sent.
 	var running: int = 0
 	for i: int in SKATER_TIMERS.size():
 		running |= int(float(s.get(SKATER_TIMERS[i])) != 0.0) << i
-	p.put_u16(running)
+	p.put_u32(running)
 	for i: int in SKATER_TIMERS.size():
 		if running >> i & 1:
 			p.put_half(s.get(SKATER_TIMERS[i]))
@@ -156,11 +156,11 @@ static func _read_skater(p: Packet, side: Side) -> SkaterState:
 	s.facing = side.angle(p.get_angle())
 	s.stick_angle = p.get_angle()
 	s.threat_angle = side.angle(p.get_angle())
-	var flags: int = p.get_u16()
+	var flags: int = p.get_u32()
 	for i: int in SKATER_FLAGS.size():
 		s.set(SKATER_FLAGS[i], flags >> i & 1 != 0)
 	s.deke_side = 1.0 if flags >> SKATER_FLAGS.size() & 1 else -1.0
-	var running: int = p.get_u16()
+	var running: int = p.get_u32()
 	s.stamina = 0.0
 	for i: int in SKATER_TIMERS.size():
 		if running >> i & 1:

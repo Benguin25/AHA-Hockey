@@ -38,3 +38,12 @@ func practice_sim(seed_value: int = 1) -> MatchSim:
 	var levels: Array[AiLevel] = [pro, pro]
 	return MatchSim.new(rink(), tuning(), load(PRACTICE) as MatchConfig, seed_value, levels,
 		load("res://tuning/ai.tres") as AiTuning)
+
+
+## A whole match on the normal rink. Slots left null are played by Pro AI.
+func match_sim(seed_value: int = 1, config: MatchConfig = null, spec: RinkSpec = null) -> MatchSim:
+	var pro: AiLevel = load("res://tuning/ai_pro.tres") as AiLevel
+	var levels: Array[AiLevel] = [pro, pro]
+	return MatchSim.new(spec if spec != null else rink(), tuning(),
+		config if config != null else load("res://tuning/match.tres") as MatchConfig, seed_value, levels,
+		load("res://tuning/ai.tres") as AiTuning)

@@ -48,7 +48,7 @@ func move(p: PuckState, dt: float, tick: int, blockers: Array[SkaterState] = [],
 		var before: Vector3 = p.pos
 		_fly(p, h)
 		if not bodies.is_empty():
-			_hit_bodies(p, bodies)
+			_hit_bodies(p, bodies, tick)
 		for g: GoalieState in close_goalies:
 			_hit_goalie(p, g, tick)
 		if near_net:
@@ -107,7 +107,7 @@ func _hit_boards(p: PuckState, tick: int) -> void:
 	_bounce(p, Vector3(-out.x, 0.0, -out.y), _t.board_bounce, _t.board_slide, type, tick)
 
 
-func _hit_bodies(p: PuckState, blockers: Array[SkaterState]) -> void:
+func _hit_bodies(p: PuckState, blockers: Array[SkaterState], tick: int) -> void:
 	if p.pos.y > _t.skater_height:
 		return
 	for s: SkaterState in blockers:
@@ -122,9 +122,13 @@ func _hit_bodies(p: PuckState, blockers: Array[SkaterState]) -> void:
 		var relative: Vector2 = Vector2(p.vel.x, p.vel.z) - s.vel
 		var into: float = relative.dot(n)
 		if into < 0.0:
-			relative -= n * into * (1.0 + _t.body_bounce)
+			# Pads and skates soak it up, so it drops near him instead of skidding on.
+			relative = (relative - n * into) * _t.body_slide - n * into * _t.body_bounce
 			p.vel.x = relative.x + s.vel.x
 			p.vel.z = relative.y + s.vel.y
+			if -into > _t.body_drop_speed:
+				p.vel.y = minf(p.vel.y, 0.0)
+				hits.append(SimEvent.new(SimEvent.BODY, tick, p.pos, s.id, -into, "", s.team))
 
 
 ## The goalie is a handful of capsules: body, pads and two arms.

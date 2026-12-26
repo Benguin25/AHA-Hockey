@@ -10,6 +10,11 @@ const GLASS := &"glass"
 const NET := &"net"
 const PICKUP := &"pickup"
 const PUCK_LOST := &"puck_lost"
+## A stick got to the puck but did not hold it: "bobble" by the man it was for,
+## "deflect" by anyone else.
+const TOUCH := &"touch"
+## The puck hit a skater's body or skates.
+const BODY := &"body"
 const HARD_STOP := &"hard_stop"
 const BUMP := &"bump"
 const PUCK_RESET := &"puck_reset"

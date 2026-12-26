@@ -189,8 +189,8 @@ func _judge(e: SimEvent) -> void:
 					_pass_lesson()
 				else:
 					_try_again("That one stayed on the ice. Use E.")
-			elif e.type == SimEvent.PICKUP and e.team != OUR_TEAM:
-				_try_again("Picked off. Point at your teammate and use E.")
+			elif e.type in [SimEvent.PICKUP, SimEvent.TOUCH, SimEvent.BODY] and e.team != OUR_TEAM:
+				_try_again("He got in the way. Point at your teammate and use E.")
 		&"deke":
 			if e.type == SimEvent.DEKE and ours:
 				if _foe.pos.distance_to(_sim.skaters[e.skater].pos) <= plan.deke_range:

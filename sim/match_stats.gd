@@ -17,6 +17,10 @@ var faceoffs: Array[int] = [0, 0]
 var steals: Array[int] = [0, 0]
 var freezes: int = 0
 var one_timers: int = 0
+## Pucks that jumped off a stick: fumbled passes, and other people's passes tipped.
+var bobbles: int = 0
+var deflections: int = 0
+var body_hits: int = 0
 ## One entry per goal: how it was scored.
 var goals: Array[Dictionary] = []
 ## Longest time in seconds the puck did not move during play.
@@ -91,6 +95,11 @@ func _count(e: SimEvent, sim: MatchSim) -> void:
 		SimEvent.FACEOFF_WON:
 			faceoffs[e.team] += 1
 			_last_stop_tick = -100000
+		SimEvent.TOUCH:
+			bobbles += int(e.detail == "bobble")
+			deflections += int(e.detail == "deflect")
+		SimEvent.BODY:
+			body_hits += 1
 		SimEvent.FREEZE:
 			freezes += 1
 
