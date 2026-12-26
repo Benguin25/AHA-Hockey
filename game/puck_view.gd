@@ -19,8 +19,7 @@ func build(t: SimTuning) -> void:
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-func show_state(before: PuckState, now: PuckState, blend: float) -> void:
-	var at: Vector3 = before.pos.lerp(now.pos, blend)
+func show_state(at: Vector3) -> void:
 	_disc.position = at
 	_disc.position.y = at.y * DRAW_SCALE if at.y < 0.05 else at.y
 	_ring.position = Vector3(at.x, 0.014, at.z)

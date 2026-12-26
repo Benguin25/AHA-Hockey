@@ -1,54 +1,79 @@
 class_name SkaterView
 extends Node3D
 ## Draws one skater: a rigged model in full gear, posed by code from the sim
-## state (strides, crouch, lean, stick work, falls). Never changes the sim.
+## state. Skating comes from SkaterGait, moves from SkaterMoves, and this puts
+## them together and bends the body to fit. Never changes the sim.
 ## Local axes: -z is forward, +x is the skater's right, y = 0 is the ice.
 
 const TEAMS: Array[String] = ["res://data/teams/breakers.tres", "res://data/teams/stags.tres"]
-const STRIDE_RATE: float = 0.85
-const MAX_LEAN: float = 0.42
-const FOLLOW_TIME: float = 0.4
+## The furthest the whole body leans into a turn, a push or a stop.
+const MAX_TILT: float = 0.50
+## Lean per g of acceleration. Less than real, or he would lie down in turns.
+const TILT_PER_G: float = 0.165
 ## How the stick is held.
 const SHAFT_LENGTH: float = 1.42
-const HANDS_APART: float = 0.42
 ## Shoulder to the middle of a closed glove, just short of a locked elbow.
 const ARM_REACH: float = 0.60
+## Where the top hand goes when the stick is longer than the gap.
+const SPARE_WAY := Vector3(-0.42, -0.28, 0.86)
+const LEG_REACH: float = 0.872
 const BLADE_HALF: float = 0.15
 ## The puck sits against the front of the blade, not inside it.
 const BLADE_BACK: float = 0.075
+const SKATE_HEIGHT: float = 0.15
+const CHEERS: Array[StringName] = [&"cheer_sky", &"cheer_pump", &"cheer_wide"]
 const SKINS: Array[Vector3] = [Vector3(1, 1, 1), Vector3(0.94, 0.9, 0.86), Vector3(1.04, 1.02, 1.0),
 	Vector3(0.42, 0.36, 0.34), Vector3(0.72, 0.66, 0.6), Vector3(1.0, 0.96, 0.92)]
 
+
+## What a skater can see: enough to look at the puck and get ready for it.
+class Scene:
+	extends RefCounted
+	var puck := Vector3.ZERO
+	var puck_vel := Vector3.ZERO
+	var carrier: int = PuckState.NOBODY
+	## Lined up for a faceoff.
+	var faceoff: bool = false
+
+
 ## Set for one frame each time a skate digs in.
 var stride_landed: bool = false
+## While he carries it, the puck is drawn this far from where the sim has it.
+var puck_sway := Vector3.ZERO
 
-## Everything that tips over in a fall.
-var _body: Node3D
 var _rig: PlayerRig
+var _gait := SkaterGait.new()
+var _pose := SkaterPose.new()
 var _shaft: MeshInstance3D
 var _blade: MeshInstance3D
 var _marks: MeshInstance3D
 var _marks_paint: ShaderMaterial
-var _hip := Vector3.ZERO
 var _chest := Transform3D.IDENTITY
-var _stride: float = 0.0
+var _move: SkaterMoves.Move
+var _move_time: float = 0.0
+var _move_aim: float = 0.0
+var _fall: SkaterMoves.Move
+var _fall_time: float = 99.0
+## The fall is turned this far, so he goes down the way he was hit.
+var _fall_turn: float = 0.0
+var _cheer: SkaterMoves.Move
+var _cheer_time: float = 0.0
+var _cheering: float = 0.0
+## Smoothed so nothing snaps from one pose to the next.
 var _effort: float = 0.0
-var _roll: float = 0.0
-var _last_heading: float = 0.0
+var _tilt := Vector2.ZERO
+var _world_tilt := Vector2.ZERO
+var _cross: float = 0.0
 var _crouch: float = 0.0
 var _stop: float = 0.0
 var _charge: float = 0.0
 var _lunge: float = 0.0
-## 0 upright, 1 flat on the ice.
-var _fall: float = 0.0
-## +1 falls on his face, -1 on his back.
-var _fall_way: float = -1.0
-var _follow_left: float = 0.0
-var _follow_size: float = 0.0
-var _cheering: bool = false
-var _cheer: float = 0.0
-var _feet: Array[Vector3] = [Vector3(-0.16, 0, 0), Vector3(0.16, 0, 0)]
-
+var _poke: float = 0.0
+var _one_hand: float = 0.0
+var _carry: float = 0.0
+var _set: float = 0.0
+var _gaze := Vector2.ZERO
+var _clock: float = 0.0
 
 
 static func team_data(team: int) -> TeamData:
@@ -57,10 +82,10 @@ static func team_data(team: int) -> TeamData:
 
 func build(team: int, id: int) -> void:
 	var kit: TeamData = team_data(team)
-	_body = Node3D.new()
-	add_child(_body)
 	# Players of the second team start again at the top of their own roster.
-	_rig = PlayerRig.new(_body, "res://assets/models/skater.glb", kit, id % 3, SKINS[id % SKINS.size()])
+	_rig = PlayerRig.new(self, "res://assets/models/skater.glb", kit, id % 3, SKINS[id % SKINS.size()])
+	_clock = id * 1.7
+	_gait.phase = id * 0.37
 
 	var stick: Node3D = (load("res://assets/models/stick.glb") as PackedScene).instantiate() as Node3D
 	_shaft = stick.get_node("Shaft") as MeshInstance3D
@@ -68,7 +93,7 @@ func build(team: int, id: int) -> void:
 	for piece: MeshInstance3D in [_shaft, _blade]:
 		piece.owner = null
 		stick.remove_child(piece)
-		_body.add_child(piece)
+		add_child(piece)
 		piece.material_override = Materials.painted(0.42)
 	stick.free()
 
@@ -87,135 +112,324 @@ func show_marks(is_you: bool, is_target: bool) -> void:
 	_marks_paint.set_shader_parameter("target", 0.0 if is_you else 1.0)
 
 
-## Swing through after a shot (1) or a pass (less).
-func follow_through(size: float) -> void:
-	_follow_left = FOLLOW_TIME
-	_follow_size = size
+## Starts a move from SkaterMoves, aimed at a world direction.
+func play(title: StringName, facing: float = 0.0, way := Vector2.ZERO) -> void:
+	_move = SkaterMoves.get_move(title)
+	_move_time = 0.0
+	_move_aim = clampf(angle_difference(facing, way.angle()), -1.3, 1.3) if way.length() > 0.1 else 0.0
 
 
-func celebrate(on: bool) -> void:
-	_cheering = on
+## Style picks which celebration. The other team hangs their heads.
+func celebrate(happy: bool, style: int) -> void:
+	_cheer = SkaterMoves.get_move(CHEERS[style % CHEERS.size()] if happy else &"slump")
+	_cheer_time = 0.0
 
 
-## Which way the hit threw him decides whether he lands on his face or back.
-func knocked(push: Vector2, facing: float) -> void:
-	_fall_way = 1.0 if push.dot(Vector2.from_angle(facing)) > 0.0 else -1.0
+func calm_down() -> void:
+	_cheer = null
 
 
-func show_state(before: SkaterState, now: SkaterState, blend: float, t: SimTuning, dt: float) -> void:
+func knocked(push: Vector2, facing: float, down: bool) -> void:
+	if not down:
+		play(&"stagger")
+		return
+	var way: float = angle_difference(facing, push.angle())
+	var forwards: bool = absf(way) < PI * 0.5
+	_fall = SkaterMoves.get_move(&"fall_front" if forwards else &"fall_back")
+	_fall_time = 0.0
+	_move = null
+	_fall_turn = -clampf(way if forwards else wrapf(way - PI, -PI, PI), -1.1, 1.1)
+
+
+## Starts whatever moves go with something that just happened.
+static func act(e: SimEvent, sim: MatchSim, views: Array[SkaterView]) -> void:
+	var way := Vector2(sim.puck.vel.x, sim.puck.vel.z)
+	match e.type:
+		SimEvent.SHOT:
+			views[e.skater].play(&"wrist" if e.detail == "wrist" else &"slap", sim.skaters[e.skater].facing, way)
+		SimEvent.PASS:
+			views[e.skater].play(&"saucer" if e.detail == "saucer" else &"pass", sim.skaters[e.skater].facing, way)
+		SimEvent.FACEOFF_WON:
+			views[e.skater].play(&"pass", sim.skaters[e.skater].facing, way)
+		SimEvent.PASS_DONE:
+			views[e.other].play(&"receive")
+		SimEvent.STICK_LIFT:
+			views[e.skater].play(&"lift")
+		SimEvent.HIT:
+			var victim: SkaterState = sim.skaters[e.other]
+			views[e.skater].play(&"hit", sim.skaters[e.skater].facing, victim.pos - sim.skaters[e.skater].pos)
+			views[e.other].knocked(victim.vel, victim.facing, e.detail == "down")
+		SimEvent.GOAL:
+			for i: int in views.size():
+				views[i].celebrate(sim.skaters[i].team == e.team, i + sim.score[0] + sim.score[1])
+		SimEvent.FACEOFF_SET, SimEvent.PUCK_RESET:
+			for view: SkaterView in views:
+				view.calm_down()
+
+
+## Where the parts that must not slide or jump are, for tools/check_animation.gd.
+func joints() -> Dictionary:
+	var found: Dictionary = {"blade": global_transform * _blade.transform}
+	for bone: String in ["foot_L", "foot_R", "hand_L", "hand_R", "head", "hips"]:
+		found[bone] = global_transform * _rig.skeleton.get_bone_global_pose(_rig.skeleton.find_bone(bone))
+	return found
+
+
+## What he is in the middle of, in words.
+func doing() -> String:
+	if _fall != null:
+		return "falling"
+	if _move != null:
+		for title: StringName in [&"wrist", &"slap", &"pass", &"saucer", &"receive", &"lift", &"hit", &"stagger"]:
+			if _move == SkaterMoves.get_move(title):
+				return "%s at %.2f" % [title, _move_time]
+	return "celebrating" if _cheering > 0.0 else "stopping" if _stop > 0.3 else "skating"
+
+
+func show_state(before: SkaterState, now: SkaterState, blend: float, t: SimTuning, dt: float, scene: Scene) -> void:
 	var at: Vector2 = before.pos.lerp(now.pos, blend)
 	position = Vector3(at.x, 0, at.y)
 	# Sim angle 0 is +x. A node facing -z has yaw 0.
 	rotation.y = -lerp_angle(before.facing, now.facing, blend) - PI * 0.5
-	_update_mood(before, now, t, dt)
+	_clock += dt
+	_smooth(before, now, t, dt, scene)
 	var stick: float = lerpf(before.stick_angle, now.stick_angle, blend)
-	_pose_legs(now, t, dt)
-	_pose_top(stick)
-	_pose_stick(stick, now, t)
+	_skate(now, stick, t, dt)
+	_work_stick(now, stick, t, scene)
+	_lay_moves(now, t, dt)
+	_bend_body()
+	_bend_legs()
+	_bend_arms()
 	_marks.rotation.y = -rotation.y
 
 
-## Smooths everything that would otherwise snap from one pose to the next.
-func _update_mood(before: SkaterState, now: SkaterState, t: SimTuning, dt: float) -> void:
+func _smooth(before: SkaterState, now: SkaterState, t: SimTuning, dt: float, scene: Scene) -> void:
 	var speed: float = now.vel.length()
-	# Losing speed means coasting: he only strides while he is pushing.
-	var pushing: bool = speed > 0.8 and speed > before.vel.length() - 0.004 and not now.stopping and now.stun_left == 0.0
-	_effort = move_toward(_effort, clampf(speed / 5.0, 0.45, 1.0) if pushing else 0.0, dt * 5.0)
-	_crouch = _ease(_crouch, 1.0 if now.sprinting else 0.55 if speed > 2.0 else 0.3, 6.0, dt)
-	_stop = _ease(_stop, 1.0 if now.stopping else 0.0, 14.0, dt)
-	_lunge = _ease(_lunge, 1.0 if now.check_left > 0.0 else 0.0, 20.0, dt)
-	_cheer = _ease(_cheer, 1.0 if _cheering and not now.down else 0.0, 7.0, dt)
-	_follow_left = maxf(_follow_left - dt, 0.0)
+	var gain: Vector2 = (now.vel - before.vel) / MatchSim.DT
+	var up: bool = now.stun_left == 0.0
+	# Losing speed means coasting: he only strides while he is pushing. Hard turns are pushed too.
+	var bend: float = Vector2(-now.vel.y, now.vel.x).normalized().dot(gain) if speed > 1.0 else 0.0
+	var pushing: bool = up and not now.stopping and speed > 0.6 and (speed > before.vel.length() - 0.004 or absf(bend) > 9.0)
+	_effort = move_toward(_effort, clampf(speed / 6.0, 0.55, 1.0) if pushing else 0.0, dt * (6.0 if pushing else 3.0))
+	_cross = _ease(_cross, signf(bend) * smoothstep(8.0, 17.0, absf(bend)) if not now.backskating and up else 0.0, 7.0, dt)
+	_crouch = _ease(_crouch, 1.0 if now.sprinting else 0.6 if speed > 2.0 else 0.35, 6.0, dt)
+	_stop = _ease(_stop, 1.0 if now.stopping else 0.0, 13.0, dt)
+	_lunge = _ease(_lunge, 1.0 if now.check_left > 0.0 else 0.0, 22.0, dt)
+	_poke = _ease(_poke, 1.0 if now.poke_left > 0.0 else 0.0, 30.0 if now.poke_left > 0.0 else 9.0, dt)
+	_set = _ease(_set, 1.0 if scene.faceoff else 0.0, 7.0, dt)
+	# The body leans towards whatever pushes it: into turns, forward off the
+	# mark, back against a stop.
+	var lean: Vector2 = (gain / 9.8 * TILT_PER_G).limit_length(MAX_TILT) if up else Vector2.ZERO
+	_world_tilt = _world_tilt.lerp(lean, 1.0 - exp(-8.0 * dt))
+	_tilt = _world_tilt.rotated(rotation.y)
+	if _tilt.y < 0.0:
+		# He is bent forward already.
+		_tilt.y *= 0.5
+
+	_carry = _ease(_carry, 1.0 if scene.carrier == now.id else 0.0, 10.0, dt)
+	var arriving: bool = now.one_timer_ready or scene.puck.distance_to(position) < 2.5
+	_one_hand = _ease(_one_hand, 1.0 if now.sprinting and not arriving and up and speed > 5.0 else 0.0, 5.0, dt)
 
 	var back: float = Shooting.slap_charge(now, t) if Shooting.is_slap(now, t) else 0.0
 	if now.one_timer_ready:
-		back = 0.7
-	_charge = _ease(_charge, sqrt(back), 18.0 if back > 0.0 else 40.0, dt)
+		# Up while the pass is coming, down again just as it gets here.
+		var away: float = scene.puck.distance_to(position) / maxf(scene.puck_vel.length(), 1.0)
+		back = 0.75 * smoothstep(0.05, 0.13, away)
+	_charge = _ease(_charge, sqrt(back), 16.0 if back > _charge else 30.0, dt)
 
-	var heading: float = now.vel.angle() if speed > 1.0 else _last_heading
-	var turn_rate: float = angle_difference(_last_heading, heading) / maxf(dt, 0.001)
-	_last_heading = heading
-	var side: float = -1.0 if now.backskating else 1.0
-	_roll = _ease(_roll, clampf(-turn_rate * speed * 0.014 * side, -MAX_LEAN, MAX_LEAN), 8.0, dt)
+	var to_puck: Vector3 = global_transform.affine_inverse() * scene.puck
+	var look := Vector2(clampf(atan2(-to_puck.x, -to_puck.z), -1.15, 1.15),
+		clampf(atan2(1.55 - to_puck.y, Vector2(to_puck.x, to_puck.z).length()), -0.1, 0.75))
+	if scene.carrier == now.id:
+		# Head up with the puck.
+		look *= 0.3
+	if _cheer != null or not up:
+		look = Vector2.ZERO
+	_gaze = _gaze.lerp(look, 1.0 - exp(-9.0 * dt))
 
-	var wanted: float = 1.0 if now.down else 0.3 if now.stun_left > 0.0 else 0.0
-	_fall = move_toward(_fall, wanted, dt * (5.5 if wanted > _fall else 2.6))
-	_body.rotation.x = -_fall_way * _fall * PI * 0.47
-	_body.position.y = 0.16 * _fall
+
+## Legs, hips and the lean of the back.
+func _skate(now: SkaterState, stick: float, t: SimTuning, dt: float) -> void:
+	var travel: Vector2 = now.vel.rotated(rotation.y)
+	_gait.move(global_transform, travel, _effort, _cross, _stop, now.backskating, maxf(_set, _crouch * 0.4), dt)
+	stride_landed = _gait.landed
+	_pose.foot_l = _gait.foot[0]
+	_pose.foot_r = _gait.foot[1]
+	_pose.skate_l = _gait.skate[0]
+	_pose.skate_r = _gait.skate[1]
+	var beat: float = _gait.phase * TAU
+	var bob: float = 0.018 * cos(beat * 2.0) * _effort
+	var breath: float = sin(_clock * 2.1) * 0.012 * (1.0 - _effort)
+	var back: float = 1.0 if now.backskating else 0.0
+	var height: float = 0.95 - 0.13 * _crouch - 0.06 * _stop - 0.08 * _lunge - 0.13 * _set
+	_pose.hip = Vector3(_gait.weight * 0.07, height + bob + breath, 0.13 + 0.07 * _crouch + 0.06 * _set - 0.06 * _stop)
+	var hunch: float = 0.62 + 0.30 * _crouch + 0.18 * _lunge + 0.22 * _set - 0.18 * _stop - 0.22 * back
+	hunch += 0.04 * sin(beat * 2.0 + 0.6) * _effort + breath
+	var roll: float = _gait.weight * -0.05
+	_pose.pelvis = Vector3(hunch * 0.45, _gait.hips_yaw + _gait.weight * 0.14, roll)
+	# Shoulders turn against the hips, and go with the stick.
+	_pose.chest = Vector3(hunch, _gait.hips_yaw * 0.35 - _gait.weight * 0.16 - stick * 0.42, -roll * 0.6)
+	_pose.head = Vector3.ZERO
+	var knees := Basis(Vector3.UP, _gait.hips_yaw)
+	_pose.knee_l = knees * Vector3(-0.32 - 0.2 * _set, 0, -1)
+	_pose.knee_r = knees * Vector3(0.32 + 0.2 * _set, 0, -1)
 
 
-func _pose_legs(now: SkaterState, t: SimTuning, dt: float) -> void:
-	var speed: float = now.vel.length()
-	var before: float = _stride
-	_stride += lerpf(0.9, STRIDE_RATE * (0.9 + speed / t.sprint_speed), minf(speed / 4.0, 1.0)) * dt * (1.0 if _effort > 0.05 else 0.0)
-	stride_landed = floori(_stride * 2.0) != floori(before * 2.0) and _effort > 0.4
+## Blade, hands, stickhandling, wind-up, poke and the arm swing of a sprint.
+func _work_stick(now: SkaterState, stick: float, t: SimTuning, scene: Scene) -> void:
+	var swing := Basis(Vector3.UP, -stick)
+	var tip: Vector3 = swing * Vector3(t.stick_side + BLADE_BACK * 0.4, 0.0, -Skating.reach_of(now, t) + BLADE_BACK)
+	# Stickhandling: the blade crosses over the puck and pulls it back and forth.
+	var quick: float = lerpf(2.3, 1.5, clampf(now.vel.length() / t.sprint_speed, 0.0, 1.0))
+	var tap: float = sin(_clock * TAU * quick)
+	var calm: float = _carry * (1.0 - _charge) * (0.0 if now.windup > 0.0 or now.pass_charge > 0.0 or now.deke_left > 0.0 else 1.0)
+	var across: Vector3 = swing * Vector3.RIGHT
+	tip += across * tap * 0.12 * calm + Vector3.UP * 0.035 * absf(cos(_clock * TAU * quick)) * calm
+	puck_sway = global_basis * (across * sin(_clock * TAU * quick - 0.75) * 0.07 * calm)
+	_pose.tip = tip
+	_pose.grip = Vector3(-0.18 + 0.05 * tap * calm, -0.20 - 0.06 * _set, -0.30 - 0.02 * tap * calm)
+	_pose.hands_apart = lerpf(0.42, 0.55, _set)
+	_pose.chest.y += -0.06 * tap * calm
 
-	_hip = _lean(Vector3(0, 0.93 - 0.14 * _crouch - 0.10 * _stop - 0.08 * _lunge + 0.06 * _cheer, 0.08 + 0.05 * _crouch))
-	var tilt: float = _hunch() * 0.45
-	var pelvis := Basis(Vector3.BACK, _roll) * Basis(Vector3.RIGHT, -tilt)
-	_rig.set_bone(&"hips", pelvis, _hip)
+	# A sprint without the puck: one hand on the stick, arms pumping with the legs.
+	var pump: float = sin(_gait.phase * TAU + 0.5)
+	_pose.free = _one_hand
+	_pose.palm = Vector3(0.36 - 0.06 * pump, -0.34 + 0.05 * absf(pump), -0.16 - 0.34 * pump)
+	_pose.grip = _pose.grip.lerp(Vector3(-0.30, -0.26, -0.30 + 0.16 * pump), _one_hand)
+	_pose.tip += Vector3(-0.10 - 0.16 * pump, 0.03 + 0.05 * absf(pump), 0.06 * pump) * _one_hand
+
+	# Reaching for a poke: down low, one long arm.
+	if _poke > 0.01:
+		_pose.free = lerpf(_pose.free, 1.0, _poke)
+		_pose.palm = _pose.palm.lerp(Vector3(0.50, -0.10, 0.22), _poke)
+		var way: Vector3 = Vector3(tip.x, 0, tip.z).normalized()
+		_pose.grip = _pose.grip.lerp(way * 0.52 + Vector3(-0.06, -0.24, 0), _poke)
+		_pose.chest = _pose.chest.lerp(Vector3(1.05, -0.35 - stick * 0.5, 0), _poke)
+		_pose.hip += Vector3(0, -0.10, -0.12) * _poke
+	# Lining up a hit: shoulder first, stick tucked in.
+	if _lunge > 0.01:
+		_pose.chest = _pose.chest.lerp(Vector3(0.95, 0.75, 0.12), _lunge * 0.9)
+		_pose.tip = _pose.tip.lerp(Vector3(-0.35, 0.45, -1.0), _lunge * 0.85)
+		_pose.grip = _pose.grip.lerp(Vector3(-0.05, -0.15, -0.30), _lunge)
+		_pose.hip.z -= 0.10 * _lunge
+	# Wound up for a slap shot or a one-timer.
+	if _charge > 0.01:
+		_pose.tip = _pose.tip.lerp(Vector3(0.95, 1.55, 0.72), _charge)
+		_pose.tip.y += sin(_charge * PI) * 0.25
+		_pose.grip = _pose.grip.lerp(Vector3(-0.02, -0.12, -0.42), _charge)
+		_pose.chest = _pose.chest.lerp(Vector3(0.62, -0.95, -0.08), _charge)
+		_pose.pelvis.y = lerpf(_pose.pelvis.y, -0.45, _charge)
+		_pose.hip = _pose.hip.lerp(Vector3(0.10, 0.84, 0.20), _charge)
+
+
+func _lay_moves(now: SkaterState, t: SimTuning, dt: float) -> void:
+	if _move != null:
+		_move.lay_over(_pose, _move_time, 1.0, _move_aim)
+		_move_time += dt
+		if _move_time >= _move.length:
+			_move = null
+	_cheering = move_toward(_cheering, 0.0 if _cheer == null or now.down else 1.0, dt * 4.0)
+	if _cheer != null:
+		_cheer.lay_over(_pose, fmod(_cheer_time, 2.0) if _cheer_time > 2.0 else _cheer_time, _cheering)
+		if _cheer_time > 2.0:
+			_cheer.lay_over(_pose, 2.0, _cheering * (1.0 - smoothstep(2.0, 2.4, _cheer_time)))
+		_cheer_time += dt
+	if _fall != null:
+		_world_tilt *= exp(-10.0 * dt)
+		if now.down:
+			# The sim decides how long he is down, so getting up always fits.
+			_fall_time = maxf(t.down_time - now.stun_left, _fall_time)
+		else:
+			_fall_time = maxf(_fall_time, t.down_time)
+		_fall.lay_over(_pose, _fall_time, 1.0)
+		var turned: float = _fall_turn * smoothstep(0.05, 0.3, _fall_time) * (1.0 - smoothstep(0.95, 1.45, _fall_time))
+		_turn_pose(turned)
+		_fall_time += dt
+		if _fall_time >= _fall.length:
+			_fall = null
+
+
+## Turns the whole pose on the spot.
+func _turn_pose(angle: float) -> void:
+	for part: StringName in [&"hip", &"foot_l", &"foot_r", &"tip", &"knee_l", &"knee_r", &"grip", &"palm"]:
+		_pose.set(part, (_pose.get(part) as Vector3).rotated(Vector3.UP, angle))
+	_pose.pelvis.y += angle
+	_pose.chest.y += angle
+	_pose.skate_l.y += angle
+	_pose.skate_r.y += angle
+
+
+func _bend_body() -> void:
+	var tilt := Basis.IDENTITY
+	if _tilt.length() > 0.001:
+		tilt = Basis(Vector3(_tilt.y, 0, -_tilt.x).normalized(), _tilt.length())
+	_pose.hip = tilt * _pose.hip
+	_keep_feet_on_ice()
+	var pelvis: Basis = tilt * SkaterPose.turned(_pose.pelvis)
+	var ribs: Basis = tilt * SkaterPose.turned(_pose.chest)
+	var waist := Basis(pelvis.get_rotation_quaternion().slerp(ribs.get_rotation_quaternion(), 0.55))
+	_rig.set_bone(&"hips", pelvis, _pose.hip)
+	var at: Vector3 = _pose.hip + pelvis * _rig.offset(&"hips", &"spine")
+	_rig.set_bone(&"spine", waist, at)
+	at += waist * _rig.offset(&"spine", &"chest")
+	_rig.set_bone(&"chest", ribs, at)
+	_chest = Transform3D(ribs, at)
+	at += ribs * _rig.offset(&"chest", &"neck")
+	# Eyes on the puck, however bent over he is. Flat on the ice the head goes with the body.
+	var flat: float = smoothstep(0.7, 0.2, ribs.y.y)
+	var level: Basis = Basis(Vector3.UP, _gaze.x) * Basis(Vector3.RIGHT, -_gaze.y * 0.75)
+	var facing := Basis(level.get_rotation_quaternion().slerp(ribs.get_rotation_quaternion(), flat))
+	var look: Basis = facing * SkaterPose.turned(_pose.head)
+	var neck := Basis(ribs.get_rotation_quaternion().slerp(look.get_rotation_quaternion(), 0.4))
+	_rig.set_bone(&"neck", neck, at)
+	at += neck * _rig.offset(&"neck", &"head")
+	_rig.set_bone(&"head", look, at)
+
+
+## Drops the hips just enough for a leg at full stretch to still reach the ice.
+func _keep_feet_on_ice() -> void:
+	var pelvis: Basis = SkaterPose.turned(_pose.pelvis)
 	for i: int in 2:
-		var side: float = -1.0 if i == 0 else 1.0
+		var foot: Vector3 = _pose.foot_l if i == 0 else _pose.foot_r
+		var top: Vector3 = _pose.hip + pelvis * _rig.offset(&"hips", &"thigh_L" if i == 0 else &"thigh_R")
+		var flat: float = Vector2(foot.x - top.x, foot.z - top.z).length()
+		var highest: float = SKATE_HEIGHT + sqrt(maxf(LEG_REACH * LEG_REACH - flat * flat, 0.04))
+		# A skate on its way down asks for less, so the hips never drop all at once.
+		highest += foot.y * 5.0
+		_pose.hip.y -= maxf(top.y - highest, 0.0)
+
+
+func _bend_legs() -> void:
+	var hips: Transform3D = Transform3D(_rig.pose_of(&"hips"), _pose.hip)
+	for i: int in 2:
 		var word: String = "_L" if i == 0 else "_R"
-		var phase: float = fposmod(_stride + 0.5 * i, 1.0)
-		# First half: push out and back. Second half: bring the foot home.
-		var push: float = sin(minf(phase * 2.0, 1.0) * PI * 0.5) if phase < 0.5 else 0.5 + 0.5 * cos((phase - 0.5) * TAU)
-		var lift: float = sin((phase - 0.5) * TAU) if phase > 0.5 else 0.0
-		push *= _effort
-		var foot := Vector3(side * (0.17 + 0.36 * push), 0.13 * lift * _effort, -0.06 - 0.05 * side * (1.0 - _effort) + 0.58 * push)
-		if now.backskating:
-			# Backwards: skates stay on the ice and carve wide half circles.
-			foot = Vector3(side * (0.22 + 0.26 * push), 0.0, 0.10 - 0.30 * push)
-		var yaw: float = -side * (0.12 + 0.55 * push)
-		# Hard stop: both skates sideways, one ahead of the other.
-		foot = foot.lerp(Vector3(side * 0.13, 0.0, -0.30 + 0.26 * side), _stop)
-		yaw = lerpf(yaw, -1.25, _stop)
-		_feet[i] = _feet[i].lerp(foot, 1.0 - exp(-22.0 * dt))
-		var skate := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, _roll * 0.7) * Basis(Vector3.RIGHT, -0.5 * lift * _effort)
-		var ankle: Vector3 = _feet[i] + skate * Vector3(0, 0.15, 0.03)
-		var top: Vector3 = _hip + pelvis * (_rig.rest[StringName("thigh" + word)] - _rig.rest[&"hips"])
-		var pole: Vector3 = Vector3(side * 0.30, 0, -1).lerp(skate * Vector3.FORWARD, 0.35)
+		var foot: Vector3 = _pose.foot_l if i == 0 else _pose.foot_r
+		var turn: Vector3 = _pose.skate_l if i == 0 else _pose.skate_r
+		var pole: Vector3 = _pose.knee_l if i == 0 else _pose.knee_r
+		# Skates roll onto their edges as he leans.
+		var right := Vector2(cos(turn.y), -sin(turn.y))
+		var skate: Basis = SkaterPose.turned(turn + Vector3(0, 0, -_tilt.dot(right) * 0.75))
+		var ankle: Vector3 = foot + skate * Vector3(0, SKATE_HEIGHT, 0.03)
+		var top: Vector3 = hips * _rig.offset(&"hips", StringName("thigh" + word))
+		ankle = top + (ankle - top).limit_length(0.878)
+		if hips.basis.y.y < 0.75:
+			# Lying down, knees follow the hips instead of the way he faces.
+			pole = pole.lerp(hips.basis * Vector3(pole.x, 0, -1), smoothstep(0.75, 0.4, hips.basis.y.y))
+		pole = pole.lerp(skate * Vector3.FORWARD, 0.3)
 		_rig.pose_limb(StringName("thigh" + word), StringName("shin" + word), StringName("foot" + word), top, ankle, pole, Vector3.FORWARD)
 		_rig.set_bone(StringName("foot" + word), skate, ankle)
 
 
-func _hunch() -> float:
-	return 0.56 + 0.34 * _crouch + 0.25 * _lunge - 0.42 * _stop - 0.55 * _cheer
-
-
-func _pose_top(stick_angle: float) -> void:
-	var hunch: float = _hunch()
-	var twist: float = -stick_angle * 0.42 - 0.6 * _charge + 0.5 * _swing()
-	var lean := Basis(Vector3.BACK, _roll)
-	var pelvis: Basis = lean * Basis(Vector3.RIGHT, -hunch * 0.45)
-	var waist: Basis = lean * Basis(Vector3.UP, twist * 0.4) * Basis(Vector3.RIGHT, -hunch * 0.75)
-	var ribs: Basis = lean * Basis(Vector3.UP, twist) * Basis(Vector3.RIGHT, -hunch)
-	var at: Vector3 = _hip + pelvis * (_rig.rest[&"spine"] - _rig.rest[&"hips"])
-	_rig.set_bone(&"spine", waist, at)
-	at += waist * (_rig.rest[&"chest"] - _rig.rest[&"spine"])
-	_rig.set_bone(&"chest", ribs, at)
-	_chest = Transform3D(ribs, at)
-	at += ribs * (_rig.rest[&"neck"] - _rig.rest[&"chest"])
-	# Eyes stay up the ice however bent over he is.
-	var look := Basis(Vector3.UP, -stick_angle * 0.5) * Basis(Vector3.RIGHT, -0.10 + 0.25 * _cheer) * Basis(Vector3.BACK, _roll * 0.4)
-	var neck := Basis(ribs.get_rotation_quaternion().slerp(look.get_rotation_quaternion(), 0.5))
-	_rig.set_bone(&"neck", neck, at)
-	at += neck * (_rig.rest[&"head"] - _rig.rest[&"neck"])
-	_rig.set_bone(&"head", look, at)
-
-
-func _pose_stick(stick_angle: float, now: SkaterState, t: SimTuning) -> void:
-	var swing := Basis(Vector3.UP, -stick_angle)
-	var tip: Vector3 = swing * Vector3(t.stick_side + BLADE_BACK * 0.4, 0.0, -Skating.reach_of(now, t) + BLADE_BACK)
-	# Blade up and back for a slap shot, then through and up after it.
-	tip = tip.lerp(Vector3(t.stick_side + 0.70, 1.45, 0.75), _charge)
-	tip = tip.lerp(Vector3(-0.45, 1.15, -1.25), _swing())
-	tip = tip.lerp(Vector3(0.05, 2.75, -0.75), _cheer)
-	# The top hand sits by the far hip, the shaft runs from the blade through it.
-	var top: Vector3 = _chest * Vector3(-0.15, -0.24, -0.38)
-	top = top.lerp(Vector3(-0.30, 1.72, -0.30), _cheer)
+func _bend_arms() -> void:
+	var tip: Vector3 = _pose.tip
+	var top: Vector3 = _chest.origin + _pose.grip.rotated(Vector3.UP, _pose.chest.y * 0.6)
+	# With the blade close in, the top hand goes out past his hip, so the end of
+	# the stick passes beside him and not through his shoulder.
+	for pass_number: int in 2:
+		var spare: float = clampf(SHAFT_LENGTH - 0.02 - top.distance_to(tip), 0.0, 0.2)
+		top += SPARE_WAY.rotated(Vector3.UP, _pose.chest.y * 0.6) * spare * (1.0 - _cheering)
 	var flat: Vector3 = Vector3(tip.x - top.x, 0, tip.z - top.z).normalized()
-	var air: float = clampf(tip.y * 4.0, 0.0, 1.0)
+	var air: float = clampf(tip.y * 4.0 - 0.2, 0.0, 1.0)
 	var heel: Vector3 = tip - flat * BLADE_HALF * (1.0 - air)
 	var up: Vector3 = (top - heel).normalized()
 	# On the ice the blade lies flat. In the air it follows the shaft.
@@ -230,26 +444,19 @@ func _pose_stick(stick_angle: float, now: SkaterState, t: SimTuning) -> void:
 	_shaft.transform = Transform3D(Basis(up.cross(blade_side.cross(up)), up * SHAFT_LENGTH, -blade_side.cross(up)).orthonormalized().scaled_local(Vector3(1, SHAFT_LENGTH, 1)), start)
 	var high: float = _reachable(0, start, up, minf(start.distance_to(top), SHAFT_LENGTH - 0.07))
 	_rig.hold(0, _chest, start + up * high, -up)
-	_rig.hold(1, _chest, start + up * _reachable(1, start, up, high - lerpf(HANDS_APART, 0.34, _cheer)), -up)
+	var low: Vector3 = start + up * _reachable(1, start, up, high - _pose.hands_apart)
+	var wrist: Transform3D = _rig.grip(1, _chest, low, -up)
+	wrist.origin = wrist.origin.lerp(_chest.origin + _pose.palm.rotated(Vector3.UP, _pose.chest.y * 0.6), _pose.free)
+	_rig.pose_arm(1, _chest, wrist, _pose.free)
 
 
 ## Slides a hand along the shaft from the wanted spot to one his arm can reach.
 func _reachable(i: int, start: Vector3, up: Vector3, wanted: float) -> float:
-	var shoulder: Vector3 = _chest * (_rig.rest[&"upper_arm_L" if i == 0 else &"upper_arm_R"] - _rig.rest[&"chest"])
+	var shoulder: Vector3 = _chest * _rig.offset(&"chest", &"upper_arm_L" if i == 0 else &"upper_arm_R")
 	var nearest: float = (shoulder - start).dot(up)
 	var off: float = shoulder.distance_to(start + up * nearest)
 	var room: float = sqrt(maxf(ARM_REACH * ARM_REACH - off * off, 0.0))
 	return clampf(wanted, maxf(nearest - room, 0.25), minf(nearest + room, SHAFT_LENGTH - 0.05))
-
-
-## 0 to 1 and back over the follow-through.
-func _swing() -> float:
-	return sin(_follow_left / FOLLOW_TIME * PI) * _follow_size
-
-
-## Tips a point sideways into a turn, and back against a hard stop.
-func _lean(p: Vector3) -> Vector3:
-	return p.rotated(Vector3.BACK, _roll) + Vector3(0, 0, 0.22 * _stop - 0.14 * _lunge)
 
 
 static func _ease(value: float, target: float, rate: float, dt: float) -> float:

@@ -1,4 +1,4 @@
-# Builds build\BarnBurner.exe, one file with everything inside.
+# Builds build\AHAHockey.exe, one file with everything inside.
 # Needs Godot's Windows template at .tools\windows_release_x86_64.exe. If it is
 # missing, this downloads the official template pack (1.35 GB), checks it
 # against Godot's published checksum and keeps only that one file.
@@ -25,8 +25,8 @@ if (-not (Test-Path $template)) {
     Remove-Item $pack
 }
 New-Item -ItemType Directory -Force (Join-Path $Project "build") | Out-Null
-$exe = Join-Path $Project "build\BarnBurner.exe"
+$exe = Join-Path $Project "build\AHAHockey.exe"
 if (Test-Path $exe) { Remove-Item $exe }
-Invoke-Godot @("--headless", "--export-release", "Windows", "build/BarnBurner.exe")
+Invoke-Godot @("--headless", "--export-release", "Windows", "build/AHAHockey.exe")
 if (-not (Test-Path $exe)) { throw "Export failed" }
 Write-Output "Built $exe"

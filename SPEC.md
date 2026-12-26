@@ -1,4 +1,4 @@
-# SPEC: Barn Burner
+# SPEC: AHA Hockey
 
 What the game is. Build order is in `INSTRUCTIONS.md`. Working rules are in `CLAUDE.md`.
 

@@ -13,6 +13,17 @@ var _before := PackedVector3Array()
 var _now := PackedVector3Array()
 var _look := Vector2.ZERO
 var _drops := Vector2.ZERO
+var _slide: float = 0.0
+var _speed: float = 0.0
+var _beat: float = 0.0
+var _gaze := Vector2.ZERO
+var _last := Vector3.ZERO
+## 0 to 1: just stopped one, holding the puck, beaten, his team scored.
+var _jolt: float = 0.0
+var _hug: float = 0.0
+var _mood: float = 0.0
+var holding: bool = false
+var _mood_goal: float = 0.0
 
 
 func build(team: int) -> void:
@@ -38,7 +49,17 @@ func remember(g: GoalieState) -> void:
 	_drops = Vector2(_drops.y, g.drop)
 
 
-func show_state(blend: float) -> void:
+## A shot hit him this hard, 0 to 1.
+func jolt(strength: float) -> void:
+	_jolt = maxf(_jolt, strength)
+
+
+## 1 arms up, -1 beaten and hanging his head, 0 back to work.
+func feel(mood: float) -> void:
+	_mood_goal = mood
+
+
+func show_state(blend: float, puck: Vector3, dt: float) -> void:
 	var at := PackedVector3Array()
 	for i: int in PARTS * 2:
 		at.append(_before[i].lerp(_now[i], blend))
@@ -48,13 +69,30 @@ func show_state(blend: float) -> void:
 	var middle: Vector3 = (at[2] + at[3]) * 0.5
 	transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(middle.x, 0, middle.z))
 	var here: Transform3D = transform.affine_inverse()
+	var moved: Vector3 = basis.inverse() * (position - _last) / maxf(dt, 0.001)
+	if moved.length() > 15.0:
+		moved = Vector3.ZERO
+	_last = position
+	_slide = lerpf(_slide, clampf(moved.x, -5.0, 5.0), 1.0 - exp(-12.0 * dt))
+	_speed = lerpf(_speed, minf(moved.length(), 5.0), 1.0 - exp(-12.0 * dt))
+	_beat += _speed * 1.1 * dt
+	_jolt *= exp(-7.0 * dt)
+	_hug = lerpf(_hug, 1.0 if holding else 0.0, 1.0 - exp(-9.0 * dt))
+	_mood = lerpf(_mood, _mood_goal, 1.0 - exp(-4.0 * dt))
+	var to_puck: Vector3 = here * puck
+	_gaze = _gaze.lerp(Vector2(clampf(atan2(-to_puck.x, -to_puck.z), -1.1, 1.1),
+		clampf(atan2(1.45 - to_puck.y, Vector2(to_puck.x, to_puck.z).length()), 0.0, 0.9)), 1.0 - exp(-14.0 * dt))
+	var proud: float = maxf(_mood, 0.0)
+	var beaten: float = maxf(-_mood, 0.0)
 	for i: int in at.size():
 		at[i] = here * at[i]
 
 	# Crouched and bent forward when standing, upright on his knees when down.
-	var bend: float = lerpf(LEAN, 0.30, drop)
-	var hip := Vector3(at[0].x, lerpf(0.86, 0.56, drop), lerpf(0.16, 0.12, drop))
-	var tip: float = clampf((at[1].x - at[0].x) * -0.8, -0.4, 0.4)
+	var bend: float = lerpf(LEAN, 0.30, drop) + 0.28 * _jolt + 0.25 * _hug + 0.35 * beaten - 0.55 * proud
+	var shuffle: float = sin(_beat * TAU) * clampf(_speed / 2.0, 0.0, 1.0) * (1.0 - drop)
+	var hip := Vector3(at[0].x, lerpf(0.84, 0.56, drop) + 0.03 * absf(shuffle) + 0.10 * proud, lerpf(0.20, 0.12, drop) + 0.05 * _jolt)
+	# He leans the way he pushes.
+	var tip: float = clampf((at[1].x - at[0].x) * -0.8 - _slide * 0.06, -0.4, 0.4)
 	var pelvis := Basis(Vector3.BACK, tip * 0.5) * Basis(Vector3.RIGHT, -bend * 0.5)
 	var ribs := Basis(Vector3.BACK, tip) * Basis(Vector3.RIGHT, -bend)
 	_rig.set_bone(&"hips", pelvis, hip)
@@ -64,7 +102,7 @@ func show_state(blend: float) -> void:
 	_rig.set_bone(&"chest", ribs, spot)
 	var chest := Transform3D(ribs, spot)
 	spot += ribs * _rig.offset(&"chest", &"neck")
-	var look := Basis(Vector3.RIGHT, -0.16)
+	var look := Basis(Vector3.UP, _gaze.x * 0.8) * Basis(Vector3.RIGHT, -_gaze.y * 0.8 - 0.05 - 0.7 * beaten + 0.3 * proud)
 	_rig.set_bone(&"neck", Basis(ribs.get_rotation_quaternion().slerp(look.get_rotation_quaternion(), 0.5)), spot)
 	spot += look * _rig.offset(&"neck", &"head")
 	_rig.set_bone(&"head", look, spot)
@@ -75,7 +113,9 @@ func show_state(blend: float) -> void:
 		var foot: Vector3 = at[2 + i]
 		var top: Vector3 = hip + pelvis * _rig.offset(&"hips", StringName("thigh" + word))
 		# Standing, he is on his edges with knees in. Down, the shins lie out along the ice.
-		var stand := Vector3(foot.x + side * 0.05, 0.15, foot.z + 0.02)
+		# Moving across, one skate reaches while the other pushes, then they close up.
+		var reach: float = shuffle * 0.13 * side
+		var stand := Vector3(foot.x + side * 0.05 + reach, 0.15 + 0.05 * maxf(sin(_beat * TAU + i * PI), 0.0) * clampf(_speed / 2.0, 0.0, 1.0), foot.z + 0.02)
 		var out: float = maxf(absf(foot.x - top.x), 0.30)
 		var lying := Vector3(top.x + side * (out + 0.16), 0.12, foot.z + 0.10)
 		var ankle: Vector3 = stand.lerp(lying, drop)
@@ -92,10 +132,12 @@ func show_state(blend: float) -> void:
 		_rig.set_bone(StringName("foot" + word), flat.slerp(folded, drop), ankle)
 
 	# The sim says where the hands are. The blocker side also holds the stick.
-	_rig.open_hand(0, chest, at[5], Vector3(0.15, 0.2, -1.0))
+	var glove: Vector3 = at[5].lerp(chest * Vector3(-0.05, -0.12, -0.34), _hug)
+	glove = glove.lerp(chest.origin + Vector3(-0.42, 0.62, -0.1), proud)
+	_rig.open_hand(0, chest, glove, Vector3(0.15, 0.2, -1.0).lerp(Vector3(0.2, 0.3, 1.0), _hug))
 	# The blade lies flat across the ice in front of him. The shaft leans up to
 	# the blocker at the angle the stick is made with, so that decides the spot.
-	var grip: Vector3 = at[7]
+	var grip: Vector3 = at[7] + Vector3(0, 0.25, 0) * proud
 	var lean: float = clampf((grip.z + 0.52) / maxf(grip.y, 0.2), 0.0, 0.9)
 	var up: Vector3 = Vector3(0.60, 0.80 * cos(lean), 0.80 * sin(lean))
 	var heel: Vector3 = grip - up * (grip.y / up.y)

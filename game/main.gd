@@ -29,6 +29,7 @@ var _puck_view: PuckView
 var _aim_marker: MeshInstance3D
 var _before_skaters: Array[SkaterState] = []
 var _before_puck := PuckState.new()
+var _scene := SkaterView.Scene.new()
 
 
 func _ready() -> void:
@@ -60,7 +61,7 @@ func _ready() -> void:
 	menu.resumed.connect(_resume)
 	menu.clicked.connect(func() -> void: sounds.play("click", 0.6))
 	start(false)
-	menu.open("BARN BURNER", "", false)
+	menu.open("AHA HOCKEY", "", false)
 	Input.set_default_cursor_shape(Input.CURSOR_CROSS)
 	_update_mouse()
 
@@ -163,17 +164,13 @@ func _physics_process(_delta: float) -> void:
 
 ## Animation, snow and camera shake for something that just happened.
 func _show_event(e: SimEvent) -> void:
+	SkaterView.act(e, sim, _skater_views)
 	match e.type:
 		SimEvent.SHOT:
-			_skater_views[e.skater].follow_through(0.6 if e.detail == "wrist" else 1.0)
 			if e.detail != "wrist":
 				camera.shake(0.35)
-		SimEvent.PASS:
-			_skater_views[e.skater].follow_through(0.25)
 		SimEvent.HIT:
 			var big: bool = e.detail == "down"
-			var victim: SkaterState = sim.skaters[e.other]
-			_skater_views[e.other].knocked(victim.vel, victim.facing)
 			effects.burst(e.pos, 1.0 if big else 0.45)
 			camera.shake(0.85 if big else 0.5)
 		SimEvent.BUMP:
@@ -182,13 +179,14 @@ func _show_event(e: SimEvent) -> void:
 			camera.shake(0.45)
 		SimEvent.SAVE:
 			camera.shake(clampf(e.power / 60.0, 0.0, 0.5))
+			_goalie_views[e.team].jolt(clampf(e.power / 30.0, 0.0, 1.0))
 		SimEvent.GOAL:
 			camera.shake(1.0)
-			for i: int in _skater_views.size():
-				_skater_views[i].celebrate(sim.skaters[i].team == e.team)
+			for i: int in _goalie_views.size():
+				_goalie_views[i].feel(1.0 if sim.goalies[i].team == e.team else -1.0)
 		SimEvent.FACEOFF_SET, SimEvent.PUCK_RESET:
-			for view: SkaterView in _skater_views:
-				view.celebrate(false)
+			for view: GoalieView in _goalie_views:
+				view.feel(0.0)
 
 
 func _process(delta: float) -> void:
@@ -196,15 +194,21 @@ func _process(delta: float) -> void:
 	if menu.visible:
 		return
 	var blend: float = Engine.get_physics_interpolation_fraction()
+	var puck_at: Vector3 = _before_puck.pos.lerp(sim.puck.pos, blend)
+	_scene.puck = puck_at
+	_scene.puck_vel = sim.puck.vel
+	_scene.carrier = sim.puck.carrier
+	_scene.faceoff = sim.phase == MatchSim.Phase.FACEOFF
 	for i: int in _skater_views.size():
-		_skater_views[i].show_state(_before_skaters[i], sim.skaters[i], blend, _sim_tuning, delta)
+		_skater_views[i].show_state(_before_skaters[i], sim.skaters[i], blend, _sim_tuning, delta, _scene)
 		if _skater_views[i].stride_landed:
 			sounds.play("stride", 0.22 if i == seat.skater else 0.07, 0.12)
 	_mark_skaters()
 	for i: int in _goalie_views.size():
-		_goalie_views[i].show_state(blend)
-	_puck_view.show_state(_before_puck, sim.puck, blend)
-	var puck_at: Vector3 = _before_puck.pos.lerp(sim.puck.pos, blend)
+		_goalie_views[i].holding = sim.held_by == i
+		_goalie_views[i].show_state(blend, puck_at, delta)
+	var held: bool = sim.puck.carrier != PuckState.NOBODY
+	_puck_view.show_state(puck_at + (_skater_views[sim.puck.carrier].puck_sway if held else Vector3.ZERO))
 	effects.draw_trail(puck_at)
 	var me: SkaterState = sim.skaters[seat.skater]
 	camera.follow(puck_at, sim.puck.vel,

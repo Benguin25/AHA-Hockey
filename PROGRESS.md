@@ -21,7 +21,7 @@
 | 40 AI-vs-AI games (about 2 minutes) | `powershell -ExecutionPolicy Bypass -File tools\ai_games.ps1 -Games 40 -Team0 pro -Team1 pro` |
 | Screenshots (real game, fake keys and mouse) | `powershell -ExecutionPolicy Bypass -File tools\screenshots.ps1` |
 | Make the sounds again (needs Python with numpy) | `python tools\make_sounds.py` |
-| Build `build\BarnBurner.exe` | `powershell -ExecutionPolicy Bypass -File tools\export.ps1` |
+| Build `build\AHAHockey.exe` | `powershell -ExecutionPolicy Bypass -File tools\export.ps1` |
 | Look screenshots with close-ups, plus drawing speed | `godot --path . --windowed --resolution 1920x1080 res://tools/look.tscn -- name 3` |
 | Rebuild models (needs numpy, and the MakeHuman files from `ASSETS.md` in `.tools/mh`) | `python tools\models\skater.py`, also `goalie.py`, `stick.py`, `fans.py` |
 | Rebuild textures (needs numpy, Pillow) | `python tools\make_textures.py` |
@@ -29,7 +29,7 @@
 ## Waiting on Ben
 
 - **Try the new one-timers**, then say yes or no to the step 1 look. Step 2 has not started.
-- **The name.** Ben picked Barn Burner. "Barnburners", also an arcade hockey game, is on Steam (In2itiv Gaming, 8 December 2026). Keep or change before anything is sold.
+- **The name.** Ben picked AHA Hockey. "Barnburners", also an arcade hockey game, is on Steam (In2itiv Gaming, 8 December 2026). Keep or change before anything is sold.
 
 ## Decisions
 

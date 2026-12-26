@@ -1,4 +1,4 @@
-# Barn Burner
+# AHA Hockey
 
 Arcade hockey for Windows, made in Godot 4.8.
 

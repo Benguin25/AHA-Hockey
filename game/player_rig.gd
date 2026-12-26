@@ -44,12 +44,16 @@ func set_bone(bone: StringName, turn: Basis, at: Vector3) -> void:
 	skeleton.set_bone_global_pose(_bone[bone], Transform3D(turn, at))
 
 
+func pose_of(bone: StringName) -> Basis:
+	return skeleton.get_bone_global_pose(_bone[bone]).basis
+
+
 func offset(from: StringName, to: StringName) -> Vector3:
 	return rest[to] - rest[from]
 
 
-## Puts a glove round the shaft at a point and bends the arm to reach it.
-func hold(i: int, chest: Transform3D, at: Vector3, to_blade: Vector3) -> void:
+## Where the wrist goes, and how the hand is turned, to hold the shaft at a point.
+func grip(i: int, chest: Transform3D, at: Vector3, to_blade: Vector3) -> Transform3D:
 	var side: float = -1.0 if i == 0 else 1.0
 	var word: String = "_L" if i == 0 else "_R"
 	var upper := StringName("upper_arm" + word)
@@ -67,8 +71,31 @@ func hold(i: int, chest: Transform3D, at: Vector3, to_blade: Vector3) -> void:
 		wrist = at - frame * GRIP
 		var elbow: Vector3 = joint(shoulder, wrist, rest[upper].distance_to(rest[fore]), rest[fore].distance_to(rest[hand]), pole)
 		fingers = wrist - elbow
-	pose_limb(upper, fore, hand, shoulder, wrist, pole, Vector3(side * 0.9, -0.45, 0.75))
-	set_bone(hand, turn, wrist)
+	return Transform3D(turn, wrist)
+
+
+## Bends an arm so the wrist gets there. Loose 1 leaves the hand in line with the forearm.
+func pose_arm(i: int, chest: Transform3D, wrist: Transform3D, loose: float = 0.0) -> void:
+	var side: float = -1.0 if i == 0 else 1.0
+	var word: String = "_L" if i == 0 else "_R"
+	var upper := StringName("upper_arm" + word)
+	var fore := StringName("forearm" + word)
+	var shoulder: Vector3 = chest * (rest[upper] - rest[&"chest"])
+	# Never further than the arm is long, or the hand would come off.
+	var longest: float = rest[upper].distance_to(rest[fore]) + rest[fore].distance_to(rest[StringName("hand" + word)]) - 0.005
+	var at: Vector3 = shoulder + (wrist.origin - shoulder).limit_length(longest)
+	var pole: Vector3 = chest.basis * Vector3(side * 0.9, -0.45, 0.75)
+	pose_limb(upper, fore, StringName("hand" + word), shoulder, at, pole, Vector3(side * 0.9, -0.45, 0.75))
+	var turn: Basis = wrist.basis.orthonormalized()
+	if loose > 0.0:
+		var arm: Basis = skeleton.get_bone_global_pose(_bone[fore]).basis.orthonormalized()
+		turn = Basis(turn.get_rotation_quaternion().slerp(arm.get_rotation_quaternion(), loose))
+	set_bone(StringName("hand" + word), turn, at)
+
+
+## Puts a glove round the shaft at a point and bends the arm to reach it.
+func hold(i: int, chest: Transform3D, at: Vector3, to_blade: Vector3) -> void:
+	pose_arm(i, chest, grip(i, chest, at, to_blade))
 
 
 ## A hand that is not on a stick: reaches for a point with the palm facing a given way.
