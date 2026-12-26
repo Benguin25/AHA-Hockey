@@ -15,7 +15,7 @@
 - **Ben's feedback on 0.6.0 (smoother hits, fights during play, faceoffs, real-looking players): built, waiting for Ben to play it.** Version 0.7.0, protocol 7. See "Version 0.7.0" below.
 - **Ben's list after 0.7.0 (goalie holds, cellies, penalty replays, smoother everything): built, waiting for Ben to play it.** Version 0.8.0, protocol 9. See "Version 0.8.0" below.
 - **Ben's list after 0.8.0 (smooth online, Zach can host, lefties, sticks): built, waiting for Ben to play it.** Version 0.9.0, protocol 10. See "Version 0.9.0" below.
-- **Menu style: nearly picked.** Clickable mockup in `screenshots/mockups/final/index.html` (not in git). Ben still has to choose tall pictures or boxes for the main screen. Nothing is built.
+- **Menu style: main screen and settings picked, team select not yet.** Clickable mockup in `screenshots/mockups/final/index.html` (not in git). Nothing is built.
 - **Order from here:** Ben's feedback, the two-house test for 5, then teams, created players, and the Sim and Arcade presets with sliders (rest of 6, and 9). After that, Be a Pro.
 
 ## Next: the menu redesign (handover)
@@ -35,10 +35,11 @@ Mockups only so far. Ben wants to agree on a mockup before any code changes.
 4. Face the Light: number 9 looking up at the glowing word, each half painted in team colours, VS with a row of settings.
 
 
-**What Ben picked from round 3**
-- Main screen: the Photo Wall (3), and the one you point at gets bigger. Then he wondered about the boxes from Game Hub instead, so the mockup has both with a button to swap. **Not decided.**
-- Team select: 1, but nicer and closer to Painted on the Ice. Redone: true colours, VS, names above the logos, faceoff in the middle, the spotlight moves to the team you point at. He has not seen it yet.
-- Match settings: he wants an up and down list, because it feels like settings. Five versions are in the clickable mockup, numbers top right: 1 white bar moves down the list, 2 list beside a picture of what you are changing, 3 every choice on screen, 4 list between the two teams, 5 the line you are on grows. **Not picked.** Claude's pick: 2.
+**What Ben picked**
+- **Main screen: the boxes.** Play big on the left, Online top right, Practice, Tutorial and Settings under it. The one you point at pops out with a white outline.
+- **Settings: the up and down list, with the picture behind it.** The picture fills the screen, faded on the list side, and changes with the setting you are on.
+- **Team select: four versions in the mockup, not picked.** He means choosing from a whole league: your team, the computer's team, and which side. 1 logos painted on the ice, 2 a player from each team face to face, 3 a box for each team, 4 names down the side with the player filling the screen. Claude's pick: 2.
+- **The league (made up, for the mockup only):** Ironport Breakers, Redfall Stags, Cinder City Foxes, Blackpine Axemen, Port Vance Voltage, Hollowmere Owls, Cape Merrow Narwhals, Stonegate Anvils. Ben wants the teams made for real in the next stage. Logos: `final/crests.py`. Kit colours: `_club` in `round3/photo3.gd`. The game still has two teams, and no rosters are written.
 - Player select: asked, no answer. Not in the mockup.
 - Online, Practice, Tutorial, Rules and Pause have no new design yet.
 - **What he hated in the first five:** stiff players pasted on gradients, plain lighting, generic panels. What replaced it: real arena shots with dramatic light and real hits, and the menu as part of the rink.
@@ -142,7 +143,7 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 
 ## Waiting on Ben
 
-- **Main screen: tall pictures or boxes?** Which settings list, 1 to 5? And whether the new team select is right.
+- **Team select: which of the four?** And whether he likes the eight teams.
 - **Two-house test with Zach:** both ways, with Zach hosting by friend code once. One full versus game and one full co-op game. Both need the same `AHAHockey.exe`. Write down what the host screen says about the router and the ping shown top right.
 - **Same-house test with his brother:** host and join as normal, no Tailscale needed. If Windows asks about network access, allow it. Never tried between two real PCs yet.
 - **Play 3-on-3 and 5-on-5** and say whether the loose pucks, the penalties (how many, how fair) and the big rink feel right.
