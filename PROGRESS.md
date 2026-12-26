@@ -30,7 +30,8 @@ Protocol 11. Older copies cannot join.
 - If the two jerseys look too much alike, the side you did not just change puts on another one. A new team that clashes changes itself.
 - The Stags' home jersey is now red. Their white one is the away jersey.
 - The home team's crest, ribbon boards and fans are in the building. Online the host is always at home and picks both teams and jerseys.
-- Online, Rules, Controls, Pause and the final score keep their old look. Ben has not picked a new one.
+- Online, Rules, Controls, Pause and the final score keep their old look for now. Three mockups of each are waiting for Ben to pick: `screenshots/mockups/rest/index.html` (on his PC only). Rules has no page of its own there, it moves into the lobby's match settings.
+- **Asked for by Ben, not built yet:** in an online lobby each player picks his own team and jersey. Build it together with the lobby he picks. The friend has to send his pick to the host, so the protocol goes up. Ben does not mind either way about the automatic change when jerseys look alike, so it stays.
 - **Menu look, what Ben likes:** real arena pictures, big clean lists. Hates boxes on a settings page, stiff players on gradients, generic panels. Mockups: `screenshots/mockups/final/index.html`, on his PC only.
 - Checked: all tests, versus and co-op with two copies on this PC, every pairing of teams and jerseys for clashes, and pictures of the screens and ten matchups. The sim did not change, so no new AI-vs-AI run.
 
@@ -131,6 +132,7 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 
 ## Waiting on Ben
 
+- **Pick a mockup** for Online, Lobby, Join a friend, Pause, Controls and Final score.
 - **Try the new menus and jerseys** and say which special jerseys are not cool enough.
 - **Two-house test with Zach:** both ways, with Zach hosting by friend code once. One full versus game and one full co-op game. Both need the same `AHAHockey.exe`. Write down what the host screen says about the router and the ping shown top right.
 - **Same-house test with his brother:** host and join as normal, no Tailscale needed. If Windows asks about network access, allow it. Never tried between two real PCs yet.
