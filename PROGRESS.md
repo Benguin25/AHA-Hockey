@@ -11,7 +11,8 @@
 - **Milestone 5 (online): built and tested on one PC. Not proven between two houses yet**, so it is not tagged as finished. Versus and co-op both work.
 - **Tutorial (Ben asked for it): built, waiting for Ben to play it.** 17 playable lessons from TUTORIAL in the main menu. Every one can be skipped.
 - **Ben's big request (loose-puck physics, one-button moves, skating backwards, refs, penalties, rules menu, 5-on-5, online lobby): built, waiting for Ben to play it.** This covers most of milestone 6. Still open there: sliders and the Sim and Arcade presets.
-- **Order from here:** Ben's feedback on all that, the two-house test for 5, the rest of 6, then 7 (arcade layer) and 9 (teams and created players).
+- **Fixes (offside, boards, passing room) and milestone 7 (arcade layer): built, waiting for Ben to play them.** Huge hits, glass, over the boards, injuries, flattened goalies, cross-checks, slashes, replays and fights. All of it works online in tests on one machine.
+- **Order from here:** Ben's feedback, the two-house test for 5, then teams, created players, and the Sim and Arcade presets with sliders (rest of 6, and 9). After that, Be a Pro.
 
 ## Commands
 
@@ -27,6 +28,9 @@
 | Make the sounds again (needs Python with numpy) | `python tools\make_sounds.py` |
 | Two real copies playing each other on this PC, with fake ping. Pictures in `screenshots\online` | `powershell -ExecutionPolicy Bypass -File tools\online_check.ps1 -Mode versus -Ping 120 -Leaver friend` (or `coop`, and `host` or `crash`) |
 | Play the whole tutorial with fake keys and mouse (about a minute). Pictures in `screenshots` | `godot --path . --windowed --resolution 1920x1080 res://tools/tutorial_check.tscn` |
+| On Linux (cloud): tests, AI games, a scene with pictures | `tools/test.sh`, `tools/ai_games.sh 40 pro pro [five] [seed]`, `tools/draw.sh res://tools/SCENE.tscn [args]` |
+| Film strips of big hits, replays and fights (Linux) | `tools/draw.sh` with `smash_look`, `replay_look` or `fight_look` |
+| Time replays in two real copies online, no window (Linux) | `tools/stops_check.sh online none` (or `one`, `both` for who skips) |
 | Build `build\AHAHockey.exe` | `powershell -ExecutionPolicy Bypass -File tools\export.ps1` |
 | Look screenshots with close-ups, plus drawing speed | `godot --path . --windowed --resolution 1920x1080 res://tools/look.tscn -- name 3` |
 | Rebuild models (needs numpy, and the MakeHuman files from `ASSETS.md` in `.tools/mh`) | `python tools\models\skater.py`, also `goalie.py`, `stick.py`, `fans.py` |
@@ -110,6 +114,30 @@ New values are in the groups for loose pucks, moves, Lines, Penalties and Penalt
 
 Measured, Pro vs Pro, 40 games of 3-on-3: 3.0 goals per team, 82.6% saves, 66.7% passes, puck never still over 2.3 s, 3.5 penalties a game, 24% of power plays score. 5-on-5, 10 games: 2.5 goals per team, 77% saves, 65% passes, 4.3 penalties, 3.2 offsides, 0.4 icings. There is no target for 5-on-5 yet. Real hockey is about 3. All-Star beat Rookie 20-0.
 
+## Fixes and the arcade layer
+
+- Ben's calls: no "attacking physics". You only lose the puck on the boards by yourself when you hit them nearly head-on at a sprint. Fouls have no button of their own.
+- Offside no longer goes off when you win a faceoff in their zone.
+- Passing room: defenders contain the man with the puck for a moment before they go at him, and teammates open up closer and further ahead.
+- **Huge hits** (`smash_force`) leave a man limp, and can send him through the glass, over the boards or out of the game. The ragdoll and shards are only for show. The sim decides who fell and where, so both players online see the same result.
+- **Cross-check:** a check in the back without real speed. **Slash:** a poke that misses and catches his hands. Both are called by the referee like other fouls.
+- **Replays:** `game/replay.gd` keeps the last 7 seconds and shows the best moment since the last whistle, at the end of the stop. Goals come first, then glass, boards and injuries, huge hits, goalies knocked over, and clear penalties. About 3 to 5 seconds. A click skips the goal shot, another skips the replay. Online both watch at once, and it ends early only if both skip.
+- **Fights:** at the whistle after a huge or dirty hit, the two men are asked. Both have to accept (F). You always play the man from your team. About 12 seconds, 20 at most. Both sit five minutes (`major_factor` of a minor) and bench players fill in, so nobody is a man short. The winner's team gets full stamina and half-price sprinting for 30 s. If a fighter also has a penalty, his replacement serves it.
+- A goalie comes out to cover a slow loose puck when no opponent is near. A chaser who is stuck gives the job to a teammate. Both fixed long stops in play.
+- Version 0.6.0, protocol 6. Older copies cannot join.
+
+| Tuning | From | To |
+|---|---|---|
+| Bump that loses the puck (`bump_lose_speed`) | 5.0 | 8.6 |
+| AI (3-on-3): looks for a new spot (`spot_interval`) | 0.4 s | 0.3 s |
+| AI (3-on-3): open lane (`weight_lane`) / being ahead (`weight_ahead`) | 1.2 / 0.6 | 1.7 / 1.1 |
+| AI (3-on-3): last man stays behind the puck (`safety_gap`) | 9 m | 3 m |
+| AI (3-on-3): covers his man from (`mark_near`), and shades to the middle (`mark_shade`) | 0.9 / 0.7 | 2.0 / 0.4 |
+
+New values: "Fights" group, the hit, glass and goalie values in `tuning/sim.tres`, `contain_*`, `patience`, `stuck_speed` and `fight_*` in the AI files.
+
+Measured, Pro vs Pro, 40 games of 3-on-3: 3.2 goals per team, 81.0% saves, 66.9% passes, puck never still over 1.6 s, no bad numbers. Per game: 1.6 huge hits, 1.1 panes, 0.7 over the boards, 0.3 injuries, 1.1 goalies knocked over, 0.8 fight offers, 0.45 fights between computers. All-Star beat Rookie 40-0. 5-on-5, 20 games: 1.8 goals per team, 81.6% saves, 71% passes.
+
 ## Tutorial
 
 - Ben's calls: all the moves, not dwelling on the basics, each done once with a skip, started only from the menu, no online page.
@@ -134,7 +162,6 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.0 goals per team, 82.6% saves, 66.7%
 - Lobby (Ben asked for it): `game/lobby_view.gd` draws both teams with a slot per skater. Statuses: open, invited, joining, not ready, ready, loading, playing, paused, after game, left. "Invited" means you copied the invite. The game cannot know whether you sent it.
 - The host can only start once the friend is READY. Any change to the rules takes his READY back. After a game both go BACK TO LOBBY. If the friend leaves the lobby, the same invite still works.
 - Names are typed in PLAY ONLINE and start as PLAYER. They never come from the PC, so no real name gets out by itself.
-- Version 0.5.0, protocol 3. Older copies cannot join.
 - Fake bad internet: F1 panel, "Fake bad internet" (ping, jitter, loss). A test fails if it is left on in `tuning/net.tres`.
 - `tuning/net.tres` is new. No gameplay value changed.
 
@@ -190,9 +217,11 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 - Limbs can still snap for one frame on the sharpest turns and on pokes, because the sim turns players up to 9 degrees a tick.
 - Players can pass through each other in goal shots and scrums.
 - Fans in the front rows look plain up close.
-- All-Star vs Rookie is lopsided (6.9 goals to 1.8).
+- All-Star vs Rookie is lopsided (8.9 goals to 1.2, was 6.9 to 1.8).
+- 5-on-5 scores little: 1.8 goals per team, was 2.5. It came with the passing-room change, not the hits or fights. Not tuned, because Ben prefers 3-on-3.
+- In a fight the two fighters' replacements appear at the faceoff. Nobody is drawn in the box for the five minutes.
+- The new arcade layer has only run on Linux without a graphics card, so its speed on Ben's PC is not measured.
 - Referees never touch the puck or get in the way. Players skate through them.
-- In 5-on-5 the AI passes at 65%, right at the bottom of the target.
 - The puck cannot leave the rink. High shots bounce off the air above the glass.
 - AI defenders never block shots on purpose.
 - Bindings are in one table (`game/local_input.gd`). The menu shows the controls but cannot change them yet.

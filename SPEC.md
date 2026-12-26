@@ -76,7 +76,7 @@ Keyboard and mouse, all rebindable. Layout is **[default]**.
 | Q | Toe drag | |
 | C | Spin move | |
 | E | Saucer pass | Stick lift |
-| F | Protect the puck | Start or accept a fight (after the MVP) |
+| F | Protect the puck | Accept a fight when you are asked |
 | Holding left click as a pass arrives | One-timer | |
 
 **Shooting:** aim with the cursor and click. In the attacking zone the cursor picks a spot on the net. A pull-back-and-flick option like NHL's skill stick can be added later as a setting.
@@ -152,7 +152,8 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 - A big enough hit can put a player out for the rest of the game. A bench player replaces him.
 
 **Fights**
-- Drop the gloves, both players must accept, simple punch, block and grab controls. Both get 5 minutes. The winner's team gets a stamina boost **[default]**.
+- Drop the gloves, both players must accept, simple punch, block and grab controls. Both get 5 minutes, and both teams stay at full strength. The winner's team gets a stamina boost **[default]**.
+- You are asked at the whistle after a huge or dirty hit. F accepts. Left click punches, holding right click blocks, Space grabs. A block beats a punch, a grab beats a block, a punch beats a grab **[default]**.
 
 **Over-the-top shots**
 - A huge slap shot can knock the goalie back into the net or smash the glass.

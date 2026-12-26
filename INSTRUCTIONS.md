@@ -119,7 +119,7 @@ Build it in this order:
 
 ## 7. The arcade layer
 
-One at a time, each playable before the next:
+One at a time, each playable before the next. **All eight are built.** The sliders come with milestone 6:
 
 1. Bigger hits with ragdolls
 2. Automatic slow-motion replays with skip
