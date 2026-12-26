@@ -15,7 +15,7 @@
 - **Ben's feedback on 0.6.0 (smoother hits, fights during play, faceoffs, real-looking players): built, waiting for Ben to play it.** Version 0.7.0, protocol 7. See "Version 0.7.0" below.
 - **Ben's list after 0.7.0 (goalie holds, cellies, penalty replays, smoother everything): built, waiting for Ben to play it.** Version 0.8.0, protocol 9. See "Version 0.8.0" below.
 - **Ben's list after 0.8.0 (smooth online, Zach can host, lefties, sticks): built, waiting for Ben to play it.** Version 0.9.0, protocol 10. See "Version 0.9.0" below.
-- **Menu style: main screen and settings picked, team select not yet.** Clickable mockup in `screenshots/mockups/final/index.html` (not in git). Nothing is built.
+- **Menu style: picked, waiting for Ben's go to build.** Clickable mockup in `screenshots/mockups/final/index.html` (not in git). Nothing is built.
 - **Order from here:** Ben's feedback, the two-house test for 5, then teams, created players, and the Sim and Arcade presets with sliders (rest of 6, and 9). After that, Be a Pro.
 
 ## Next: the menu redesign (handover)
@@ -37,8 +37,8 @@ Mockups only so far. Ben wants to agree on a mockup before any code changes.
 
 **What Ben picked**
 - **Main screen: the boxes.** Play big on the left, Online top right, Practice, Tutorial and Settings under it. The one you point at pops out with a white outline.
-- **Settings: the up and down list, with the picture behind it.** The picture fills the screen, faded on the list side, and changes with the setting you are on.
-- **Team select: four versions in the mockup, not picked.** He means choosing from a whole league: your team, the computer's team, and which side. 1 logos painted on the ice, 2 a player from each team face to face, 3 a box for each team, 4 names down the side with the player filling the screen. Claude's pick: 2.
+- **Settings: the up and down list, with the picture behind it.** "Great." The picture fills the screen, faded on the list side, and changes with the setting you are on. The button says Start, not Drop the puck.
+- **Team select: face to face, and each side cycles up and down.** A player from each team, a column of logos for each side with the team before and after showing. Up and down changes the team, left and right moves between you and the computer. Your team, the computer's team and home or away. The mockup now works this way, and he has not tried it yet. The other three are in `final/four_team_selects.html`.
 - **The league (made up, for the mockup only):** Ironport Breakers, Redfall Stags, Cinder City Foxes, Blackpine Axemen, Port Vance Voltage, Hollowmere Owls, Cape Merrow Narwhals, Stonegate Anvils. Ben wants the teams made for real in the next stage. Logos: `final/crests.py`. Kit colours: `_club` in `round3/photo3.gd`. The game still has two teams, and no rosters are written.
 - Player select: asked, no answer. Not in the mockup.
 - Online, Practice, Tutorial, Rules and Pause have no new design yet.
@@ -143,7 +143,7 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 
 ## Waiting on Ben
 
-- **Team select: which of the four?** And whether he likes the eight teams.
+- **Try the cycling team select** in the mockup, then say go to build the menus and the eight teams.
 - **Two-house test with Zach:** both ways, with Zach hosting by friend code once. One full versus game and one full co-op game. Both need the same `AHAHockey.exe`. Write down what the host screen says about the router and the ping shown top right.
 - **Same-house test with his brother:** host and join as normal, no Tailscale needed. If Windows asks about network access, allow it. Never tried between two real PCs yet.
 - **Play 3-on-3 and 5-on-5** and say whether the loose pucks, the penalties (how many, how fair) and the big rink feel right.
