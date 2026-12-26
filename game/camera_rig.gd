@@ -13,6 +13,8 @@ var _focus := Vector2.ZERO
 ## 0 still, 1 the strongest shake.
 var _shake: float = 0.0
 var _shake_clock: float = 0.0
+## 0 the normal view, 1 moved in on a faceoff.
+var _close: float = 0.0
 
 
 func setup(p_tuning: CameraTuning, attack_dir: float, start: Vector2) -> void:
@@ -20,6 +22,7 @@ func setup(p_tuning: CameraTuning, attack_dir: float, start: Vector2) -> void:
 	_behind = -attack_dir
 	_focus = start
 	_shake = 0.0
+	_close = 0.0
 	_place()
 
 
@@ -37,16 +40,23 @@ func follow(puck: Vector3, puck_vel: Vector3, skater: Vector2, dt: float) -> voi
 	_place()
 
 
+## Moves in while two players wait for the drop, and back out once it is down.
+func frame_faceoff(waiting: bool, dt: float) -> void:
+	_close = move_toward(_close, 1.0 if waiting else 0.0, dt * (1.4 if waiting else 2.2))
+
+
 func shake(strength: float) -> void:
 	_shake = clampf(maxf(_shake, strength), 0.0, 1.0)
 
 
 func _place() -> void:
-	fov = tuning.field_of_view
+	var close: float = smoothstep(0.0, 1.0, _close)
+	fov = lerpf(tuning.field_of_view, tuning.faceoff_view, close)
 	var z: float = clampf(_focus.y * _behind + tuning.distance, tuning.furthest_forward, tuning.furthest_back)
 	var x: float = _focus.x * tuning.side_follow
 	position = Vector3(x, tuning.height, z * _behind)
 	var look_z: float = z - tuning.distance - tuning.look_ahead
+	look_z = lerpf(look_z, _focus.y * _behind, close)
 	look_at(Vector3(x, 0.0, look_z * _behind))
 	# Two sine waves that never line up: smooth, but not a visible pattern.
 	var size: float = _shake * _shake * tuning.shake_size

@@ -286,7 +286,7 @@ func _build_upper() -> void:
 	_finish(walls)
 	var led := ShaderMaterial.new()
 	led.shader = load("res://game/shaders/ribbon.gdshader") as Shader
-	led.set_shader_parameter("message", load("res://assets/textures/ribbon.png"))
+	led.set_shader_parameter("message", load("res://assets/textures/ribbon_%s.png" % _home.nickname.to_lower()))
 	_finish(ribbons, led)
 	var rooms := ShaderMaterial.new()
 	rooms.shader = load("res://game/shaders/suites.gdshader") as Shader

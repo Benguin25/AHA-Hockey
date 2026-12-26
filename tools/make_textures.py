@@ -93,19 +93,19 @@ def ads():
     strip.save(os.path.join(OUT, "board_ads.png"))
 
 
-def ribbon():
+def ribbon(team, city, back, accent):
     """The message that runs round the LED boards, 26 x 0.9 m."""
     w, h = 4096, 144
-    strip = Image.new("RGB", (w, h), (4, 14, 44))
+    strip = Image.new("RGB", (w, h), back)
     d = ImageDraw.Draw(strip)
-    crest = Image.open(os.path.join(OUT, "crest_breakers.png")).resize((124, 124), Image.LANCZOS)
+    crest = Image.open(os.path.join(OUT, f"crest_{team}.png")).resize((124, 124), Image.LANCZOS)
     x = 60
-    for text, ink in (("LET'S GO BREAKERS", (240, 246, 255)), ("MAKE SOME NOISE", (70, 180, 240)), ("IRONPORT HOCKEY", (240, 246, 255))):
+    for text, ink in ((f"LET'S GO {team.upper()}", (240, 246, 255)), ("MAKE SOME NOISE", accent), (f"{city} HOCKEY", (240, 246, 255))):
         strip.paste(crest, (int(x), 10), crest)
         f = font("BarlowCondensed-ExtraBold", 118)
         d.text((x + 170, h / 2 + 2), text, font=f, fill=ink, anchor="lm")
         x += w / 3
-    strip.save(os.path.join(OUT, "ribbon.png"))
+    strip.save(os.path.join(OUT, f"ribbon_{team}.png"))
 
 
 def league_mark(size=1024):
@@ -136,7 +136,7 @@ def ice_ads():
     d = ImageDraw.Draw(sheet)
 
     def words(cx, cy, big, small, ink, face):
-        a, b = font(face, 330), font("BarlowCondensed-Bold", 110)
+        a, b = font(face, 330 if len(big) < 8 else 250), font("BarlowCondensed-Bold", 110)
         d.text((cx, cy - 40), big, font=a, fill=ink, anchor="mm")
         d.text((cx, cy + 165), small, font=b, fill=ink, anchor="mm")
 
@@ -157,6 +157,7 @@ if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     ice_wear()
     ads()
-    ribbon()
+    ribbon("breakers", "IRONPORT", (4, 14, 44), (70, 180, 240))
+    ribbon("stags", "REDFALL", (52, 6, 10), (255, 190, 70))
     ice_ads()
     league_mark().save(os.path.join(OUT, "league.png"))

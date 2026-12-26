@@ -115,7 +115,7 @@ func _build_face(teams: Array[TeamData]) -> void:
 func _text(words: String, font: String, size: int, box: Rect2, colour := Color.WHITE) -> Label:
 	var label := Label.new()
 	label.text = words
-	label.position = box.position
+	label.position = box.position - Vector2(0, size * 0.085 if font == NUMBERS else 0.0)
 	label.size = box.size
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

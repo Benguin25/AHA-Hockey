@@ -15,6 +15,7 @@ var _sprays: Array[GPUParticles3D] = []
 var _bursts: Array[GPUParticles3D] = []
 var _next_burst: int = 0
 var _trail: ImmediateMesh
+var _trail_node: MeshInstance3D
 var _points := PackedVector3Array()
 var _strengths := PackedFloat32Array()
 
@@ -35,6 +36,7 @@ func build(skaters: int) -> void:
 	paint.vertex_color_use_as_albedo = true
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var node: MeshInstance3D = Materials.add(self, _trail, paint)
+	_trail_node = node
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -125,6 +127,10 @@ func burst(at: Vector3, strength: float) -> void:
 	process.spread = 80.0
 	process.initial_velocity_max = 2.5 + 4.0 * strength
 	node.restart()
+
+
+func show_trail(on: bool) -> void:
+	_trail_node.visible = on
 
 
 ## Forget the trail, for when the puck is moved to a new spot.

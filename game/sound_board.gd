@@ -1,47 +1,92 @@
 class_name SoundBoard
 extends Node
 ## Turns sim events into sound. Everything in assets/audio is made by
-## tools/make_sounds.py.
+## tools/make_sounds.py. Things on the ice are heard from where they happen.
 
 const FOLDER := "res://assets/audio/"
-const NAMES: Array[String] = [
-	"pass", "catch", "shot", "slap", "stick", "boards", "glass", "post", "net", "pad", "glove",
-	"hit", "hit_big", "stop", "stride", "whistle", "drop", "horn", "buzzer", "cheer", "ooh", "groan", "click"]
-const VOICES: int = 20
+## Sounds with three takes each.
+const TAKES: Array[String] = ["pass", "catch", "shot", "slap", "stick", "boards", "glass", "hit", "hit_big", "stop", "stride"]
+const SINGLE: Array[String] = ["post", "net", "pad", "glove", "whistle", "drop", "horn", "buzzer", "cheer", "ooh", "groan",
+	"claps", "organ_1", "organ_2", "click"]
+## These come from the stands and follow the crowd slider.
+const STANDS: Array[String] = ["cheer", "ooh", "groan", "claps", "organ_1", "organ_2"]
+const VOICES: int = 24
 ## The same sound again sooner than this is skipped, so a puck scraping along
 ## the boards does not machine-gun.
 const REPEAT_GAP: float = 0.07
-const CROWD_QUIET: float = -23.0
-const CROWD_LOUD: float = -14.0
+const CROWD_QUIET: float = -20.0
+const CROWD_LOUD: float = -11.0
+const ROAR_LOUD: float = -9.0
+const SILENT: float = -60.0
+const GLIDE_LOUD: float = -21.0
+## Seconds between organ tunes or clapping, at least.
+const MUSIC_GAP: float = 14.0
 
-var _sounds: Dictionary[String, AudioStream] = {}
+var _sounds: Dictionary[String, Array] = {}
 var _voices: Array[AudioStreamPlayer] = []
+var _on_ice: Array[AudioStreamPlayer3D] = []
 var _next: int = 0
+var _next_on_ice: int = 0
 var _last_played: Dictionary[String, float] = {}
+var _last_take: Dictionary[String, int] = {}
 var _crowd: AudioStreamPlayer
+var _roar: AudioStreamPlayer
+var _glide: AudioStreamPlayer
 ## 0 calm to 1 on their feet.
 var _excitement: float = 0.0
+var _hold: float = 0.0
+var _until_music: float = 6.0
+var _music: int = 0
+## How loud the player wants the crowd, 0 to 1.
+var crowd_level: float = 0.7:
+	set(value):
+		crowd_level = value
+		var bus: int = AudioServer.get_bus_index(&"Crowd")
+		if bus >= 0:
+			AudioServer.set_bus_mute(bus, value <= 0.0)
+			AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(value / 0.7, 0.001)))
 
 
 func _ready() -> void:
 	# Horn, cheer and a big hit at once must not crackle.
 	if AudioServer.get_bus_effect_count(0) == 0:
 		AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
-	for sound: String in NAMES:
-		_sounds[sound] = load(FOLDER + sound + ".wav") as AudioStream
+	if AudioServer.get_bus_index(&"Crowd") < 0:
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(AudioServer.bus_count - 1, "Crowd")
+	for sound: String in TAKES:
+		_sounds[sound] = []
+		for i: int in 3:
+			_sounds[sound].append(load("%s%s_%d.wav" % [FOLDER, sound, i + 1]) as AudioStream)
+	for sound: String in SINGLE:
+		_sounds[sound] = [load(FOLDER + sound + ".wav") as AudioStream]
 	for i: int in VOICES:
 		var voice := AudioStreamPlayer.new()
 		add_child(voice)
 		_voices.append(voice)
-	_crowd = AudioStreamPlayer.new()
-	add_child(_crowd)
-	var hum: AudioStreamWAV = load(FOLDER + "crowd.wav") as AudioStreamWAV
-	hum.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	hum.loop_begin = 0
-	hum.loop_end = int(hum.get_length() * hum.mix_rate)
-	_crowd.stream = hum
-	_crowd.volume_db = CROWD_QUIET
-	_crowd.play()
+		var placed := AudioStreamPlayer3D.new()
+		# Only left and right come from the distance. Loudness is ours to set.
+		placed.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+		placed.panning_strength = 0.7
+		add_child(placed)
+		_on_ice.append(placed)
+	_crowd = _loop("crowd", CROWD_QUIET, &"Crowd")
+	_roar = _loop("roar", SILENT, &"Crowd")
+	_glide = _loop("glide", SILENT, &"Master")
+
+
+func _loop(sound: String, loudness: float, bus: StringName) -> AudioStreamPlayer:
+	var stream: AudioStreamWAV = load(FOLDER + sound + ".wav") as AudioStreamWAV
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_begin = 0
+	stream.loop_end = int(stream.get_length() * stream.mix_rate)
+	var player := AudioStreamPlayer.new()
+	player.stream = stream
+	player.volume_db = loudness
+	player.bus = bus
+	add_child(player)
+	player.play()
+	return player
 
 
 ## 0 is silent, 1 is full.
@@ -50,82 +95,129 @@ static func set_volume(level: float) -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(level, 0.001)))
 
 
-## The crowd gets louder as the puck gets close to a net.
-func follow_play(sim: MatchSim, dt: float) -> void:
+## The crowd builds as the puck gets close to a net, and your blades are heard as you skate.
+func follow_play(sim: MatchSim, you: SkaterState, dt: float) -> void:
+	var playing: bool = sim.phase == MatchSim.Phase.PLAY
 	var depth: float = absf(sim.puck.pos.z) / sim.rink.goal_line_z()
-	var target: float = smoothstep(0.55, 1.0, depth) * 0.6 if sim.phase == MatchSim.Phase.PLAY else 0.15
-	_excitement = lerpf(_excitement, target, 1.0 - exp(-1.5 * dt))
+	var target: float = smoothstep(0.5, 1.0, depth) * 0.6 if playing else 0.12
+	_hold = maxf(_hold - dt, 0.0)
+	if _hold == 0.0:
+		_excitement = lerpf(_excitement, target, 1.0 - exp(-(1.8 if target > _excitement else 0.7) * dt))
 	_crowd.volume_db = lerpf(CROWD_QUIET, CROWD_LOUD, clampf(_excitement, 0.0, 1.0))
+	_roar.volume_db = linear_to_db(maxf(smoothstep(0.25, 1.0, _excitement) * db_to_linear(ROAR_LOUD), db_to_linear(SILENT)))
+	var speed: float = clampf(you.vel.length() / 11.0, 0.0, 1.0) if you != null else 0.0
+	var edge: float = clampf(absf(angle_difference(you.vel.angle(), you.facing)) * 1.4, 0.0, 1.0) if speed > 0.1 else 0.0
+	_glide.volume_db = linear_to_db(maxf(speed * (0.55 + 0.75 * edge) * db_to_linear(GLIDE_LOUD), db_to_linear(SILENT)))
+	_glide.pitch_scale = 0.75 + 0.5 * speed
+	_until_music -= dt
 
 
-## Loudness is 0 to 1.
-func play(sound: String, loudness: float = 1.0, pitch_spread: float = 0.05) -> void:
+## No blades and no play. For when the game stops behind a menu.
+func hush() -> void:
+	_glide.volume_db = SILENT
+
+
+## Loudness is 0 to 1. With a place, it comes from there.
+func play(sound: String, loudness: float = 1.0, pitch_spread: float = 0.05, at := Vector3.INF) -> void:
 	var now: float = Time.get_ticks_msec() / 1000.0
 	if loudness < 0.03 or now - _last_played.get(sound, -1.0) < REPEAT_GAP:
 		return
 	_last_played[sound] = now
+	# Never the same take twice running.
+	var takes: Array = _sounds[sound]
+	var take: int = (_last_take.get(sound, 0) + randi_range(1, maxi(takes.size() - 1, 1))) % takes.size()
+	_last_take[sound] = take
+	var volume: float = linear_to_db(clampf(loudness, 0.0, 1.0))
+	var pitch: float = randf_range(1.0 - pitch_spread, 1.0 + pitch_spread)
+	if at.is_finite():
+		var placed: AudioStreamPlayer3D = _on_ice[_next_on_ice]
+		_next_on_ice = (_next_on_ice + 1) % VOICES
+		placed.stream = takes[take]
+		placed.position = at
+		placed.volume_db = volume
+		placed.pitch_scale = pitch
+		placed.play()
+		return
 	var voice: AudioStreamPlayer = _voices[_next]
 	_next = (_next + 1) % VOICES
-	voice.stream = _sounds[sound]
-	voice.volume_db = linear_to_db(clampf(loudness, 0.0, 1.0))
-	voice.pitch_scale = randf_range(1.0 - pitch_spread, 1.0 + pitch_spread)
+	voice.stream = takes[take]
+	voice.bus = &"Crowd" if sound in STANDS else &"Master"
+	voice.volume_db = volume
+	voice.pitch_scale = pitch
 	voice.play()
 
 
 func on_event(e: SimEvent, our_team: int) -> void:
 	match e.type:
 		SimEvent.PASS:
-			play("pass", 0.55)
+			play("pass", 0.55, 0.05, e.pos)
 		SimEvent.PASS_DONE:
-			play("catch", 0.6)
+			play("catch", 0.6, 0.05, e.pos)
 		SimEvent.PICKUP:
-			play("catch", 0.3)
+			play("catch", 0.3, 0.05, e.pos)
 		SimEvent.SHOT:
-			play("shot" if e.detail == "wrist" else "slap", 0.75 if e.detail == "wrist" else 0.95)
+			play("shot" if e.detail == "wrist" else "slap", 0.75 if e.detail == "wrist" else 0.98, 0.04, e.pos)
 		SimEvent.BOARDS:
-			play("boards", _by_power(e.power, 1.5, 20.0) * 0.8)
+			play("boards", _by_power(e.power, 1.5, 20.0) * 0.85, 0.06, e.pos)
 		SimEvent.GLASS:
-			play("glass", _by_power(e.power, 1.5, 20.0) * 0.8)
+			play("glass", _by_power(e.power, 1.5, 20.0) * 0.85, 0.06, e.pos)
 		SimEvent.POST:
-			play("post", 0.35 + _by_power(e.power, 2.0, 20.0) * 0.6, 0.03)
-			_react("ooh", 0.5)
+			play("post", 0.35 + _by_power(e.power, 2.0, 20.0) * 0.6, 0.03, e.pos)
+			_react("ooh", 0.6)
 		SimEvent.NET:
-			play("net", _by_power(e.power, 1.0, 15.0) * 0.7)
+			play("net", _by_power(e.power, 1.0, 15.0) * 0.7, 0.05, e.pos)
 		SimEvent.SAVE, SimEvent.GOALIE_TOUCH:
-			play("glove" if e.detail == "glove" else "pad", 0.2 + _by_power(e.power, 1.0, 22.0) * 0.7)
+			play("glove" if e.detail == "glove" else "pad", 0.2 + _by_power(e.power, 1.0, 22.0) * 0.7, 0.05, e.pos)
 			if e.type == SimEvent.SAVE and e.power > 15.0:
-				_react("ooh", 0.35)
+				_react("ooh", 0.45)
 		SimEvent.HIT:
-			play("hit_big" if e.detail == "down" else "hit", 0.95 if e.detail == "down" else 0.7)
+			play("hit_big" if e.detail == "down" else "hit", 1.0 if e.detail == "down" else 0.75, 0.05, e.pos)
 			if e.detail == "down":
-				_react("ooh", 0.5)
+				_react("ooh", 0.55)
 		SimEvent.BUMP:
-			play("hit", _by_power(e.power, 3.0, 11.0) * 0.55)
+			play("hit", _by_power(e.power, 3.0, 11.0) * 0.55, 0.05, e.pos)
 		SimEvent.POKE, SimEvent.STICK_LIFT:
-			play("stick", 0.6 if e.detail == "won" else 0.35)
+			play("stick", 0.6 if e.detail == "won" else 0.35, 0.05, e.pos)
 		SimEvent.HARD_STOP:
-			play("stop", _by_power(e.power, 2.0, 10.0) * 0.4)
+			play("stop", _by_power(e.power, 2.0, 10.0) * 0.45, 0.06, e.pos)
 		SimEvent.FREEZE, SimEvent.WHISTLE:
 			play("whistle", 0.6, 0.01)
+			_play_music()
 		SimEvent.FACEOFF_DROP:
-			play("drop", 0.8)
+			play("drop", 0.8, 0.05, e.pos)
 		SimEvent.FACEOFF_WON:
-			play("stick", 0.6)
+			play("stick", 0.6, 0.05, e.pos)
 		SimEvent.GOAL:
-			_excitement = 1.0
 			if e.team == our_team:
-				play("horn", 0.8, 0.0)
-				play("cheer", 0.9)
+				_excitement = 1.0
+				_hold = 4.0
+				play("horn", 0.85, 0.0)
+				play("cheer", 1.0)
 			else:
+				_excitement = 0.1
 				play("buzzer", 0.4, 0.0)
 				play("groan", 0.9)
+			_until_music = MUSIC_GAP * 0.5
 		SimEvent.PERIOD_END:
 			play("buzzer", 0.8, 0.0)
+			play("cheer", 0.35)
+		SimEvent.GAME_END:
+			play("horn", 0.6, 0.0)
+			play("cheer", 0.8)
+
+
+## The organ and the rhythmic clapping take turns when play stops.
+func _play_music() -> void:
+	if _until_music > 0.0:
+		return
+	_until_music = MUSIC_GAP
+	play(["organ_1", "claps", "organ_2", "claps"][_music % 4], 0.5, 0.0)
+	_music += 1
 
 
 func _react(sound: String, loudness: float) -> void:
 	play(sound, loudness, 0.08)
-	_excitement = minf(_excitement + 0.3, 1.0)
+	_excitement = minf(_excitement + 0.35, 1.0)
 
 
 static func _by_power(power: float, low: float, high: float) -> float:

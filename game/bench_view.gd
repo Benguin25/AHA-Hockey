@@ -48,7 +48,7 @@ func build(rink: RinkSpec, teams: Array[TeamData]) -> void:
 		_box(Vector3(-wall - depth + 0.03, 0.75, middle), Vector3(0.05, 1.05, length - 0.1), kit.brand_colour * 0.8)
 		_box(Vector3(-wall - depth + 0.06, 1.20, middle), Vector3(0.05, 0.08, length - 0.1), kit.trim_colour * 0.8)
 		# A panel between the two benches.
-		_box(Vector3(-wall - 1.4, 1.1, end * 0.35), Vector3(2.4, 1.9, 0.06), Color(0.14, 0.15, 0.17))
+		_box(Vector3(-wall - 1.4, 1.1, end * 0.35), Vector3(2.4, 1.9, 0.03), Color(0.75, 0.85, 0.90, 0.16))
 		for i: int in PLAYERS:
 			var holder := Node3D.new()
 			holder.position = Vector3(-wall - SEAT_AT, 0.0, end * (1.25 + i * (length - 2.0) / (PLAYERS - 1)))
@@ -64,7 +64,7 @@ func build(rink: RinkSpec, teams: Array[TeamData]) -> void:
 
 	# Penalty boxes either side of the scorer's table, behind glass.
 	_box(Vector3(wall + 0.12 + depth * 0.5, FLOOR * 0.5, 0), Vector3(depth, FLOOR, length * 2.0), RUBBER)
-	_box(Vector3(wall + depth - 0.03, 0.75, 0), Vector3(0.05, 1.05, length * 2.0), Color(0.10, 0.11, 0.13))
+	_box(Vector3(wall + depth - 0.03, 0.75, 0), Vector3(0.05, 1.05, length * 2.0), Color(0.20, 0.22, 0.26))
 	_box(Vector3(wall + 0.75, 1.02, 0), Vector3(0.75, 0.05, TABLE_HALF * 2.0), Color(0.30, 0.31, 0.33))
 	_box(Vector3(wall + 0.42, 0.6, 0), Vector3(0.05, 0.85, TABLE_HALF * 2.0), Color(0.05, 0.055, 0.07))
 	for i: int in 3:
@@ -73,7 +73,7 @@ func build(rink: RinkSpec, teams: Array[TeamData]) -> void:
 	for side: float in [-1.0, 1.0]:
 		_box(Vector3(wall + 1.5, SEAT_TOP - 0.03, side * (TABLE_HALF + 2.4)), Vector3(0.42, 0.07, 3.4), Color(0.42, 0.27, 0.13))
 		for z: float in [TABLE_HALF + 0.1, length - 0.15]:
-			_box(Vector3(wall + 1.35, 1.25, side * z), Vector3(2.4, 2.0, 0.05), Color(0.16, 0.18, 0.20))
+			_box(Vector3(wall + 1.35, 1.25, side * z), Vector3(2.4, 2.0, 0.03), Color(0.75, 0.85, 0.90, 0.16))
 
 
 func cheer(team: int) -> void:

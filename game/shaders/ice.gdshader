@@ -20,7 +20,7 @@ uniform sampler2D marks : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D ice_ads : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D centre_crest : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 
-const vec3 ICE = vec3(0.76, 0.79, 0.80);
+const vec3 ICE = vec3(0.84, 0.87, 0.88);
 const vec3 RED = vec3(0.56, 0.010, 0.025);
 const vec3 BLUE = vec3(0.015, 0.075, 0.42);
 const vec3 CREASE = vec3(0.20, 0.52, 0.80);
@@ -135,7 +135,7 @@ void fragment() {
 	float shine = 0.035 + 0.55 * grazing;
 	vec2 hit = world.xz + r.xz * (LAMP_HEIGHT / r.y);
 	float clean = 1.0 - 0.45 * snow - 0.3 * scratch;
-	vec3 glow = vec3(1.0, 0.985, 0.95) * lamps(vec2(hit.x, mix(hit.y, world.z - 4.0, 0.12)), 4.2) * (8.0 + 26.0 * scratch) * shine * clean;
+	vec3 glow = vec3(1.0, 0.985, 0.95) * lamps(vec2(hit.x, mix(hit.y, world.z - 4.0, 0.12)), min(4.2 + 9.0 * grazing, 7.0)) * (8.0 + 26.0 * scratch) * shine * clean;
 
 	// Step along the ice to the boards and see what is mirrored there.
 	vec2 way = normalize(r.xz);

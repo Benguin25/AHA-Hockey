@@ -20,6 +20,8 @@ var arena: ArenaView
 var rink_view: RinkView
 var benches: BenchView
 var roof: RoofView
+var light: ArenaLight
+var shots: CameraShots
 
 var _sim_tuning: SimTuning
 var _camera_tuning: CameraTuning
@@ -34,16 +36,31 @@ var _aim_marker: MeshInstance3D
 var _before_skaters: Array[SkaterState] = []
 var _before_puck := PuckState.new()
 var _scene := SkaterView.Scene.new()
+var _world: Node3D
+var _built_for: int = -1
+## The computer plays both sides behind the main menu.
+var _demo: bool = false
+## Who the goal and final shots follow, and seconds until the goal shot starts.
+var _star: int = 0
+var _until_goal_shot: float = 0.0
 
 
 func _ready() -> void:
 	LocalInput.register_bindings()
+	settings.read()
+	SkaterView.yours = settings.team
 	_sim_tuning = TuningStore.load_tuning(SIM_FILE) as SimTuning
 	_camera_tuning = TuningStore.load_tuning(CAMERA_FILE) as CameraTuning
 	_rink = load("res://tuning/rink.tres") as RinkSpec
+	light = ArenaLight.new()
+	add_child(light)
+	_build_aim_marker()
 	_build_world(_rink)
 	camera = CameraRig.new()
 	add_child(camera)
+	shots = CameraShots.new()
+	add_child(shots)
+	shots.setup(_rink)
 	_input = LocalInput.new()
 	add_child(_input)
 	hud = Hud.new()
@@ -53,26 +70,90 @@ func _ready() -> void:
 	add_child(panel)
 	var files: Dictionary[String, Resource] = {SIM_FILE: _sim_tuning, CAMERA_FILE: _camera_tuning}
 	panel.build(files)
-	settings.read()
-	SoundBoard.set_volume(settings.volume / 10.0)
 	sounds = SoundBoard.new()
 	add_child(sounds)
 	menu = Menu.new()
 	add_child(menu)
 	menu.build(settings)
-	menu.play_chosen.connect(func() -> void: start(false))
+	menu.play_chosen.connect(func() -> void: start(false, true))
 	menu.practice_chosen.connect(func() -> void: start(true))
 	menu.resumed.connect(_resume)
 	menu.clicked.connect(func() -> void: sounds.play("click", 0.6))
-	start(false)
-	menu.open("AHA HOCKEY", "", false)
+	menu.quit_to_menu.connect(_open_main_menu)
+	menu.settings_changed.connect(_use_settings)
+	_use_settings()
 	Input.set_default_cursor_shape(Input.CURSOR_CROSS)
+	_open_main_menu()
+
+
+func _use_settings() -> void:
+	SoundBoard.set_volume(settings.volume / 10.0)
+	sounds.crowd_level = settings.crowd / 10.0
+	light.set_quality(settings.graphics)
+	var full: bool = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	# Tools run in a window whatever the settings say.
+	if full != settings.fullscreen and "--windowed" not in OS.get_cmdline_args() and DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_mode(
+			DisplayServer.WINDOW_MODE_FULLSCREEN if settings.fullscreen else DisplayServer.WINDOW_MODE_MAXIMIZED)
+
+
+func _open_main_menu() -> void:
+	start(false)
+	_demo = true
+	_cut_to(CameraShots.Show.MENU)
+	menu.open_main()
 	_update_mouse()
+
+
+## Hands the picture to another camera, or back to the play camera.
+func _cut_to(show: CameraShots.Show) -> void:
+	Engine.time_scale = CameraShots.GOAL_SPEED if show == CameraShots.Show.GOAL else 1.0
+	var playing: bool = show == CameraShots.Show.NONE
+	if playing:
+		shots.finish()
+		camera.current = true
+	else:
+		var man: SkaterState = sim.skaters[_star]
+		var near: bool = show == CameraShots.Show.GOAL or show == CameraShots.Show.FINAL
+		var others: Array[Vector2] = []
+		for s: SkaterState in sim.skaters:
+			if s != man:
+				others.append(s.pos)
+		for g: GoalieState in sim.goalies:
+			others.append(g.pos)
+		shots.begin(show, Vector3(man.pos.x, 0, man.pos.y) if near else sim.puck.pos, man.facing_dir(), others)
+	roof.show_board(not playing)
+	hud.set_playing(playing)
+	hud.visible = show != CameraShots.Show.MENU and show != CameraShots.Show.FINAL
+	hud.show_title(show == CameraShots.Show.INTRO, GameSettings.LEVEL_NAMES[settings.level])
+	_aim_marker.visible = playing
+	_puck_view.show_mark(playing)
+	effects.show_trail(playing)
+
+
+## Any click or key ends a camera shot. After a goal it also jumps ahead to the faceoff.
+func _skip_shot() -> void:
+	if shots.showing == CameraShots.Show.GOAL or _until_goal_shot > 0.0:
+		_until_goal_shot = 0.0
+		var none: Array[SkaterInput] = []
+		none.resize(sim.skaters.size())
+		for i: int in 600:
+			if sim.phase != MatchSim.Phase.DEAD:
+				break
+			_step(none)
+	if shots.showing != CameraShots.Show.FINAL:
+		_cut_to(CameraShots.Show.NONE)
+	_input.forget()
 
 
 ## Starts a new match with the menu's settings, or a practice. The level is the
 ## opponents'. Your own team always plays at Pro.
-func start(practice: bool) -> void:
+func start(practice: bool, intro: bool = false) -> void:
+	_demo = false
+	_until_goal_shot = 0.0
+	if _built_for != settings.team:
+		SkaterView.yours = settings.team
+		_build_world(_rink)
 	var pro: AiLevel = load("res://tuning/ai_pro.tres") as AiLevel
 	var theirs: AiLevel = pro
 	if not practice:
@@ -89,7 +170,10 @@ func start(practice: bool) -> void:
 	seat = HumanSeat.new(HUMAN_TEAM, sim.centre_of(HUMAN_TEAM).id)
 	_build_players()
 	camera.setup(_camera_tuning, _attack_dir(), sim.skaters[seat.skater].pos)
-	hud.new_match(theirs.title, practice)
+	hud.new_match(practice)
+	hud.tutorial = not practice and not settings.taught
+	_star = 0
+	_cut_to(CameraShots.Show.INTRO if intro else CameraShots.Show.NONE)
 	_resume()
 
 
@@ -130,11 +214,20 @@ func _build_players() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if menu.visible:
+	if (menu.visible and menu.can_pause_play(_demo)) or shots.showing == CameraShots.Show.INTRO:
 		return
 	_remember()
 	var inputs: Array[SkaterInput] = []
 	inputs.resize(sim.skaters.size())
+	if _demo:
+		_step(inputs)
+		return
+	if sim.phase == MatchSim.Phase.OVER:
+		# Glide to a stop behind the final score.
+		for i: int in inputs.size():
+			inputs[i] = SkaterInput.new()
+		_step(inputs)
+		return
 	if _input.take_switch():
 		seat.switch_player(sim)
 	inputs[seat.skater] = _input.read(_aim_point(), _attack_dir())
@@ -143,16 +236,21 @@ func _physics_process(_delta: float) -> void:
 	if sim.config.periods > 0:
 		inputs[seat.skater].call_puck = false
 	seat.assist(inputs[seat.skater], sim)
+	_step(inputs)
+
+
+## One tick of the sim and everything that listens to it.
+func _step(inputs: Array[SkaterInput]) -> void:
 	sim.tick(inputs)
 	seat.follow_play(sim)
 	stats.update(sim)
 	for e: SimEvent in sim.events:
-		hud.on_event(e, sim)
-		sounds.on_event(e, HUMAN_TEAM)
+		hud.on_event(e, sim, stats)
+		if not _demo:
+			sounds.on_event(e, HUMAN_TEAM)
 		_show_event(e)
 		if e.type == SimEvent.GAME_END:
-			menu.open(_result(), _summary(), false)
-			_update_mouse()
+			_end_game()
 		if e.type == SimEvent.FACEOFF_SET:
 			# Players are placed, not skated, to the dot.
 			_remember()
@@ -188,22 +286,34 @@ func _show_event(e: SimEvent) -> void:
 			_goalie_views[e.team].jolt(clampf(e.power / 30.0, 0.0, 1.0))
 		SimEvent.GOAL:
 			camera.shake(1.0)
+			_star = Hud.scorer_of(e, sim)
+			if not _demo and sim.config.periods > 0:
+				_until_goal_shot = CameraShots.GOAL_DELAY
 			benches.cheer(e.team)
 			for i: int in _goalie_views.size():
 				_goalie_views[i].feel(1.0 if sim.goalies[i].team == e.team else -1.0)
 		SimEvent.PERIOD_START:
 			rink_view.marks.clean()
 		SimEvent.FACEOFF_SET, SimEvent.PUCK_RESET:
+			_until_goal_shot = 0.0
+			if shots.showing == CameraShots.Show.GOAL:
+				_cut_to(CameraShots.Show.NONE)
 			for view: GoalieView in _goalie_views:
 				view.feel(0.0)
 
 
 func _process(delta: float) -> void:
-	sounds.follow_play(sim, delta)
+	sounds.follow_play(sim, null if _demo or shots.showing == CameraShots.Show.INTRO else sim.skaters[seat.skater], delta)
 	arena.follow_play(sim, delta)
 	roof.show_score(sim, Hud.clock_text(sim), Hud.period_name(sim))
-	if menu.visible:
+	if menu.visible and menu.can_pause_play(_demo):
+		sounds.hush()
 		return
+	if _until_goal_shot > 0.0:
+		_until_goal_shot -= delta
+		if _until_goal_shot <= 0.0:
+			_cut_to(CameraShots.Show.GOAL)
+	hud.tick(delta)
 	var blend: float = Engine.get_physics_interpolation_fraction()
 	var puck_at: Vector3 = _before_puck.pos.lerp(sim.puck.pos, blend)
 	_scene.puck = puck_at
@@ -214,7 +324,8 @@ func _process(delta: float) -> void:
 		_skater_views[i].show_state(_before_skaters[i], sim.skaters[i], blend, _sim_tuning, delta, _scene)
 		_skater_views[i].mark_ice(rink_view.marks)
 		if _skater_views[i].stride_landed:
-			sounds.play("stride", 0.22 if i == seat.skater else 0.07, 0.12)
+			if not _demo:
+				sounds.play("stride", 0.34 if i == seat.skater else 0.10, 0.10, _skater_views[i].position)
 	_mark_skaters()
 	for i: int in _goalie_views.size():
 		_goalie_views[i].holding = sim.held_by == i
@@ -225,21 +336,33 @@ func _process(delta: float) -> void:
 	var me: SkaterState = sim.skaters[seat.skater]
 	camera.follow(puck_at, sim.puck.vel,
 		_before_skaters[seat.skater].pos.lerp(me.pos, blend), delta)
-	hud.show_state(me, sim, stats, delta)
+	camera.frame_faceoff(sim.phase == MatchSim.Phase.FACEOFF and sim.faceoff_timer > 0.0, delta)
+	if shots.showing != CameraShots.Show.NONE:
+		var star: Vector3 = _skater_views[_star].position
+		var near: bool = shots.showing == CameraShots.Show.GOAL or shots.showing == CameraShots.Show.FINAL
+		if not shots.advance(delta, star if near else puck_at):
+			_cut_to(CameraShots.Show.NONE)
+	hud.show_state(me, sim, stats, camera.unproject_position(_skater_views[seat.skater].position + Vector3(0, 2.15, 0)), delta)
+	if hud.taught() and not settings.taught:
+		settings.taught = true
+		settings.write()
 	_aim_marker.position = (_one_timer_point() if _is_one_timer(false) else _aim_point()) + Vector3(0, 0.03, 0)
 
 
-func _result() -> String:
-	var ours: int = sim.score[HUMAN_TEAM]
-	var theirs: int = sim.score[1 - HUMAN_TEAM]
-	var word: String = "YOU WIN" if ours > theirs else "YOU LOSE" if ours < theirs else "TIE GAME"
-	return "%s  %d - %d" % [word, ours, theirs]
-
-
-func _summary() -> String:
-	return "vs %s     Shots on goal %d - %d     Hits %d - %d     Passes %d - %d" % [
-		GameSettings.LEVEL_NAMES[settings.level], stats.on_goal[0], stats.on_goal[1],
-		stats.hits[0], stats.hits[1], stats.passes_done[0], stats.passes_done[1]]
+## The winners get the picture, and the final score comes up beside them.
+func _end_game() -> void:
+	if _demo:
+		_open_main_menu()
+		return
+	var won: int = 0 if sim.score[0] >= sim.score[1] else 1
+	for s: SkaterState in sim.skaters:
+		if s.team == won:
+			_star = s.id
+	for i: int in _skater_views.size():
+		_skater_views[i].celebrate(sim.skaters[i].team == won and sim.score[0] != sim.score[1], i)
+	_cut_to(CameraShots.Show.FINAL)
+	menu.open_result(sim, stats)
+	_update_mouse()
 
 
 func _mark_skaters() -> void:
@@ -247,24 +370,30 @@ func _mark_skaters() -> void:
 	if sim.puck.carrier == seat.skater:
 		target = Passing.pick_receiver(sim, sim.skaters[seat.skater], _aim_point())
 	for i: int in _skater_views.size():
-		_skater_views[i].show_marks(i == seat.skater, target != null and target.id == i)
+		var playing: bool = shots.showing == CameraShots.Show.NONE
+		_skater_views[i].show_marks(playing and i == seat.skater, playing and target != null and target.id == i)
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	var any: bool = click != null and click.pressed or event.is_action_pressed(&"pause") or event.is_action_pressed(&"stick_move") or event.is_action_pressed(&"ui_accept")
+	if any and not menu.visible and (shots.showing == CameraShots.Show.INTRO or shots.showing == CameraShots.Show.GOAL):
+		_skip_shot()
+		return
 	if event.is_action_pressed(&"tuning_panel"):
 		panel.visible = not panel.visible
-		hud.show_help(not panel.visible)
 		_update_mouse()
 	elif event.is_action_pressed(&"pause"):
 		if not menu.visible:
-			menu.open("PAUSED", "", true)
+			menu.open_pause()
 			_update_mouse()
 		elif not menu.go_back() and menu.can_resume():
 			_resume()
 	elif event.is_action_pressed(&"fullscreen"):
-		var full: bool = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
-		DisplayServer.window_set_mode(
-			DisplayServer.WINDOW_MODE_MAXIMIZED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		settings.fullscreen = not settings.fullscreen
+		settings.write()
+		menu.refresh()
+		_use_settings()
 
 
 ## Keep the cursor in the window while playing, so a click never lands on
@@ -300,24 +429,34 @@ func _remember() -> void:
 	_before_puck.copy_from(sim.puck)
 
 
+## The building wears your team's colours, so it is built again if you change team.
 func _build_world(rink: RinkSpec) -> void:
+	if _world != null:
+		_world.queue_free()
+	_world = Node3D.new()
+	add_child(_world)
+	_built_for = settings.team
 	var home: TeamData = SkaterView.team_data(HUMAN_TEAM)
 	rink_view = RinkView.new()
-	add_child(rink_view)
+	_world.add_child(rink_view)
 	rink_view.build(rink, home)
 	var away: TeamData = SkaterView.team_data(1 - HUMAN_TEAM)
 	arena = ArenaView.new()
-	add_child(arena)
+	_world.add_child(arena)
 	arena.build(rink, home, away)
 	benches = BenchView.new()
-	add_child(benches)
+	_world.add_child(benches)
 	benches.build(rink, [home, away])
 	roof = RoofView.new()
-	add_child(roof)
+	_world.add_child(roof)
 	roof.build(rink, home, away)
 	roof.show_board(false)
-	add_child(ArenaLight.new())
 
-	_aim_marker = Materials.add(self, Materials.sphere(0.09), Materials.marker(Color(0.0, 0.85, 0.35, 0.9)))
-	(_aim_marker.material_override as StandardMaterial3D).no_depth_test = true
+
+func _build_aim_marker() -> void:
+	var paint := ShaderMaterial.new()
+	paint.shader = load("res://game/shaders/aim_mark.gdshader") as Shader
+	var face := QuadMesh.new()
+	face.size = Vector2(0.62, 0.62)
+	_aim_marker = Materials.add(self, face, paint)
 	_aim_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

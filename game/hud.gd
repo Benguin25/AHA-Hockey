@@ -1,92 +1,170 @@
 class_name Hud
 extends CanvasLayer
-## Scoreboard, stamina, shot power and short messages.
+## What is on screen during play: score bug, your player's plate, short calls,
+## the goal banner, the period break and the first-game hints.
 
-const MESSAGE_TIME: float = 1.4
-## Small news stays above the far net. Big news may cover it, because play has stopped.
-const SMALL_TEXT: int = 44
-const BIG_TEXT: int = 96
+const CALL_TIME: float = 0.8
+const BANNER_TIME: float = 3.2
+const TUTORIAL: Array[Array] = [
+	["W A S D", "to skate. Hold SHIFT to sprint"],
+	["RIGHT CLICK", "on a teammate to pass"],
+	["LEFT CLICK", "to shoot at the cursor. Hold it for a slap shot"],
+	["LEFT CLICK", "near an opponent to hit him. SPACE pokes the puck away"],
+	["ESC", "to pause. Every control is listed there"],
+]
 
-var _board: Array[Label] = []
-var _shots: Label
-var _time: Label
+
+## The arrow over your player, with a bar while a shot is charging.
+class Marker:
+	extends Control
+	var at := Vector2.ZERO
+	var charge: float = 0.0
+	var tint := Color.WHITE
+
+	func _draw() -> void:
+		var view: Rect2 = get_viewport_rect().grow(-46.0)
+		var spot: Vector2 = at.clamp(view.position, view.end)
+		# Off the screen it slides along the edge and points at him.
+		var turn: float = 0.0 if spot.distance_to(at) < 1.0 else (at - spot).angle() - PI * 0.5
+		draw_set_transform(spot, turn)
+		draw_colored_polygon(PackedVector2Array([Vector2(-19, -28), Vector2(19, -28), Vector2(0, 0)]), Color(0.01, 0.02, 0.05, 0.75))
+		draw_colored_polygon(PackedVector2Array([Vector2(-13, -25), Vector2(13, -25), Vector2(0, -6)]), tint)
+		draw_set_transform(spot, 0.0)
+		if charge > 0.02:
+			draw_rect(Rect2(-42, -46, 84, 12), Color(0.01, 0.02, 0.05, 0.85))
+			draw_rect(Rect2(-39, -43, 78 * charge, 6), UiKit.GOLD.lerp(Color(1.0, 0.25, 0.12), charge))
+
+
+var tutorial: bool = false
+
+var _bug: Control
+var _scores: Array[Label] = []
+var _shot_counts: Array[Label] = []
+var _clock: Label
+var _period: Label
+var _plate: Control
+var _plate_name: Label
+var _plate_number: Label
+var _plate_colour: Panel
+var _stamina: Panel
+var _call: Control
+var _call_text: Label
+var _call_left: float = 0.0
+var _call_kept: bool = false
+var _banner: Control
+var _banner_left: float = 0.0
+var _break: Control
+var _title: Control
 var _practice_line: Label
-var _board_box: Control
-var _level: String = ""
 var _practice: bool = false
-var _message: Label
-var _stamina: ProgressBar
-var _stamina_fill: StyleBoxFlat
-var _power: ProgressBar
-var _message_left: float = 0.0
-## Showing something small news must not replace.
-var _message_kept: bool = false
-var _help: Label
+var _marker := Marker.new()
+var _hint: Control
+var _hint_key: Label
+var _hint_text: Label
+var _hint_at: int = 0
+var _hint_time: float = 0.0
+var _root: Control
 
 
 func build() -> void:
-	_build_board()
-	_practice_line = _label(28, Vector2(28, 20))
-	_message = _label(BIG_TEXT, Vector2.ZERO)
-	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_message.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_message.offset_top = 10
-	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-
-	var bars := VBoxContainer.new()
-	bars.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	bars.offset_left = 28
-	bars.offset_top = -150
-	bars.offset_bottom = -28
-	bars.alignment = BoxContainer.ALIGNMENT_END
-	bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bars)
-	_power = _bar(bars, "SHOT", Color(0.98, 0.55, 0.10))
-	_stamina = _bar(bars, "SPRINT", Color(0.20, 0.80, 0.40))
-	_stamina_fill = _stamina.get_theme_stylebox("fill") as StyleBoxFlat
-
-	_help = _label(18, Vector2.ZERO)
-	_help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	_help.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_help.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_help.offset_right = -28
-	_help.offset_bottom = -24
-	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_root = Control.new()
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_root)
+	_marker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_marker)
 
 
-func new_match(level: String, practice: bool) -> void:
-	_level = level
+## Everything with team colours on it is drawn again for each match.
+func new_match(practice: bool) -> void:
 	_practice = practice
-	_board_box.visible = not practice
+	for child: Node in _root.get_children():
+		if child != _marker:
+			child.queue_free()
+	_scores.clear()
+	_shot_counts.clear()
+	_build_bug()
+	_build_plate()
+	_call = _group(Vector2(0, 0))
+	UiKit.plate(_call, Rect2(-170, 0, 340, 58), UiKit.DARK)
+	UiKit.plate(_call, Rect2(-176, 0, 12, 58), UiKit.ICE)
+	_call_text = UiKit.placed(_call, "", 42, Rect2(-170, 0, 340, 58), Color.WHITE, UiKit.HEAVY)
+	_hint = _group(Vector2.ZERO)
+	UiKit.plate(_hint, Rect2(-470, 0, 940, 62), UiKit.DARK)
+	_hint_key = UiKit.placed(_hint, "", 36, Rect2(-450, 0, 230, 62), UiKit.GOLD, UiKit.HEAVY)
+	_hint_text = UiKit.placed(_hint, "", 32, Rect2(-210, 0, 650, 62), Color.WHITE, UiKit.LIGHT, HORIZONTAL_ALIGNMENT_LEFT)
+	_banner = _group(Vector2.ZERO)
+	_break = _group(Vector2.ZERO)
+	_title = _group(Vector2.ZERO)
+	_banner_left = 0.0
+	_call_left = 0.0
+	_hint_at = 0
+	_hint_time = 0.0
+	for part: Control in [_call, _hint, _banner, _break, _title]:
+		part.visible = false
+	_bug.visible = not practice
 	_practice_line.visible = practice
-	_message_left = 0.0
 
 
-func show_help(on: bool) -> void:
-	_help.visible = on
+## Only the score bug and banners stay up while another camera is showing.
+func set_playing(on: bool) -> void:
+	_plate.visible = on
+	_marker.visible = on
+	_bug.visible = on and not _practice
 
 
-func on_event(e: SimEvent, sim: MatchSim) -> void:
+## Who is playing who, along the bottom of the intro.
+func show_title(on: bool, level: String = "") -> void:
+	_title.visible = on
+	if not on:
+		return
+	_clear(_title)
+	var middle: float = _middle()
+	var y: float = _bottom() - 250.0
+	for i: int in 2:
+		var kit: TeamData = SkaterView.team_data(i)
+		var x: float = middle + (-650.0 if i == 0 else 60.0)
+		UiKit.plate(_title, Rect2(x, y, 590, 130), kit.brand_colour)
+		UiKit.picture(_title, kit.crest, Rect2(x + (24 if i == 0 else 440), y + 5, 120, 120))
+		var side: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_RIGHT
+		var from: float = x + (165 if i == 0 else 25)
+		UiKit.placed(_title, kit.city.to_upper(), 32, Rect2(from, y + 14, 400, 36), UiKit.SOFT, UiKit.BOLD, side)
+		UiKit.placed(_title, kit.nickname.to_upper(), 74, Rect2(from, y + 42, 400, 78), Color.WHITE, UiKit.HEAVY, side)
+	UiKit.placed(_title, "VS", 60, Rect2(middle - 60, y, 120, 130), UiKit.GOLD, UiKit.HEAVY)
+	UiKit.plate(_title, Rect2(middle - 650, y + 138, 1300, 44), UiKit.DARK)
+	UiKit.placed(_title, "%s   |   CLICK TO SKIP" % level.to_upper(), 28, Rect2(middle - 650, y + 138, 1300, 44), UiKit.SOFT)
+
+
+func on_event(e: SimEvent, sim: MatchSim, stats: MatchStats) -> void:
 	match e.type:
 		SimEvent.GOAL:
-			_say("GOAL!" if e.team == 0 else "THEY SCORE", sim.tuning.goal_pause, true)
+			if _practice:
+				_say("GOAL", 1.2, true)
+			else:
+				_show_goal(e, sim)
 		SimEvent.SAVE:
-			_say("SAVE!", MESSAGE_TIME * 0.5)
+			_say("SAVE", CALL_TIME)
 		SimEvent.POST:
-			_say("POST!", MESSAGE_TIME * 0.5)
+			_say("POST", CALL_TIME)
 		SimEvent.HIT:
 			if e.detail == "down":
-				_say("BIG HIT!", MESSAGE_TIME * 0.5)
+				_say("BIG HIT", CALL_TIME)
 		SimEvent.FREEZE, SimEvent.WHISTLE:
 			_say("WHISTLE", sim.tuning.freeze_pause)
 		SimEvent.FACEOFF_SET:
+			_break.visible = false
+			_banner_left = 0.0
 			_say("FACEOFF", sim.tuning.faceoff_wait_max, true)
 		SimEvent.FACEOFF_DROP:
 			_say("CLICK!", sim.tuning.faceoff_patience, true)
 		SimEvent.FACEOFF_WON:
-			_say("DRAW WON" if e.team == 0 else "DRAW LOST", MESSAGE_TIME * 0.5, true)
+			_say("DRAW WON" if e.team == 0 else "DRAW LOST", CALL_TIME, true)
 		SimEvent.PERIOD_END:
-			_say("END OF " + period_name(sim), sim.tuning.period_pause, true)
+			if not sim.is_overtime():
+				_show_break(sim, stats)
+		SimEvent.GAME_END:
+			_break.visible = false
 
 
 static func clock_text(sim: MatchSim) -> String:
@@ -98,121 +176,167 @@ static func period_name(sim: MatchSim) -> String:
 	return "OT" if sim.is_overtime() else ["1ST", "2ND", "3RD"][sim.period - 1] if sim.period <= 3 else "%dTH" % sim.period
 
 
-func show_state(s: SkaterState, sim: MatchSim, stats: MatchStats, dt: float) -> void:
+## The man the picture should follow after a goal.
+static func scorer_of(e: SimEvent, sim: MatchSim) -> int:
+	if e.skater >= 0 and sim.skaters[e.skater].team == e.team:
+		return e.skater
+	var best: int = -1
+	for s: SkaterState in sim.skaters:
+		if s.team == e.team and (best < 0 or s.pos.distance_to(Vector2(e.pos.x, e.pos.z)) < sim.skaters[best].pos.distance_to(Vector2(e.pos.x, e.pos.z))):
+			best = s.id
+	return best
+
+
+## over_head is where your player's head is on the screen.
+func show_state(s: SkaterState, sim: MatchSim, stats: MatchStats, over_head: Vector2, dt: float) -> void:
 	if _practice:
-		_practice_line.text = "PRACTICE   Goals %d   Shots on goal %d" % [sim.score[0], stats.on_goal[0]]
+		_practice_line.text = "PRACTICE     GOALS %d     SHOTS ON GOAL %d     R  GET A PUCK" % [sim.score[0], stats.on_goal[0]]
 	else:
-		var seconds: int = ceili(sim.clock)
 		for team: int in 2:
-			_board[team].text = str(sim.score[team])
-		_shots.text = "%d\nSHOTS\n%d" % [stats.on_goal[0], stats.on_goal[1]]
-		_time.text = "%d:%02d\n%s  vs %s" % [seconds / 60, seconds % 60, period_name(sim), _level]
-	var attacking: bool = sim.team_in_control() == s.team
-	_help.text = ("Left click shoot   Right click pass   Space deke   E saucer   F protect" if attacking
-		else "Left click check   Right click switch   Space poke   E stick lift")
-	_help.text += "\n%sEsc pause   F1 tuning" % ("R get a puck   " if _practice else "")
-	_stamina.value = s.stamina
-	_stamina_fill.bg_color = Color(0.85, 0.20, 0.15) if s.winded else Color(0.20, 0.80, 0.40)
-	_power.value = Shooting.slap_charge(s, sim.tuning)
-	_message_left -= dt
-	_message.visible = _message_left > 0.0
+			_scores[team].text = str(sim.score[team])
+			_shot_counts[team].text = str(stats.on_goal[team])
+		_clock.text = clock_text(sim)
+		_period.text = period_name(sim)
+	var kit: TeamData = SkaterView.team_data(s.team)
+	var who: int = s.id % 3
+	_plate_name.text = kit.player_names[who]
+	_plate_number.text = str(kit.player_numbers[who])
+	_plate.position.y = _bottom() - 112.0
+	_plate.modulate.a = 0.0 if _banner.visible else 1.0
+	_stamina.size.x = maxf(290.0 * s.stamina, 1.0)
+	(_stamina.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Color(0.95, 0.24, 0.16) if s.winded else UiKit.ICE
+	_marker.at = over_head
+	_marker.charge = Shooting.slap_charge(s, sim.tuning)
+	_marker.tint = UiKit.ICE if s.stamina > 0.0 else UiKit.SOFT
+	_marker.queue_redraw()
+	_teach(sim, s, dt)
 
 
-func _say(text: String, seconds: float, important: bool = false) -> void:
-	if _message_left > 0.0 and _message_kept and not important:
+## Runs on every frame, whichever camera is showing.
+func tick(dt: float) -> void:
+	_call_left -= dt
+	_call.visible = _call_left > 0.0 and not _banner.visible and not _break.visible
+	_call.position = Vector2(_middle(), 24.0)
+	_banner_left -= dt
+	_banner.visible = _banner_left > 0.0
+	if _banner.visible:
+		# Slides in from the left and leaves the same way.
+		var shown: float = minf(BANNER_TIME - _banner_left, _banner_left)
+		_banner.position.x = -1500.0 * pow(1.0 - clampf(shown / 0.28, 0.0, 1.0), 2.0)
+
+
+func _say(words: String, seconds: float, important: bool = false) -> void:
+	if _call_left > 0.0 and _call_kept and not important:
 		return
-	_message.text = text
-	_message.add_theme_font_size_override("font_size", BIG_TEXT if important else SMALL_TEXT)
-	_message_left = seconds
-	_message_kept = important
+	_call_text.text = words
+	_call_left = seconds
+	_call_kept = important
 
 
-## One strip: teams and score, shots, clock.
-func _build_board() -> void:
-	var panel := PanelContainer.new()
-	panel.position = Vector2(28, 22)
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_theme_stylebox_override("panel", _fill(Color(0.05, 0.06, 0.09, 0.92)))
-	add_child(panel)
-	_board_box = panel
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 18)
-	panel.add_child(row)
-	var teams := VBoxContainer.new()
-	teams.add_theme_constant_override("separation", 0)
-	row.add_child(teams)
-	for team: int in 2:
-		var strip := PanelContainer.new()
-		strip.add_theme_stylebox_override("panel", _fill(SkaterView.team_data(team).brand_colour))
-		teams.add_child(strip)
-		var line := HBoxContainer.new()
-		strip.add_child(line)
-		var team_name: Label = _cell(line, 28)
-		team_name.text = "  " + SkaterView.team_data(team).short_name
-		team_name.custom_minimum_size.x = 120
-		var goals: Label = _cell(line, 32)
-		goals.custom_minimum_size.x = 56
-		goals.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_board.append(goals)
-	_shots = _cell(row, 18)
-	_shots.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_time = _cell(row, 24)
-	_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_time.custom_minimum_size.x = 170
+func _show_goal(e: SimEvent, sim: MatchSim) -> void:
+	_clear(_banner)
+	var kit: TeamData = SkaterView.team_data(e.team)
+	var who: int = scorer_of(e, sim) % 3
+	var y: float = _bottom() - 330.0
+	UiKit.plate(_banner, Rect2(90, y, 900, 170), kit.brand_colour)
+	UiKit.plate(_banner, Rect2(960, y, 26, 170), UiKit.GOLD)
+	UiKit.picture(_banner, kit.crest, Rect2(120, y + 5, 160, 160))
+	UiKit.placed(_banner, "GOAL", 150, Rect2(300, y - 8, 390, 180), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
+	UiKit.placed(_banner, kit.short_name, 60, Rect2(690, y + 14, 250, 66), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_RIGHT)
+	UiKit.placed(_banner, "%d - %d" % [sim.score[0], sim.score[1]], 76, Rect2(690, y + 78, 250, 80), Color.WHITE, UiKit.NUMBERS, HORIZONTAL_ALIGNMENT_RIGHT)
+	UiKit.plate(_banner, Rect2(64, y + 178, 700, 62), UiKit.DARK)
+	UiKit.placed(_banner, "#%d  %s" % [kit.player_numbers[who], kit.player_names[who]], 46, Rect2(100, y + 178, 420, 62),
+		Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
+	UiKit.placed(_banner, "%s  %s" % [period_name(sim), clock_text(sim)], 34, Rect2(520, y + 178, 220, 62), UiKit.SOFT,
+		UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	_banner_left = BANNER_TIME
 
 
-static func _fill(colour: Color) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = colour
-	return box
+func _show_break(sim: MatchSim, stats: MatchStats) -> void:
+	_clear(_break)
+	Menu.stats_table(_break, Vector2(_middle() - 430.0, _bottom() * 0.5 - 300.0), sim, stats, "END OF " + period_name(sim))
+	_break.visible = true
 
 
-static func _cell(parent: Control, size: int) -> Label:
-	var label := Label.new()
-	label.add_theme_font_size_override("font_size", size)
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	parent.add_child(label)
-	return label
+## One hint at a time, each until you have done it or had long enough to read it.
+func _teach(sim: MatchSim, s: SkaterState, dt: float) -> void:
+	_hint.visible = tutorial and _hint_at < TUTORIAL.size() and sim.phase == MatchSim.Phase.PLAY
+	if not _hint.visible:
+		return
+	_hint.position = Vector2(_middle(), _bottom() - 104.0)
+	_hint_key.text = TUTORIAL[_hint_at][0]
+	_hint_text.text = TUTORIAL[_hint_at][1]
+	_hint_time += dt
+	var done: bool = false
+	match _hint_at:
+		0: done = s.vel.length() > 4.0
+		1: done = s.pass_was_down
+		2: done = s.shoot_was_down and sim.puck.carrier != s.id and sim.puck.last_touch == s.id
+		3: done = s.shoot_was_down and s.defending
+		4: done = _hint_time > 5.0
+	if (done and _hint_time > 2.5) or _hint_time > 14.0:
+		_hint_at += 1
+		_hint_time = 0.0
+		if _hint_at == TUTORIAL.size():
+			tutorial = false
 
 
-func _label(size: int, at: Vector2) -> Label:
-	var label := Label.new()
-	label.position = at
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", Color.WHITE)
-	label.add_theme_color_override("font_outline_color", Color(0.03, 0.05, 0.12))
-	label.add_theme_constant_override("outline_size", maxi(6, size / 5))
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(label)
-	return label
+func taught() -> bool:
+	return _hint_at >= TUTORIAL.size()
 
 
-func _bar(parent: Control, title: String, colour: Color) -> ProgressBar:
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(row)
-	var name_label := Label.new()
-	name_label.text = title
-	name_label.custom_minimum_size.x = 80
-	name_label.add_theme_font_size_override("font_size", 18)
-	name_label.add_theme_color_override("font_outline_color", Color(0.03, 0.05, 0.12))
-	name_label.add_theme_constant_override("outline_size", 6)
-	row.add_child(name_label)
-	var bar := ProgressBar.new()
-	bar.custom_minimum_size = Vector2(260, 20)
-	bar.max_value = 1.0
-	bar.step = 0.001
-	bar.show_percentage = false
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color(0.05, 0.07, 0.15, 0.75)
-	back.set_corner_radius_all(4)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = colour
-	fill.set_corner_radius_all(4)
-	bar.add_theme_stylebox_override("background", back)
-	bar.add_theme_stylebox_override("fill", fill)
-	row.add_child(bar)
-	return bar
+# ---- pieces ----
+
+## Score bug, top left: two teams, then the period and clock.
+func _build_bug() -> void:
+	_bug = _group(Vector2(36, 28))
+	for i: int in 2:
+		var kit: TeamData = SkaterView.team_data(i)
+		var x: float = i * 212.0
+		UiKit.plate(_bug, Rect2(x, 0, 212, 64), kit.brand_colour)
+		UiKit.picture(_bug, kit.crest, Rect2(x + 14, 6, 52, 52))
+		UiKit.placed(_bug, kit.short_name, 42, Rect2(x + 68, 0, 76, 64), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
+		_scores.append(UiKit.placed(_bug, "0", 52, Rect2(x + 140, 0, 60, 64), Color.WHITE, UiKit.NUMBERS))
+		UiKit.placed(_bug, "SHOTS", 22, Rect2(x + 40, 66, 60, 28), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+		_shot_counts.append(UiKit.placed(_bug, "0", 26, Rect2(x + 108, 66, 50, 28), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT))
+	UiKit.plate(_bug, Rect2(424, 0, 210, 64), UiKit.DARK)
+	_period = UiKit.placed(_bug, "", 32, Rect2(436, 0, 66, 64), UiKit.GOLD, UiKit.HEAVY)
+	_clock = UiKit.placed(_bug, "", 44, Rect2(500, 0, 124, 64), Color.WHITE, UiKit.NUMBERS)
+	# Behind the shot counts, so they read over the crowd.
+	_bug.move_child(UiKit.plate(_bug, Rect2(-8, 66, 424, 28), UiKit.DARK), 0)
+	_practice_line = UiKit.placed(_root, "", 34, Rect2(36, 28, 900, 50), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
+	_practice_line.add_theme_color_override("font_outline_color", UiKit.DARK)
+	_practice_line.add_theme_constant_override("outline_size", 10)
+
+
+## Bottom left: who you are and how much sprint he has left.
+func _build_plate() -> void:
+	var kit: TeamData = SkaterView.team_data(0)
+	_plate = _group(Vector2(40, 0))
+	UiKit.plate(_plate, Rect2(0, 0, 320, 56), UiKit.DARK)
+	_plate_colour = UiKit.plate(_plate, Rect2(0, 0, 78, 56), kit.brand_colour)
+	_plate_number = UiKit.placed(_plate, "", 42, Rect2(0, 0, 78, 56), Color.WHITE, UiKit.NUMBERS)
+	_plate_name = UiKit.placed(_plate, "", 40, Rect2(94, 0, 220, 56), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
+	UiKit.plate(_plate, Rect2(-12, 60, 300, 16), UiKit.DARK)
+	_stamina = UiKit.plate(_plate, Rect2(-7, 64, 290, 8), UiKit.ICE)
+
+
+func _group(at: Vector2) -> Control:
+	var node := Control.new()
+	node.position = at
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(node)
+	return node
+
+
+static func _clear(node: Control) -> void:
+	for child: Node in node.get_children():
+		child.queue_free()
+
+
+func _middle() -> float:
+	return get_viewport().get_visible_rect().size.x * 0.5
+
+
+func _bottom() -> float:
+	return get_viewport().get_visible_rect().size.y

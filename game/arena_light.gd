@@ -5,6 +5,25 @@ extends Node3D
 
 const ICE_LAYER: int = 1
 
+var _lamps: Array[DirectionalLight3D] = []
+var _picture: Environment
+
+
+## 0 low, 1 medium, 2 high. Low draws fewer pixels and one shadow, medium drops
+## the soft shading in corners.
+func set_quality(level: int) -> void:
+	var view: Viewport = get_viewport()
+	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if level == 0 else Viewport.SCALING_3D_MODE_BILINEAR
+	view.scaling_3d_scale = 0.67 if level == 0 else 1.0
+	view.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][level]
+	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if level == 0 else Viewport.SCREEN_SPACE_AA_DISABLED
+	view.mesh_lod_threshold = [4.0, 2.0, 1.0][level]
+	_picture.ssao_enabled = level == 2
+	_picture.glow_enabled = level > 0
+	for i: int in _lamps.size():
+		_lamps[i].shadow_enabled = i == 0 or level > 0
+	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096][level], true)
+
 
 func _ready() -> void:
 	# One light from nearly overhead and two from the sides.
@@ -20,6 +39,7 @@ func _ready() -> void:
 	add_child(spill)
 
 	var picture := Environment.new()
+	_picture = picture
 	picture.background_mode = Environment.BG_COLOR
 	picture.background_color = Color(0.012, 0.014, 0.02)
 	picture.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -53,3 +73,4 @@ func _lamp(turn: Vector3, energy: float, colour: Color, softness: float) -> void
 	lamp.directional_shadow_max_distance = 62.0
 	lamp.shadow_blur = 1.4
 	add_child(lamp)
+	_lamps.append(lamp)

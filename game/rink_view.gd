@@ -58,7 +58,8 @@ func _build_boards(rink: RinkSpec) -> void:
 	paint.set_shader_parameter("around", around)
 	paint.set_shader_parameter("ads", load("res://assets/textures/board_ads.png"))
 	paint.set_shader_parameter("wear", load("res://assets/textures/ice_wear.png"))
-	Materials.add(self, tool.commit(), paint)
+	# The lamps stand outside the boards, so these would only throw a stray line.
+	Materials.add(self, tool.commit(), paint).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# The ledge on top, rounded over on the ice side.
 	var ledge := SurfaceTool.new()
@@ -76,7 +77,7 @@ func _build_boards(rink: RinkSpec) -> void:
 	ledge.generate_normals()
 	var cap: StandardMaterial3D = Materials.flat(Color(0.02, 0.07, 0.24), 0.35)
 	cap.cull_mode = BaseMaterial3D.CULL_DISABLED
-	Materials.add(self, ledge.commit(), cap)
+	Materials.add(self, ledge.commit(), cap).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 static func _off(p: Vector2, rink: RinkSpec, shape: Vector2) -> Vector3:

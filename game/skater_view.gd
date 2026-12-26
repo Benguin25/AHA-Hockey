@@ -78,8 +78,12 @@ var _trod: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
 var _touched: Array[bool] = [false, false]
 
 
+## Which made-up team the player picked. Team 0 is always his.
+static var yours: int = 0
+
+
 static func team_data(team: int) -> TeamData:
-	return load(TEAMS[team % TEAMS.size()]) as TeamData
+	return load(TEAMS[(team + yours) % TEAMS.size()]) as TeamData
 
 
 func build(team: int, id: int) -> void:
@@ -108,7 +112,7 @@ func build(team: int, id: int) -> void:
 	_marks.visible = false
 
 
-## Bright ring: this is you. Broken ring: a pass now would go here.
+## Ring with a tip: this is you. Four dashes: a pass now would go here.
 func show_marks(is_you: bool, is_target: bool) -> void:
 	_marks.visible = is_you or is_target
 	_marks_paint.set_shader_parameter("target", 0.0 if is_you else 1.0)

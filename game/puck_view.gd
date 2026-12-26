@@ -1,6 +1,6 @@
 class_name PuckView
 extends Node3D
-## Draws the puck a little oversized, with a ring under it so it reads from far away.
+## Draws the puck a little oversized, with a halo round it so it reads from far away.
 
 const DRAW_SCALE: float = 1.5
 
@@ -12,11 +12,17 @@ func build(t: SimTuning) -> void:
 	_disc = Materials.add(self, Materials.cylinder(t.puck_radius, t.puck_half_height * 2.0),
 		Materials.flat(Color(0.02, 0.02, 0.03), 0.5))
 	_disc.scale = Vector3.ONE * DRAW_SCALE
-	_ring = Materials.add(self, Materials.ring(0.215, 0.25), Materials.marker(Color(1.0, 0.55, 0.12, 0.9)))
 	# Drawn over everything, so a crowd in front of the net never hides the puck.
-	(_ring.material_override as StandardMaterial3D).no_depth_test = true
-	_ring.scale.y = 0.05
+	var halo := ShaderMaterial.new()
+	halo.shader = load("res://game/shaders/puck_mark.gdshader") as Shader
+	var ground := PlaneMesh.new()
+	ground.size = Vector2(0.86, 0.86)
+	_ring = Materials.add(self, ground, halo)
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func show_mark(on: bool) -> void:
+	_ring.visible = on
 
 
 func show_state(at: Vector3) -> void:

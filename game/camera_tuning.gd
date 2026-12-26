@@ -9,6 +9,8 @@ extends Resource
 ## How far up the ice it looks.
 @export_range(0, 25, 0.1) var look_ahead: float
 @export_range(25, 90, 1) var field_of_view: float
+## The same while waiting for a faceoff. Smaller is closer.
+@export_range(15, 90, 1) var faceoff_view: float
 @export_range(0.5, 20, 0.1) var follow_speed: float
 ## 0 stays on the centre line, 1 follows side to side fully.
 @export_range(0, 1, 0.01) var side_follow: float

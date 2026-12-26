@@ -1,13 +1,17 @@
 class_name Menu
 extends CanvasLayer
-## Main, pause and result screen in one. Mouse, or arrow keys and Enter.
+## Every screen that is not the game itself: main menu, team select, settings,
+## controls, pause and the final score. Mouse, or arrow keys and Enter.
 
 signal play_chosen
 signal practice_chosen
 signal resumed
+signal quit_to_menu
 signal clicked
+signal settings_changed
 
-const BUTTON_SIZE := Vector2(520, 60)
+const LEFT: float = 120.0
+const WIDE: float = 560.0
 const CONTROLS: Array[Array] = [
 	["", "WITH THE PUCK", "WITHOUT THE PUCK"],
 	["W A S D", "Skate", "Skate"],
@@ -18,87 +22,264 @@ const CONTROLS: Array[Array] = [
 	["Space", "Deke", "Poke check"],
 	["E", "Saucer pass", "Stick lift"],
 	["F", "Protect the puck", ""],
-	["", "", ""],
 	["One-timer", "Hold left click while a pass is on its way to you", ""],
 	["One-touch pass", "Right click while a pass is on its way to you", ""],
 	["Faceoff", "Click right after the puck drops", ""],
-	["Esc", "Pause", ""],
-	["F11", "Fullscreen on or off", ""],
-	["F1", "Tuning sliders", ""],
+	["R", "Practice only: get a puck", ""],
+	["Esc", "Pause, or skip a camera shot", ""],
+	["F11 / F1", "Fullscreen on or off / tuning sliders", ""],
 ]
+
+enum Page { MAIN, TEAMS, SETTINGS, CONTROLS, PAUSE, RESULT }
 
 var settings: GameSettings
 
-var _title: Label
-var _subtitle: Label
-var _main_page: Control
-var _controls_page: Control
-var _resume: Button
-var _play: Button
-var _level: Button
-var _minutes: Button
+var _pages: Array[Control] = []
+var _first: Array[Button] = []
+var _page: Page = Page.MAIN
+## Where Back goes from settings and controls.
+var _home: Page = Page.MAIN
+var _shade: TextureRect
+var _level: Array[Button] = []
+var _minutes: Array[Button] = []
 var _volume: Button
-var _back: Button
+var _crowd: Button
+var _graphics: Button
+var _screen: Button
+var _cards: Array[Button] = []
+var _yours: Array[Label] = []
+var _result: Control
 
 
 func build(p_settings: GameSettings) -> void:
 	settings = p_settings
 	layer = 5
-	var shade := ColorRect.new()
-	shade.color = Color(0.02, 0.03, 0.07, 0.78)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(shade)
-	_main_page = _page()
-	var column: Control = _main_page.get_child(0) as Control
-	_title = _text(column, 76, Color.WHITE)
-	_subtitle = _text(column, 24, Color(0.72, 0.80, 0.92))
-	_resume = _button(column, "Resume", func() -> void: resumed.emit())
-	_play = _button(column, "Play", func() -> void: play_chosen.emit())
-	_button(column, "Practice", func() -> void: practice_chosen.emit())
-	_level = _button(column, "", _next_level)
-	_minutes = _button(column, "", _next_minutes)
-	_volume = _button(column, "", _next_volume)
-	_button(column, "Controls", _show_controls)
-	_button(column, "Quit", func() -> void: get_tree().quit())
-
-	_controls_page = _page()
-	var list: Control = _controls_page.get_child(0) as Control
-	_text(list, 48, Color.WHITE).text = "CONTROLS"
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 48)
-	grid.add_theme_constant_override("v_separation", 8)
-	list.add_child(grid)
-	for row: Array in CONTROLS:
-		for i: int in 3:
-			var cell: Label = _text(grid, 24, Color(1.0, 0.78, 0.30) if i == 0 or row[0] == "" else Color.WHITE)
-			cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			cell.text = row[i]
-	_back = _button(list, "Back", _show_main)
+	_shade = TextureRect.new()
+	var fade := GradientTexture2D.new()
+	fade.gradient = Gradient.new()
+	fade.gradient.set_color(0, Color(0.01, 0.018, 0.04, 0.93))
+	fade.gradient.set_color(1, Color(0.01, 0.018, 0.04, 0.12))
+	fade.fill_to = Vector2(0.75, 0)
+	_shade.texture = fade
+	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_shade)
+	for i: int in Page.size():
+		var page := Control.new()
+		page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		page.visible = false
+		add_child(page)
+		_pages.append(page)
+		_first.append(null)
+	_build_main()
+	_build_teams()
+	_build_settings()
+	_build_controls()
+	_build_pause()
+	_result = _pages[Page.RESULT]
 	_refresh()
 
 
-## Resume only shows when there is a game to go back to.
-func open(title: String, subtitle: String, can_resume: bool) -> void:
-	_title.text = title
-	_subtitle.text = subtitle
-	_subtitle.visible = subtitle != ""
-	_resume.visible = can_resume
-	_play.text = "New game" if can_resume else "Play"
-	visible = true
-	_show_main()
+func open_main() -> void:
+	_home = Page.MAIN
+	_show(Page.MAIN)
+
+
+func open_pause() -> void:
+	_home = Page.PAUSE
+	_show(Page.PAUSE)
 
 
 ## True if Escape did something here, such as leaving the controls page.
 func go_back() -> bool:
-	if not _controls_page.visible:
-		return false
-	_show_main()
-	return true
+	if _page == Page.SETTINGS or _page == Page.CONTROLS:
+		_show(_home)
+		return true
+	if _page == Page.TEAMS:
+		_show(Page.MAIN)
+		return true
+	return false
+
+
+## The game stops behind these screens. Behind the others something is showing.
+func can_pause_play(demo: bool) -> bool:
+	return not demo and _page != Page.RESULT
 
 
 func can_resume() -> bool:
-	return _resume.visible
+	return _page == Page.PAUSE
+
+
+func _show(page: Page) -> void:
+	visible = true
+	_page = page
+	for i: int in _pages.size():
+		_pages[i].visible = i == page
+	# The mouse may be resting on a button of the page that just closed.
+	if _first[page] != null:
+		_first[page].grab_focus()
+
+
+# ---- pages ----
+
+func _build_main() -> void:
+	var page: Control = _pages[Page.MAIN]
+	UiKit.picture(page, load("res://assets/textures/league.png") as Texture2D, Rect2(LEFT - 10, 110, 560, 270)).stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	var column: VBoxContainer = _column(page, 450)
+	_first[Page.MAIN] = _button(column, "PLAY", func() -> void: _show(Page.TEAMS), 54)
+	_button(column, "PRACTICE", func() -> void: practice_chosen.emit())
+	_button(column, "SETTINGS", func() -> void: _show(Page.SETTINGS))
+	_button(column, "CONTROLS", func() -> void: _show(Page.CONTROLS))
+	_button(column, "QUIT", func() -> void: get_tree().quit())
+
+
+func _build_teams() -> void:
+	var page: Control = _pages[Page.TEAMS]
+	_heading(page, "PICK YOUR TEAM")
+	for i: int in 2:
+		var kit: TeamData = load(SkaterView.TEAMS[i]) as TeamData
+		var card := Button.new()
+		card.position = Vector2(LEFT + i * 640, 220)
+		card.size = Vector2(600, 440)
+		var rest: StyleBoxFlat = UiKit.panel(Color(kit.brand_colour.darkened(0.35), 0.82))
+		var lit: StyleBoxFlat = UiKit.panel(kit.brand_colour)
+		lit.set_border_width_all(5)
+		lit.border_color = UiKit.GOLD
+		for state: String in ["normal", "hover", "pressed"]:
+			card.add_theme_stylebox_override(state, rest)
+		card.add_theme_stylebox_override("focus", lit)
+		card.mouse_entered.connect(card.grab_focus)
+		card.pressed.connect(func() -> void:
+			clicked.emit()
+			settings.team = i
+			_changed())
+		page.add_child(card)
+		_cards.append(card)
+		UiKit.picture(card, kit.crest, Rect2(170, 26, 260, 260))
+		UiKit.placed(card, kit.city.to_upper(), 36, Rect2(0, 290, 600, 40), UiKit.SOFT)
+		UiKit.placed(card, kit.nickname.to_upper(), 76, Rect2(0, 322, 600, 80), Color.WHITE, UiKit.HEAVY)
+		_yours.append(UiKit.placed(card, "YOU", 32, Rect2(20, 14, 110, 46), UiKit.GOLD, UiKit.HEAVY))
+	var row := HBoxContainer.new()
+	row.position = Vector2(LEFT, 700)
+	row.add_theme_constant_override("separation", 40)
+	page.add_child(row)
+	_level.append(_button(row, "", _next_level, 36, 600))
+	_minutes.append(_button(row, "", _next_minutes, 36, 600))
+	var column: VBoxContainer = _column(page, 810)
+	_first[Page.TEAMS] = _button(column, "START GAME", func() -> void: play_chosen.emit(), 54)
+	_button(column, "BACK", func() -> void: _show(Page.MAIN), 34)
+
+
+func _build_settings() -> void:
+	var page: Control = _pages[Page.SETTINGS]
+	_heading(page, "SETTINGS")
+	var column: VBoxContainer = _column(page, 230)
+	_graphics = _button(column, "", _next_graphics, 38, 700)
+	_first[Page.SETTINGS] = _graphics
+	_screen = _button(column, "", func() -> void:
+		settings.fullscreen = not settings.fullscreen
+		_changed(), 38, 700)
+	_volume = _button(column, "", func() -> void:
+		settings.volume = (settings.volume + 1) % 11
+		_changed(), 38, 700)
+	_crowd = _button(column, "", func() -> void:
+		settings.crowd = (settings.crowd + 1) % 11
+		_changed(), 38, 700)
+	_level.append(_button(column, "", _next_level, 38, 700))
+	_minutes.append(_button(column, "", _next_minutes, 38, 700))
+	_button(column, "BACK", go_back, 38, 700)
+	UiKit.placed(page, "Difficulty and period length start with the next game. If it runs slowly, lower the graphics.", 30,
+		Rect2(LEFT, 780, 1200, 40), UiKit.SOFT, UiKit.LIGHT, HORIZONTAL_ALIGNMENT_LEFT)
+
+
+func _build_controls() -> void:
+	var page: Control = _pages[Page.CONTROLS]
+	_heading(page, "CONTROLS")
+	UiKit.plate(page, Rect2(LEFT, 205, 1500, 640), UiKit.DARK, 0.0)
+	for i: int in CONTROLS.size():
+		var row: Array = CONTROLS[i]
+		var y: float = 218 + i * 41
+		if i % 2 == 1:
+			UiKit.plate(page, Rect2(LEFT, y, 1500, 41), Color(1, 1, 1, 0.035), 0.0)
+		for k: int in 3:
+			UiKit.placed(page, row[k], 30, Rect2(LEFT + [30, 330, 1050][k], y, 720, 41),
+				UiKit.ICE if i == 0 else UiKit.GOLD if k == 0 else Color.WHITE,
+				UiKit.HEAVY if i == 0 or k == 0 else UiKit.LIGHT, HORIZONTAL_ALIGNMENT_LEFT)
+	_first[Page.CONTROLS] = _button(_column(page, 880), "BACK", go_back, 38)
+
+
+func _build_pause() -> void:
+	var page: Control = _pages[Page.PAUSE]
+	_heading(page, "PAUSED")
+	var column: VBoxContainer = _column(page, 260)
+	_first[Page.PAUSE] = _button(column, "RESUME", func() -> void: resumed.emit(), 54)
+	_button(column, "NEW GAME", func() -> void: play_chosen.emit())
+	_button(column, "SETTINGS", func() -> void: _show(Page.SETTINGS))
+	_button(column, "CONTROLS", func() -> void: _show(Page.CONTROLS))
+	_button(column, "MAIN MENU", func() -> void: quit_to_menu.emit())
+
+
+## The final score, with everything that was counted.
+func open_result(sim: MatchSim, stats: MatchStats) -> void:
+	for child: Node in _result.get_children():
+		child.queue_free()
+	var ours: int = sim.score[0]
+	var theirs: int = sim.score[1]
+	_heading(_result, "YOU WIN" if ours > theirs else "YOU LOSE" if ours < theirs else "TIE GAME")
+	stats_table(_result, Vector2(LEFT, 215), sim, stats, "FINAL" if not sim.is_overtime() else "FINAL / OT")
+	var column: VBoxContainer = _column(_result, 860)
+	_first[Page.RESULT] = _button(column, "PLAY AGAIN", func() -> void: play_chosen.emit(), 46)
+	_button(column, "MAIN MENU", func() -> void: quit_to_menu.emit(), 34)
+	_show(Page.RESULT)
+
+
+## The two teams side by side. The period break uses it too.
+static func stats_table(parent: Control, at: Vector2, sim: MatchSim, stats: MatchStats, title: String) -> void:
+	const TABLE: float = 860.0
+	UiKit.plate(parent, Rect2(at, Vector2(TABLE, 600)), UiKit.DARK, 0.0)
+	for i: int in 2:
+		var kit: TeamData = SkaterView.team_data(i)
+		var x: float = at.x + (0.0 if i == 0 else TABLE - 310.0)
+		UiKit.plate(parent, Rect2(x, at.y, 310, 150), kit.brand_colour, 0.0)
+		UiKit.picture(parent, kit.crest, Rect2(x + (12 if i == 0 else 182), at.y + 17, 116, 116))
+		UiKit.placed(parent, str(sim.score[i]), 120, Rect2(x + (140 if i == 0 else 12), at.y, 158, 150), Color.WHITE, UiKit.NUMBERS)
+	UiKit.placed(parent, title, 44, Rect2(at.x + 310, at.y + 45, TABLE - 620, 60), UiKit.GOLD, UiKit.HEAVY)
+	var rows: Array[Array] = [
+		["SHOTS ON GOAL", stats.on_goal[0], stats.on_goal[1]],
+		["SAVES", stats.saves[0], stats.saves[1]],
+		["HITS", stats.hits[0], stats.hits[1]],
+		["PASSES", "%d/%d" % [stats.passes_done[0], stats.passes[0]], "%d/%d" % [stats.passes_done[1], stats.passes[1]]],
+		["FACEOFFS WON", stats.faceoffs[0], stats.faceoffs[1]],
+		["STEALS", stats.steals[0], stats.steals[1]],
+	]
+	for i: int in rows.size():
+		var y: float = at.y + 164 + i * 70
+		if i % 2 == 0:
+			UiKit.plate(parent, Rect2(at.x, y, TABLE, 70), Color(1, 1, 1, 0.04), 0.0)
+		UiKit.placed(parent, str(rows[i][0]), 32, Rect2(at.x, y, TABLE, 70), UiKit.SOFT)
+		UiKit.placed(parent, str(rows[i][1]), 50, Rect2(at.x + 60, y, 200, 70), Color.WHITE, UiKit.HEAVY)
+		UiKit.placed(parent, str(rows[i][2]), 50, Rect2(at.x + TABLE - 260, y, 200, 70), Color.WHITE, UiKit.HEAVY)
+
+
+# ---- pieces ----
+
+func _heading(page: Control, words: String) -> void:
+	UiKit.placed(page, words, 100, Rect2(LEFT, 80, 1400, 110), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
+	UiKit.plate(page, Rect2(LEFT + 6, 188, 190, 8), UiKit.ICE)
+
+
+func _column(page: Control, top: float) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.position = Vector2(LEFT, top)
+	column.add_theme_constant_override("separation", 12)
+	page.add_child(column)
+	return column
+
+
+func _button(parent: Control, words: String, action: Callable, size: int = 42, wide: float = WIDE) -> Button:
+	return UiKit.button(parent, words, wide, func() -> void:
+		clicked.emit()
+		action.call(), size)
 
 
 func _next_level() -> void:
@@ -112,76 +293,29 @@ func _next_minutes() -> void:
 	_changed()
 
 
-func _next_volume() -> void:
-	settings.volume = settings.volume + 1 if settings.volume < 10 else 0
+func _next_graphics() -> void:
+	settings.graphics = (settings.graphics + 1) % GameSettings.GRAPHICS.size()
 	_changed()
 
 
 func _changed() -> void:
 	settings.write()
-	SoundBoard.set_volume(settings.volume / 10.0)
+	_refresh()
+	settings_changed.emit()
+
+
+func refresh() -> void:
 	_refresh()
 
 
 func _refresh() -> void:
-	_level.text = "Difficulty:  " + GameSettings.LEVEL_NAMES[settings.level]
-	_minutes.text = "Periods:  3 x %d min" % settings.minutes
-	_volume.text = "Sound:  " + ("Off" if settings.volume == 0 else "%d" % settings.volume)
-
-
-func _show_controls() -> void:
-	_main_page.visible = false
-	_controls_page.visible = true
-	_back.grab_focus()
-
-
-func _show_main() -> void:
-	_main_page.visible = true
-	_controls_page.visible = false
-	(_resume if _resume.visible else _play).grab_focus()
-
-
-func _page() -> Control:
-	var centre := CenterContainer.new()
-	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(centre)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 12)
-	centre.add_child(column)
-	return centre
-
-
-func _button(parent: Control, text: String, action: Callable) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.custom_minimum_size = BUTTON_SIZE
-	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	button.add_theme_font_size_override("font_size", 28)
-	button.add_theme_stylebox_override("normal", _box(Color(0.10, 0.15, 0.28, 0.92)))
-	button.add_theme_stylebox_override("hover", _box(Color(0.12, 0.33, 0.85)))
-	button.add_theme_stylebox_override("pressed", _box(Color(0.08, 0.22, 0.60)))
-	var outline: StyleBoxFlat = _box(Color(0, 0, 0, 0))
-	outline.set_border_width_all(3)
-	outline.border_color = Color(1.0, 0.78, 0.30)
-	button.add_theme_stylebox_override("focus", outline)
-	button.pressed.connect(func() -> void:
-		clicked.emit()
-		action.call())
-	parent.add_child(button)
-	return button
-
-
-static func _box(colour: Color) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = colour
-	box.set_corner_radius_all(6)
-	return box
-
-
-func _text(parent: Control, size: int, colour: Color) -> Label:
-	var label := Label.new()
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", colour)
-	parent.add_child(label)
-	return label
+	for button: Button in _level:
+		button.text = "DIFFICULTY   " + GameSettings.LEVEL_NAMES[settings.level].to_upper()
+	for button: Button in _minutes:
+		button.text = "PERIODS   3 x %d MIN" % settings.minutes
+	_volume.text = "SOUND   " + ("OFF" if settings.volume == 0 else "%d" % settings.volume)
+	_crowd.text = "CROWD   " + ("OFF" if settings.crowd == 0 else "%d" % settings.crowd)
+	_graphics.text = "GRAPHICS   " + GameSettings.GRAPHICS[settings.graphics].to_upper()
+	_screen.text = "SCREEN   " + ("FULLSCREEN" if settings.fullscreen else "WINDOW")
+	for i: int in 2:
+		_yours[i].visible = settings.team == i

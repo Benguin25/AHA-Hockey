@@ -108,6 +108,8 @@ void fragment() {
 	} else if (part == 7) {
 		c = COLOR.rgb;
 		c = mix(c * skin_tint, c, step(0.76, c.b));
+		// Black neck guard, so nothing bare shows where the collar opens.
+		c = mix(vec3(0.018, 0.019, 0.023), c, above(p.y - 0.35 * p.z, 1.605));
 		rough = 0.52;
 		spec = 0.4;
 	} else if (part == 8) {

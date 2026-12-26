@@ -7,10 +7,8 @@
 - **Milestone 2 (passing, goalies, one-timers): done.** Practice mode is choice 4 on the start screen.
 - **Milestone 3 (full 3-on-3 game against the AI): done.**
 - **Milestone 4 (feel, sound, animation, menu): done.** Ben played it: skating, passing, shooting and physics are good. Keep the game.
-- **Milestone 8 (looks and sound): in progress.** Ben moved it ahead of online.
-  - Step 1 (one finished end of the rink and two finished players): **built, waiting for Ben's yes.** Only the end you attack has stands. Our own end is still bare and dark.
-  - Step 2 (arena, ice, players, animation, camera, UI, sound): waits for Ben's yes on step 1.
-- **Order from here:** 8, then 5 (online), 6 (rules and refs), 7 (arcade layer), 9 (teams and created players).
+- **Milestone 8 (looks and sound): built, waiting for Ben to play it.** Full arena with a crowd that reacts, new ice and nets, new animation, camera shots, menus and HUD, graphics levels, all new sound.
+- **Order from here:** 5 (online), 6 (rules and refs), 7 (arcade layer), 9 (teams and created players).
 
 ## Commands
 
@@ -28,8 +26,8 @@
 
 ## Waiting on Ben
 
-- **Try the new one-timers**, then say yes or no to the step 1 look. Step 2 has not started.
-- **The name.** Ben picked AHA Hockey. "Barnburners", also an arcade hockey game, is on Steam (In2itiv Gaming, 8 December 2026). Keep or change before anything is sold.
+- **Play it** and say what looks or sounds wrong. The sound most of all: nobody on this side can hear.
+- **The name** is AHA Hockey. No game called exactly that turned up on Steam. The closest is "Amanaha Hockey". A US college conference also uses the letters AHA (from memory, not checked). Look into both before selling anything.
 
 ## Decisions
 
@@ -37,9 +35,9 @@
 - The puck moves in steps of half its radius, so it cannot skip through posts or nets. Both a loose and a carried puck use the same collision code.
 - A carried puck chases the blade. It comes loose if it falls too far behind, or on a hard bump into the boards or a net.
 - With the puck the stick follows the cursor. Without it, the stick reaches for a loose puck nearby. Otherwise aiming behind you made you skate past the puck.
-- In the attacking zone the cursor picks a spot on the net. The net counts as 2.2x bigger to the cursor (`net_aim_assist`) because it is small on screen. The green dot shows the real target.
+- In the attacking zone the cursor picks a spot on the net. The net counts as 2.2x bigger to the cursor (`net_aim_assist`) because it is small on screen. The blue target mark shows the real spot.
 - One-timers in the attacking zone always aim on net (Ben's call). The cursor's side of the net on screen when the shot leaves picks the side, and above the net goes high. The normal shot error still applies. It lives in `game/` (`Aiming.one_timer_point`), so the sim and the AI are unchanged. `one_timer_inset` (0.3 m, F1 panel) is how far inside the posts it aims.
-- The camera slides with the pass, so a still mouse can change sides of the net before the shot. The green dot shows the live target while shoot is held.
+- The camera slides with the pass, so a still mouse can change sides of the net before the shot. The blue target mark shows the live spot while shoot is held.
 - Shots within 70 degrees of where you face have no accuracy penalty (`free_shot_angle`).
 - Boards are drawn only from the inside so the near ones never hide play.
 - Puck radius is 6 cm (real is 3.8) and it is drawn 1.5x bigger for readability.
@@ -62,12 +60,29 @@
 - Teams are the Ironport Breakers (navy, sky blue) and the Redfall Stags (white, red). Placeholder names Ben can change.
 - Lamp and board reflections in the ice are worked out in the ice shader, not by screen-space reflections. Cheaper, and never flickers.
 - `tools/screenshots.ps1` reports a low fps now because each picture takes about 0.6 s to save. Trust `tools/look.tscn`.
-- Players are animated by code from the sim state (`game/skater_view.gd`): no animation files. The blade is always drawn where the sim says it is.
+- Players are animated by code, no animation files. `skater_gait.gd` moves the feet, `skater_moves.gd` holds the authored moves (shots, passes, hits, falls, cheers), `skater_view.gd` puts them together and solves arms, legs and stick. Stickhandling only sways the drawn puck. The sim's puck does not move.
+- Camera shots live in `game/camera_shots.gd`. The sim waits during the intro and runs at 55% speed during the goal shot. Skipping a goal shot runs the sim ahead to the faceoff.
+- The computer plays itself behind the main menu.
+- Your team is always team 0 in the sim. Picking the Stags swaps the kits and rebuilds the arena in their colours (`SkaterView.yours`).
+- About half the fans have a twin on his feet. The fan shader shows one or the other depending on the noise, so a goal costs almost nothing to draw.
+- Skate marks are drawn into one picture of the rink (`game/ice_marks.gd`) and wiped every period.
+- Nets are drawn rounded (`game/net_view.gd`). The puck still bounces off the same box as before.
+- Graphics: Low draws at 67% size with one shadow, Medium drops corner shading, High is everything.
 - A shoot or pass press up to 0.3 s before a pass arrives still counts (one-timer or one-touch pass). While a pass is on its way to you, right click no longer switches player.
 - Defenders who back up without sprinting turn to face the puck, like Chell. Sprinting always skates forwards. It is slightly slower (88%).
 - Camera (Ben asked for it): follows the puck 88%, your skater 12% (`puck_share`). Your skater only holds the view back when the puck is over 5 m further up the ice than he is, and the puck always wins if both cannot fit. It stops short of the far boards so the whole attacking zone stays in view.
 - `tuning/*.tres` holds every value and the scripts hold none. A new ranged value in `sim_tuning.gd` or `camera_tuning.gd` appears in the F1 panel by itself.
 - F1 Save writes to `tuning/` when started with `play.bat`. The exported exe cannot write inside itself, so it saves its own copy in Godot's user folder. That copy then wins over new values shipped in later builds.
+
+## Milestone 8 tuning changes
+
+Camera only. No gameplay value changed.
+
+| What | From | To |
+|---|---|---|
+| Field of view (`field_of_view`) | 44 | 40 |
+| Height (`height`) | 16 | 15 |
+| Faceoff field of view (`faceoff_view`) | none | 27 |
 
 ## Milestone 4 tuning changes
 
@@ -90,7 +105,8 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 
 ## Measured
 
-- Milestone 8 step 1, 1080p, RTX 2060 Super: steady 60 fps with vsync (99% of frames under 20 ms). With vsync off 130 to 250 fps. Occasional single slow frame (34 to 91 ms), not traced yet.
+- Milestone 8, 1080p, RTX 2060 Super, vsync off: High 178 fps with the crowd on its feet, Medium 177, Low 359. Slowest frame 7.7 ms.
+- Feet: a skate on the ice slides sideways 0.59 m/s on average, over 2 m/s in 6.5% of frames (`tools/check_animation.gd`).
 - 56 to 60 fps at 1080p on an RTX 2060 Super, while also saving screenshots.
 - In the scripted run of the real game, the puck and your skater were on screen in every frame.
 - Pro vs Pro, 40 games: 4.3 goals per team, 80.7% saves, 70.0% passes completed, puck never still over 2.5 s, no crashes or bad numbers. 5 went to overtime, 1 tie.
@@ -102,8 +118,10 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 
 ## Known issues
 
-- Animation is still the milestone 4 set on the new bodies: feet slide, some poses look like sitting. That is step 2, part 4.
-- The crowd only fidgets. It does not react to play yet.
+- Limbs can still snap for one frame on the sharpest turns and on pokes, because the sim turns players up to 9 degrees a tick.
+- Players can pass through each other in goal shots and scrums.
+- Fans in the front rows look plain up close.
+- The penalty boxes are empty until there are penalties.
 - All-Star vs Rookie is lopsided (10.2 goals to 1.3).
 - The puck cannot leave the rink. High shots bounce off the air above the glass.
 - AI defenders never block shots on purpose.
@@ -114,4 +132,4 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 
 - Changing the controls in the menu.
 - See-through shot cone from the look reference in `SPEC.md` section 14.
-- Goal light, skate marks left in the ice.
+- More teams to pick from.
