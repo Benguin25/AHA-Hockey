@@ -15,7 +15,7 @@
 - **Ben's feedback on 0.6.0 (smoother hits, fights during play, faceoffs, real-looking players): built, waiting for Ben to play it.** Version 0.7.0, protocol 7. See "Version 0.7.0" below.
 - **Ben's list after 0.7.0 (goalie holds, cellies, penalty replays, smoother everything): built, waiting for Ben to play it.** Version 0.8.0, protocol 9. See "Version 0.8.0" below.
 - **Ben's list after 0.8.0 (smooth online, Zach can host, lefties, sticks): built, waiting for Ben to play it.** Version 0.9.0, protocol 10. See "Version 0.9.0" below.
-- **Menu style: waiting for Ben to pick from round 3.** Four mockups built from what he liked in round 2, in `screenshots/mockups/round3_*` (not in git). Nothing is built.
+- **Menu style: nearly picked.** Clickable mockup in `screenshots/mockups/final/index.html` (not in git). Ben still has to choose tall pictures or boxes for the main screen. Nothing is built.
 - **Order from here:** Ben's feedback, the two-house test for 5, then teams, created players, and the Sim and Arcade presets with sliders (rest of 6, and 9). After that, Be a Pro.
 
 ## Next: the menu redesign (handover)
@@ -34,7 +34,13 @@ Mockups only so far. Ben wants to agree on a mockup before any code changes.
 3. Photo Wall: tall pictures edge to edge, rink from straight above, settings as one big sentence.
 4. Face the Light: number 9 looking up at the glowing word, each half painted in team colours, VS with a row of settings.
 
-- **Claude's pick:** main menu 4, team select 4, match settings 1, and the plain list from 2 for the game's Settings page. Ben has not agreed yet.
+
+**What Ben picked from round 3**
+- Main screen: the Photo Wall (3), and the one you point at gets bigger. Then he wondered about the boxes from Game Hub instead, so the mockup has both with a button to swap. **Not decided.**
+- Team select: 1, but nicer and closer to Painted on the Ice. Redone: true colours, VS, names above the logos, faceoff in the middle, the spotlight moves to the team you point at. He has not seen it yet.
+- Match settings: the plain list from 2, for now. He says it is still not good and to sort it out later.
+- Player select: asked, no answer. Not in the mockup.
+- Online, Practice, Tutorial, Rules and Pause have no new design yet.
 - **What he hated in the first five:** stiff players pasted on gradients, plain lighting, generic panels. What replaced it: real arena shots with dramatic light and real hits, and the menu as part of the rink.
 - **Player select does not exist in the game.** It would be new. No made-up player stats.
 - **The menu today:** `game/menu.gd`. PLAY, PLAY ONLINE, TUTORIAL, PRACTICE, SETTINGS, CONTROLS, QUIT.
@@ -136,7 +142,7 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 
 ## Waiting on Ben
 
-- **Pick a menu style** from the four round 3 mockups. Parts can be mixed.
+- **Main screen: tall pictures or boxes?** And whether the new team select is right.
 - **Two-house test with Zach:** both ways, with Zach hosting by friend code once. One full versus game and one full co-op game. Both need the same `AHAHockey.exe`. Write down what the host screen says about the router and the ping shown top right.
 - **Same-house test with his brother:** host and join as normal, no Tailscale needed. If Windows asks about network access, allow it. Never tried between two real PCs yet.
 - **Play 3-on-3 and 5-on-5** and say whether the loose pucks, the penalties (how many, how fair) and the big rink feel right.
