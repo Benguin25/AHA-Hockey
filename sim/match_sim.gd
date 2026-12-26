@@ -44,6 +44,8 @@ var shootout: Shootout = null
 ## Seconds until the whistle for broken glass, and whether a pane is out.
 var trouble_left: float = 0.0
 var glass_out: bool = false
+## Everybody is off so it can be mended.
+var ice_clear: bool = false
 ## Whose man is lying there hurt, or -1, and seconds everyone gets to see it.
 var hurt_team: int = -1
 var hurt_wait: float = 0.0
@@ -342,9 +344,11 @@ func _wait_for_restart(inputs: Array[SkaterInput]) -> void:
 		s.pass_charge = 0.0
 	dead_timer -= DT
 	if fight != null:
-		dead_timer = maxf(dead_timer, tuning.fight_hold)
+		dead_timer = maxf(dead_timer, tuning.fight_hold + mend_time())
 		fight.wait_for_answers(self, inputs)
 		return
+	if glass_out and not ice_clear and dead_timer <= tuning.glass_fix_time:
+		_clear_ice()
 	if dead_timer > 0.0:
 		return
 	dead_timer = 0.0
@@ -395,6 +399,7 @@ func _next_try() -> void:
 func _start_solo(shooter: int, for_shootout: bool) -> void:
 	solo = Solo.new(shooter, for_shootout, tuning.solo_wait)
 	glass_out = false
+	ice_clear = false
 	Smash.send_in(self)
 	var watching: Array[int] = [0, 0]
 	for s: SkaterState in skaters:
@@ -460,9 +465,9 @@ func _end_solo(scored: bool) -> void:
 func _stop_play(seconds: float, spot: Vector2) -> void:
 	phase = Phase.DEAD
 	dead_timer = seconds if ref.delayed.is_empty() else maxf(seconds, tuning.penalty_pause)
-	if glass_out:
-		# Two men put a new pane in before anyone lines up.
-		dead_timer += tuning.glass_fix_time
+	# Two men put a new pane in before anyone lines up.
+	dead_timer += mend_time()
+	ice_clear = false
 	faceoff_spot = spot
 	_stuck_clock = 0.0
 	_shot_live = false
@@ -470,6 +475,27 @@ func _stop_play(seconds: float, spot: Vector2) -> void:
 	hurt_team = -1
 	puck.clear_pass()
 	ref.on_stop(self)
+
+
+## Seconds of the stop that belong to the men who mend the glass.
+func mend_time() -> float:
+	return tuning.glass_fix_time if glass_out and config.periods > 0 else 0.0
+
+
+## Everybody goes to his bench while they work, and comes back for the faceoff.
+func _clear_ice() -> void:
+	ice_clear = true
+	for s: SkaterState in skaters:
+		if s.place != SkaterState.Place.BOX:
+			s.place = SkaterState.Place.BENCH
+			s.stand_ready(0.0)
+			s.pos = Vector2(-rink.half_width() - rink.box_outside, bench_spot(s).y)
+	count_players()
+
+
+## The gate he leaves by.
+func bench_spot(s: SkaterState) -> Vector2:
+	return Vector2(-rink.half_width() + tuning.skater_radius * 2.0, -attack_dir(s.team) * (2.0 + 1.6 * (s.id if s.team == 0 else s.id - config.skaters_team_0)))
 
 
 ## The referee's whistle.
@@ -501,6 +527,7 @@ func _set_faceoff(spot: Vector2) -> void:
 	faceoff_spot = spot
 	faceoff_timer = rng.randf_range(tuning.faceoff_wait_min, tuning.faceoff_wait_max)
 	glass_out = false
+	ice_clear = false
 	Smash.send_in(self)
 	ref.line_up(self)
 	var homes: PackedVector2Array = _faceoff_homes()
@@ -509,8 +536,10 @@ func _set_faceoff(spot: Vector2) -> void:
 		var ahead := Vector2(0.0, attack_dir(s.team))
 		# He comes from where he was, but only the last few metres of it.
 		var from: Vector2 = s.pos - home
-		if s.pos == Vector2.ZERO or rink.boards_distance(s.pos) > 0.0:
+		if s.pos == Vector2.ZERO:
 			from = -ahead * tuning.faceoff_glide
+		elif rink.boards_distance(s.pos) > 0.0:
+			from = _on_the_ice(s.pos) - home
 		# Never through the other team.
 		if from.dot(ahead) > 0.0:
 			from.y = 0.0

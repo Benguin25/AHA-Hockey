@@ -68,7 +68,7 @@ func test_broken_glass_stops_play_a_moment_later() -> void:
 	check(sim.phase == MatchSim.Phase.PLAY, "play stopped before anyone could see it")
 	var whistle: SimEvent = _run(sim, 200, SimEvent.WHISTLE)
 	check(whistle != null and whistle.detail == "glass", "no whistle for the glass")
-	check(_run(sim, 400, SimEvent.FACEOFF_SET) != null, "no faceoff afterwards")
+	check(_run(sim, 700, SimEvent.FACEOFF_SET) != null, "no faceoff afterwards")
 	check(sim.count_of(1) == 3 and sim.skaters[3].place == SkaterState.Place.ICE, "he missed the faceoff")
 
 
@@ -114,6 +114,20 @@ func test_broken_glass_is_mended_before_the_faceoff() -> void:
 	sim.phase = MatchSim.Phase.PLAY
 	sim.blow(1.5, Vector2.ZERO, "offside")
 	check(sim.dead_timer < 2.0, "it is mended already")
+
+
+func test_nobody_is_on_the_ice_while_they_mend_it() -> void:
+	var sim: MatchSim = _calm()
+	Smash._break_glass(sim, Vector2(sim.rink.half_width() - 0.5, 0.0), 10.0, 0)
+	sim.blow(1.5, Vector2(6.7, 20.0), "glass")
+	_run(sim, 60)
+	check(sim.active.size() == 6, "they left before the crew came")
+	_run(sim, 60)
+	check(sim.active.is_empty(), "%d are still on the ice" % sim.active.size())
+	check(_run(sim, 600, SimEvent.FACEOFF_SET) != null, "no faceoff afterwards")
+	check(sim.active.size() == 6, "only %d came back" % sim.active.size())
+	for s: SkaterState in sim.active:
+		check(sim.rink.boards_distance(s.pos) < 0.0, "%d lines up outside the boards" % s.id)
 
 
 func test_an_injured_man_stays_down_and_a_new_one_comes_on() -> void:

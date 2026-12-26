@@ -45,6 +45,36 @@ func test_an_old_hit_is_not_shown() -> void:
 	check(not replay.ready(), "18 seconds is too long ago")
 
 
+func test_every_called_foul_is_shown_with_its_name() -> void:
+	var sim: MatchSim = _playing()
+	var replay := Replay.new(sim)
+	_record(replay, sim, 100)
+	_record(replay, sim, 100, [_event(SimEvent.ARM_UP, "hooking", 1, 4)])
+	_record(replay, sim, 100, [_event(SimEvent.ARM_UP, "high_stick", 2, 5)])
+	_record(replay, sim, 100, [_event(SimEvent.HIT, "smash"), _event(SimEvent.ARM_UP, "boarding")])
+	_record(replay, sim, 60 * 20)
+	_record(replay, sim, 100, [_event(SimEvent.GOAL)])
+	_record(replay, sim, 60, [_event(SimEvent.PENALTY, "hooking", 1, -1), _event(SimEvent.PENALTY, "boarding", 0, -1)])
+	var seen: Array[String] = []
+	while replay.ready():
+		seen.append(replay.best.foul if replay.best.foul != "" else String(replay.best.kind))
+		replay.begin()
+		replay.finish()
+	check(seen == ["goal", "hooking", "boarding"], "showed %s" % [seen])
+
+
+func test_a_huge_hit_that_was_a_foul_is_shown_once() -> void:
+	var sim: MatchSim = _playing()
+	var replay := Replay.new(sim)
+	_record(replay, sim, 100)
+	_record(replay, sim, 100, [_event(SimEvent.ARM_UP, "charging"), _event(SimEvent.HIT, "smash")])
+	_record(replay, sim, 10, [_event(SimEvent.PENALTY, "charging", 0, -1)])
+	check(replay.ready() and replay.best.kind == SimEvent.HIT and replay.best.foul == "charging" and replay.best.by == 0, "the hit should carry its name")
+	replay.begin()
+	replay.finish()
+	check(not replay.ready(), "it came by twice")
+
+
 func test_it_shows_what_happened_in_slow_motion_and_ends() -> void:
 	var sim: MatchSim = _playing()
 	var replay := Replay.new(sim)
@@ -87,6 +117,10 @@ func test_online_both_have_to_see_it_or_skip_it() -> void:
 	for i: int in 60:
 		m.wait()
 	check(m.host.skipped() and m.friend.skipped(), "both skipped")
+	m.host.set_hurry()
+	for i: int in 60:
+		m.wait()
+	check(m.friend.hurry_there and not m.friend.hurried(), "the friend should know who is in a hurry")
 	m.host.set_seen()
 	for i: int in 60:
 		m.wait()

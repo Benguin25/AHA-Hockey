@@ -42,6 +42,9 @@ func think(sim: MatchSim, s: SkaterState) -> SkaterInput:
 		return sim.fight.think(sim, s)
 	if sim.phase != MatchSim.Phase.PLAY:
 		_had_puck = false
+		if sim.phase == MatchSim.Phase.DEAD and sim.glass_out:
+			# Off to the bench, so they can put the glass in.
+			_go(input, sim, s, sim.bench_spot(s))
 		return input
 	if sim.puck.carrier == s.id:
 		_carry(input, sim, s)

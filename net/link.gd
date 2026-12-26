@@ -49,6 +49,9 @@ var seen_here: bool = true
 var seen_there: bool = true
 var skip_here: bool = false
 var skip_there: bool = false
+## Who wants to skip the men who mend the glass.
+var hurry_here: bool = false
+var hurry_there: bool = false
 var _now: float = 0.0
 
 
@@ -129,6 +132,22 @@ func set_skip() -> void:
 		_send_flag(Say.SKIP, true)
 
 
+## The same for the glass. A skip that is not about a replay.
+func set_hurry() -> void:
+	if not hurry_here:
+		hurry_here = true
+		_send_flag(Say.SKIP, false)
+
+
+func hurried() -> bool:
+	return hurry_here and hurry_there
+
+
+func forget_hurry() -> void:
+	hurry_here = false
+	hurry_there = false
+
+
 func set_stage(stage: Stage) -> void:
 	if stage_here != stage:
 		stage_here = stage
@@ -207,7 +226,10 @@ func _hear(what: int, p: Packet) -> void:
 				seen_there = true
 		Say.SKIP:
 			if p.get_u8() == match_number:
-				skip_there = true
+				if p.get_u8() == 1:
+					skip_there = true
+				else:
+					hurry_there = true
 		Say.STAGE:
 			_hear_stage(p)
 		Say.BYE:
@@ -228,6 +250,7 @@ func _begin_match() -> void:
 	ready_there = false
 	paused_here = false
 	paused_there = false
+	forget_hurry()
 	seen_here = true
 	seen_there = true
 

@@ -309,7 +309,7 @@ func _finish(sim: MatchSim) -> void:
 		_sit(sim, sim.skaters[m.id])
 	sim.fight = null
 	sim.phase = MatchSim.Phase.DEAD
-	sim.dead_timer = maxf(sim.dead_timer, t.fight_pause)
+	sim.dead_timer = maxf(sim.dead_timer, t.fight_pause + sim.mend_time())
 	sim.emit(SimEvent.FIGHT_OVER, sim.on_ice(spot), winner.id, Referee.length_of(sim, true), "knockout" if knocked_out else "decision", winner.team, loser.id)
 
 

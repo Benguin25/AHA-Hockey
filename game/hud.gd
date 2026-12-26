@@ -47,6 +47,9 @@ var waiting_for: String = ""
 var _ping_text: Label
 var _wait: Control
 var _notice: String = ""
+var _notice_low: bool = false
+var _foul: Control
+var _foul_named: bool = false
 var _hold: Control
 var _hold_time: Panel
 var _notice_left: float = 0.0
@@ -148,6 +151,8 @@ func new_match(practice: bool) -> void:
 	_tries_shown = -1
 	_fight = _group(Vector2.ZERO)
 	_fight_shown = ""
+	_foul = _group(Vector2.ZERO)
+	_foul_named = false
 	_hold = _group(Vector2.ZERO)
 	UiKit.plate(_hold, Rect2(-HOLD_WIDE * 0.5 - 16, 0, HOLD_WIDE + 32, 76), UiKit.DARK)
 	UiKit.placed(_hold, "YOUR GOALIE HAS IT.  RIGHT CLICK TO PASS", 36, Rect2(-HOLD_WIDE * 0.5, 0, HOLD_WIDE, 54), UiKit.GOLD, UiKit.HEAVY)
@@ -158,7 +163,7 @@ func new_match(practice: bool) -> void:
 	UiKit.plate(_replay, Rect2(-8, 0, 14, 64), UiKit.GOLD)
 	UiKit.placed(_replay, "REPLAY", 46, Rect2(0, 0, 230, 64), Color.WHITE, UiKit.HEAVY)
 	_replay_text = UiKit.placed(_replay, "", 28, Rect2(6, 70, 500, 40), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
-	for part: Control in [_call, _hint, _banner, _break, _title, _replay]:
+	for part: Control in [_call, _hint, _banner, _break, _title, _replay, _foul]:
 		part.visible = false
 	_bug.visible = not practice
 	_practice_line.visible = practice
@@ -173,13 +178,30 @@ func set_playing(on: bool) -> void:
 
 
 ## The corner sign during a replay. Under it, how to get out of it.
+## A foul has its name on it, and who did it.
 func show_replay(on: bool, words: String = "CLICK TO SKIP") -> void:
 	_replay.visible = on
+	_foul.visible = on and _foul_named
 	_replay_text.text = words
 	if on:
 		_break.visible = false
 		_banner_left = 0.0
 		_call_left = 0.0
+
+
+func name_foul(foul: String, id: int, sim: MatchSim) -> void:
+	_clear(_foul)
+	_foul_named = foul != ""
+	if not _foul_named:
+		return
+	var kit: TeamData = SkaterView.team_data(sim.skaters[id].team)
+	var who: int = sim.roster_spot(id)
+	var y: float = _bottom() - 210.0
+	UiKit.plate(_foul, Rect2(90, y, 700, 96), kit.brand_colour)
+	UiKit.plate(_foul, Rect2(764, y, 22, 96), UiKit.GOLD)
+	UiKit.placed(_foul, foul.replace("_", " ").to_upper(), 66, Rect2(120, y, 640, 96), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
+	UiKit.plate(_foul, Rect2(74, y + 104, 520, 56), UiKit.DARK)
+	UiKit.placed(_foul, "#%d  %s" % [kit.player_numbers[who], kit.player_names[who]], 42, Rect2(104, y + 104, 480, 56), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 ## Who is playing who, along the bottom of the intro.
@@ -317,7 +339,7 @@ func tick(dt: float) -> void:
 	_notice_left -= dt
 	_wait.visible = waiting_for != "" or _notice_left > 0.0
 	_wait_text.text = waiting_for if waiting_for != "" else _notice
-	_wait.position = Vector2(_middle(), _bottom() * 0.42)
+	_wait.position = Vector2(_middle(), _bottom() - 110.0 if _notice_low and waiting_for == "" else _bottom() * 0.42)
 	_call_left -= dt
 	_call.visible = _call_left > 0.0 and not _banner.visible and not _break.visible
 	_call.position = Vector2(_middle(), 24.0)
@@ -329,8 +351,9 @@ func tick(dt: float) -> void:
 		_banner.position.x = -1500.0 * pow(1.0 - clampf(shown / 0.28, 0.0, 1.0), 2.0)
 
 
-## A longer message across the middle.
-func notice(words: String, seconds: float) -> void:
+## A longer message across the middle, or along the bottom.
+func notice(words: String, seconds: float, low: bool = false) -> void:
+	_notice_low = low
 	_notice = words
 	_notice_left = seconds
 

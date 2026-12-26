@@ -2,7 +2,7 @@ extends TestCase
 ## Whole online matches over a pretend bad connection. Slow, so tools/test.ps1
 ## runs each of these on its own.
 
-const TEN_MINUTES: int = 60 * 60 * 10
+const FIVE_MINUTES: int = 60 * 60 * 5
 const THREE_MINUTES: int = 60 * 60 * 3
 
 
@@ -39,10 +39,17 @@ func _check_all(m: NetMatch, name: String) -> void:
 	check(m.friend_stats.bad_numbers == 0, "bad numbers on the friend's side")
 
 
-func test_ten_minutes_at_120_ms_with_loss() -> void:
+## Ten minutes in two halves, so they can run side by side.
+func test_five_minutes_at_120_ms_with_loss() -> void:
 	var m := NetMatch.new(120.0, 15.0, 2.0)
-	_play(m, TEN_MINUTES)
+	_play(m, FIVE_MINUTES)
 	_check_all(m, "120 ms, 2% lost")
+
+
+func test_five_more_minutes_at_120_ms_with_loss() -> void:
+	var m := NetMatch.new(120.0, 15.0, 2.0, Link.Mode.VERSUS, 11)
+	_play(m, FIVE_MINUTES)
+	_check_all(m, "120 ms, 2% lost, again")
 
 
 func test_three_minutes_at_60_ms() -> void:

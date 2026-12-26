@@ -54,6 +54,9 @@ func _list() -> Array[Dictionary]:
 
 
 func _tick() -> void:
+	if _main._replay.showing:
+		_main._process(MatchSim.DT)
+		return
 	_main._remember()
 	_main._step(_idle)
 	_main._process(MatchSim.DT)

@@ -24,8 +24,7 @@ const EASE: float = 14.0
 ## How good a moment is. The best one since the last whistle is shown.
 const RANKS: Dictionary[StringName, int] = {
 	SimEvent.GOAL: 6, SimEvent.GLASS_BREAK: 5, SimEvent.OVER_BOARDS: 5, SimEvent.INJURY: 5, SimEvent.HIT: 4,
-	SimEvent.GOALIE_DOWN: 3, SimEvent.ARM_UP: 2}
-const OBVIOUS: Array[String] = ["tripping", "boarding", "charging", "cross_checking", "slashing"]
+	SimEvent.GOALIE_DOWN: 3}
 
 
 class Frame:
@@ -65,11 +64,19 @@ class Moment:
 	## The way the hit or shot went, and where.
 	var way := Vector2.ZERO
 	var spot := Vector2.ZERO
+	## A foul: what it was, who did it, and whether he sits for it.
+	var foul: String = ""
+	var by: int = -1
+	var called: bool = false
+	var clip: Array[Frame] = []
+	var clip_from: int = 0
 
 
 ## Only there to be drawn. Its clock and score mean nothing.
 var stage: MatchSim
 var best: Moment
+## Every foul since the last whistle. Those that were called are all shown.
+var _fouls: Array[Moment] = []
 var showing: bool = false
 ## How fast it is running right now, 1 is real time.
 var speed: float = FAST
@@ -96,6 +103,7 @@ func record(sim: MatchSim, events: Array[SimEvent]) -> void:
 			# Everyone was put somewhere else.
 			_frames.clear()
 			_clip.clear()
+			_fouls.clear()
 			best = null
 	_frames.append(Frame.new(sim, events))
 	_count += 1
@@ -105,16 +113,22 @@ func record(sim: MatchSim, events: Array[SimEvent]) -> void:
 		_notice(e, sim)
 	if best != null and _clip.is_empty() and _count >= best.until:
 		_cut()
+	for m: Moment in _fouls:
+		if m.clip.is_empty() and _count >= m.until:
+			_cut_foul(m)
 
 
 func _notice(e: SimEvent, sim: MatchSim) -> void:
 	if e.type == SimEvent.SHOT:
 		_shot_at = _count
+	elif e.type == SimEvent.ARM_UP:
+		_fouls.append(_foul(e, sim))
+	elif e.type == SimEvent.PENALTY:
+		for m: Moment in _fouls:
+			m.called = m.called or m.by == e.skater
 	var worth: bool = RANKS.has(e.type)
 	if e.type == SimEvent.HIT:
 		worth = e.detail == "smash"
-	elif e.type == SimEvent.ARM_UP:
-		worth = e.detail in OBVIOUS
 	elif e.type == SimEvent.GOAL:
 		worth = e.detail != "shootout"
 	if not worth:
@@ -132,7 +146,7 @@ func _notice(e: SimEvent, sim: MatchSim) -> void:
 	now.slow_from = _count - 6
 	now.slow_until = _count + 42
 	match e.type:
-		SimEvent.HIT, SimEvent.ARM_UP:
+		SimEvent.HIT:
 			now.skater = e.other
 			now.way = sim.skaters[e.other].pos - sim.skaters[e.skater].pos
 		SimEvent.GOAL:
@@ -157,6 +171,28 @@ func _notice(e: SimEvent, sim: MatchSim) -> void:
 	_clip.clear()
 
 
+func _foul(e: SimEvent, sim: MatchSim) -> Moment:
+	var m := Moment.new()
+	m.kind = e.type
+	m.skater = e.other
+	m.by = e.skater
+	m.team = e.team
+	m.foul = e.detail
+	m.spot = Vector2(e.pos.x, e.pos.z)
+	m.way = sim.skaters[e.other].pos - sim.skaters[e.skater].pos
+	m.from = _count - BEFORE
+	m.until = _count + AFTER
+	m.slow_from = _count - 6
+	m.slow_until = _count + 42
+	return m
+
+
+func _cut_foul(m: Moment) -> void:
+	var first: int = _count - _frames.size()
+	m.clip_from = maxi(m.from, first)
+	m.clip = _frames.slice(m.clip_from - first, maxi(mini(m.until, _count) - first, 0))
+
+
 func _cut() -> void:
 	var first: int = _count - _frames.size()
 	_clip_from = maxi(best.from, first)
@@ -165,11 +201,38 @@ func _cut() -> void:
 
 ## There is something to show at this whistle.
 func ready() -> bool:
-	if best == null or showing or _count - best.until > TOO_OLD:
+	if showing:
 		return false
-	if _clip.is_empty():
-		_cut()
-	return _clip.size() > 20
+	if best != null and _count - best.until <= TOO_OLD:
+		if _clip.is_empty():
+			_cut()
+		_name_the_foul()
+		if _clip.size() > 20:
+			return true
+	# Then the fouls that were called, one after the other.
+	while not _fouls.is_empty():
+		var m: Moment = _fouls.pop_front()
+		if not m.called:
+			continue
+		if m.clip.is_empty():
+			_cut_foul(m)
+		if m.clip.size() > 20:
+			m.until = _count
+			best = m
+			_clip = m.clip
+			_clip_from = m.clip_from
+			return true
+	return false
+
+
+## The best moment was a foul as well: once is enough, with its name on it.
+func _name_the_foul() -> void:
+	for m: Moment in _fouls:
+		if m.called and best.foul == "" and best.kind != SimEvent.GOAL and m.skater == best.skater and absi(m.slow_from - best.slow_from) < TOGETHER:
+			best.foul = m.foul
+			best.by = m.by
+			_fouls.erase(m)
+			return
 
 
 func begin() -> void:

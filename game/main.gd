@@ -234,6 +234,9 @@ func _skip_shot() -> void:
 	if shots.showing in [CameraShots.Show.GOAL, CameraShots.Show.REPAIR] or _until_goal_shot > 0.0:
 		_until_goal_shot = 0.0
 		if online.connected():
+			if shots.showing == CameraShots.Show.REPAIR:
+				online.link().set_hurry()
+				return
 			_cut_to(CameraShots.Show.NONE)
 			_input.forget()
 			return
@@ -579,7 +582,18 @@ func _mend(delta: float) -> void:
 			_until_goal_shot = 0.0
 			_cut_to(CameraShots.Show.REPAIR)
 			shots.begin_repair(hole[0], hole[1])
+	# Nobody but the crew is on the ice.
+	for view: GoalieView in _goalie_views:
+		view.visible = not _crew.busy
+	officials.visible = not _crew.busy and sim.config.periods > 0
 	if _crew.busy:
+		if online.connected():
+			if online.link().hurried() and online.host != null:
+				sim.dead_timer = minf(sim.dead_timer, MatchSim.DT)
+			elif online.link().hurry_here:
+				hud.notice("WAITING FOR %s TO SKIP" % online.friend_name(), 0.2, true)
+		else:
+			hud.notice("CLICK TO SKIP", 0.2, true)
 		_crew.work(clampf(1.0 - sim.dead_timer / sim.tuning.glass_fix_time, 0.0, 1.0), _sim_tuning, delta, _scene)
 
 
@@ -602,6 +616,7 @@ func _start_replay() -> void:
 	officials.place(_replay.stage)
 	_cut_to(CameraShots.Show.REPLAY)
 	shots.begin_replay(_replay.best, _replay.first_look(), _replay.in_the_way())
+	hud.name_foul(_replay.best.foul, _replay.best.by, sim)
 	hud.show_replay(true)
 	sounds.play("sweep", 0.6)
 
@@ -696,6 +711,8 @@ func _tell_everyone(events: Array[SimEvent]) -> void:
 		_show_event(e)
 		if e.type == SimEvent.GAME_END:
 			_end_game()
+		if (e.type == SimEvent.FACEOFF_SET or e.type == SimEvent.SOLO_SET) and online.connected():
+			online.link().forget_hurry()
 		if e.type == SimEvent.FACEOFF_SET or e.type == SimEvent.SOLO_SET:
 			# Players are placed, not skated, to the dot.
 			_remember()
@@ -894,7 +911,7 @@ func _mark_skaters() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
 	var any: bool = click != null and click.pressed or event.is_action_pressed(&"pause") or event.is_action_pressed(&"stick_move") or event.is_action_pressed(&"ui_accept")
-	if any and not menu.visible and shots.showing in [CameraShots.Show.INTRO, CameraShots.Show.GOAL, CameraShots.Show.REPLAY]:
+	if any and not menu.visible and shots.showing in [CameraShots.Show.INTRO, CameraShots.Show.GOAL, CameraShots.Show.REPLAY, CameraShots.Show.REPAIR]:
 		_skip_shot()
 		return
 	if lessons != null and not menu.visible and event.is_action_pressed(&"skip_lesson"):

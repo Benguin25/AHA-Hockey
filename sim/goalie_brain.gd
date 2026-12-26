@@ -33,7 +33,7 @@ static func step(g: GoalieState, sim: MatchSim, level: AiLevel, rng: RandomNumbe
 	_check_screen(g, sim)
 
 	var flat := Vector2(seen.x, seen.z)
-	var close: bool = flat.distance_to(g.pos) < t.goalie_block_distance and flat.y * g.end < sim.rink.goal_line_z()
+	var close: bool = flat.distance_to(g.pos) < t.goalie_block_distance and flat.y * g.end < sim.rink.goal_line_z() and sim.team_in_control() != g.team
 	g.drift_wait -= dt
 	if g.drift_wait <= 0.0:
 		g.drift_wait = t.goalie_settle_time
