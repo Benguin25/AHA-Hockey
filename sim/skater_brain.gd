@@ -37,6 +37,9 @@ func think(sim: MatchSim, s: SkaterState) -> SkaterInput:
 		_take_faceoff(input, sim, s)
 		return input
 	_draw_ready = false
+	if sim.fight != null and sim.fight.side_of(s.id) >= 0:
+		_had_puck = false
+		return sim.fight.think(sim, s)
 	if sim.phase != MatchSim.Phase.PLAY:
 		_had_puck = false
 		return input

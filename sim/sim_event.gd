@@ -57,6 +57,14 @@ const GOALIE_DOWN := &"goalie_down"
 ## He is out of the game, and later somebody from the bench has his spot.
 const INJURY := &"injury"
 const SUBSTITUTE := &"substitute"
+## Two men are asked if they want to fight, they start, and one of them won.
+## Skater is who started the trouble, later the winner. Power of the last is
+## the seconds both sit.
+const FIGHT_OFFER := &"fight_offer"
+const FIGHT_START := &"fight_start"
+const FIGHT_OVER := &"fight_over"
+## "landed", "blocked", "grab" or "missed". Power is how much it hurt.
+const PUNCH := &"punch"
 
 var type: StringName
 var tick: int

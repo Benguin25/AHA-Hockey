@@ -195,6 +195,17 @@ func on_event(e: SimEvent, our_team: int) -> void:
 				_react("ooh", 0.9 if e.detail == "smash" else 0.55)
 			if e.detail == "smash":
 				play("clatter", 0.5, 0.05, e.pos)
+		SimEvent.FIGHT_START:
+			_react("cheer", 0.7)
+		SimEvent.PUNCH:
+			if e.detail == "landed":
+				play("punch", 0.6 + _by_power(e.power, 0.03, 0.18) * 0.4, 0.08, e.pos)
+				_react("ooh", 0.35)
+			else:
+				play("hit", 0.35, 0.1, e.pos)
+		SimEvent.FIGHT_OVER:
+			play("whistle", 0.8)
+			_react("cheer" if e.team == our_team else "groan", 0.9)
 		SimEvent.GLASS_BREAK:
 			play("shatter", 1.0, 0.04, e.pos)
 			_react("ooh", 0.9)

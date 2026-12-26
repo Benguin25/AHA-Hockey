@@ -73,6 +73,10 @@ static func check_hit(sim: MatchSim, hitter: SkaterState, victim: SkaterState, f
 		sim.ref.foul(sim, "interference", hitter, victim, had_puck)
 	elif from_behind or hitter.run_up > t.charge_time:
 		sim.ref.foul(sim, "charging", hitter, victim, had_puck)
+	else:
+		return
+	# Whether the referee saw it or not, the other man did.
+	Fight.anger(sim, hitter, victim)
 
 
 ## True when the puck is over the line this team attacks.

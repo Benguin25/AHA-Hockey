@@ -25,6 +25,12 @@ const SKATE_HEIGHT: float = 0.15
 ## get there from any other way of lying.
 const RISE_FROM: float = 0.80
 const RISE_BLEND: float = 0.32
+## Guard: one hand on his sweater, the other ready.
+const FIST_L := Vector3(-0.06, 0.16, -0.46)
+const FIST_R := Vector3(0.27, 0.12, -0.16)
+## How hard the last punch throws him, like a hit.
+const KNOCKOUT: float = 5.0
+const BARE := Color(0.86, 0.62, 0.50)
 const CHEERS: Array[StringName] = [&"cheer_sky", &"cheer_pump", &"cheer_wide"]
 const SKINS: Array[Vector3] = [Vector3(1, 1, 1), Vector3(0.94, 0.9, 0.86), Vector3(1.04, 1.02, 1.0),
 	Vector3(0.42, 0.36, 0.34), Vector3(0.72, 0.66, 0.6), Vector3(1.0, 0.96, 0.92)]
@@ -38,6 +44,7 @@ class Scene:
 	var carrier: int = PuckState.NOBODY
 	## Lined up for a faceoff.
 	var faceoff: bool = false
+	var fight: Fight
 	var rink: RinkSpec
 
 
@@ -94,6 +101,14 @@ var _one_hand: float = 0.0
 var _carry: float = 0.0
 var _set: float = 0.0
 var _gaze := Vector2.ZERO
+## 1 with his gloves off and his fists up, and where each fist is, from the chest.
+var _fists: float = 0.0
+var _fist_l := FIST_L
+var _fist_r := FIST_R
+## Where his stick lies on the ice during a fight.
+var _dropped: Array[Transform3D] = []
+var _brace := Vector3.ZERO
+var _nod := Vector3.ZERO
 var _clock: float = 0.0
 var _boxed: bool = false
 var _trod: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
@@ -210,6 +225,11 @@ static func act(e: SimEvent, sim: MatchSim, views: Array[SkaterView]) -> void:
 			var victim: SkaterState = sim.skaters[e.other]
 			views[e.skater].play(&"cross" if e.detail == "cross" else &"hit", sim.skaters[e.skater].facing, victim.pos - sim.skaters[e.skater].pos)
 			views[e.other].knocked(victim.vel, victim.facing, e)
+		SimEvent.FIGHT_OVER:
+			views[e.skater].celebrate(true, 1)
+			if e.detail == "knockout":
+				var from: Vector2 = sim.skaters[e.other].pos - sim.skaters[e.skater].pos
+				views[e.other].knocked(from, sim.skaters[e.other].facing, SimEvent.new(SimEvent.HIT, e.tick, e.pos, e.skater, KNOCKOUT, "smash"))
 		SimEvent.GOAL:
 			for i: int in views.size():
 				views[i].celebrate(sim.skaters[i].team == e.team, i + sim.score[0] + sim.score[1])
@@ -274,6 +294,7 @@ func show_state(before: SkaterState, now: SkaterState, blend: float, t: SimTunin
 	_skate(now, stick, t, dt)
 	_work_stick(now, stick, t, scene)
 	_lay_moves(now, t, dt)
+	_put_up_fists(now, dt, scene)
 	_bend_body()
 	_bend_legs()
 	_bend_arms()
@@ -459,6 +480,80 @@ func _work_stick(now: SkaterState, stick: float, t: SimTuning, scene: Scene) -> 
 		_pose.hip = _pose.hip.lerp(Vector3(0.10, 0.84, 0.20), _charge)
 
 
+func _bare_hands(on: bool) -> void:
+	_dropped.clear()
+	var skin: Vector3 = SKINS[_man * 5 % SKINS.size()]
+	_rig.paint.set_shader_parameter("glove_colour", Color(BARE.r * skin.x, BARE.g * skin.y, BARE.b * skin.z) if on else _kit.glove_colour)
+	if on:
+		# The stick is thrown aside, flat on the ice.
+		var turn := Basis(Vector3.UP, -0.9) * Basis(Vector3.RIGHT, PI * 0.5)
+		var heel: Vector3 = global_transform * Vector3(1.0, 0.03, 0.5)
+		_dropped = [Transform3D((global_basis.orthonormalized() * turn).scaled_local(Vector3(1, SHAFT_LENGTH, 1)), heel),
+			Transform3D(global_basis.orthonormalized() * Basis(Vector3.UP, -0.9) * Basis(Vector3.UP, PI) * Basis(Vector3.BACK, PI * 0.5), heel)]
+
+
+## Gloves off: the guard, and whatever he is throwing.
+func _put_up_fists(now: SkaterState, dt: float, scene: Scene) -> void:
+	var side: int = scene.fight.side_of(now.id) if scene.fight != null else -1
+	var on: bool = side >= 0 and scene.fight.stage == Fight.Stage.FIGHT
+	if on and _dropped.is_empty():
+		_bare_hands(true)
+	elif not on and not _dropped.is_empty() and (scene.faceoff or now.place != SkaterState.Place.ICE):
+		_bare_hands(false)
+	_fists = _ease(_fists, 1.0 if on else 0.0, 12.0, dt)
+	if _fists < 0.01 or not on:
+		return
+	var m: Fight.Man = scene.fight.men[side]
+	var left: Vector3 = FIST_L
+	var right: Vector3 = FIST_R
+	var chest := Vector3(0.28, -0.25, 0.0)
+	var head := Vector3(-0.05, 0.0, 0.0)
+	var hip := Vector3(0.0, 0.84, 0.10)
+	var quick: float = 16.0
+	match m.act:
+		Fight.Act.PUNCH:
+			quick = 30.0
+			if not m.landed and m.clock < 0.11:
+				right = Vector3(0.40, 0.14, 0.14)
+				chest = Vector3(0.20, -0.75, 0.05)
+			elif m.clock < 0.32:
+				right = Vector3(-0.06, 0.30, -0.66)
+				chest = Vector3(0.42, 0.60, -0.05)
+				hip.z = 0.0
+		Fight.Act.BLOCK:
+			left = Vector3(-0.09, 0.32, -0.26)
+			right = Vector3(0.09, 0.30, -0.24)
+			chest = Vector3(0.50, 0.0, 0.0)
+			head = Vector3(0.35, 0.0, 0.0)
+		Fight.Act.GRAB:
+			quick = 24.0
+			left = Vector3(-0.20, 0.24, -0.60)
+			right = Vector3(0.20, 0.24, -0.60)
+			chest = Vector3(0.50, 0.0, 0.0)
+			hip.z = 0.0
+	if m.held_left > 0.0:
+		# Sweater over his head.
+		chest = chest.lerp(Vector3(1.05, 0.1, 0.0), 0.8)
+		head = Vector3(0.5, 0.2, 0.0)
+	if m.hurt_left > 0.0:
+		var jolt: float = smoothstep(0.0, 0.12, m.hurt_left)
+		head += Vector3(-0.55, 0.45, 0.15) * jolt
+		chest += Vector3(-0.35, 0.30, 0.0) * jolt
+	_fist_l = _fist_l.lerp(left, 1.0 - exp(-quick * dt))
+	_fist_r = _fist_r.lerp(right, 1.0 - exp(-quick * dt))
+	_brace = _brace.lerp(chest, 1.0 - exp(-quick * dt))
+	_nod = _nod.lerp(head, 1.0 - exp(-20.0 * dt))
+	_pose.pull(&"chest", _brace, _fists)
+	_pose.pull(&"head", _nod, _fists)
+	_pose.pull(&"hip", hip, _fists)
+	_pose.pull(&"pelvis", Vector3(0.12, _brace.y * 0.4, 0.0), _fists)
+	_pose.pull(&"foot_l", Vector3(-0.21, 0.0, -0.20), _fists)
+	_pose.pull(&"foot_r", Vector3(0.23, 0.0, 0.20), _fists)
+	_pose.pull(&"skate_l", Vector3(0, 0.1, 0), _fists)
+	_pose.pull(&"skate_r", Vector3(0, -0.5, 0), _fists)
+	_gaze = Vector2.ZERO
+
+
 func _lay_moves(now: SkaterState, t: SimTuning, dt: float) -> void:
 	if _move != null:
 		_move.lay_over(_pose, _move_time, 1.0, _move_aim)
@@ -585,6 +680,14 @@ func _bend_arms() -> void:
 	var wrist: Transform3D = _rig.grip(1, _chest, low, -up)
 	wrist.origin = wrist.origin.lerp(_chest.origin + _pose.palm.rotated(Vector3.UP, _pose.chest.y * 0.6), _pose.free)
 	_rig.pose_arm(1, _chest, wrist, _pose.free)
+	if _fists > 0.01:
+		for i: int in 2:
+			var hand: StringName = &"hand_L" if i == 0 else &"hand_R"
+			var fist: Vector3 = _chest.origin + (_fist_l if i == 0 else _fist_r).rotated(Vector3.UP, _pose.chest.y * 0.6)
+			_rig.pose_arm(i, _chest, Transform3D(_rig.pose_of(hand), _rig.place_of(hand).lerp(fist, _fists)), _fists)
+	if not _dropped.is_empty():
+		_shaft.global_transform = _dropped[0]
+		_blade.global_transform = _dropped[1]
 
 
 ## Slides a hand along the shaft from the wanted spot to one his arm can reach.

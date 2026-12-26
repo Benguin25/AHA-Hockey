@@ -5,6 +5,7 @@ extends CanvasLayer
 
 const CALL_TIME: float = 0.8
 const BANNER_TIME: float = 3.2
+const FIGHT_WIDE: float = 480.0
 ## What to call a stop, if it is not just a whistle.
 const WHISTLES: Dictionary[String, String] = {"offside": "OFFSIDE", "icing": "ICING", "glass": "BROKEN GLASS", "injury": "INJURY"}
 const TUTORIAL: Array[Array] = [
@@ -82,6 +83,11 @@ var _advantage_plates: Array[Panel] = []
 var _tries: Control
 var _replay: Control
 var _replay_text: Label
+var _fight: Control
+## Both men's health and breath, and what the fight sign was last built for.
+var _fight_bars: Array[Panel] = []
+var _fight_text: Label
+var _fight_shown: String = ""
 var _tries_shown: int = -1
 
 
@@ -127,6 +133,8 @@ func new_match(practice: bool) -> void:
 	_hint_time = 0.0
 	_tries = _group(Vector2.ZERO)
 	_tries_shown = -1
+	_fight = _group(Vector2.ZERO)
+	_fight_shown = ""
 	_replay = _group(Vector2(60, 44))
 	UiKit.plate(_replay, Rect2(0, 0, 230, 64), UiKit.DARK)
 	UiKit.plate(_replay, Rect2(-8, 0, 14, 64), UiKit.GOLD)
@@ -200,6 +208,10 @@ func on_event(e: SimEvent, sim: MatchSim, stats: MatchStats) -> void:
 			_say("GOALIE DOWN", 1.4)
 		SimEvent.INJURY, SimEvent.SUBSTITUTE:
 			_show_hurt(e, sim)
+		SimEvent.FIGHT_START:
+			_say("FIGHT!", 1.2, true)
+		SimEvent.FIGHT_OVER:
+			_show_winner(e, sim)
 		SimEvent.FREEZE, SimEvent.WHISTLE:
 			_say(WHISTLES.get(e.detail, "WHISTLE"), sim.tuning.freeze_pause, e.detail != "")
 		SimEvent.PENALTY:
@@ -356,6 +368,82 @@ func _show_hurt(e: SimEvent, sim: MatchSim) -> void:
 	UiKit.placed(_banner, "%s  #%d %s" % ["INJURED" if e.type == SimEvent.INJURY else "COMING ON", kit.player_numbers[who], kit.player_names[who]],
 		46, Rect2(210, y, 560, 84), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
 	_banner_left = 2.4
+
+
+## Who won, and what it costs both.
+func _show_winner(e: SimEvent, sim: MatchSim) -> void:
+	_clear(_banner)
+	var kit: TeamData = SkaterView.team_data(e.team)
+	var who: int = sim.roster_spot(e.skater)
+	var y: float = _bottom() - 290.0
+	UiKit.plate(_banner, Rect2(90, y, 760, 120), kit.brand_colour)
+	UiKit.plate(_banner, Rect2(824, y, 22, 120), UiKit.GOLD)
+	UiKit.picture(_banner, kit.crest, Rect2(116, y + 5, 110, 110))
+	UiKit.placed(_banner, "KNOCKOUT" if e.detail == "knockout" else "WINS THE FIGHT", 72, Rect2(240, y, 560, 120), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
+	UiKit.plate(_banner, Rect2(70, y + 128, 760, 58), UiKit.DARK)
+	UiKit.placed(_banner, "#%d  %s" % [kit.player_numbers[who], kit.player_names[who]], 42, Rect2(100, y + 128, 330, 58),
+		Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
+	UiKit.placed(_banner, "%s FIRED UP   |   BOTH SIT 5" % kit.short_name, 32, Rect2(400, y + 128, 410, 58), UiKit.GOLD,
+		UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	_banner_left = 2.4
+
+
+## The question before a fight, for the man who is asked, and both men's bars in one.
+func show_fight(me: int, sim: MatchSim) -> void:
+	var f: Fight = sim.fight
+	var mine: int = f.side_of(me) if f != null else -1
+	var wanted: String = ""
+	if f != null and f.stage == Fight.Stage.FIGHT:
+		wanted = "fight %d" % mine
+	elif f != null and f.stage == Fight.Stage.OFFER and mine >= 0:
+		wanted = "offer"
+	if wanted != _fight_shown:
+		_fight_shown = wanted
+		_clear(_fight)
+		_fight_bars.clear()
+		if wanted == "offer":
+			_build_offer(sim, f.men[1 - mine].id)
+		elif wanted != "":
+			_build_fight(sim, f, mine)
+	if wanted == "offer":
+		var his: bool = f.men[1 - mine].yes
+		_fight_text.text = "WAITING FOR HIM" if f.men[mine].yes else "HE DROPPED HIS. PRESS F TO FIGHT" if his else "PRESS F TO DROP THE GLOVES"
+	elif wanted != "":
+		for i: int in 2:
+			var m: Fight.Man = f.men[i]
+			var at: int = sim.skaters[m.id].team * 2
+			_fight_bars[at].size.x = maxf(FIGHT_WIDE * m.health, 1.0)
+			_fight_bars[at + 1].size.x = maxf(FIGHT_WIDE * m.breath, 1.0)
+
+
+func _build_offer(sim: MatchSim, him: int) -> void:
+	var kit: TeamData = SkaterView.team_data(sim.skaters[him].team)
+	var who: int = sim.roster_spot(him)
+	var x: float = _middle() - 400.0
+	var y: float = _bottom() * 0.62
+	UiKit.plate(_fight, Rect2(x, y, 800, 60), kit.brand_colour)
+	UiKit.placed(_fight, "#%d %s WANTS A WORD" % [kit.player_numbers[who], kit.player_names[who]], 42, Rect2(x, y, 800, 60), Color.WHITE, UiKit.HEAVY)
+	UiKit.plate(_fight, Rect2(x + 20, y + 66, 760, 62), UiKit.DARK)
+	_fight_text = UiKit.placed(_fight, "", 40, Rect2(x + 20, y + 66, 760, 62), UiKit.GOLD, UiKit.HEAVY)
+
+
+func _build_fight(sim: MatchSim, f: Fight, mine: int) -> void:
+	var y: float = _bottom() - 190.0
+	for team: int in 2:
+		var id: int = f.men[0].id if sim.skaters[f.men[0].id].team == team else f.men[1].id
+		var kit: TeamData = SkaterView.team_data(team)
+		var who: int = sim.roster_spot(id)
+		var x: float = _middle() + (-FIGHT_WIDE - 60.0 if team == 0 else 60.0)
+		UiKit.plate(_fight, Rect2(x - 14, y, FIGHT_WIDE + 28, 56), kit.brand_colour)
+		UiKit.placed(_fight, "#%d %s" % [kit.player_numbers[who], kit.player_names[who]], 40, Rect2(x + 10, y, FIGHT_WIDE - 20, 56), Color.WHITE, UiKit.HEAVY,
+			HORIZONTAL_ALIGNMENT_LEFT if team == 0 else HORIZONTAL_ALIGNMENT_RIGHT)
+		UiKit.plate(_fight, Rect2(x - 14, y + 60, FIGHT_WIDE + 28, 48), UiKit.DARK)
+		_fight_bars.append(UiKit.plate(_fight, Rect2(x, y + 67, FIGHT_WIDE, 18), Color(0.95, 0.24, 0.16)))
+		_fight_bars.append(UiKit.plate(_fight, Rect2(x, y + 91, FIGHT_WIDE, 9), UiKit.ICE))
+	if mine >= 0:
+		UiKit.plate(_fight, Rect2(_middle() - 560, y + 120, 1120, 50), UiKit.DARK)
+		UiKit.placed(_fight, "LEFT CLICK  PUNCH          HOLD RIGHT CLICK  BLOCK          SPACE  GRAB", 32,
+			Rect2(_middle() - 560, y + 120, 1120, 50), UiKit.GOLD, UiKit.BOLD)
 
 
 static func _short_time(seconds: float) -> String:

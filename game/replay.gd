@@ -7,7 +7,7 @@ extends RefCounted
 ## Ticks kept.
 const KEEP: int = 420
 ## A moment older than this at the next whistle is not shown any more.
-const TOO_OLD: int = 1500
+const TOO_OLD: int = 3000
 ## Ticks before and after the moment, and before a shot that went in.
 const BEFORE: int = 64
 const AFTER: int = 78

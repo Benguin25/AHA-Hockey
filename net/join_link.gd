@@ -244,6 +244,13 @@ func _combine() -> void:
 		_turned[s.id] = s.facing
 		shifts.append(s.pos - sure)
 	_was_me = mine
+	if sim.fight != null and ahead.fight != null and sim.fight.side_of(me) >= 0 and ahead.fight.side_of(me) >= 0:
+		# Our own fists move at once. What they did is the host's to say.
+		var ours: Fight.Man = sim.fight.men[sim.fight.side_of(me)]
+		var soon: Fight.Man = ahead.fight.men[ahead.fight.side_of(me)]
+		ours.act = soon.act
+		ours.clock = soon.clock
+		ours.length = soon.length
 	_place_puck(ahead, me, mine >= 0, shifts)
 	_place_goalies(ahead)
 

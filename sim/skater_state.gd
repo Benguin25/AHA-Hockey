@@ -76,6 +76,8 @@ var away_left: float = 0.0
 var wall_speed: float = 0.0
 ## After getting up, he cannot be knocked over again for this long.
 var steady_left: float = 0.0
+## A teammate won a fight: sprinting costs less for this long.
+var fired_left: float = 0.0
 ## Seconds since he had the puck, and at full speed without a break. The referee
 ## asks for both.
 var since_puck: float = 100.0
@@ -162,5 +164,6 @@ func copy_from(other: SkaterState) -> void:
 	flying = other.flying
 	hurt = other.hurt
 	away_left = other.away_left
+	fired_left = other.fired_left
 	since_puck = other.since_puck
 	run_up = other.run_up

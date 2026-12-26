@@ -57,6 +57,7 @@ var _until_goal_shot: float = 0.0
 var _replay: Replay
 ## Panes that were out before the replay started, and seconds it has been on.
 var _panes := PackedFloat32Array()
+var _fight_spot := Vector3.ZERO
 var _replay_time: float = 0.0
 ## The sim is held for the replay when this little of the stop is left.
 const REPLAY_AT: float = 0.05
@@ -693,6 +694,13 @@ func _show_event(e: SimEvent) -> void:
 			camera.shake(1.3 if e.detail == "smash" else 0.85 if big else 0.5)
 		SimEvent.BUMP:
 			effects.burst(e.pos, 0.3)
+		SimEvent.PUNCH:
+			camera.shake(0.3)
+		SimEvent.FIGHT_START:
+			if not _demo:
+				_watch_fight(e)
+		SimEvent.FIGHT_OVER:
+			benches.cheer(e.team)
 		SimEvent.GLASS_BREAK, SimEvent.OVER_BOARDS:
 			if e.type == SimEvent.OVER_BOARDS:
 				effects.burst(e.pos, 1.0)
@@ -717,11 +725,21 @@ func _show_event(e: SimEvent) -> void:
 			rink_view.marks.clean()
 		SimEvent.FACEOFF_SET, SimEvent.PUCK_RESET:
 			_until_goal_shot = 0.0
-			if shots.showing == CameraShots.Show.GOAL:
+			if shots.showing in [CameraShots.Show.GOAL, CameraShots.Show.FIGHT]:
 				_cut_to(CameraShots.Show.NONE)
 			for view: GoalieView in _goalie_views:
 				view.feel(0.0)
 				view.recover()
+
+
+func _watch_fight(e: SimEvent) -> void:
+	var others: Array[Vector2] = []
+	for s: SkaterState in sim.active:
+		if s.id != e.skater and s.id != e.other:
+			others.append(s.pos)
+	_cut_to(CameraShots.Show.FIGHT)
+	shots.begin_fight(Vector3(e.pos.x, 0.0, e.pos.z), (sim.skaters[e.other].pos - sim.skaters[e.skater].pos).angle(), others)
+	_fight_spot = Vector3(e.pos.x, 0.0, e.pos.z)
 
 
 func _process(delta: float) -> void:
@@ -748,8 +766,9 @@ func _process(delta: float) -> void:
 	if shots.showing != CameraShots.Show.NONE:
 		var star: Vector3 = _skater_views[_star].position
 		var near: bool = shots.showing == CameraShots.Show.GOAL or shots.showing == CameraShots.Show.FINAL
-		if not shots.advance(delta, star if near else puck_at):
+		if not shots.advance(delta, star if near else _fight_spot if shots.showing == CameraShots.Show.FIGHT else puck_at):
 			_cut_to(CameraShots.Show.NONE)
+	hud.show_fight(me.id, sim)
 	hud.show_state(me, sim, stats, camera.unproject_position(_skater_views[seat.skater].position + Vector3(0, 2.15, 0)), delta)
 	if hud.taught() and not settings.taught:
 		settings.taught = true
@@ -766,6 +785,7 @@ func _draw_play(shown: MatchSim, blend: float, delta: float) -> Vector3:
 	_scene.carrier = shown.puck.carrier
 	_scene.faceoff = shown.phase == MatchSim.Phase.FACEOFF
 	_scene.rink = shown.rink
+	_scene.fight = shown.fight
 	for i: int in _skater_views.size():
 		_skater_views[i].show_state(_before_skaters[i], shown.skaters[i], blend, _sim_tuning, delta, _scene)
 		_skater_views[i].mark_ice(rink_view.marks)

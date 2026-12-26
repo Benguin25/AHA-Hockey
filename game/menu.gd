@@ -33,7 +33,7 @@ const CONTROLS: Array[Array] = [
 	["Q", "Toe drag", ""],
 	["C", "Spin move", ""],
 	["E", "Saucer pass", "Stick lift"],
-	["F", "Protect the puck", ""],
+	["F", "Protect the puck", "Accept a fight"],
 	["One-timer", "Hold left click while a pass is on its way to you", ""],
 	["One-touch pass", "Right click while a pass is on its way to you", ""],
 	["Faceoff", "Click right after the puck drops", ""],

@@ -10,14 +10,16 @@ const TYPES: Array[StringName] = [
 	SimEvent.HIT, SimEvent.FACEOFF_SET, SimEvent.FACEOFF_DROP, SimEvent.FACEOFF_WON, SimEvent.WHISTLE,
 	SimEvent.PERIOD_START, SimEvent.PERIOD_END, SimEvent.GAME_END, SimEvent.TOUCH, SimEvent.BODY,
 	SimEvent.ARM_UP, SimEvent.PENALTY, SimEvent.PENALTY_OVER, SimEvent.SOLO_SET, SimEvent.SOLO_DONE,
-	SimEvent.GLASS_BREAK, SimEvent.OVER_BOARDS, SimEvent.BACK_ON, SimEvent.GOALIE_DOWN, SimEvent.INJURY, SimEvent.SUBSTITUTE]
+	SimEvent.GLASS_BREAK, SimEvent.OVER_BOARDS, SimEvent.BACK_ON, SimEvent.GOALIE_DOWN, SimEvent.INJURY, SimEvent.SUBSTITUTE,
+	SimEvent.FIGHT_OFFER, SimEvent.FIGHT_START, SimEvent.FIGHT_OVER, SimEvent.PUNCH]
 const DETAILS: Array[String] = [
 	"", "wrist", "slap", "one_timer", "pass", "saucer", "won", "missed", "down", "stagger",
 	"body", "pads", "glove", "blocker", "bobble", "deflect",
 	"deke", "toe_drag", "spin", "trip",
 	"tripping", "hooking", "high_stick", "interference", "boarding", "charging",
 	"offside", "icing", "penalty", "shootout", "penalty_shot", "scored",
-	"smash", "bench", "glass", "injury", "cross", "slash", "cross_checking", "slashing"]
+	"smash", "bench", "glass", "injury", "cross", "slash", "cross_checking", "slashing",
+	"landed", "blocked", "grab", "knockout", "decision"]
 const SIZE: int = 18
 ## Fits in one message together with the snapshot.
 const MOST: int = 32

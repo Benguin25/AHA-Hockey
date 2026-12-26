@@ -14,6 +14,7 @@ static func start_moves(sim: MatchSim, s: SkaterState, input: SkaterInput) -> vo
 	s.lift_wait = maxf(s.lift_wait - dt, 0.0)
 	s.lifted_left = maxf(s.lifted_left - dt, 0.0)
 	s.steady_left = maxf(s.steady_left - dt, 0.0)
+	s.fired_left = maxf(s.fired_left - dt, 0.0)
 	if s.stun_left > 0.0:
 		if s.hurt:
 			return
@@ -103,6 +104,7 @@ static func _hit(sim: MatchSim, hitter: SkaterState, victim: SkaterState, closin
 	sim.emit(SimEvent.HIT, sim.on_ice(victim.pos), hitter.id, force,
 		"smash" if huge else "cross" if cross else "down" if victim.down else "stagger", hitter.team, victim.id)
 	if huge:
+		Fight.anger(sim, hitter, victim)
 		Smash.maybe_hurt(sim, victim, force)
 
 

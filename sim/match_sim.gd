@@ -21,7 +21,7 @@ var plans: Array[TeamPlan] = []
 var puck := PuckState.new()
 ## Goals for team 0 and team 1.
 var score: Array[int] = [0, 0]
-enum Phase { PLAY, DEAD, FACEOFF, OVER }
+enum Phase { PLAY, DEAD, FACEOFF, OVER, FIGHT }
 
 var config: MatchConfig
 var phase: Phase = Phase.PLAY
@@ -44,6 +44,14 @@ var shootout: Shootout = null
 ## Seconds until the whistle for broken glass or an injury, and which it is.
 var trouble_left: float = 0.0
 var trouble: String = ""
+## Two men dropping the gloves, or being asked to. Null the rest of the time.
+var fight: Fight = null
+## Who did what to whom last, and when. Empty when there is nothing to settle.
+var grudge: Array[int] = []
+var grudge_tick: int = 0
+## Off for five minutes after a fight, and out for the game, by team and roster spot.
+var sitting: Array[Fight.Sitting] = []
+var unfit: Array[Vector2i] = []
 ## Everything that happened during the last tick.
 var events: Array[SimEvent] = []
 
@@ -151,12 +159,17 @@ func tick(given: Array[SkaterInput]) -> void:
 	var inputs: Array[SkaterInput] = _fill_inputs(given)
 	if solo != null and solo.wait > 0.0:
 		inputs[solo.shooter] = SkaterInput.new()
+	if phase == Phase.FIGHT:
+		for s: SkaterState in skaters:
+			if fight.side_of(s.id) < 0:
+				inputs[s.id] = SkaterInput.new()
 
 	for g: GoalieState in goalies:
 		GoalieBrain.step(g, self, levels[g.team], rng)
 	if phase != Phase.FACEOFF:
 		for s: SkaterState in active:
-			_move_skater(s, inputs[s.id])
+			if phase != Phase.FIGHT or fight.side_of(s.id) < 0:
+				_move_skater(s, inputs[s.id])
 		_separate_skaters()
 		Smash.step(self)
 
@@ -169,7 +182,10 @@ func tick(given: Array[SkaterInput]) -> void:
 				ref.step(self)
 				_run_clock()
 		Phase.DEAD:
-			_wait_for_restart()
+			_wait_for_restart(inputs)
+		Phase.FIGHT:
+			_rest_puck()
+			fight.step(self, inputs)
 		Phase.FACEOFF:
 			_hold_faceoff(inputs)
 
@@ -294,17 +310,25 @@ func _rest(s: SkaterState) -> void:
 	s.steady_left = 0.0
 
 
-func _wait_for_restart() -> void:
+func _rest_puck() -> void:
 	if held_by >= 0:
 		var g: GoalieState = goalies[held_by]
 		puck.pos = g.to_world(g.hands[0].x, maxf(g.hands[0].y, tuning.puck_half_height))
 		puck.vel = Vector3.ZERO
 	else:
 		_move_loose_puck()
+
+
+func _wait_for_restart(inputs: Array[SkaterInput]) -> void:
+	_rest_puck()
 	for s: SkaterState in skaters:
 		s.windup = 0.0
 		s.pass_charge = 0.0
 	dead_timer -= DT
+	if fight != null:
+		dead_timer = maxf(dead_timer, tuning.fight_hold)
+		fight.wait_for_answers(self, inputs)
+		return
 	if dead_timer > 0.0:
 		return
 	dead_timer = 0.0
@@ -433,12 +457,15 @@ func blow(seconds: float, spot: Vector2, why: String = "") -> void:
 		release_puck(skaters[puck.carrier])
 	emit(SimEvent.WHISTLE, puck.pos, -1, 0.0, why)
 	_stop_play(seconds, spot)
+	Fight.maybe_offer(self)
 
 
 func _run_clock() -> void:
 	if phase != Phase.PLAY or config.periods == 0:
 		return
 	clock = maxf(clock - DT, 0.0)
+	for sit: Fight.Sitting in sitting:
+		sit.left -= DT
 	if clock == 0.0:
 		_period_over = true
 		if puck.carrier != PuckState.NOBODY:
@@ -848,6 +875,7 @@ func _freeze(g: GoalieState) -> void:
 	g.cover_clock = 0.0
 	_stop_play(tuning.freeze_pause, rink.nearest_dot(Vector2(g.pos.x if absf(g.pos.x) > 0.05 else 0.1, g.pos.y)))
 	emit(SimEvent.FREEZE, puck.pos, -1, 0.0, "", g.team)
+	Fight.maybe_offer(self)
 
 
 func release_puck(s: SkaterState) -> void:

@@ -112,3 +112,8 @@ extends Resource
 @export_range(0, 1, 0.05) var line_brake: float
 ## How badly the man with the puck wants to wait for a teammate who is over the line.
 @export_range(0, 5, 0.1) var offside_cost: float
+
+@export_group("Fights")
+## How often he says yes, and seconds between decisions in one.
+@export_range(0, 1, 0.05) var fight_will: float
+@export_range(0.05, 2, 0.05) var fight_think: float

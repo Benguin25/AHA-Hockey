@@ -28,6 +28,7 @@ extends Resource
 @export_group("Rules")
 @export var offside: bool
 @export var icing: bool
+@export var fights: bool = true
 ## How many fouls the referee sees: 0 calls nothing, 1 calls everything.
 @export_range(0, 1, 0.05) var ref_strictness: float
 ## A team never has fewer skaters than this. More penalties than that wait their turn.

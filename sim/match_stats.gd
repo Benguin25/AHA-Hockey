@@ -4,7 +4,7 @@ extends RefCounted
 
 ## A goal this soon after a save or post is a rebound.
 const REBOUND_TIME: float = 2.5
-const MOMENTS: Array[StringName] = [SimEvent.GLASS_BREAK, SimEvent.OVER_BOARDS, SimEvent.GOALIE_DOWN, SimEvent.INJURY]
+const MOMENTS: Array[StringName] = [SimEvent.GLASS_BREAK, SimEvent.OVER_BOARDS, SimEvent.GOALIE_DOWN, SimEvent.INJURY, SimEvent.FIGHT_OFFER, SimEvent.FIGHT_OVER]
 
 var shots: Array[int] = [0, 0]
 ## Shots that were saved or went in.

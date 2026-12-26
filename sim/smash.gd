@@ -113,13 +113,19 @@ static func maybe_hurt(sim: MatchSim, victim: SkaterState, force: float) -> void
 	_stop_soon(sim, "injury")
 
 
-## The first name on the roster who has not played yet, or -1.
+## The first name on the roster who is free to play, or -1.
 static func next_man(sim: MatchSim, team: int) -> int:
-	var last: int = -1
+	var taken: Array[int] = []
 	for s: SkaterState in sim.skaters:
 		if s.team == team:
-			last = maxi(last, s.man)
-	return last + 1 if last + 1 < sim.config.dressed else -1
+			taken.append(s.man)
+	for sit: Fight.Sitting in sim.sitting:
+		if sim.skaters[sit.skater].team == team:
+			taken.append(sit.man)
+	for man: int in sim.config.dressed:
+		if man not in taken and Vector2i(team, man) not in sim.unfit:
+			return man
+	return -1
 
 
 ## At a stop, whoever is hurt goes off and somebody from the bench takes his spot.
@@ -132,9 +138,11 @@ static func send_in(sim: MatchSim) -> void:
 		s.down = false
 		var fresh: int = next_man(sim, s.team)
 		if fresh >= 0:
+			sim.unfit.append(Vector2i(s.team, s.man))
 			s.man = fresh
 			s.stamina = 1.0
 			sim.emit(SimEvent.SUBSTITUTE, sim.on_ice(s.pos), s.id, 0.0, "", s.team)
+	Fight.change_men(sim)
 
 
 ## A shot this hard can put him on his back in the net. The puck drops dead in front.

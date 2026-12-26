@@ -33,11 +33,21 @@ func follow_play(sim: MatchSim) -> void:
 			skater = e.skater
 		elif e.type in [SimEvent.OVER_BOARDS, SimEvent.INJURY] and e.skater == skater and sim.solo == null:
 			skater = _closest(sim, skater)
+		elif e.type == SimEvent.FIGHT_OFFER:
+			_take_fighter(e, sim)
 		elif e.type == SimEvent.SOLO_SET and e.team == team and not _is_mates(e.skater) and (mate == null or first or e.skater == skater):
 			skater = e.skater
 		elif e.type == SimEvent.FACEOFF_SET:
 			var centre: int = sim.centre_of(team).id
 			skater = centre if first else _closest(sim, centre)
+
+
+## You are the one from your team who gets asked. In co-op whoever is him
+## already, or else the first of you.
+func _take_fighter(e: SimEvent, sim: MatchSim) -> void:
+	for id: int in [e.skater, e.other]:
+		if sim.skaters[id].team == team and not _is_mates(id) and (mate == null or first):
+			skater = id
 
 
 func _is_mates(id: int) -> bool:
@@ -72,6 +82,8 @@ func _closest(sim: MatchSim, but: int) -> int:
 ## that is already you.
 func switch_player(sim: MatchSim) -> void:
 	# With a pass on its way to you, the button means a one-touch pass instead.
+	if sim.fight != null and sim.fight.side_of(skater) >= 0:
+		return
 	if sim.puck.carrier == skater or sim.puck.pass_target == skater:
 		return
 	skater = _closest(sim, skater)

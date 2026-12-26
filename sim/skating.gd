@@ -46,7 +46,7 @@ static func step(s: SkaterState, input: SkaterInput, puck: PuckState, t: SimTuni
 static func _update_stamina(s: SkaterState, wants_sprint: bool, t: SimTuning, dt: float) -> void:
 	s.sprinting = wants_sprint and not s.winded and s.stamina > 0.0
 	if s.sprinting:
-		s.stamina = maxf(s.stamina - dt / t.stamina_seconds, 0.0)
+		s.stamina = maxf(s.stamina - dt / t.stamina_seconds * (t.fight_boost if s.fired_left > 0.0 else 1.0), 0.0)
 		if s.stamina == 0.0:
 			s.winded = true
 	else:

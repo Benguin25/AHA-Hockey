@@ -3,7 +3,7 @@ extends Camera3D
 ## Every view that is not the play camera: behind the menu, the walk-up to the
 ## first faceoff, the goal, and the end of the game.
 
-enum Show { NONE, MENU, INTRO, GOAL, FINAL, REPLAY }
+enum Show { NONE, MENU, INTRO, GOAL, FINAL, REPLAY, FIGHT }
 
 ## Seconds after the puck crosses the line before the picture cuts.
 const GOAL_DELAY: float = 0.45
@@ -15,6 +15,7 @@ const DRIFT: float = 0.35
 ## A replay watches a hit from this close and low, and a goal from behind the net.
 const REPLAY_REACH: float = 4.6
 const REPLAY_HEIGHT: float = 0.85
+const FIGHT_REACH: float = 3.5
 const BEHIND_NET := Vector3(2.3, 1.75, 2.35)
 
 
@@ -109,6 +110,21 @@ func _clear_side(at: Vector2, wanted: float, others: Array[Vector2], reach: floa
 	return best
 
 
+## The two of them from the side, close.
+func begin_fight(spot: Vector3, angle: float, others: Array[Vector2]) -> void:
+	showing = Show.FIGHT
+	_clock = 0.0
+	_seen = spot
+	h_offset = 0.0
+	var at := Vector2(spot.x, spot.z)
+	var across: Vector2 = Vector2.from_angle(angle).orthogonal()
+	if across.dot(at) > 0.0:
+		across = -across
+	_angle = _clear_side(at, across.angle(), others, FIGHT_REACH)
+	current = true
+	advance(0.0, spot)
+
+
 ## Picks where to watch a moment from. others are in the way.
 func begin_replay(m: Replay.Moment, subject: Vector3, others: Array[Vector2]) -> void:
 	showing = Show.REPLAY
@@ -148,6 +164,12 @@ func advance(dt: float, subject: Vector3) -> bool:
 	if showing == Show.REPLAY:
 		_seen = _seen.lerp(subject, 1.0 - exp(-9.0 * dt))
 		_replay_view()
+		return true
+	if showing == Show.FIGHT:
+		_seen = _seen.lerp(subject, 1.0 - exp(-4.0 * dt))
+		fov = 38.0
+		var eye: Vector2 = Vector2(_seen.x, _seen.z) + Vector2.from_angle(_angle + _clock * 0.12) * FIGHT_REACH
+		look_at_from_position(Vector3(eye.x, 1.55, eye.y), _seen + Vector3(0, 1.12, 0))
 		return true
 	if showing == Show.GOAL or showing == Show.FINAL:
 		_seen = _seen.lerp(subject, 1.0 - exp(-14.0 * dt))

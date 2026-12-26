@@ -358,3 +358,42 @@ extends Resource
 @export_range(3, 20, 0.5) var solo_time: float
 @export_range(0.5, 5, 0.1) var solo_shot_time: float
 @export_range(0.5, 6, 0.1) var solo_pause: float
+
+@export_group("Fights")
+## How long a dirty or huge hit is remembered, and how often the next whistle brings an offer.
+@export_range(0, 60, 1) var fight_memory: float
+@export_range(0, 1, 0.05) var fight_offer_chance: float
+## Seconds to answer, and what is left of the stop after that.
+@export_range(0.5, 6, 0.1) var fight_offer_time: float
+@export_range(0.1, 3, 0.1) var fight_hold: float
+## How they come together: distance to boards and nets, speed, gap, longest time, and how fast they circle.
+@export_range(1, 8, 0.1) var fight_room: float
+@export_range(2, 12, 0.5) var fight_speed: float
+@export_range(0.7, 2, 0.05) var fight_gap: float
+@export_range(0.5, 6, 0.1) var fight_meet_time: float
+@export_range(0, 2, 0.05) var fight_turn: float
+## After this it goes to whoever has more left.
+@export_range(5, 60, 1) var fight_longest: float
+## Seconds a punch takes, when it lands, what it does and costs.
+@export_range(0.2, 1.5, 0.01) var punch_time: float
+@export_range(0.05, 1, 0.01) var punch_land: float
+@export_range(0.01, 0.5, 0.01) var punch_damage: float
+@export_range(0, 0.5, 0.01) var punch_breath: float
+## Share of a punch that gets through a block, and how much longer the other man is open.
+@export_range(0, 1, 0.01) var block_keep: float
+@export_range(0, 1, 0.01) var blocked_wait: float
+## The same for a grab, and how long it holds him.
+@export_range(0.2, 1.5, 0.01) var grab_time: float
+@export_range(0.05, 1, 0.01) var grab_land: float
+@export_range(0, 0.5, 0.01) var grab_breath: float
+@export_range(0.2, 4, 0.1) var grab_hold: float
+## A punch on somebody who is held or reaching.
+@export_range(1, 3, 0.05) var open_factor: float
+## A punch with no breath, or while held.
+@export_range(0, 1, 0.05) var fight_tired: float
+## Breath back per second.
+@export_range(0.05, 1, 0.01) var fight_refill: float
+## The stop after it, and what the winning team gets: seconds of cheaper sprinting, and the share it costs.
+@export_range(0.5, 6, 0.1) var fight_pause: float
+@export_range(0, 120, 1) var fight_boost_time: float
+@export_range(0, 1, 0.05) var fight_boost: float

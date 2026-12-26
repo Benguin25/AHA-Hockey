@@ -5,7 +5,8 @@ extends RefCounted
 const SKATER_TIMERS: Array[StringName] = [
 	&"windup", &"pickup_wait", &"pass_charge", &"early_shot", &"early_pass", &"deke_left", &"deke_wait",
 	&"check_left", &"check_wait", &"poke_left", &"poke_wait", &"lift_wait", &"lifted_left", &"stun_left",
-	&"steady_left", &"stamina", &"fumble_left", &"away_left"]
+	&"steady_left", &"stamina", &"fumble_left", &"away_left", &"fired_left"]
+const FIGHT_TIMES: Array[StringName] = [&"health", &"breath", &"clock", &"length", &"power", &"held_left", &"hurt_left"]
 const SKATER_FLAGS: Array[StringName] = [
 	&"winded", &"sprinting", &"stopping", &"shoot_was_down", &"pass_was_down", &"defending", &"backskating",
 	&"saucer_was_down", &"deke_was_down", &"protecting", &"one_timer_ready", &"poke_used", &"down",
@@ -36,6 +37,7 @@ var delayed: Array[Penalty] = []
 var shot_for: int = -1
 var solo: Solo
 var shootout: Shootout
+var fight: Fight
 
 
 static func write(p: Packet, sim: MatchSim, seat_ids: Array[int], used: int, placed: int) -> void:
@@ -85,7 +87,7 @@ static func _write_calls(p: Packet, sim: MatchSim) -> void:
 			p.put_half(list[i].length)
 			p.put_half(list[i].left)
 	p.put_i8(sim.ref.shot_for)
-	p.put_u8(int(sim.solo != null) | int(sim.shootout != null) << 1)
+	p.put_u8(int(sim.solo != null) | int(sim.shootout != null) << 1 | int(sim.fight != null) << 2)
 	if sim.solo != null:
 		p.put_i8(sim.solo.shooter)
 		p.put_u8(int(sim.solo.shootout))
@@ -101,6 +103,44 @@ static func _write_calls(p: Packet, sim: MatchSim) -> void:
 				bits |= tries[i] << i
 			p.put_u8(mini(tries.size(), 31))
 			p.put_u32(bits)
+	if sim.fight != null:
+		_write_fight(p, sim.fight)
+
+
+static func _write_fight(p: Packet, f: Fight) -> void:
+	p.put_u8(f.stage)
+	p.put_half(f.clock)
+	p.put_flat(f.spot)
+	p.put_angle(f.angle)
+	for m: Fight.Man in f.men:
+		p.put_i8(m.id)
+		p.put_u8(int(m.yes) | int(m.fresh) << 1 | int(m.landed) << 2 | int(m.act) << 3)
+		for name: StringName in FIGHT_TIMES:
+			p.put_half(m.get(name))
+
+
+## Null if it is broken.
+static func _read_fight(p: Packet, side: Side) -> Fight:
+	var f := Fight.new(0, 0)
+	var stage: int = p.get_u8()
+	f.clock = p.get_half()
+	f.spot = side.flat(p.get_flat())
+	f.angle = side.angle(p.get_angle())
+	for m: Fight.Man in f.men:
+		var id: int = p.get_i8()
+		var flags: int = p.get_u8()
+		for name: StringName in FIGHT_TIMES:
+			m.set(name, p.get_half())
+		if id < 0 or id >= side.count() or flags >> 3 >= Fight.Act.size() or stage >= Fight.Stage.size():
+			p.bad = true
+			return null
+		m.id = side.skater(id)
+		m.yes = flags & 1 != 0
+		m.fresh = flags & 2 != 0
+		m.landed = flags & 4 != 0
+		m.act = (flags >> 3) as Fight.Act
+	f.stage = stage as Fight.Stage
+	return f
 
 
 static func _read_calls(p: Packet, side: Side, n: Snapshot) -> void:
@@ -144,6 +184,8 @@ static func _read_calls(p: Packet, side: Side, n: Snapshot) -> void:
 			var bits: int = p.get_u32()
 			for i: int in mini(count, 31):
 				n.shootout.tries[side.team(team)].append(bits >> i & 1)
+	if what & 4:
+		n.fight = _read_fight(p, side)
 
 
 static func _write_skater(p: Packet, s: SkaterState) -> void:
@@ -225,6 +267,8 @@ static func read(p: Packet, side: Side, tuning: SimTuning) -> Snapshot:
 	if p.bad or raw_phase >= MatchSim.Phase.size() or n.held_by < -1 or n.held_by > 1 or n.period < 1:
 		return null
 	n.phase = raw_phase as MatchSim.Phase
+	if n.phase == MatchSim.Phase.FIGHT and n.fight == null:
+		return null
 	n.seats = [side.skater(ids[0]), side.skater(ids[1])]
 	n.puck.pos = side.place(at)
 	n.puck.vel = side.place(speed)
@@ -282,6 +326,14 @@ func load_into(sim: MatchSim) -> void:
 	# Only the host's referee stops play for broken glass or an injury.
 	sim.trouble_left = 0.0
 	sim.solo = null
+	sim.fight = null
+	if fight != null:
+		sim.fight = Fight.new(0, 0)
+		sim.fight.stage = fight.stage
+		sim.fight.clock = fight.clock
+		sim.fight.spot = fight.spot
+		sim.fight.angle = fight.angle
+		sim.fight.men = [fight.men[0].copy(), fight.men[1].copy()]
 	if solo != null:
 		sim.solo = Solo.new(solo.shooter, solo.shootout, solo.wait)
 		sim.solo.clock = solo.clock

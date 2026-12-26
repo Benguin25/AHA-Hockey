@@ -27,6 +27,9 @@ extends Resource
 @export_range(0.05, 2, 0.05) var read_time: float
 @export_range(0.05, 1, 0.01) var faceoff_reaction: float
 
+## How often he picks the right answer to what the other man does in a fight.
+@export_range(0, 1, 0.05) var fight_skill: float
+
 @export_group("Goalie")
 ## Seconds behind the play his eyes are.
 @export_range(0.02, 0.6, 0.005) var goalie_reaction: float

@@ -64,3 +64,5 @@ dirty_hit_share = 0.15
 line_gap = 1.0
 line_brake = 0.3
 offside_cost = 1.5
+fight_will = 0.75
+fight_think = 0.35
