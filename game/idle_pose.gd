@@ -1,12 +1,12 @@
 class_name IdlePose
 extends RefCounted
 ## A man with nothing to do: stands tall with his stick in one hand, breathes,
-## shifts his weight, looks about, and now and then taps his stick, takes it in
-## both hands or rolls his shoulders. For the menus. Written for a right-handed shot.
+## shifts his weight, looks about, and now and then taps his stick, looks down and
+## slides the blade over the ice, or rolls his shoulders. For the menus. Written for a right-handed shot.
 
-enum Act { NONE, TAP, BOTH_HANDS, SHOULDERS }
+enum Act { NONE, TAP, SLIDE, SHOULDERS }
 
-const ACT_TIME: Array[float] = [0.0, 1.5, 4.2, 1.9]
+const ACT_TIME: Array[float] = [0.0, 1.5, 3.4, 1.9]
 const BREATH: float = 3.9
 ## How long he looks at one thing, at least and at most.
 const LOOK := Vector2(1.8, 4.6)
@@ -69,25 +69,27 @@ func write(pose: SkaterPose) -> void:
 	pose.skate_r = Vector3(0.0, -0.26, 0.0)
 	pose.knee_l = Vector3(-0.35, 0.0, -1.0)
 	pose.knee_r = Vector3(0.40, 0.0, -1.0)
-	pose.tip = Vector3(-0.10, 0.0, -0.93)
-	pose.grip = Vector3(-0.35, -0.335 + 0.007 * breath, -0.235)
+	# Any closer in and his arm is at full stretch, and the hand slips along the stick.
+	pose.tip = Vector3(-0.12, 0.0, -1.03)
+	pose.grip = Vector3(-0.34, -0.335 + 0.007 * breath, -0.235)
 	pose.hands_apart = 0.46
 	pose.free = 1.0
-	pose.palm = Vector3(0.375 + 0.006 * breath, -0.335 + 0.009 * breath, -0.045 - 0.02 * lean)
+	pose.palm = Vector3(0.405 + 0.006 * breath, -0.335 + 0.009 * breath, -0.045 - 0.02 * lean)
 	var t: float = _act_time
 	match act:
 		Act.TAP:
 			# Up and down twice.
-			var lift: float = pow(maxf(sin(t * TAU / 0.75), 0.0), 0.7) * smoothstep(1.5, 1.35, t)
+			var lift: float = pow(maxf(sin(t * TAU / 0.75), 0.0), 1.3) * smoothstep(1.5, 1.35, t)
 			pose.tip.y += 0.085 * lift
 			pose.grip.y += 0.022 * lift
-		Act.BOTH_HANDS:
-			var on: float = smoothstep(0.0, 0.75, t) * smoothstep(4.2, 3.4, t)
-			pose.free = 1.0 - on
-			pose.tip = pose.tip.lerp(Vector3(0.36, 0.0, -0.98), on)
-			pose.grip = pose.grip.lerp(Vector3(-0.17, -0.20, -0.33), on)
-			pose.chest += Vector3(0.10, -0.10, 0.0) * on
-			pose.hip.y -= 0.03 * on
+		Act.SLIDE:
+			# The free hand stays at his side: he is too broad to reach across himself.
+			var on: float = smoothstep(0.0, 0.6, t) * smoothstep(3.4, 2.7, t)
+			var way: float = sin((t - 0.4) * TAU / 1.25) * on
+			pose.tip.x += 0.09 * way
+			pose.grip.x += 0.015 * way
+			pose.chest.x += 0.05 * on
+			pose.head.x += 0.16 * on
 		Act.SHOULDERS:
 			var roll: float = sin(clampf(t / 1.9, 0.0, 1.0) * PI)
 			pose.chest += Vector3(-0.09 * roll, 0.16 * sin(t * TAU / 1.9), 0.05 * sin(t * TAU / 1.9))

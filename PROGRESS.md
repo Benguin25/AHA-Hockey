@@ -19,6 +19,11 @@
 - **New player model, idle animation, and every other screen (Ben's picks from the mockups): built, waiting for Ben to play it.** Version 0.11.0, protocol 12. See "Version 0.11.0" below.
 - **Order from here:** Ben's feedback, the two-house test for 5, then created players, and the Sim and Arcade presets with sliders (rest of 6, and 9). After that, Be a Pro.
 
+## Version 0.11.1: idle men fixed, pause and controls under review
+
+- **Idle men (Ben: still buggy):** the "both hands on the stick" move put his arm through his chest. Gone, he now looks down and slides the blade instead. His stick arm was at full stretch, so the hand jumped along the stick: fastest hand in 5 minutes of standing 7.4 to 1.7 m/s. The shorts no longer come through the front of the sweater, in play too (`vertex()` in `kit.gdshader`).
+- **Ben does not like Pause, and three tabs in Controls is too much.** Six mockups wait for his pick: `screenshots/mockups/pause/index.html`, on his PC only. Nothing built yet.
+
 ## Version 0.11.0: new players, the rest of the screens
 
 Protocol 12. Older copies cannot join.

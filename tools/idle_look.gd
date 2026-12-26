@@ -35,7 +35,7 @@ func _ready() -> void:
 	await _wait(0.1)
 	await _shoot(out + "_back.png")
 	eye.look_at_from_position(Vector3(-1.35, 1.0, 4.9), Vector3(-1.78, 0.98, 0.2))
-	var acts: Array[IdlePose.Act] = [IdlePose.Act.TAP, IdlePose.Act.BOTH_HANDS, IdlePose.Act.SHOULDERS]
+	var acts: Array[IdlePose.Act] = [IdlePose.Act.TAP, IdlePose.Act.SLIDE, IdlePose.Act.SHOULDERS]
 	for i: int in 3:
 		men._men[0].idle.start(acts[i])
 		await _wait([0.2, 2.0, 0.6][i])

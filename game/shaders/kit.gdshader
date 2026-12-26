@@ -153,6 +153,17 @@ vec4 woven(vec2 at) {
 	return vec4(c, shine);
 }
 
+// His thighs would come through the front of the sweater, so its hem hangs a
+// little wider and the shorts are tucked in under it.
+void vertex() {
+	int part = int(UV2.y + 0.5);
+	if (part == 1) {
+		VERTEX -= NORMAL * 0.07 * smoothstep(0.80, 0.90, UV.y);
+	} else if (part == 0) {
+		VERTEX += NORMAL * 0.022 * (1.0 - smoothstep(0.89, 1.02, UV.y));
+	}
+}
+
 void fragment() {
 	vec3 p = vec3(UV.x, UV.y, UV2.x);
 	int part = int(UV2.y + 0.5);
