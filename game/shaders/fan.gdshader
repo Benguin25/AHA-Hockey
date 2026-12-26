@@ -5,12 +5,17 @@ shader_type spatial;
 uniform vec3 team_colour : source_color = vec3(0.05, 0.2, 0.5);
 uniform vec3 team_trim : source_color = vec3(0.9);
 uniform vec3 away_colour : source_color = vec3(0.6, 0.05, 0.1);
-// 0 sitting quietly, 1 going wild.
-uniform float noise = 0.12;
+// 0 sitting quietly, 1 going wild. Home fans and everyone else, then away fans.
+uniform float home_noise = 0.0;
+uniform float away_noise = 0.0;
+// True for the people drawn on their feet. Each of them has a twin in a seat,
+// and only one of the two is ever shown.
+uniform bool standing = false;
 
 varying flat vec4 who;
 varying vec3 body;
 varying vec3 place;
+varying flat float flash;
 
 vec3 pick(float t, vec3 a, vec3 b, vec3 c, vec3 d) {
 	return t < 0.25 ? a : t < 0.5 ? b : t < 0.75 ? c : d;
@@ -24,7 +29,24 @@ void vertex() {
 	float sway = sin(beat) * 0.018 + sin(beat * 2.3 + who.z * 9.0) * 0.008;
 	VERTEX.x += sway * COLOR.g;
 	VERTEX.z += sin(beat * 0.6 + who.w * 20.0) * 0.022 * COLOR.g;
-	VERTEX.y += abs(sin(TIME * (5.0 + who.x * 2.0) + who.y * 20.0)) * 0.10 * noise * step(0.55, who.z) * COLOR.g;
+	bool away = who.x >= 0.40 && who.x < 0.44;
+	float noise = min(away ? away_noise : home_noise, 1.0);
+	// The quick ones are up for a good save, the slow ones only for a goal.
+	float slow = mix(0.40, 0.95, fract(who.y * 7.0));
+	bool up = who.z >= 0.5 && noise > slow;
+	float jump = abs(sin(TIME * (5.5 + who.x * 3.0) + who.y * 20.0));
+	if (standing) {
+		VERTEX.y *= mix(0.72, 1.0, smoothstep(slow, slow + 0.05, noise));
+		VERTEX.y += jump * 0.16 * smoothstep(0.55, 1.0, noise);
+		VERTEX.x += sin(TIME * 4.0 + who.y * 30.0) * 0.09 * smoothstep(1.2, 1.9, body.y);
+		VERTEX.z -= 0.16;
+	} else {
+		VERTEX.y += jump * 0.05 * noise * COLOR.g;
+	}
+	if (up != standing) {
+		VERTEX = vec3(0.0);
+	}
+	flash = noise > 0.5 && fract(sin(dot(vec2(floor(TIME * 9.0), who.y * 91.0), vec2(12.99, 78.23))) * 43758.5) > 0.9975 ? 1.0 : 0.0;
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
@@ -57,7 +79,7 @@ void fragment() {
 	} else if (part == 3) {
 		c = mix(vec3(0.03), vec3(0.5), step(0.7, who.y));
 	} else {
-		c = pick(who.z, vec3(0.025, 0.018, 0.014), vec3(0.10, 0.05, 0.025), vec3(0.30, 0.19, 0.08), vec3(0.05, 0.035, 0.03));
+		c = pick(fract(who.z * 2.0), vec3(0.025, 0.018, 0.014), vec3(0.10, 0.05, 0.025), vec3(0.30, 0.19, 0.08), vec3(0.05, 0.035, 0.03));
 		// Some wear a team hat.
 		if (fract(who.z * 37.0) > 0.70) {
 			c = mix(team_colour, team_trim, step(0.9, fract(who.z * 91.0)));
@@ -66,6 +88,8 @@ void fragment() {
 	// The lights point at the ice: people further back sit in the dark.
 	float back = clamp((place.y - 0.5) / 9.0, 0.0, 1.0);
 	ALBEDO = c * COLOR.a * mix(1.0, 0.42, back);
+	// Phones and cameras.
+	EMISSION = vec3(6.0) * flash * step(1.0, body.y) * step(3.5, float(part));
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.15;
 }

@@ -15,9 +15,12 @@ uniform float neutral_dot_z;
 uniform float crease_r;
 uniform float board_height = 1.07;
 uniform sampler2D wear : filter_linear_mipmap_anisotropic, repeat_enable;
+// What the skates have done this period. R: cuts. G: snow.
+uniform sampler2D marks : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D ice_ads : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D centre_crest : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 
-const vec3 ICE = vec3(0.60, 0.625, 0.63);
+const vec3 ICE = vec3(0.76, 0.79, 0.80);
 const vec3 RED = vec3(0.56, 0.010, 0.025);
 const vec3 BLUE = vec3(0.015, 0.075, 0.42);
 const vec3 CREASE = vec3(0.20, 0.52, 0.80);
@@ -57,8 +60,10 @@ void fragment() {
 	}
 	vec3 worn = texture(wear, spot / 14.0).rgb;
 	vec3 worn2 = texture(wear, spot.yx / 23.0 + 0.37).rgb;
-	float scratch = max(worn.r, worn2.r * 0.7);
-	float snow = worn.g * 0.6 + worn2.g * 0.4;
+	// Clean ice at the start of a period, then the marks of play on top.
+	vec2 cut = texture(marks, spot / (half_size * 2.0) + 0.5).rg;
+	float scratch = max(max(worn.r, worn2.r * 0.7) * 0.45, cut.r);
+	float snow = clamp((worn.g * 0.6 + worn2.g * 0.4) * 0.6 + cut.g * 0.9, 0.0, 1.0);
 
 	// ---- paint, under the ice ----
 	vec3 paint = ICE;
@@ -72,7 +77,7 @@ void fragment() {
 	// Inner corners of the crease.
 	painted = max(painted, dash(vec2(a.x, out_z), vec2(1.22, 1.22), vec2(1.09, 1.22), 0.05));
 
-	painted = max(painted, line(a.y - goal_z, 0.055));
+	painted = max(painted, line(a.y - goal_z, 0.075));
 	// Trapezoid behind the net.
 	float behind = a.y - goal_z;
 	painted = max(painted, dash(vec2(a.x, behind), vec2(3.35, 0.0), vec2(4.27, half_size.y - goal_z), 0.05));
@@ -80,7 +85,7 @@ void fragment() {
 	// End circles with their hash marks and the brackets round the dot.
 	vec2 e = vec2(a.x - dot_x, a.y - end_dot_z);
 	vec2 f = abs(e);
-	painted = max(painted, line(length(e) - circle_r, 0.055));
+	painted = max(painted, line(length(e) - circle_r, 0.075));
 	painted = max(painted, dash(f, vec2(circle_r - 0.02, 0.85), vec2(circle_r + 0.60, 0.85), 0.05));
 	painted = max(painted, dash(f, vec2(0.38, 0.55), vec2(1.28, 0.55), 0.05));
 	painted = max(painted, dash(f, vec2(0.38, 0.55), vec2(0.38, 1.45), 0.05));
@@ -95,7 +100,14 @@ void fragment() {
 	float centre = length(spot);
 	vec4 crest = texture(centre_crest, spot / 7.4 + 0.5);
 	paint = mix(paint, crest.rgb, crest.a * 0.92 * step(centre, 3.7));
-	paint = mix(paint, BLUE, line(centre - circle_r, 0.055));
+	paint = mix(paint, BLUE, line(centre - circle_r, 0.075));
+	// Made-up sponsors painted between the blue lines, four in one picture.
+	vec2 ad = (spot - vec2(sign(spot.x) * 8.85, sign(spot.y) * 3.1)) / vec2(5.4, 1.8);
+	if (abs(ad.x) < 0.5 && abs(ad.y) < 0.5) {
+		vec2 corner_of = vec2(step(0.0, spot.x), step(0.0, spot.y));
+		vec4 logo = texture(ice_ads, (ad + 0.5 + corner_of) * 0.5);
+		paint = mix(paint, logo.rgb, logo.a * 0.85);
+	}
 	// Referee's half circle at the scorer's table.
 	paint = mix(paint, RED, line(length(spot - vec2(half_size.x, 0.0)) - 3.05, 0.05));
 
@@ -103,7 +115,9 @@ void fragment() {
 	// Paint sits under milky ice, so it is never quite solid, and snow covers it.
 	paint = mix(paint, ICE, 0.05 + 0.14 * snow);
 	paint *= 0.95 + 0.08 * worn2.b;
-	paint = mix(paint, vec3(0.90, 0.93, 0.95), clamp(scratch * 0.55 + snow * snow * 0.16, 0.0, 1.0));
+	// A cut has a dark side and a bright side, which is what makes it show on white ice.
+	paint *= 1.0 - 0.30 * texture(marks, (spot + vec2(0.03, 0.03)) / (half_size * 2.0) + 0.5).r;
+	paint = mix(paint, vec3(0.97, 0.99, 1.0), clamp(scratch * 0.55 + snow * snow * 0.16, 0.0, 1.0));
 	// Grime and shade along the boards.
 	paint *= mix(0.62, 1.0, smoothstep(0.0, 0.9, -edge)) * mix(0.93, 1.0, smoothstep(0.5, 4.0, -edge));
 	ALBEDO = paint;
@@ -120,8 +134,8 @@ void fragment() {
 	float grazing = pow(1.0 - clamp(dot(-eye, up), 0.0, 1.0), 4.0);
 	float shine = 0.035 + 0.55 * grazing;
 	vec2 hit = world.xz + r.xz * (LAMP_HEIGHT / r.y);
-	float clean = 1.0 - 0.55 * snow - 0.3 * scratch;
-	vec3 glow = vec3(1.0, 0.985, 0.95) * lamps(hit, 0.85) * (24.0 + 30.0 * scratch) * shine * clean;
+	float clean = 1.0 - 0.45 * snow - 0.3 * scratch;
+	vec3 glow = vec3(1.0, 0.985, 0.95) * lamps(vec2(hit.x, mix(hit.y, world.z - 4.0, 0.12)), 4.2) * (8.0 + 26.0 * scratch) * shine * clean;
 
 	// Step along the ice to the boards and see what is mirrored there.
 	vec2 way = normalize(r.xz);

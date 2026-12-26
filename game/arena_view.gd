@@ -18,10 +18,16 @@ const FILLED: float = 0.93
 const CORNER_PARTS: int = 2
 const SIDE_PARTS: int = 6
 const STEPS_ALONG: int = 6
+## Metres of ribbon board one run of the message covers.
+const MESSAGE: float = 26.0
 const CONCRETE := Color(0.23, 0.235, 0.25)
 const STAIR := Color(0.33, 0.33, 0.34)
 const NOSING := Color(0.55, 0.42, 0.05)
 const SEAT_COLOUR := Color(0.025, 0.05, 0.13)
+## How deep the team benches and penalty boxes are, in rows of seats.
+const BENCH_ROWS: int = 3
+## Share of the fans who get out of their seats when it gets loud.
+const STANDERS: float = 0.5
 const DARK := Color(0.035, 0.038, 0.048)
 
 
@@ -36,6 +42,8 @@ class Block:
 	var radius: float = 0.0
 	var from: float = 0.0
 	var to: float = 0.0
+	## Rows in front of this one are left out, for the benches and penalty boxes.
+	var first: int = 0
 
 	## The spot a share t of the way along, d metres outside the boards.
 	func at(t: float, d: float) -> Vector2:
@@ -57,22 +65,34 @@ var _blocks: Array[Block] = []
 var _wear: Texture2D
 var _rng := RandomNumberGenerator.new()
 var _fan_paint: ShaderMaterial
+var _stand_paint: ShaderMaterial
+## People on their feet with their arms up, a man and a woman.
+var _standers: Array[Mesh] = []
+## 0 quiet, 1 the roof comes off.
+var _home_noise: float = 0.0
+var _away_noise: float = 0.0
+var _tension: float = 0.0
+var _hold: float = 0.0
+var _beacons: Array[MeshInstance3D] = []
+var _beacon_lights: Array[OmniLight3D] = []
+var _beacon_left: Array[float] = [0.0, 0.0]
+var _clock: float = 0.0
 
 
-## ends: which ends to build, -1 the one we attack, +1 our own.
-func build(rink: RinkSpec, home: TeamData, away: TeamData, ends: Array[float]) -> void:
+func build(rink: RinkSpec, home: TeamData, away: TeamData) -> void:
 	_rink = rink
 	_home = home
 	_away = away
 	_rng.seed = 11
 	_wear = load("res://assets/textures/ice_wear.png") as Texture2D
-	for end: float in ends:
+	for end: float in [-1.0, 1.0]:
 		_plan_end(end)
 	_build_glass()
 	_build_steps()
 	_build_stairs()
 	_build_upper()
 	_build_crowd()
+	_build_beacons()
 
 
 func _plan_end(end: float) -> void:
@@ -100,6 +120,7 @@ func _plan_end(end: float) -> void:
 			run.a = Vector2(_rink.half_width() * side, cz * end * float(i) / (SIDE_PARTS / 2))
 			run.b = Vector2(_rink.half_width() * side, cz * end * float(i + 1) / (SIDE_PARTS / 2))
 			run.normal = Vector2(side, 0)
+			run.first = BENCH_ROWS if i == 0 else 0
 			_blocks.append(run)
 
 
@@ -109,6 +130,65 @@ static func row_offset(row: int) -> float:
 
 static func row_height(row: int) -> float:
 	return FIRST_HEIGHT + ROW_RISE * row
+
+
+## The crowd follows the game, and the red lamp goes on behind the net.
+func on_event(e: SimEvent, home_team: int) -> void:
+	match e.type:
+		SimEvent.GOAL:
+			if e.team == home_team:
+				_home_noise = 1.25
+				_hold = 4.5
+			else:
+				_away_noise = 1.25
+				_home_noise = 0.0
+			_beacon_left[0 if e.pos.z < 0.0 else 1] = 4.0
+		SimEvent.SAVE:
+			_home_noise = maxf(_home_noise, clampf(e.power / 45.0, 0.0, 0.62))
+		SimEvent.POST:
+			_home_noise = maxf(_home_noise, 0.62)
+		SimEvent.HIT:
+			_home_noise = maxf(_home_noise, 0.58 if e.detail == "down" else 0.3)
+		SimEvent.GAME_END:
+			_home_noise = 1.0
+			_hold = 6.0
+
+
+func follow_play(sim: MatchSim, dt: float) -> void:
+	_clock += dt
+	var depth: float = -sim.puck.pos.z / sim.rink.goal_line_z()
+	_tension = lerpf(_tension, smoothstep(0.5, 1.0, depth) * 0.42 if sim.phase == MatchSim.Phase.PLAY else 0.0, 1.0 - exp(-1.2 * dt))
+	_hold = maxf(_hold - dt, 0.0)
+	if _hold == 0.0:
+		_home_noise = maxf(_home_noise - dt * 0.35, 0.0)
+	_away_noise = maxf(_away_noise - dt * 0.22, 0.0)
+	for paint: ShaderMaterial in [_fan_paint, _stand_paint]:
+		paint.set_shader_parameter("home_noise", maxf(_home_noise, _tension))
+		paint.set_shader_parameter("away_noise", _away_noise)
+	for i: int in 2:
+		_beacon_left[i] = maxf(_beacon_left[i] - dt, 0.0)
+		var on: float = (0.55 + 0.45 * sin(_clock * 22.0)) if _beacon_left[i] > 0.0 else 0.0
+		_beacon_lights[i].light_energy = on * 5.0
+		(_beacons[i].material_override as StandardMaterial3D).emission_energy_multiplier = 0.15 + on * 7.0
+
+
+## The goal lamp on the glass behind each net.
+func _build_beacons() -> void:
+	for end: float in [-1.0, 1.0]:
+		var paint: StandardMaterial3D = Materials.flat(Color(0.5, 0.01, 0.01), 0.25)
+		paint.emission_enabled = true
+		paint.emission = Color(1.0, 0.03, 0.02)
+		var at := Vector3(0.0, _rink.board_height + _rink.glass_height + 0.16, (_rink.half_length() + 0.16) * end)
+		var lamp: MeshInstance3D = Materials.add(self, Materials.capsule(0.11, 0.34), paint, at)
+		Materials.add(self, Materials.box(Vector3(0.34, 0.07, 0.24)), Materials.flat(Color(0.05, 0.05, 0.06), 0.5), at - Vector3(0, 0.17, 0))
+		_beacons.append(lamp)
+		var light := OmniLight3D.new()
+		light.light_color = Color(1.0, 0.08, 0.05)
+		light.omni_range = 11.0
+		light.light_energy = 0.0
+		light.position = at + Vector3(0, 0.3, -0.8 * end)
+		add_child(light)
+		_beacon_lights.append(light)
 
 
 # ---- glass ----
@@ -122,6 +202,9 @@ func _build_glass() -> void:
 	var paint := ShaderMaterial.new()
 	paint.shader = load("res://game/shaders/glass.gdshader") as Shader
 	paint.set_shader_parameter("height", _rink.glass_height)
+	# No glass in front of the team benches.
+	paint.set_shader_parameter("bench_x", -_rink.half_width())
+	paint.set_shader_parameter("bench_z", _rink.half_length() / 3.0 - _rink.corner_radius / 3.0)
 	paint.set_shader_parameter("wear", _wear)
 	var node: MeshInstance3D = Materials.add(self, tool.commit(), paint)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -134,10 +217,10 @@ func _build_steps() -> void:
 	var tool: SurfaceTool = _start()
 	for block: Block in _blocks:
 		# Floor between the boards and the front row.
-		_level(tool, block, 0.12, row_offset(0) - 0.35, 0.02, CONCRETE)
-		for row: int in ROWS:
+		_level(tool, block, 0.12, row_offset(block.first) - 0.35, 0.02, CONCRETE)
+		for row: int in range(block.first, ROWS):
 			var near: float = row_offset(row) - 0.35
-			_riser(tool, block, near, row_height(row - 1) if row > 0 else 0.0, row_height(row), CONCRETE * 0.8)
+			_riser(tool, block, near, row_height(row - 1) if row > block.first else 0.0, row_height(row), CONCRETE * 0.8)
 			_level(tool, block, near, near + ROW_DEPTH, row_height(row), CONCRETE)
 	_finish(tool)
 
@@ -148,7 +231,7 @@ func _build_stairs() -> void:
 	rail.metallic = 0.6
 	for block: Block in _blocks:
 		var half: float = AISLE * 0.5
-		for row: int in ROWS:
+		for row: int in range(block.first, ROWS):
 			for part: int in 2:
 				# Each row is two half steps in the aisle.
 				var d: float = row_offset(row) - 0.35 + ROW_DEPTH * 0.5 * part
@@ -163,7 +246,7 @@ func _build_stairs() -> void:
 				_face(tool, block, edge, 1.0, d, h - ROW_RISE * 0.5, h + 0.012, STAIR * 0.7)
 		# A handrail up the middle of the aisle, in short lengths.
 		var pieces: int = ROWS / 3
-		for i: int in pieces:
+		for i: int in range(ceili(block.first / 3.0), pieces):
 			var low: Vector3 = _point(block, 0.0, row_offset(i * 3), row_height(i * 3) + 0.95)
 			var high: Vector3 = _point(block, 0.0, row_offset(i * 3 + 2), row_height(i * 3 + 2) + 0.95)
 			_tube(rail, low, high)
@@ -216,15 +299,19 @@ func _build_crowd() -> void:
 	var people: Node3D = (load("res://assets/models/fans.glb") as PackedScene).instantiate() as Node3D
 	var kinds: Array[Mesh] = []
 	# How common each one is.
-	var shares := PackedFloat32Array([0.30, 0.18, 0.13, 0.27, 0.05, 0.05, 0.01, 0.01])
-	for name: String in ["SitMan", "SitManLean", "SitBig", "SitWoman", "ClapWoman", "ClapMan", "StandCheer", "StandCheerWoman"]:
+	var shares := PackedFloat32Array([0.30, 0.18, 0.13, 0.27, 0.06, 0.06])
+	for name: String in ["SitMan", "SitManLean", "SitBig", "SitWoman", "ClapWoman", "ClapMan"]:
 		kinds.append((people.get_node(name) as MeshInstance3D).mesh)
+	for name: String in ["StandCheer", "StandCheerWoman"]:
+		_standers.append((people.get_node(name) as MeshInstance3D).mesh)
 	people.free()
 	_fan_paint = ShaderMaterial.new()
 	_fan_paint.shader = load("res://game/shaders/fan.gdshader") as Shader
 	_fan_paint.set_shader_parameter("team_colour", _home.brand_colour)
 	_fan_paint.set_shader_parameter("team_trim", _home.trim_colour)
 	_fan_paint.set_shader_parameter("away_colour", _away.brand_colour)
+	_stand_paint = _fan_paint.duplicate() as ShaderMaterial
+	_stand_paint.set_shader_parameter("standing", true)
 	var chair: Mesh = _seat_mesh()
 	var cloth := Materials.painted(0.6)
 	for block: Block in _blocks:
@@ -242,7 +329,8 @@ func _fill(block: Block, kinds: Array[Mesh], shares: PackedFloat32Array, chair: 
 		var fans: Array[Array] = []
 		for i: int in kinds.size():
 			fans.append([])
-		for row: int in range(start, mini(start + GROUP, first + count)):
+		var standing: Array[Array] = [[], []]
+		for row: int in range(maxi(start, block.first), mini(start + GROUP, first + count)):
 			var d: float = row_offset(row)
 			var h: float = row_height(row)
 			if first > 0:
@@ -265,10 +353,19 @@ func _fill(block: Block, kinds: Array[Mesh], shares: PackedFloat32Array, chair: 
 				var look := Vector2(0, signf(spot.y) * 16.0) - spot
 				var glance: float = clampf(angle_difference((-out).angle(), look.angle()), -0.5, 0.5)
 				var pose: Basis = turned.rotated(Vector3.UP, -glance * 0.6 + _rng.randf_range(-0.14, 0.14)).scaled(Vector3.ONE * size)
-				fans[_rng.rand_weighted(shares)].append(Transform3D(pose, at + turned * wobble))
+				var kind: int = _rng.rand_weighted(shares)
+				# Four random numbers dress him. The third also says if he will get up.
+				var gets_up: bool = _rng.randf() < STANDERS
+				var dress := Color(_rng.randf(), _rng.randf(), _rng.randf() * 0.49 + (0.5 if gets_up else 0.0), _rng.randf())
+				var spot3 := Transform3D(pose, at + turned * wobble)
+				fans[kind].append([spot3, dress])
+				if gets_up:
+					standing[1 if kind == 3 or kind == 4 else 0].append([spot3, dress])
 		_place(chair, chairs, cloth, false)
 		for i: int in kinds.size():
 			_place(kinds[i], fans[i], _fan_paint, true)
+		for i: int in 2:
+			_place(_standers[i], standing[i], _stand_paint, true)
 
 
 func _place(mesh: Mesh, spots: Array, paint: Material, dressed: bool) -> void:
@@ -280,9 +377,9 @@ func _place(mesh: Mesh, spots: Array, paint: Material, dressed: bool) -> void:
 	many.mesh = mesh
 	many.instance_count = spots.size()
 	for i: int in spots.size():
-		many.set_instance_transform(i, spots[i] as Transform3D)
+		many.set_instance_transform(i, (spots[i][0] if dressed else spots[i]) as Transform3D)
 		if dressed:
-			many.set_instance_custom_data(i, Color(_rng.randf(), _rng.randf(), _rng.randf(), _rng.randf()))
+			many.set_instance_custom_data(i, spots[i][1] as Color)
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = many
 	node.material_override = paint
@@ -370,18 +467,43 @@ static func _quad(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vect
 		tool.add_vertex(v)
 
 
+## How far round the building a point is, left to right as seen from the ice.
+func _around(p: Vector2, d: float) -> float:
+	var r: float = _rink.corner_radius
+	var cx: float = _rink.half_width() - r
+	var cz: float = _rink.half_length() - r
+	var bend: float = (r + d) * PI * 0.5
+	var q := Vector2(p.x - clampf(p.x, -cx, cx), p.y - clampf(p.y, -cz, cz))
+	# 0 at the far end, then clockwise from above.
+	var turn: float = fposmod(q.angle() + PI * 0.5, TAU)
+	if turn > TAU - 0.0001:
+		turn = 0.0
+	var corner: int = floori(turn / (PI * 0.5) + 0.0001) % 4
+	var part: float = maxf(turn - corner * PI * 0.5, 0.0) * (r + d)
+	var starts: Array[float] = [p.x + cx, 2.0 * cx + bend + p.y + cz, 2.0 * cx + 2.0 * bend + 2.0 * cz + cx - p.x,
+		4.0 * cx + 3.0 * bend + 2.0 * cz + cz - p.y]
+	if part > 0.001 and part < bend - 0.001:
+		return [2.0 * cx, 2.0 * cx + bend + 2.0 * cz, 4.0 * cx + 2.0 * bend + 2.0 * cz, 4.0 * cx + 3.0 * bend + 4.0 * cz][corner] + part
+	return starts[corner if part <= 0.001 else (corner + 1) % 4]
+
+
 ## A wall with UVs that run in metres along it and 0 to 1 up it.
 func _strip(tool: SurfaceTool, block: Block, d: float, low: float, high: float) -> void:
-	var length: float = block.length(d)
-	# Read left to right when seen from the ice.
-	var middle: Vector2 = block.out(0.5)
-	var step: Vector2 = block.at(1.0, d) - block.at(0.0, d)
-	var way: float = 1.0 if step.dot(Vector2(-middle.y, middle.x)) > 0.0 else -1.0
+	# Stretched a touch so the message meets itself where it comes round again.
+	var whole: float = 4.0 * (_rink.half_width() + _rink.half_length() - 2.0 * _rink.corner_radius) + TAU * (_rink.corner_radius + d)
+	var stretch: float = roundf(whole / MESSAGE) * MESSAGE / whole
+	var half: float = whole * 0.5
 	for i: int in STEPS_ALONG:
 		var t0: float = float(i) / STEPS_ALONG
 		var t1: float = float(i + 1) / STEPS_ALONG
 		var corners: Array[Vector3] = [_point(block, t0, d, low), _point(block, t1, d, low), _point(block, t1, d, high), _point(block, t0, d, high)]
-		var uvs: Array[Vector2] = [Vector2(t0 * length * way, 0), Vector2(t1 * length * way, 0), Vector2(t1 * length * way, 1), Vector2(t0 * length * way, 1)]
+		var u0: float = _around(block.at(t0, d), d)
+		var u1: float = _around(block.at(t1, d), d)
+		if absf(u1 - u0) > half:
+			u1 += whole * signf(u0 - u1)
+		u0 *= stretch
+		u1 *= stretch
+		var uvs: Array[Vector2] = [Vector2(u0, 0), Vector2(u1, 0), Vector2(u1, 1), Vector2(u0, 1)]
 		for k: int in [0, 1, 2, 0, 2, 3]:
 			tool.set_uv(uvs[k])
 			tool.add_vertex(corners[k])

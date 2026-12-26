@@ -16,6 +16,10 @@ var menu: Menu
 var settings := GameSettings.new()
 var sounds: SoundBoard
 var effects: Effects
+var arena: ArenaView
+var rink_view: RinkView
+var benches: BenchView
+var roof: RoofView
 
 var _sim_tuning: SimTuning
 var _camera_tuning: CameraTuning
@@ -81,6 +85,7 @@ func start(practice: bool) -> void:
 	sim = MatchSim.new(_rink, _sim_tuning, config, int(Time.get_unix_time_from_system()), levels,
 		load("res://tuning/ai.tres") as AiTuning)
 	stats = MatchStats.new()
+	rink_view.marks.clean()
 	seat = HumanSeat.new(HUMAN_TEAM, sim.centre_of(HUMAN_TEAM).id)
 	_build_players()
 	camera.setup(_camera_tuning, _attack_dir(), sim.skaters[seat.skater].pos)
@@ -165,6 +170,7 @@ func _physics_process(_delta: float) -> void:
 ## Animation, snow and camera shake for something that just happened.
 func _show_event(e: SimEvent) -> void:
 	SkaterView.act(e, sim, _skater_views)
+	arena.on_event(e, HUMAN_TEAM)
 	match e.type:
 		SimEvent.SHOT:
 			if e.detail != "wrist":
@@ -182,8 +188,11 @@ func _show_event(e: SimEvent) -> void:
 			_goalie_views[e.team].jolt(clampf(e.power / 30.0, 0.0, 1.0))
 		SimEvent.GOAL:
 			camera.shake(1.0)
+			benches.cheer(e.team)
 			for i: int in _goalie_views.size():
 				_goalie_views[i].feel(1.0 if sim.goalies[i].team == e.team else -1.0)
+		SimEvent.PERIOD_START:
+			rink_view.marks.clean()
 		SimEvent.FACEOFF_SET, SimEvent.PUCK_RESET:
 			for view: GoalieView in _goalie_views:
 				view.feel(0.0)
@@ -191,6 +200,8 @@ func _show_event(e: SimEvent) -> void:
 
 func _process(delta: float) -> void:
 	sounds.follow_play(sim, delta)
+	arena.follow_play(sim, delta)
+	roof.show_score(sim, Hud.clock_text(sim), Hud.period_name(sim))
 	if menu.visible:
 		return
 	var blend: float = Engine.get_physics_interpolation_fraction()
@@ -201,6 +212,7 @@ func _process(delta: float) -> void:
 	_scene.faceoff = sim.phase == MatchSim.Phase.FACEOFF
 	for i: int in _skater_views.size():
 		_skater_views[i].show_state(_before_skaters[i], sim.skaters[i], blend, _sim_tuning, delta, _scene)
+		_skater_views[i].mark_ice(rink_view.marks)
 		if _skater_views[i].stride_landed:
 			sounds.play("stride", 0.22 if i == seat.skater else 0.07, 0.12)
 	_mark_skaters()
@@ -290,13 +302,20 @@ func _remember() -> void:
 
 func _build_world(rink: RinkSpec) -> void:
 	var home: TeamData = SkaterView.team_data(HUMAN_TEAM)
-	var rink_view := RinkView.new()
+	rink_view = RinkView.new()
 	add_child(rink_view)
 	rink_view.build(rink, home)
-	var arena := ArenaView.new()
+	var away: TeamData = SkaterView.team_data(1 - HUMAN_TEAM)
+	arena = ArenaView.new()
 	add_child(arena)
-	# Milestone 8, step 1: only the end we attack is finished.
-	arena.build(rink, home, SkaterView.team_data(1 - HUMAN_TEAM), [-1.0])
+	arena.build(rink, home, away)
+	benches = BenchView.new()
+	add_child(benches)
+	benches.build(rink, [home, away])
+	roof = RoofView.new()
+	add_child(roof)
+	roof.build(rink, home, away)
+	roof.show_board(false)
 	add_child(ArenaLight.new())
 
 	_aim_marker = Materials.add(self, Materials.sphere(0.09), Materials.marker(Color(0.0, 0.85, 0.35, 0.9)))

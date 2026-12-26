@@ -1,25 +1,22 @@
 shader_type spatial;
-render_mode cull_disabled, unshaded, depth_draw_never;
+render_mode cull_disabled, depth_draw_never, shadows_disabled;
 
-// See-through mesh of cords. Fades to an even haze when far away.
-varying vec3 spot;
-
-void vertex() {
-	spot = VERTEX;
-}
-
-float cords(vec2 p) {
-	vec2 g = p * 11.0;
-	vec2 w = fwidth(g);
-	vec2 d = abs(fract(g) - 0.5);
-	vec2 l = smoothstep(vec2(0.42) - w, vec2(0.42) + w, d);
-	float sharp = max(l.x, l.y);
-	return mix(sharp, 0.3, clamp(max(w.x, w.y) * 1.5, 0.0, 1.0));
-}
+// Woven cord with knots. UV is in metres along and down the netting, so the
+// cords bend with it. Fades to an even haze when far away.
+const float CORDS = 17.0;
 
 void fragment() {
-	vec3 n = abs(normalize(cross(dFdx(spot), dFdy(spot))));
-	vec2 p = n.x > n.y && n.x > n.z ? spot.yz : (n.y > n.z ? spot.xz : spot.xy);
-	ALBEDO = vec3(0.97);
-	ALPHA = cords(p) * 0.85;
+	vec2 g = UV * CORDS;
+	vec2 w = fwidth(g);
+	vec2 d = 0.5 - abs(fract(g) - 0.5);
+	vec2 l = 1.0 - smoothstep(vec2(0.055), vec2(0.055) + w * 1.2 + 0.02, d);
+	float knot = 1.0 - smoothstep(0.10, 0.15 + max(w.x, w.y), length(d));
+	float sharp = max(max(l.x, l.y), knot);
+	float seen = mix(sharp, 0.26, clamp(max(w.x, w.y) * 1.6 - 0.2, 0.0, 1.0));
+	// Seen edge on, the cords crowd together.
+	float edge = 1.0 - abs(dot(normalize(NORMAL), VIEW));
+	ALBEDO = vec3(0.93, 0.94, 0.95);
+	EMISSION = vec3(0.16);
+	ROUGHNESS = 0.9;
+	ALPHA = clamp(seen * (0.82 + 0.3 * edge * edge), 0.0, 0.95);
 }

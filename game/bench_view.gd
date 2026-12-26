@@ -1,0 +1,152 @@
+class_name BenchView
+extends Node3D
+## Both team benches with players and a coach, and the penalty boxes and
+## scorer's table across the ice. The players jump up when their team scores.
+
+const PLAYERS: int = 5
+const FLOOR: float = 0.20
+const SEAT_TOP: float = 0.62
+## Metres outside the boards: the seats and the coach.
+const SEAT_AT: float = 1.25
+const COACH_AT: float = 2.25
+const RUBBER := Color(0.05, 0.05, 0.055)
+const TABLE_HALF: float = 1.7
+
+
+## One man on the bench.
+class Sitter:
+	extends RefCounted
+	var rig: PlayerRig
+	var team: int
+	var phase: float
+	## 0 sitting, 1 on his feet.
+	var up: float = 0.0
+
+
+var _sitters: Array[Sitter] = []
+var _joy: Array[float] = [0.0, 0.0]
+var _clock: float = 0.0
+var _until_pose: float = 0.0
+
+
+func build(rink: RinkSpec, teams: Array[TeamData]) -> void:
+	var length: float = (rink.half_length() - rink.corner_radius) / 3.0
+	var depth: float = ArenaView.row_offset(ArenaView.BENCH_ROWS) - 0.35
+	var wall: float = rink.half_width()
+	var people: Node3D = (load("res://assets/models/fans.glb") as PackedScene).instantiate() as Node3D
+	var suit: Mesh = (people.get_node("StandFold") as MeshInstance3D).mesh
+	var official: Mesh = (people.get_node("SitMan") as MeshInstance3D).mesh
+	people.free()
+	for team: int in 2:
+		var end: float = -MatchSim.attack_dir(team)
+		var kit: TeamData = teams[team]
+		var middle: float = end * length * 0.5
+		_box(Vector3(-wall - 0.12 - depth * 0.5, FLOOR * 0.5, middle), Vector3(depth, FLOOR, length - 0.1), RUBBER)
+		_box(Vector3(-wall - SEAT_AT, SEAT_TOP - 0.03, middle + end * 0.1), Vector3(0.42, 0.07, length - 1.2), Color(0.42, 0.27, 0.13))
+		_box(Vector3(-wall - SEAT_AT, FLOOR + 0.18, middle + end * 0.1), Vector3(0.10, 0.36, length - 1.4), Color(0.12, 0.12, 0.13))
+		# Team colours on the wall behind them.
+		_box(Vector3(-wall - depth + 0.03, 0.75, middle), Vector3(0.05, 1.05, length - 0.1), kit.brand_colour * 0.8)
+		_box(Vector3(-wall - depth + 0.06, 1.20, middle), Vector3(0.05, 0.08, length - 0.1), kit.trim_colour * 0.8)
+		# A panel between the two benches.
+		_box(Vector3(-wall - 1.4, 1.1, end * 0.35), Vector3(2.4, 1.9, 0.06), Color(0.14, 0.15, 0.17))
+		for i: int in PLAYERS:
+			var holder := Node3D.new()
+			holder.position = Vector3(-wall - SEAT_AT, 0.0, end * (1.25 + i * (length - 2.0) / (PLAYERS - 1)))
+			holder.rotation.y = -PI * 0.5
+			add_child(holder)
+			var man := Sitter.new()
+			man.rig = PlayerRig.new(holder, "res://assets/models/skater.glb", kit, 3 + i, SkaterView.SKINS[(i * 5 + team * 2) % SkaterView.SKINS.size()])
+			man.team = team
+			man.phase = i * 1.9 + team
+			_sitters.append(man)
+			_pose(man)
+		_person(suit, Vector3(-wall - COACH_AT, FLOOR, end * length * 0.55), -PI * 0.5)
+
+	# Penalty boxes either side of the scorer's table, behind glass.
+	_box(Vector3(wall + 0.12 + depth * 0.5, FLOOR * 0.5, 0), Vector3(depth, FLOOR, length * 2.0), RUBBER)
+	_box(Vector3(wall + depth - 0.03, 0.75, 0), Vector3(0.05, 1.05, length * 2.0), Color(0.10, 0.11, 0.13))
+	_box(Vector3(wall + 0.75, 1.02, 0), Vector3(0.75, 0.05, TABLE_HALF * 2.0), Color(0.30, 0.31, 0.33))
+	_box(Vector3(wall + 0.42, 0.6, 0), Vector3(0.05, 0.85, TABLE_HALF * 2.0), Color(0.05, 0.055, 0.07))
+	for i: int in 3:
+		_person(official, Vector3(wall + 1.45, FLOOR + 0.18, -1.1 + i * 1.1), PI * 0.5)
+		_box(Vector3(wall + 0.70, 1.16, -1.1 + i * 1.1), Vector3(0.04, 0.24, 0.40), Color(0.03, 0.03, 0.035))
+	for side: float in [-1.0, 1.0]:
+		_box(Vector3(wall + 1.5, SEAT_TOP - 0.03, side * (TABLE_HALF + 2.4)), Vector3(0.42, 0.07, 3.4), Color(0.42, 0.27, 0.13))
+		for z: float in [TABLE_HALF + 0.1, length - 0.15]:
+			_box(Vector3(wall + 1.35, 1.25, side * z), Vector3(2.4, 2.0, 0.05), Color(0.16, 0.18, 0.20))
+
+
+func cheer(team: int) -> void:
+	_joy[team] = 5.0
+
+
+func calm() -> void:
+	_joy = [0.0, 0.0]
+
+
+func _process(delta: float) -> void:
+	_clock += delta
+	for team: int in 2:
+		_joy[team] = maxf(_joy[team] - delta, 0.0)
+	# Nobody watches them closely, so half speed will do.
+	_until_pose -= delta
+	if _until_pose > 0.0:
+		return
+	_until_pose = 1.0 / 30.0
+	for man: Sitter in _sitters:
+		man.up = move_toward(man.up, 1.0 if _joy[man.team] > 0.4 * sin(man.phase) + 0.5 else 0.0, 0.12)
+		_pose(man)
+
+
+func _pose(man: Sitter) -> void:
+	var rig: PlayerRig = man.rig
+	var beat: float = _clock * 0.8 + man.phase
+	var hop: float = absf(sin(_clock * 8.0 + man.phase)) * 0.10 * man.up
+	var up: float = smoothstep(0.0, 1.0, man.up)
+	var hip := Vector3(0, lerpf(SEAT_TOP + 0.13, FLOOR + 0.98, up) + hop, lerpf(0.0, -0.30, up))
+	var lean: float = lerpf(0.48 + 0.07 * sin(beat), 0.05, up)
+	var pelvis := Basis(Vector3.RIGHT, -lean * 0.4)
+	var ribs: Basis = Basis(Vector3.UP, 0.10 * sin(beat * 0.6)) * Basis(Vector3.RIGHT, -lean)
+	rig.set_bone(&"hips", pelvis, hip)
+	var at: Vector3 = hip + pelvis * rig.offset(&"hips", &"spine")
+	rig.set_bone(&"spine", ribs, at)
+	at += ribs * rig.offset(&"spine", &"chest")
+	rig.set_bone(&"chest", ribs, at)
+	var chest := Transform3D(ribs, at)
+	at += ribs * rig.offset(&"chest", &"neck")
+	var look := Basis(Vector3.UP, 0.35 * sin(beat * 0.45)) * Basis(Vector3.RIGHT, -0.12)
+	rig.set_bone(&"neck", look, at)
+	rig.set_bone(&"head", look, at + look * rig.offset(&"neck", &"head"))
+	for i: int in 2:
+		var side: float = -1.0 if i == 0 else 1.0
+		var word: String = "_L" if i == 0 else "_R"
+		var top: Vector3 = hip + pelvis * rig.offset(&"hips", StringName("thigh" + word))
+		var ankle := Vector3(side * 0.17, FLOOR + 0.15 + hop, lerpf(-0.46, -0.28, up))
+		rig.pose_limb(StringName("thigh" + word), StringName("shin" + word), StringName("foot" + word), top, ankle,
+			Vector3(side * 0.25, 0.4, -1), Vector3.FORWARD)
+		rig.set_bone(StringName("foot" + word), Basis(Vector3.UP, -side * 0.15), ankle)
+		# Forearms on his knees, or both arms in the air.
+		var rest := Vector3(side * 0.13, hip.y + 0.14, -0.50)
+		var high: Vector3 = chest.origin + Vector3(side * 0.34, 0.58 + 0.05 * sin(_clock * 9.0 + man.phase), -0.12)
+		rig.pose_arm(i, chest, Transform3D(Basis.IDENTITY, rest.lerp(high, up)), 1.0)
+
+
+func _person(mesh: Mesh, at: Vector3, yaw: float) -> void:
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_custom_data = true
+	many.mesh = mesh
+	many.instance_count = 1
+	many.set_instance_transform(0, Transform3D(Basis(Vector3.UP, yaw), at))
+	# These numbers come out as a dark suit over a light shirt.
+	many.set_instance_custom_data(0, Color(0.78, 0.3, 0.1 + 0.05 * fmod(absf(at.z), 1.0), 0.1))
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = many
+	var paint := ShaderMaterial.new()
+	paint.shader = load("res://game/shaders/fan.gdshader") as Shader
+	node.material_override = paint
+	add_child(node)
+
+
+func _box(at: Vector3, size: Vector3, colour: Color) -> void:
+	Materials.add(self, Materials.box(size), Materials.flat(colour, 0.75), at)

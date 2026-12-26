@@ -135,6 +135,9 @@ def main():
         "SitWoman": (woman, {**seat(5, 2), **pair(lap)}, True, True),
         "ClapWoman": (woman, {**seat(10, 2), **pair(clap)}, True, True),
         "ClapMan": (man, {**seat(10, 6), **pair(clap)}, False, True),
+        "StandMan": (man, pair((turn(Z, 40) @ turn(X, 4), turn(X, 14) @ turn(Y, -10))), False, False),
+        "StandFold": (man, pair((turn(X, 22) @ turn(Z, 34), turn(X, 74) @ turn(Y, -62))), False, False),
+        "StandClap": (man, pair((turn(X, 34) @ turn(Z, 22), turn(X, 66) @ turn(Y, -34))), False, False),
         "StandCheer": (man, pair(high), False, False),
         "StandCheerWoman": (woman, pair(high), True, False),
     }

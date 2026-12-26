@@ -108,8 +108,55 @@ def ribbon():
     strip.save(os.path.join(OUT, "ribbon.png"))
 
 
+def league_mark(size=1024):
+    """AHA in heavy slanted letters over a blade of ice. White, for any background."""
+    big = Image.new("RGBA", (size * 2, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(big)
+    f = font("SairaCondensed-ExtraBold", int(size * 0.86))
+    d.text((size, size * 0.43), "AHA", font=f, fill=(255, 255, 255, 255), anchor="mm")
+    # Cut through all three letters, like a skate went over them.
+    for i in range(3):
+        y = size * (0.52 + 0.045 * i)
+        d.line((0, y + size * 0.10, size * 2, y - size * 0.10), fill=(0, 0, 0, 0), width=int(size * (0.030 - 0.008 * i)))
+    big = big.transform(big.size, Image.AFFINE, (1, 0.17, -size * 0.07, 0, 1, 0), Image.BICUBIC)
+    g = font("BarlowCondensed-ExtraBold", int(size * 0.17))
+    d = ImageDraw.Draw(big)
+    x = size - (d.textlength("HOCKEY", font=g) + 5 * size * 0.10) / 2
+    for letter in "HOCKEY":
+        d.text((x, size * 0.90), letter, font=g, fill=(70, 185, 245, 255), anchor="lm")
+        x += d.textlength(letter, font=g) + size * 0.10
+    box = big.getbbox()
+    return big.crop(box)
+
+
+def ice_ads():
+    """Four logos in one picture, for the ice between the blue lines. Each is 3 to 1."""
+    w, h = 1536, 512
+    sheet = Image.new("RGBA", (w * 2, h * 2), (0, 0, 0, 0))
+    d = ImageDraw.Draw(sheet)
+
+    def words(cx, cy, big, small, ink, face):
+        a, b = font(face, 330), font("BarlowCondensed-Bold", 110)
+        d.text((cx, cy - 40), big, font=a, fill=ink, anchor="mm")
+        d.text((cx, cy + 165), small, font=b, fill=ink, anchor="mm")
+
+    words(w * 0.5, h * 0.5, "GLACIO", "ICE COLD COLA", (168, 22, 34, 255), "SairaCondensed-ExtraBold")
+    words(w * 1.5, h * 1.5, "TUNDRATECH", "BUILT FOR THE COLD", (22, 30, 44, 255), "SairaCondensed-ExtraBold")
+    mark = league_mark()
+    ink = np.asarray(mark).copy()
+    white = ink[..., 0] > 200
+    ink[white, :3] = (18, 40, 92)
+    mark = Image.fromarray(ink)
+    mark.thumbnail((w - 120, h - 60), Image.LANCZOS)
+    for cx, cy in ((w * 1.5, h * 0.5), (w * 0.5, h * 1.5)):
+        sheet.paste(mark, (int(cx - mark.width / 2), int(cy - mark.height / 2)), mark)
+    sheet.save(os.path.join(OUT, "ice_ads.png"))
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     ice_wear()
     ads()
     ribbon()
+    ice_ads()
+    league_mark().save(os.path.join(OUT, "league.png"))

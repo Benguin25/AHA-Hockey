@@ -86,10 +86,15 @@ func on_event(e: SimEvent, sim: MatchSim) -> void:
 		SimEvent.FACEOFF_WON:
 			_say("DRAW WON" if e.team == 0 else "DRAW LOST", MESSAGE_TIME * 0.5, true)
 		SimEvent.PERIOD_END:
-			_say("END OF " + _period_name(sim), sim.tuning.period_pause, true)
+			_say("END OF " + period_name(sim), sim.tuning.period_pause, true)
 
 
-static func _period_name(sim: MatchSim) -> String:
+static func clock_text(sim: MatchSim) -> String:
+	var seconds: int = ceili(sim.clock)
+	return "%d:%02d" % [seconds / 60, seconds % 60]
+
+
+static func period_name(sim: MatchSim) -> String:
 	return "OT" if sim.is_overtime() else ["1ST", "2ND", "3RD"][sim.period - 1] if sim.period <= 3 else "%dTH" % sim.period
 
 
@@ -101,7 +106,7 @@ func show_state(s: SkaterState, sim: MatchSim, stats: MatchStats, dt: float) -> 
 		for team: int in 2:
 			_board[team].text = str(sim.score[team])
 		_shots.text = "%d\nSHOTS\n%d" % [stats.on_goal[0], stats.on_goal[1]]
-		_time.text = "%d:%02d\n%s  vs %s" % [seconds / 60, seconds % 60, _period_name(sim), _level]
+		_time.text = "%d:%02d\n%s  vs %s" % [seconds / 60, seconds % 60, period_name(sim), _level]
 	var attacking: bool = sim.team_in_control() == s.team
 	_help.text = ("Left click shoot   Right click pass   Space deke   E saucer   F protect" if attacking
 		else "Left click check   Right click switch   Space poke   E stick lift")

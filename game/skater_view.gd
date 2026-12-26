@@ -74,6 +74,8 @@ var _carry: float = 0.0
 var _set: float = 0.0
 var _gaze := Vector2.ZERO
 var _clock: float = 0.0
+var _trod: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
+var _touched: Array[bool] = [false, false]
 
 
 static func team_data(team: int) -> TeamData:
@@ -173,6 +175,18 @@ func joints() -> Dictionary:
 	for bone: String in ["foot_L", "foot_R", "hand_L", "hand_R", "head", "hips"]:
 		found[bone] = global_transform * _rig.skeleton.get_bone_global_pose(_rig.skeleton.find_bone(bone))
 	return found
+
+
+## Cuts the ice where his skates went since the last frame.
+func mark_ice(marks: IceMarks) -> void:
+	for i: int in 2:
+		var at: Vector3 = global_transform * (_pose.foot_l if i == 0 else _pose.foot_r)
+		var now := Vector2(at.x, at.z)
+		var touching: bool = at.y < 0.02 and _fall == null
+		if touching and _touched[i] and now.distance_to(_trod[i]) > 0.004:
+			marks.cut(_trod[i], now, 0.30 + 0.25 * absf(_cross), 0.30 * _stop if _stop > 0.4 else 0.0)
+		_trod[i] = now
+		_touched[i] = touching
 
 
 ## What he is in the middle of, in words.

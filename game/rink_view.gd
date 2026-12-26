@@ -6,11 +6,19 @@ const CORNER_STEPS: int = 24
 const BOARD_THICKNESS: float = 0.2
 
 
+var marks: IceMarks
+
+
 func build(rink: RinkSpec, home: TeamData) -> void:
+	marks = IceMarks.new()
+	add_child(marks)
+	marks.build(rink)
 	_build_ice(rink, home)
 	_build_boards(rink)
 	for end: float in [-1.0, 1.0]:
-		_build_net(rink, end)
+		var net := NetView.new()
+		add_child(net)
+		net.build(rink, end)
 
 
 func _build_ice(rink: RinkSpec, home: TeamData) -> void:
@@ -30,6 +38,8 @@ func _build_ice(rink: RinkSpec, home: TeamData) -> void:
 	material.set_shader_parameter("board_height", rink.board_height)
 	material.set_shader_parameter("wear", load("res://assets/textures/ice_wear.png"))
 	material.set_shader_parameter("centre_crest", home.crest)
+	material.set_shader_parameter("marks", marks.get_texture())
+	material.set_shader_parameter("ice_ads", load("res://assets/textures/ice_ads.png"))
 	Materials.add(self, mesh, material)
 
 
@@ -93,45 +103,3 @@ static func strip(tool: SurfaceTool, loop: PackedVector2Array, out: float, rink:
 			tool.add_vertex(points[k])
 		along += step
 	return along
-
-
-func _build_net(rink: RinkSpec, end: float) -> void:
-	var red: StandardMaterial3D = Materials.flat(Color(0.62, 0.02, 0.035), 0.3)
-	var x: float = rink.net_width * 0.5 + rink.post_radius
-	var y: float = rink.net_height + rink.post_radius
-	var front: float = rink.goal_line_z() * end
-	var back: float = front + rink.net_depth * end
-	var bars: Array[PackedVector3Array] = [
-		PackedVector3Array([Vector3(-x, 0, front), Vector3(-x, y, front)]),
-		PackedVector3Array([Vector3(x, 0, front), Vector3(x, y, front)]),
-		PackedVector3Array([Vector3(-x, y, front), Vector3(x, y, front)]),
-	]
-	for bar: PackedVector3Array in bars:
-		Materials.span(Materials.add(self, Materials.cylinder(rink.post_radius, 1.0), red), bar[0], bar[1])
-	var thin: StandardMaterial3D = Materials.flat(Color(0.90, 0.90, 0.92), 0.4)
-	var frame: Array[PackedVector3Array] = [
-		PackedVector3Array([Vector3(-x, 0, back), Vector3(-x, y, back)]),
-		PackedVector3Array([Vector3(x, 0, back), Vector3(x, y, back)]),
-		PackedVector3Array([Vector3(-x, y, back), Vector3(x, y, back)]),
-		PackedVector3Array([Vector3(-x, y, front), Vector3(-x, y, back)]),
-		PackedVector3Array([Vector3(x, y, front), Vector3(x, y, back)]),
-		PackedVector3Array([Vector3(-x, 0.02, back), Vector3(x, 0.02, back)]),
-	]
-	for bar: PackedVector3Array in frame:
-		Materials.span(Materials.add(self, Materials.cylinder(rink.post_radius * 0.5, 1.0), thin), bar[0], bar[1])
-
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_quad(tool, Vector3(-x, 0, back), Vector3(x, 0, back), Vector3(x, y, back), Vector3(-x, y, back))
-	_quad(tool, Vector3(-x, 0, front), Vector3(-x, 0, back), Vector3(-x, y, back), Vector3(-x, y, front))
-	_quad(tool, Vector3(x, 0, front), Vector3(x, 0, back), Vector3(x, y, back), Vector3(x, y, front))
-	_quad(tool, Vector3(-x, y, front), Vector3(x, y, front), Vector3(x, y, back), Vector3(-x, y, back))
-	var netting := ShaderMaterial.new()
-	netting.shader = load("res://game/shaders/netting.gdshader") as Shader
-	var node: MeshInstance3D = Materials.add(self, tool.commit(), netting)
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-func _quad(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
-	for v: Vector3 in [a, b, c, a, c, d]:
-		tool.add_vertex(v)
