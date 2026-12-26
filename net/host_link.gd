@@ -3,14 +3,20 @@ extends Link
 ## The host's end. His game is the real one: it takes the friend's inputs, one
 ## per tick, and sends back what happened.
 
-## A stranger who connects without saying the right hello is dropped after this.
-const HELLO_MSEC: float = 4000.0
+## Called the friend, and he is not there or not there any more.
+signal out_of_reach
+
 ## Ticks over which the smallest number of waiting inputs is watched.
-const WATCH: int = 90
+const WATCH: int = 30
+## Ticks between two inputs left out while catching up after a stall.
+const CATCH_UP: int = 2
 const FURTHEST: int = 240
 const AWAY: int = 45
 
-var code: int = 0
+## The host's own router stays shut, so he calls the friend instead of waiting for him.
+var calling: bool = false
+## Why the friend was turned away, if he was.
+var refused: String = ""
 var mail := EventMail.new()
 ## Ticks on which no new input was there yet.
 var late: int = 0
@@ -23,6 +29,8 @@ var _last := InputFrame.new()
 var _reader := PressReader.new()
 var _least: int = 1000
 var _watched: int = 0
+## How many more waiting inputs to leave out.
+var _extra: int = 0
 var _placed: int = 0
 var _met_at: float = -1.0
 
@@ -31,12 +39,29 @@ func open(port: int, bind: String = "*") -> Error:
 	return net.host(port, bind)
 
 
+## Only who calls whom is different. The match still runs here.
+func call_friend(addresses: PackedStringArray, port: int) -> Error:
+	refused = ""
+	_met_at = -1.0
+	calling = true
+	return net.join(addresses, port)
+
+
 func poll(now: float) -> void:
 	super.poll(now)
+	if calling and net.state == Transport.State.CLOSED:
+		calling = false
+		out_of_reach.emit()
 	if connected or net.state != Transport.State.OPEN:
 		_met_at = -1.0
 	elif _met_at < 0.0:
 		_met_at = now
+		if calling:
+			var p := Packet.new()
+			p.put_u8(Say.KNOCK)
+			p.put_u32(MAGIC)
+			p.put_u32(code)
+			net.send(p.bytes, true)
 	elif now - _met_at > HELLO_MSEC:
 		net.drop()
 
@@ -78,6 +103,7 @@ func start_match(p_mode: Mode, team: int, minutes: int, level: int, rules: Array
 	_reader = PressReader.new()
 	_least = 1000
 	_watched = 0
+	_extra = 0
 	_placed = 0
 	silent = 0
 	_begin_match()
@@ -103,10 +129,13 @@ func take_order() -> PressReader.Order:
 	_watched += 1
 	if _watched >= WATCH:
 		# More in hand than we ever needed only adds delay.
-		if _least > int(tuning.input_spare):
-			_use_next()
+		# After a stall a whole heap arrives at once. Presses are counted, so none is lost.
+		_extra = maxi(_least - int(tuning.input_spare), 0)
 		_least = 1000
 		_watched = 0
+	if _extra > 0 and _watched % CATCH_UP == 0:
+		_extra -= 1
+		_use_next()
 	if _use_next():
 		silent = 0
 	else:
@@ -169,6 +198,7 @@ func _greet(p: Packet) -> void:
 		why = "That invite is not for this game. Ask for a new one."
 	elif protocol != PROTOCOL or theirs != version():
 		why = "You have different versions of the game. The host has %s." % version()
+	refused = why
 	if why != "":
 		var no := Packet.new()
 		no.put_u8(Say.REFUSE)

@@ -5,8 +5,12 @@ extends RefCounted
 
 const LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const START := "AHA-"
+## The same made by the friend, when the host has to call him.
+const FRIEND_START := "AHF-"
 const MOST: int = 6
 
+## A friend code instead of an invite.
+var from_friend: bool = false
 var addresses := PackedStringArray()
 var port: int = 0
 var code: int = 0
@@ -31,13 +35,15 @@ func to_text() -> String:
 			words += LETTERS[held >> bits & 31]
 	if bits > 0:
 		words += LETTERS[held << (5 - bits) & 31]
-	return START + words
+	return (FRIEND_START if from_friend else START) + words
 
 
 ## Null if it is not a whole invite.
 static func from_text(words: String) -> Invite:
 	var clean: String = ""
-	for letter: String in words.strip_edges().to_upper().trim_prefix(START):
+	var whole: String = words.strip_edges().to_upper()
+	var friends: bool = whole.begins_with(FRIEND_START)
+	for letter: String in whole.trim_prefix(FRIEND_START if friends else START):
 		if letter in LETTERS:
 			clean += letter
 		elif letter not in " -\n\r\t":
@@ -56,6 +62,7 @@ static func from_text(words: String) -> Invite:
 	if raw[-1] != _sum(raw.slice(0, -1)):
 		return null
 	var invite := Invite.new()
+	invite.from_friend = friends
 	invite.port = raw[1] << 8 | raw[2]
 	invite.code = raw[3] << 24 | raw[4] << 16 | raw[5] << 8 | raw[6]
 	for i: int in raw[0]:

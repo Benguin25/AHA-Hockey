@@ -19,6 +19,8 @@ var invited: bool = false
 var left: bool = false
 var player_name: String = "PLAYER"
 var _opener: PortOpener
+## The code in our own invite.
+var _code: int = 0
 var _tuning: NetTuning
 
 
@@ -108,7 +110,9 @@ func open_host() -> void:
 		host = null
 		_tell("Could not start hosting. Is another copy of the game already hosting?")
 		return
-	host.code = Crypto.new().generate_random_bytes(4).decode_u32(0)
+	_code = _new_code()
+	host.code = _code
+	host.out_of_reach.connect(_on_out_of_reach)
 	host.name_here = player_name
 	host.lobby_changed.connect(_say_where_we_are)
 	host.friend_joined.connect(func() -> void:
@@ -116,13 +120,74 @@ func open_host() -> void:
 		_say_where_we_are())
 	host.friend_left.connect(func(_why: String) -> void:
 		left = true
-		_tell("%s left. The same invite still works." % friend_name()))
+		if not host.calling:
+			_tell("%s left. The same invite still works." % friend_name()))
 	if only_this_pc:
 		_write_invite(["127.0.0.1"])
 		return
 	_opener = PortOpener.new()
 	_opener.open(Link.PORT)
 	_tell("Asking your router to let your friend in...")
+
+
+static func _new_code() -> int:
+	return Crypto.new().generate_random_bytes(4).decode_u32(0)
+
+
+## The host's router stays shut: he calls his friend with the friend's code.
+func call_friend(words: String) -> void:
+	if host == null or host.connected:
+		return
+	var found: Invite = Invite.from_text(words)
+	if found == null:
+		_tell("That is not a whole friend code. Copy all of it, then press PASTE CODE again.")
+	elif not found.from_friend:
+		_tell("That is an invite, not a friend code. To join with it, go back and press JOIN A FRIEND.")
+	else:
+		host.code = found.code
+		if host.call_friend(found.addresses, found.port) != OK:
+			_on_out_of_reach()
+			return
+		_tell("Calling your friend's game...")
+
+
+## Back to waiting for him, on our own invite.
+func _on_out_of_reach() -> void:
+	host.calling = false
+	host.code = _code
+	if host.open(Link.PORT, "127.0.0.1" if only_this_pc else "*") != OK:
+		_tell("Could not start hosting again. Go back and press HOST A GAME.")
+	elif host.refused != "":
+		_tell(host.refused)
+	elif left:
+		_tell("%s left. Paste a new friend code to play again." % friend_name())
+	else:
+		_tell("Could not reach your friend with that code. Ask for a new one, and check that his game is still waiting.")
+
+
+## The friend's half of it: his router opens, and the host calls him.
+func open_door() -> void:
+	close()
+	join = _new_join()
+	if join.open_door(Link.FRIEND_PORT, "127.0.0.1" if only_this_pc else "*") != OK:
+		_fail("Could not wait for the host. Is another copy of the game already waiting?")
+		return
+	join.code = _new_code()
+	if only_this_pc:
+		_write_invite(["127.0.0.1"])
+		return
+	_opener = PortOpener.new()
+	_opener.open(Link.FRIEND_PORT)
+	_tell("Asking your router to let the host in...")
+
+
+func _new_join() -> JoinLink:
+	var made := JoinLink.new(BadNet.new(EnetTransport.new(), _tuning), _tuning)
+	made.name_here = player_name
+	made.lobby_changed.connect(_say_where_we_are)
+	made.friend_joined.connect(_say_where_we_are)
+	made.failed.connect(_fail)
+	return made
 
 
 ## Joins with the text of an invite.
@@ -132,12 +197,11 @@ func open_join(words: String) -> void:
 	if found == null:
 		_tell("That is not a whole invite. Copy all of it, then press PASTE INVITE again.")
 		return
-	join = JoinLink.new(BadNet.new(EnetTransport.new(), _tuning), _tuning)
+	if found.from_friend:
+		_tell("That is a friend code. The one who hosts pastes it, on the HOST A GAME page.")
+		return
+	join = _new_join()
 	join.code = found.code
-	join.name_here = player_name
-	join.lobby_changed.connect(_say_where_we_are)
-	join.friend_joined.connect(_say_where_we_are)
-	join.failed.connect(_fail)
 	if join.open(found.addresses, found.port) != OK:
 		_fail("Could not reach your friend's game.")
 		return
@@ -173,16 +237,22 @@ func close(words: String = "") -> void:
 func _write_invite(addresses: PackedStringArray) -> void:
 	var ticket := Invite.new()
 	ticket.addresses = addresses
-	ticket.port = Link.PORT
-	ticket.code = host.code
+	ticket.from_friend = host == null
+	ticket.port = Link.PORT if host != null else Link.FRIEND_PORT
+	ticket.code = _code if host != null else join.code
 	invite = ticket.to_text() if not addresses.is_empty() else ""
-	if host.connected:
+	if link().connected:
 		return
 	var tailscale: bool = false
 	for address: String in Invite.own_addresses():
 		tailscale = tailscale or Invite.is_tailscale(address)
 	if addresses.is_empty():
 		_tell("This PC does not seem to be connected to a network.")
+	elif host == null:
+		if (_opener != null and _opener.address != "") or tailscale or only_this_pc:
+			_tell("Ready. Copy the friend code and send it to the host. Then wait here.")
+		else:
+			_tell("Your router would not open either. This code only works inside your house.\nTo play from two houses, both of you need Tailscale running (free, tailscale.com). Then try again.")
 	elif _opener != null and _opener.address != "":
 		_tell("Ready. Your router is open. Copy the invite and send it to your friend.")
 	elif tailscale:
@@ -190,13 +260,17 @@ func _write_invite(addresses: PackedStringArray) -> void:
 	elif only_this_pc:
 		_tell("Ready, on this PC only. Copy the invite.")
 	else:
-		_tell("Your router would not open. This invite only works inside your house.\nTo play from two houses, both of you need Tailscale running (free, tailscale.com). Then host again.")
+		_tell("Your router would not open. You can still host:\nyour friend presses JOIN A FRIEND, then MAKE A FRIEND CODE, and sends it to you. Press PASTE CODE here.")
 
 
 func _fail(why: String) -> void:
 	if join != null:
 		join.leave()
 	join = null
+	invite = ""
+	if _opener != null:
+		_opener.close()
+		_opener = null
 	_tell(why)
 
 

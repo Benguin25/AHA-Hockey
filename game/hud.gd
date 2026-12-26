@@ -44,6 +44,8 @@ var tutorial: bool = false
 ## Online: the ping, and anything your friend is doing that holds up the game.
 var ping: float = -1.0
 var waiting_for: String = ""
+var line: LineQuality.Level = LineQuality.Level.GOOD
+var _ping_box: Control
 var _ping_text: Label
 var _wait: Control
 var _notice: String = ""
@@ -129,7 +131,9 @@ func new_match(practice: bool) -> void:
 	_shot_counts.clear()
 	_build_bug()
 	_build_plate()
-	_ping_text = UiKit.placed(_root, "", 28, Rect2(0, 24, 160, 40), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	_ping_box = _group(Vector2.ZERO)
+	UiKit.plate(_ping_box, Rect2(0, 24, 280, 44), UiKit.DARK)
+	_ping_text = UiKit.placed(_ping_box, "", 28, Rect2(0, 24, 280, 44), Color.WHITE, UiKit.BOLD)
 	_wait = _group(Vector2.ZERO)
 	UiKit.plate(_wait, Rect2(-420, 0, 840, 74), UiKit.DARK)
 	_wait_text = UiKit.placed(_wait, "", 44, Rect2(-420, 0, 840, 74), Color.WHITE, UiKit.HEAVY)
@@ -330,9 +334,10 @@ func show_state(s: SkaterState, sim: MatchSim, stats: MatchStats, over_head: Vec
 
 ## Runs on every frame, whichever camera is showing.
 func tick(dt: float) -> void:
-	_ping_text.visible = ping >= 0.0
-	_ping_text.text = "%d MS" % roundi(ping)
-	_ping_text.position.x = _middle() * 2.0 - 200.0
+	_ping_box.visible = ping >= 0.0
+	_ping_text.text = "%d MS   %s" % [roundi(ping), LineQuality.WORDS[line]]
+	_ping_text.modulate = [LobbyView.GREEN, UiKit.GOLD, LobbyView.RED][line]
+	_ping_box.position.x = _middle() * 2.0 - 310.0
 	_notice_left -= dt
 	_wait.visible = waiting_for != "" or _notice_left > 0.0
 	_wait_text.text = waiting_for if waiting_for != "" else _notice

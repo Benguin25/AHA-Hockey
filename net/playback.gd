@@ -13,6 +13,8 @@ var tuning: NetTuning
 ## Which tick is being shown.
 var at: float = -1.0
 var newest: Snapshot
+## Extra ticks to wait. A picture that is in no hurry gets every late message as well.
+var patience: float = 0.0
 var _kept: Array[Snapshot] = []
 var _events: Array[SimEvent] = []
 ## Our tick minus the host's tick when a snapshot arrives, and how much that varies.
@@ -74,7 +76,7 @@ func step(own_tick: int, sim: MatchSim) -> void:
 
 ## How many ticks behind our own clock the others are shown.
 func delay() -> float:
-	return _gap + tuning.send_every + tuning.view_spare + _wobble * 2.5
+	return _gap + tuning.send_every + tuning.view_spare + _wobble * 2.5 + patience
 
 
 func _guess(sim: MatchSim, time: float) -> void:

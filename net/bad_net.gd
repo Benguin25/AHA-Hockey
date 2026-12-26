@@ -1,6 +1,6 @@
 class_name BadNet
 extends Transport
-## Wraps another transport and makes it worse: delay, jitter and lost messages,
+## Wraps another transport and makes it worse: delay, jitter, stalls and lost messages,
 ## both ways. Turning it on for one of two games is enough. The amounts are in
 ## the F1 panel (Net), so they can change during a game.
 
@@ -25,6 +25,8 @@ var _now: float = 0.0
 var _out: Array[Held] = []
 var _in: Array[Held] = []
 var _last_reliable: float = 0.0
+var _stall_until: float = 0.0
+var _next_stall: float = 0.0
 
 
 func _init(p_inner: Transport, p_tuning: NetTuning, seed_value: int = 1) -> void:
@@ -113,7 +115,13 @@ func ping() -> float:
 
 
 func _delay() -> float:
-	return tuning.fake_ping * 0.5 + _rng.randf() * tuning.fake_jitter
+	var wait: float = tuning.fake_ping * 0.5 + _rng.randf() * tuning.fake_jitter
+	if tuning.fake_stall > 0.0:
+		if _now >= _next_stall:
+			_stall_until = _now + tuning.fake_stall * _rng.randf_range(0.5, 1.0)
+			_next_stall = _stall_until + _rng.randf_range(1500.0, 4500.0)
+		wait += maxf(_stall_until - _now, 0.0)
+	return wait
 
 
 ## Takes out what has waited long enough, oldest first.

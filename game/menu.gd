@@ -14,6 +14,8 @@ signal host_opened
 signal host_started
 signal invite_copied
 signal ready_pressed
+signal friend_code_wanted
+signal friend_code_pasted(words: String)
 signal lobby_opened
 signal invite_pasted(words: String)
 signal online_closed
@@ -73,6 +75,8 @@ var _copy: Button
 var _start: Button
 var _lobbies: Array[LobbyView] = []
 var _paste: Button
+var _call: Button
+var _friend_code: Button
 var _ready: Button
 var _leave: Button
 var _join_help: Label
@@ -333,9 +337,14 @@ func _build_online() -> void:
 	column.add_child(rules)
 	_players.append(_button(rules, "", _next_players, 38, 460))
 	_button(rules, "RULES", _open_rules, 38, 280)
-	_copy = _button(column, "COPY INVITE", func() -> void:
+	var ways := HBoxContainer.new()
+	ways.add_theme_constant_override("separation", 20)
+	column.add_child(ways)
+	_copy = _button(ways, "COPY INVITE", func() -> void:
 		DisplayServer.clipboard_set(_copy.get_meta("invite", ""))
-		invite_copied.emit(), 46, 760)
+		invite_copied.emit(), 38, 460)
+	_call = _button(ways, "PASTE CODE", func() -> void:
+		friend_code_pasted.emit(DisplayServer.clipboard_get()), 38, 280)
 	_first[Page.HOST] = _copy
 	_start = _button(column, "START GAME", func() -> void: host_started.emit(), 54, 760)
 	_button(column, "BACK", go_back, 34, 760)
@@ -348,10 +357,16 @@ func _build_online() -> void:
 	_paste = _button(column, "PASTE INVITE", func() -> void:
 		invite_pasted.emit(DisplayServer.clipboard_get()), 54, 700)
 	_first[Page.JOIN] = _paste
+	_friend_code = _button(column, "", func() -> void:
+		if _friend_code.get_meta("invite", "") == "":
+			friend_code_wanted.emit()
+		else:
+			DisplayServer.clipboard_set(_friend_code.get_meta("invite", ""))
+			invite_copied.emit(), 42, 700)
 	_ready = _button(column, "", func() -> void: ready_pressed.emit(), 54, 700)
 	_leave = _button(column, "BACK", go_back, 34, 700)
-	_join_help = _note(page, "Copy the invite your friend sent you, then press PASTE INVITE.", 500)
-	_statuses.append(_note(page, "", 580))
+	_join_help = _note(page, "Copy the invite your friend sent you, then press PASTE INVITE.\nHost's router will not open? Make a friend code and send it to the host.", 590)
+	_statuses.append(_note(page, "", 720))
 	_lobby(page)
 	_lobby(_pages[Page.PAUSE])
 
@@ -410,6 +425,14 @@ func show_online(online: Online) -> void:
 	var was_joined: bool = _ready.visible
 	_paste.visible = not joined
 	_ready.visible = joined
+	var door: bool = online.join != null and online.join.waiting
+	_friend_code.visible = not joined
+	_friend_code.set_meta("invite", online.invite if door else "")
+	_friend_code.text = "MAKE A FRIEND CODE" if not door else "GETTING YOUR CODE..." if online.invite == "" else "CODE COPIED. COPY AGAIN" if online.invited else "COPY FRIEND CODE"
+	_friend_code.disabled = door and online.invite == ""
+	_call.disabled = online.host == null or online.connected()
+	_call.modulate.a = 0.4 if _call.disabled else 1.0
+	_call.focus_mode = Control.FOCUS_NONE if _call.disabled else Control.FOCUS_ALL
 	_join_help.visible = not joined
 	_leave.text = "LEAVE" if joined else "BACK"
 	if joined:
@@ -431,14 +454,16 @@ func open_join() -> void:
 
 
 ## The final score, with everything that was counted.
-func open_result(sim: MatchSim, stats: MatchStats, role: Role = Role.ALONE) -> void:
+func open_result(sim: MatchSim, stats: MatchStats, role: Role = Role.ALONE, line: String = "") -> void:
 	for child: Node in _result.get_children():
 		child.queue_free()
 	var ours: int = sim.score[0]
 	var theirs: int = sim.score[1]
 	_heading(_result, "YOU WIN" if ours > theirs else "YOU LOSE" if ours < theirs else "TIE GAME")
 	stats_table(_result, Vector2(LEFT, 215), sim, stats, "FINAL / SO" if sim.shootout != null else "FINAL / OT" if sim.is_overtime() else "FINAL")
-	var column: VBoxContainer = _column(_result, 860)
+	if line != "":
+		UiKit.placed(_result, line, 28, Rect2(LEFT, 822, 1400, 36), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
+	var column: VBoxContainer = _column(_result, 868)
 	if role == Role.ALONE:
 		_first[Page.RESULT] = _button(column, "PLAY AGAIN", func() -> void: play_chosen.emit(), 46)
 	else:

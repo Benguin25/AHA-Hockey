@@ -6,6 +6,8 @@ extends Link
 ## now, everything far away from a moment ago, and in between it is blended.
 
 signal match_offered(offer: Offer)
+## One more tick of what really happened, for replays: see truth.
+signal truth_moved
 
 ## Each message repeats this many ticks of input, in case others were lost.
 const REPEATS: int = 12
@@ -14,6 +16,8 @@ const FORETOLD: Array[StringName] = [
 	SimEvent.SHOT, SimEvent.PASS, SimEvent.PICKUP, SimEvent.DEKE, SimEvent.HARD_STOP, SimEvent.FACEOFF_DROP]
 ## The host has this many ticks to confirm one, or it was a mistake.
 const CONFIRM: int = 60
+## A change of speed (m/s) up to this is eased in after a correction. More is a hit, and shows at once.
+const EASED_SPEED: float = 4.0
 
 
 ## What the host wants to play.
@@ -29,11 +33,15 @@ class Offer:
 	var tuning: SimTuning
 
 
-var code: int = 0
+## The host calls us, because his router stays shut and ours does not.
+var waiting: bool = false
 var playback: Playback
 var forecast: Forecast
 ## What to draw this tick, and what to play sounds and effects for.
 var sim: MatchSim
+## The host's match and nothing else, some way behind. Nobody plays from it.
+var truth: MatchSim
+var _record: Playback
 var shown: Array[SimEvent] = []
 ## Biggest correction of our own skater so far, for tests.
 var corrections: Array[float] = []
@@ -45,6 +53,7 @@ var _recent: Array[InputFrame] = []
 var _reader := PressReader.new()
 var _fresh: Snapshot
 var _said_hello: bool = false
+var _met_at: float = -1.0
 ## Already told why it did not work out.
 var _over: bool = false
 var _foretold: Array[SimEvent] = []
@@ -52,6 +61,8 @@ var _foretold: Array[SimEvent] = []
 var _drawn: Array[Vector2] = []
 var _turned: Array[float] = []
 var _slide: Array[Vector2] = []
+## How fast that is changing, so a correction starts and ends gently.
+var _slide_speed: Array[Vector2] = []
 var _twist: Array[float] = []
 var _was_me: int = -1
 ## How much each skater is shown in the forecast, 0 to 1.
@@ -66,21 +77,39 @@ func open(addresses: PackedStringArray, port: int) -> Error:
 	return net.join(addresses, port)
 
 
+## Waits for the host to call. The match still runs on his PC.
+func open_door(port: int, bind: String = "*") -> Error:
+	waiting = true
+	return net.host(port, bind)
+
+
 func poll(now: float) -> void:
 	super.poll(now)
-	if net.state == Transport.State.OPEN and not _said_hello:
-		_said_hello = true
-		var p := Packet.new()
-		p.put_u8(Say.HELLO)
-		p.put_u32(MAGIC)
-		p.put_u16(PROTOCOL)
-		p.put_text(version())
-		p.put_u32(code)
-		net.send(p.bytes, true)
+	if waiting and not connected:
+		# Our port is open to anybody, so nobody hears from us before he knocks right.
+		if net.state != Transport.State.OPEN:
+			_met_at = -1.0
+			_said_hello = false
+		elif _met_at < 0.0:
+			_met_at = now
+		elif now - _met_at > HELLO_MSEC:
+			net.drop()
+	elif net.state == Transport.State.OPEN and not _said_hello:
+		_say_hello()
 	elif net.state == Transport.State.CLOSED and not connected and not _over:
 		_over = true
 		failed.emit("Could not reach your friend's game.")
 
+
+func _say_hello() -> void:
+	_said_hello = true
+	var p := Packet.new()
+	p.put_u8(Say.HELLO)
+	p.put_u32(MAGIC)
+	p.put_u16(PROTOCOL)
+	p.put_text(version())
+	p.put_u32(code)
+	net.send(p.bytes, true)
 
 
 ## Every number the host may have tuned, always in the same order.
@@ -94,8 +123,11 @@ static func tuning_names(tuning_file: Resource) -> Array[StringName]:
 
 ## Call when the match on this side is built. Config and levels are already
 ## turned to this side.
-func begin(p_sim: MatchSim, ahead: MatchSim) -> void:
+func begin(p_sim: MatchSim, ahead: MatchSim, p_truth: MatchSim = null) -> void:
 	sim = p_sim
+	truth = p_truth
+	_record = Playback.new(tuning)
+	_record.patience = tuning.replay_patience
 	var mine: int = 0
 	var host_seat := HumanSeat.new(side.team(0), sim.centre_of(side.team(0)).id)
 	var seat := HumanSeat.new(mine, sim.centre_of(mine).id)
@@ -117,6 +149,8 @@ func begin(p_sim: MatchSim, ahead: MatchSim) -> void:
 	_puck_held_by = -1
 	_slide.resize(sim.skaters.size())
 	_slide.fill(Vector2.ZERO)
+	_slide_speed.resize(sim.skaters.size())
+	_slide_speed.fill(Vector2.ZERO)
 	_twist.resize(sim.skaters.size())
 	_twist.fill(0.0)
 	_here.resize(sim.skaters.size())
@@ -147,6 +181,9 @@ func step(input: SkaterInput, switched: bool) -> void:
 		forecast.step(_reader.read(_last))
 		_foretell(me)
 	playback.step(_own_tick, sim)
+	if truth != null and _record.newest != null:
+		_record.step(_own_tick, truth)
+		truth_moved.emit()
 	for e: SimEvent in sim.events:
 		if not _was_foretold(e):
 			shown.append(e)
@@ -156,9 +193,11 @@ func step(input: SkaterInput, switched: bool) -> void:
 func _correct() -> void:
 	var me: int = forecast.seat.skater
 	var was: Array[Vector2] = []
+	var went: Array[Vector2] = []
 	var faced: Array[float] = []
 	for s: SkaterState in forecast.sim.skaters:
 		was.append(s.pos)
+		went.append(s.vel)
 		faced.append(s.facing)
 	var puck_was: Vector3 = forecast.sim.puck.pos
 	forecast.correct(_fresh)
@@ -175,6 +214,7 @@ func _correct() -> void:
 			corrections.append(off.length())
 		if off.length() < tuning.longest_slide:
 			_slide[s.id] += off * _here[s.id]
+			_slide_speed[s.id] = (_slide_speed[s.id] + (went[s.id] - s.vel) * _here[s.id]).limit_length(EASED_SPEED)
 			_twist[s.id] += angle_difference(s.facing, faced[s.id]) * _here[s.id]
 
 
@@ -210,7 +250,6 @@ func _combine() -> void:
 	# While players are being placed for a faceoff, stay with what is certain.
 	var lining_up: bool = (ahead.phase == MatchSim.Phase.FACEOFF) != (sim.phase == MatchSim.Phase.FACEOFF)
 	var mine: int = -1 if lining_up else me
-	var fade: float = exp(-MatchSim.DT / tuning.settle_time)
 	var shifts: Array[Vector2] = []
 	for s: SkaterState in sim.skaters:
 		var now: SkaterState = ahead.skaters[s.id]
@@ -224,6 +263,8 @@ func _combine() -> void:
 			s.defending = defending
 		else:
 			var here: float = 1.0 - smoothstep(tuning.skater_near, tuning.skater_far, now.pos.distance_to(ahead.skaters[me].pos))
+			# Never all at once, or a better guess of where he is would be a jump by itself.
+			here = lerpf(_here[s.id], here, 1.0 - exp(-tuning.skater_blend_rate * MatchSim.DT))
 			_here[s.id] = here
 			s.pos = s.pos.lerp(now.pos, here)
 			s.vel = s.vel.lerp(now.vel, here)
@@ -232,11 +273,17 @@ func _combine() -> void:
 		if mine != _was_me:
 			# You switched players, so everyone's share changed. Slide, do not jump.
 			_slide[s.id] = _drawn[s.id] + s.vel * MatchSim.DT - s.pos
+			_slide_speed[s.id] = Vector2.ZERO
 			_twist[s.id] = angle_difference(s.facing, _turned[s.id])
 			if _slide[s.id].length() > tuning.longest_slide or _own_tick < 5:
 				_slide[s.id] = Vector2.ZERO
 				_twist[s.id] = 0.0
-		_slide[s.id] *= fade
+		# Like a door closer: no jump in place or in speed, and no swinging past.
+		var pull: float = 1.0 / (tuning.settle_time if s.id == me else tuning.settle_others)
+		var fade: float = exp(-MatchSim.DT * pull)
+		var step_on: Vector2 = (_slide_speed[s.id] + _slide[s.id] * pull) * MatchSim.DT
+		_slide_speed[s.id] = (_slide_speed[s.id] - step_on * pull) * fade
+		_slide[s.id] = (_slide[s.id] + step_on) * fade
 		_twist[s.id] *= fade
 		s.pos += _slide[s.id]
 		s.facing += _twist[s.id]
@@ -336,7 +383,15 @@ func _send_input() -> void:
 func _hear(what: int, p: Packet) -> void:
 	super._hear(what, p)
 	match what:
+		Say.KNOCK:
+			if waiting and not connected and not _said_hello:
+				if p.get_u32() == MAGIC and p.get_u32() == code and not p.bad:
+					_say_hello()
+				else:
+					net.drop()
 		Say.WELCOME:
+			if waiting and not _said_hello:
+				return
 			connected = true
 			friend_joined.emit()
 		Say.REFUSE:
@@ -407,5 +462,6 @@ func _read_snapshot(p: Packet) -> void:
 	var newer: bool = playback.newest == null or snapshot.tick > playback.newest.tick
 	_heard = _own_tick
 	playback.add(snapshot, events, _own_tick)
+	_record.add(snapshot, events, _own_tick)
 	if newer:
 		_fresh = snapshot

@@ -180,7 +180,7 @@ func _build_friend(offer: JoinLink.Offer) -> void:
 	ahead.ref_strictness = 0.0
 	ahead.offside = false
 	ahead.icing = false
-	friend.begin(view, _copy(ahead, offer.tuning))
+	friend.begin(view, _copy(ahead, offer.tuning), _copy(config, offer.tuning))
 
 
 func _copy(config: MatchConfig, sim_tuning: SimTuning) -> MatchSim:

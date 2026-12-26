@@ -121,17 +121,27 @@ func _ready() -> void:
 			online.host.friend_paused.connect(_on_friend_paused))
 	menu.invite_pasted.connect(func(words: String) -> void:
 		online.open_join(words)
-		if online.join != null:
-			online.join.friend_left.connect(_on_friend_left)
-			online.join.friend_paused.connect(_on_friend_paused)
-			online.join.replay_called.connect(_on_replay_called)
-			online.join.match_offered.connect(_start_as_friend))
+		_listen_to_host())
+	menu.friend_code_wanted.connect(func() -> void:
+		online.open_door()
+		_listen_to_host())
+	menu.friend_code_pasted.connect(func(words: String) -> void: online.call_friend(words))
 	menu.host_started.connect(_start_as_host)
 	menu.online_closed.connect(func() -> void: online.close())
 	menu.show_online(online)
 	_use_settings()
 	Input.set_default_cursor_shape(Input.CURSOR_CROSS)
 	_open_main_menu()
+
+
+func _listen_to_host() -> void:
+	if online.join == null:
+		return
+	online.join.friend_left.connect(_on_friend_left)
+	online.join.friend_paused.connect(_on_friend_paused)
+	online.join.replay_called.connect(_on_replay_called)
+	online.join.truth_moved.connect(_record_truth)
+	online.join.match_offered.connect(_start_as_friend)
 
 
 func _use_settings() -> void:
@@ -319,7 +329,7 @@ func _start_as_friend(offer: JoinLink.Offer) -> void:
 	ahead.ref_strictness = 0.0
 	ahead.offside = false
 	ahead.icing = false
-	online.join.begin(shown, _new_sim(ahead, levels, offer.tuning))
+	online.join.begin(shown, _new_sim(ahead, levels, offer.tuning), _new_sim(config, levels, offer.tuning))
 	_open_match(shown, false, true)
 	seat = online.join.seat_now()
 
@@ -386,7 +396,8 @@ func _on_friend_left(why: String) -> void:
 	if not in_match:
 		return
 	if was_friend:
-		# What was only shown until now becomes the real game.
+		# What was only shown until now becomes the real game, from here on.
+		_replay = Replay.new(sim)
 		sim._period_over = sim.phase == MatchSim.Phase.DEAD and sim.clock <= 0.0
 		for g: GoalieState in sim.goalies:
 			g.forget(sim.puck)
@@ -459,12 +470,14 @@ func _physics_process(_delta: float) -> void:
 	online.poll()
 	if online.connected() and not _demo:
 		if _is_held_up():
-			_stand_still()
+			if not _replay.showing:
+				_stand_still()
 			return
 		if _replay.showing or online.link().in_replay():
+			# The replay looks after who is drawn where. The match must not.
 			if not _replay.showing:
 				hud.waiting_for = "WAITING FOR " + online.friend_name()
-			_stand_still()
+				_stand_still()
 			return
 	elif (menu.visible and menu.can_pause_play(_demo)) or shots.showing == CameraShots.Show.INTRO or _replay.showing:
 		return
@@ -512,6 +525,7 @@ func _physics_process(_delta: float) -> void:
 func _is_held_up() -> bool:
 	var link: Link = online.link()
 	hud.ping = link.ping()
+	hud.line = link.line.level
 	if shots.showing != CameraShots.Show.INTRO:
 		link.set_ready()
 	hud.waiting_for = ""
@@ -600,6 +614,12 @@ func _mend(delta: float) -> void:
 		else:
 			hud.notice("CLICK TO SKIP", 0.2, true)
 		_crew.work(clampf(1.0 - sim.dead_timer / sim.tuning.glass_fix_time, 0.0, 1.0), _sim_tuning, delta, _scene)
+
+
+## The friend's replays show the host's match, not the guess he plays with.
+func _record_truth() -> void:
+	if not _demo and sim.config.periods > 0:
+		_replay.record(online.join.truth, online.join.truth.events)
 
 
 ## The host's game stopped for a replay. This side shows its own copy of it.
@@ -707,7 +727,7 @@ func _replay_subject() -> Vector3:
 ## Events are what happened this tick, as far as this screen should show.
 func _tell_everyone(events: Array[SimEvent]) -> void:
 	stats.update(sim)
-	if not _demo and sim.config.periods > 0:
+	if not _demo and sim.config.periods > 0 and online.join == null:
 		_replay.record(sim, events)
 	for e: SimEvent in events:
 		hud.on_event(e, sim, stats)
@@ -923,7 +943,7 @@ func _end_game() -> void:
 	_cut_to(CameraShots.Show.FINAL)
 	if online.connected():
 		online.link().set_stage(Link.Stage.RESULTS)
-	menu.open_result(sim, stats, _role())
+	menu.open_result(sim, stats, _role(), online.link().line.summary() if online.connected() else "")
 	_update_mouse()
 
 

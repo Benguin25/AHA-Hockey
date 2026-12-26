@@ -2,6 +2,7 @@ extends Node
 ## One of two real copies of the game playing each other on this PC, with the
 ## computer at the keyboard. tools/online_check.ps1 starts both.
 ## Args after "--": role(host|friend) mode(versus|coop) ping leaver(host|friend|crash) folder
+## A sixth arg "door" makes the host call the friend with a friend code.
 ## Leaver "crash" plays to the end, starts another game, and then the friend's dies without a goodbye.
 
 
@@ -58,7 +59,12 @@ func _run() -> void:
 		_main.menu.host_opened.emit()
 		_main.menu.invite_copied.emit()
 		await _shot("lobby")
-		FileAccess.open(ticket, FileAccess.WRITE).store_string(_main.online.invite)
+		if _by_door():
+			while not FileAccess.file_exists(ticket) or FileAccess.get_file_as_string(ticket) == "":
+				await get_tree().process_frame
+			_main.menu.friend_code_pasted.emit(FileAccess.get_file_as_string(ticket))
+		else:
+			FileAccess.open(ticket, FileAccess.WRITE).store_string(_main.online.invite)
 		while not _main.online.connected():
 			await get_tree().process_frame
 		await _until(func() -> bool: return _main.online.status_there() == "NOT READY")
@@ -70,10 +76,16 @@ func _run() -> void:
 		_main.menu._show(Menu.Page.ONLINE)
 		await _shot("online")
 		_main.menu.open_join()
-		while not FileAccess.file_exists(ticket) or FileAccess.get_file_as_string(ticket) == "":
+		if _by_door():
+			await _shot("before_code")
+			_main.menu.friend_code_wanted.emit()
+			await _shot("code")
+			FileAccess.open(ticket, FileAccess.WRITE).store_string(_main.online.invite)
+		while not _by_door() and not FileAccess.file_exists(ticket) or FileAccess.get_file_as_string(ticket) == "":
 			await get_tree().process_frame
 		_main.online.player_name = "BUDDY"
-		_main.menu.invite_pasted.emit(FileAccess.get_file_as_string(ticket))
+		if not _by_door():
+			_main.menu.invite_pasted.emit(FileAccess.get_file_as_string(ticket))
 		await _shot("joining")
 		await _until(func() -> bool: return _main.online.setup() != null and _main.online.friend_name() == "HOSTY")
 		await get_tree().create_timer(0.5).timeout
@@ -170,6 +182,10 @@ func _to_the_end(hosting: bool) -> void:
 	await get_tree().create_timer(1.0).timeout
 	print("host: noticed the crash after %.1f s, game went on by %d ticks" % [(Time.get_ticks_msec() - since) / 1000.0 - 1.0, _main.sim.tick_count - before])
 	get_tree().quit()
+
+
+func _by_door() -> bool:
+	return _args.size() > 5 and _args[5] == "door"
 
 
 func _until(done: Callable) -> void:

@@ -16,7 +16,7 @@ func _match() -> MatchSim:
 
 func test_no_fake_bad_internet_is_shipped() -> void:
 	var t: NetTuning = load("res://tuning/net.tres") as NetTuning
-	check(t.fake_ping == 0.0 and t.fake_jitter == 0.0 and t.fake_loss == 0.0, "tuning/net.tres still fakes a bad connection")
+	check(t.fake_ping == 0.0 and t.fake_jitter == 0.0 and t.fake_loss == 0.0 and t.fake_stall == 0.0, "tuning/net.tres still fakes a bad connection")
 
 
 func test_penalties_and_shootouts_reach_the_friend() -> void:
@@ -300,3 +300,91 @@ func test_two_ends_meet_over_enet() -> void:
 		OS.delay_msec(5)
 	check(a.state == Transport.State.OPENING, "the host did not notice him leave")
 	a.close()
+
+
+## The host's router stays shut, so he calls the friend. The match is still his.
+func test_the_host_can_call_a_friend_with_his_code() -> void:
+	var t: NetTuning = load("res://tuning/net.tres") as NetTuning
+	Online.only_this_pc = true
+	var a := Online.new(t)
+	a.open_host()
+	a.host.propose(LobbySetup.new())
+	var own: String = a.invite
+	a.call_friend(own)
+	check(not a.host.calling, "called himself with his own invite")
+	for round_number: int in 2:
+		var b := Online.new(t)
+		b.player_name = "BUDDY"
+		b.open_door()
+		check(b.invite.begins_with(Invite.FRIEND_START), "no friend code: %s" % b.invite)
+		a.call_friend(b.invite)
+		_wait_for([a, b], func() -> bool: return a.status_there() == "NOT READY")
+		check(a.friend_name() == "BUDDY" and b.connected(), "visit %d: he is %s, '%s'" % [round_number, a.status_there(), a.status])
+		b.join.set_stage(Link.Stage.READY)
+		_wait_for([a, b], a.can_start)
+		check(a.can_start(), "visit %d: ready did not count" % round_number)
+		b.close()
+		_wait_for([a, b], func() -> bool: return a.host.net.state == Transport.State.OPENING)
+		check(not a.connected() and not a.host.calling and a.status.contains("left"), "after he left: '%s'" % a.status)
+	# His own invite works again afterwards.
+	var c := Online.new(t)
+	c.open_join(own)
+	_wait_for([a, c], a.connected)
+	check(a.connected(), "nobody can join the ordinary way any more")
+	c.close()
+	a.close()
+
+
+func test_a_stranger_at_the_friends_door_hears_nothing() -> void:
+	for right: bool in [false, true]:
+		var ends: Array[LoopTransport] = LoopTransport.pair()
+		var friend := JoinLink.new(ends[1], load("res://tuning/net.tres") as NetTuning)
+		friend.waiting = true
+		friend.code = 5
+		friend.poll(0.0)
+		check(ends[0].receive().is_empty(), "he spoke before anybody knocked")
+		var knock := Packet.new()
+		knock.put_u8(Link.Say.KNOCK)
+		knock.put_u32(Link.MAGIC)
+		knock.put_u32(5 if right else 6)
+		ends[0].send(knock.bytes, true)
+		friend.poll(16.0)
+		check(ends[0].receive().size() == int(right), "wrong answer to a %s code" % right)
+		check((ends[1].state == Transport.State.OPEN) == right, "a wrong code was not dropped")
+
+
+func test_connection_is_judged_by_its_gaps() -> void:
+	var t: NetTuning = load("res://tuning/net.tres") as NetTuning
+	for want: LineQuality.Level in [LineQuality.Level.GOOD, LineQuality.Level.UNSTABLE, LineQuality.Level.BAD]:
+		var line := LineQuality.new(t)
+		var hole: float = [50.0, 180.0, 400.0][want]
+		var next: float = 0.0
+		for i: int in 600:
+			var now: float = i * 1000.0 / 60.0
+			if now >= next:
+				line.heard(now)
+				next = now + (hole if i % 120 < 3 else 30.0)
+			line.step(now, 40.0, true)
+		check(line.level == want, "a hole of %.0f ms is called %s" % [hole, LineQuality.WORDS[line.level]])
+		check(line.summary().contains("40 MS"), "summary is '%s'" % line.summary())
+
+
+## What the friend's replays are made from is the host's match, however bad the line.
+func test_the_friends_replay_is_the_hosts_match() -> void:
+	var m := NetMatch.new(120.0, 40.0, 4.0, Link.Mode.VERSUS, 8)
+	m.tuning.fake_stall = 200.0
+	var worst: float = 0.0
+	var compared: Array[int] = [0]
+	var off: Array[float] = []
+	m.friend.truth_moved.connect(func() -> void:
+		var at: MatchSim = m.friend.truth
+		if not m.truth.has(at.tick_count) or at.phase != MatchSim.Phase.PLAY:
+			return
+		compared[0] += 1
+		for i: int in at.skaters.size():
+			off.append(at.skaters[m.friend.side.skater(i)].pos.distance_to(m.friend.side.flat(m.truth[at.tick_count][i]))))
+	for i: int in 60 * 40:
+		m.tick()
+	worst = NetMatch.share_of(off, 0.999)
+	check(compared[0] > 600, "only %d ticks compared" % compared[0])
+	check(worst < 0.35, "somebody was %.2f m from where he was" % worst)

@@ -12,20 +12,27 @@ signal replay_called
 ## A name, a status or what the host picked is different now.
 signal lobby_changed
 
-enum Say { HELLO, WELCOME, REFUSE, START, READY, INPUT, SNAPSHOT, PAUSE, BYE, SETUP, STAGE, REPLAY, SEEN, SKIP }
+enum Say { HELLO, WELCOME, REFUSE, START, READY, INPUT, SNAPSHOT, PAUSE, BYE, SETUP, STAGE, REPLAY, SEEN, SKIP, KNOCK }
 ## Where somebody is. Loading and paused follow from the match itself.
 enum Stage { LOBBY, READY, PLAYING, RESULTS }
 enum Mode { VERSUS, COOP }
 ## Sent many times a second, so losing one does not matter.
 const STREAMS: Array[int] = [Say.INPUT, Say.SNAPSHOT]
 const PORT: int = 24816
+## Where a friend waits when the host is the one who calls.
+const FRIEND_PORT: int = 24817
+## Whoever connects and does not say the right thing is dropped after this.
+const HELLO_MSEC: float = 4000.0
 ## Change this whenever messages or rules change, so two different versions
 ## never try to play each other.
-const PROTOCOL: int = 9
+const PROTOCOL: int = 10
 const MAGIC: int = 0x41484121
 
 var net: Transport
 var tuning: NetTuning
+var line: LineQuality
+## From the invite or the friend code. Whoever does not know it stays out.
+var code: int = 0
 var mode: Mode = Mode.VERSUS
 var side: Side
 ## Counts matches, so late messages from the last one are ignored.
@@ -58,6 +65,7 @@ var _now: float = 0.0
 func _init(p_net: Transport, p_tuning: NetTuning) -> void:
 	net = p_net
 	tuning = p_tuning
+	line = LineQuality.new(tuning)
 
 
 static func version() -> String:
@@ -71,9 +79,12 @@ func poll(now: float) -> void:
 		if data.is_empty():
 			continue
 		var p: Packet = Packet.from(data)
+		if data[0] in STREAMS:
+			line.heard(now)
 		_hear(p.get_u8(), p)
 	if connected and net.state != Transport.State.OPEN:
 		_lose("The connection was lost.")
+	line.step(now, ping(), playing() and not paused() and not in_replay() and stage_here == Stage.PLAYING and stage_there == Stage.PLAYING)
 
 
 ## Both games are drawn and their intros are over.
@@ -244,6 +255,7 @@ func _lose(why: String) -> void:
 
 
 func _begin_match() -> void:
+	line = LineQuality.new(tuning)
 	stage_here = Stage.PLAYING
 	stage_there = Stage.PLAYING
 	ready_here = false
