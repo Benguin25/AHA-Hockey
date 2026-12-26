@@ -12,11 +12,14 @@ static func put_on(material: ShaderMaterial, host: Node, team: TeamData, index: 
 	var who: String = team.player_names[index % team.player_names.size()]
 	var number: int = team.player_numbers[index % team.player_numbers.size()]
 	var key: String = "%s %d %s %s %s" % [who, number, team.short_name, team.print_colour, team.print_edge]
+	material.set_meta(&"print", key)
 	if not _done.has(key):
 		if DisplayServer.get_name() == "headless":
 			return
 		_done[key] = await _draw(host, team, who, number)
-	material.set_shader_parameter("back_print", _done[key])
+	# He may have been given another name while this one was being drawn.
+	if material.get_meta(&"print") == key:
+		material.set_shader_parameter("back_print", _done[key])
 
 
 static func _draw(host: Node, team: TeamData, who: String, number: int) -> Texture2D:

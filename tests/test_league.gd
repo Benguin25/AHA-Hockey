@@ -17,7 +17,7 @@ func test_every_team_is_whole() -> void:
 		for number: int in kit.player_numbers:
 			numbers[number] = true
 		check(numbers.size() == 10, "%s has a number twice" % file)
-		for path: String in ["res://assets/textures/ribbon_%s.png", "res://assets/menu/%s.jpg", "res://assets/menu/%s_away.jpg", "res://assets/menu/%s_special.jpg"]:
+		for path: String in ["res://assets/textures/ribbon_%s.png", "res://assets/menu/rink_%s.jpg"]:
 			check(ResourceLoader.exists(path % file), "missing " + path % file)
 
 

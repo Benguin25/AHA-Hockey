@@ -45,14 +45,19 @@ func same(other: LobbySetup) -> bool:
 	return other != null and _values() == other._values()
 
 
+## The same rules, whoever plays in whatever jersey.
+func same_game(other: LobbySetup) -> bool:
+	return other != null and mode == other.mode and minutes == other.minutes and level == other.level and rules == other.rules
+
+
 func size() -> int:
 	return GameSettings.PLAYERS[rules[0]]
 
 
 func words() -> String:
-	return "%s   |   %d ON %d   |   3 x %d MIN\nPENALTIES %s   |   OFFSIDE %s   |   ICING %s" % [
-		"VERSUS" if mode == Link.Mode.VERSUS else "CO-OP", size(), size(), minutes, GameSettings.REFS[rules[1]].to_upper(),
-		"ON" if rules[2] else "OFF", "ON" if rules[3] else "OFF"]
+	return "%s, %d on %d\n%d min periods\nPenalties %s\nOffside %s, icing %s" % [
+		"Versus" if mode == Link.Mode.VERSUS else "Co-op", size(), size(), minutes, GameSettings.REFS[rules[1]].to_lower(),
+		"on" if rules[2] else "off", "on" if rules[3] else "off"]
 
 
 func _values() -> Array[int]:

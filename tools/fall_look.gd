@@ -7,7 +7,7 @@ extends "res://tools/smash_look.gd"
 func _play() -> void:
 	if "page" in OS.get_cmdline_user_args():
 		await _wait(0.5)
-		await _press("CONTROLS", _main.menu)
+		_main.menu._show(Menu.Page.CONTROLS)
 		await _shot("controls")
 		_main.menu.go_back()
 	_main.settings.refs = 0

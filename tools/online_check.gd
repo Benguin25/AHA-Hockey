@@ -28,6 +28,7 @@ var _frames: Array[float] = []
 
 
 func _ready() -> void:
+	GameSettings.keep_file = true
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_args = OS.get_cmdline_user_args()
 	_folder = _args[4]
@@ -69,7 +70,13 @@ func _run() -> void:
 			await get_tree().process_frame
 		await _until(func() -> bool: return _main.online.status_there() == "NOT READY")
 		await _shot("lobby_friend")
+		_main.menu.open_shared()
+		await _shot("rules")
+		_main.menu.open_lobby()
+		# He changes his own team, and the friend changes his.
+		_main.menu._teams.cycle(0, -1)
 		await _until(_main.online.can_start)
+		print("host: plays %d in %d against %d in %d" % [_main.menu.lineup.team, _main.menu.lineup.wear.x, _main.menu.lineup.foe, _main.menu.lineup.wear.y])
 		await _shot("lobby_ready")
 		_main.menu.host_started.emit()
 	else:
@@ -90,6 +97,13 @@ func _run() -> void:
 		await _until(func() -> bool: return _main.online.setup() != null and _main.online.friend_name() == "HOSTY")
 		await get_tree().create_timer(0.5).timeout
 		await _shot("lobby")
+		if _args[1] == "versus":
+			for i: int in 3:
+				_main.menu._teams.cycle(0, 1)
+				_main.menu._teams.change(1)
+			await get_tree().create_timer(1.0).timeout
+			await _shot("lobby_picked")
+		print("friend: plays %d in %d against %d in %d" % [_main.menu.lineup.team, _main.menu.lineup.wear.x, _main.menu.lineup.foe, _main.menu.lineup.wear.y])
 		_main.menu.ready_pressed.emit()
 		await get_tree().process_frame
 		await _shot("lobby_ready")
@@ -111,7 +125,7 @@ func _run() -> void:
 			await get_tree().physics_frame
 		await _shot("play_%d" % tick)
 	if not hosting:
-		_main.menu.open_pause(Menu.Role.FRIEND)
+		_main.menu.open_pause(Menu.Role.FRIEND, _main.sim)
 		_main.online.link().set_paused(true)
 	await get_tree().create_timer(0.7).timeout
 	await _shot("paused")
@@ -149,7 +163,10 @@ func _to_the_end(hosting: bool) -> void:
 		_main.sim.phase = MatchSim.Phase.PLAY
 	while _main.sim.phase != MatchSim.Phase.OVER:
 		await get_tree().process_frame
-	await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(0.5).timeout
+	await _shot("winners")
+	await _until(func() -> bool: return _main.menu.visible)
+	await get_tree().create_timer(0.5).timeout
 	await _shot("result")
 	print("%s: finished %s, shots %s" % [_args[0], _main.sim.score, _main.stats.shots])
 	# Through the lobby into a second game, on the big rink this time.

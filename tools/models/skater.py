@@ -21,6 +21,8 @@ from meshkit import (Glb, along, both, box, cone, cut, ellipsoid, join, length, 
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "models", "skater.glb")
 JERSEY, PANTS, SOCK, BOOT, STEEL, GLOVE, HELMET, SKIN, HOLDER, STRAP = range(10)
+# The goalie has 10 to 12 (see goalie.py).
+FIST = 13
 
 HIP = np.array([0.0, 1.05, 0.0])
 SHOULDER = np.array([0.20, 1.52, 0.0])
@@ -75,9 +77,9 @@ def profile(y, table):
     return np.interp(y, [r[0] for r in table], [r[1] for r in table])
 
 
-CHEST_X = [(0.86, 0.250), (0.95, 0.244), (1.10, 0.224), (1.25, 0.228), (1.40, 0.240), (1.50, 0.215), (1.56, 0.13), (1.62, 0.075), (1.7, 0.06)]
-CHEST_Z = [(0.86, 0.196), (0.95, 0.190), (1.10, 0.170), (1.25, 0.172), (1.40, 0.178), (1.50, 0.150), (1.56, 0.105), (1.62, 0.078), (1.7, 0.06)]
-SKIRT = 0.905
+CHEST_X = [(0.84, 0.272), (0.95, 0.262), (1.10, 0.244), (1.25, 0.236), (1.38, 0.234), (1.47, 0.212), (1.53, 0.150), (1.58, 0.088), (1.63, 0.066), (1.7, 0.06)]
+CHEST_Z = [(0.84, 0.212), (0.95, 0.200), (1.10, 0.180), (1.25, 0.176), (1.40, 0.172), (1.50, 0.142), (1.56, 0.100), (1.60, 0.076), (1.7, 0.06)]
+SKIRT = 0.885
 # The middle of his neck.
 NECK_Z = -0.022
 
@@ -88,13 +90,14 @@ def jersey(p):
     k = ((q[:, 0] / rx) ** 2.5 + (np.abs(q[:, 2]) / rz) ** 2.5) ** (1 / 2.5)
     torso = (k - 1.0) * np.minimum(rx, rz) * 0.85
     torso = np.maximum(torso, q[:, 1] - 1.66)
-    pad = ellipsoid(q, SHOULDER + [-0.004, 0.004, 0.0], np.array([0.112, 0.080, 0.114]))
-    chest = ellipsoid(q, np.array([0.085, 1.40, -0.075]), np.array([0.12, 0.13, 0.105]))
-    body = join(join(torso, pad, 0.05), chest, 0.05)
+    # Shoulder pads: one slope from his neck to a square corner, not a ball on each side.
+    slope = cone(q * [1, 1, 0.86], [0.030, 1.580, 0.006], [0.200, 1.508, 0.0], 0.056, 0.074)
+    chest = ellipsoid(q, np.array([0.075, 1.38, -0.060]), np.array([0.15, 0.16, 0.110]))
+    body = join(join(torso, slope, 0.07), chest, 0.07)
     t, _ = along(q, SHOULDER, ELBOW)
-    arm = tube(q, [SHOULDER, ELBOW * 0.55 + SHOULDER * 0.45, ELBOW, ELBOW * 0.4 + WRIST * 0.6, WRIST - 0.01 * unit(WRIST - ELBOW)],
-               [0.106, 0.099, 0.095, 0.086, 0.080])
-    d = join(body, arm, 0.045)
+    arm = tube(q, [SHOULDER, ELBOW * 0.55 + SHOULDER * 0.45, ELBOW, ELBOW * 0.4 + WRIST * 0.6, WRIST - 0.035 * unit(WRIST - ELBOW)],
+               [0.090, 0.093, 0.097, 0.084, 0.068])
+    d = join(body, arm, 0.060)
     # Folds: hanging from the shoulders, bunched at the elbow and waist.
     upper, fore = unit(ELBOW - SHOULDER), unit(WRIST - ELBOW)
     near_arm = smooth(q[:, 0], 0.22, 0.30)
@@ -103,13 +106,13 @@ def jersey(p):
     pull = wave(q, [0.75, 0.65, 0.0], 0.13, 0.4, 2.2) * smooth(-length(q - np.array([0.2, 1.36, 0])), -0.17, -0.05)
     bunch = wave(p, upper, 0.095, 0.5, 0.4) * smooth(-length(q - ELBOW), -0.17, -0.03)
     cuff = wave(p, fore, 0.075, 0.5, 5.0) * smooth(-length(q - WRIST), -0.20, -0.04)
-    d = d + 0.010 - 0.022 * (drape + waist * 0.9 + pull * 0.7) * (1 - near_arm) - 0.021 * (bunch * 1.2 + cuff * 0.9) * near_arm
+    d = d + 0.010 - 0.031 * (drape + waist * 0.9 + pull * 0.7) * (1 - near_arm) - 0.027 * (bunch * 1.2 + cuff * 0.7) * near_arm
     # Open neck with a ribbed collar round it, lower in front, and a hem that hangs below the waist.
     lean = p[:, 1] - 1.612 - 0.42 * (p[:, 2] - NECK_Z)
     round_neck = np.hypot(q[:, 0] / 0.98, p[:, 2] - NECK_Z)
-    d = cut(d, np.maximum(round_neck - 0.074, -0.05 - lean), 0.006)
-    ring = np.hypot(round_neck - 0.080, lean * 0.62) - 0.0105
-    d = join(d, ring, 0.010)
+    d = cut(d, np.maximum(round_neck - 0.069, -0.05 - lean), 0.006)
+    ring = np.hypot(round_neck - 0.0725, (lean + 0.004) * 0.42) - 0.0062
+    d = join(d, ring, 0.004)
     hem = SKIRT + 0.012 * np.sin(p[:, 0] * 14 + 1.0) - 0.02 * smooth(p[:, 2], -0.1, 0.15)
     d = both(d, hem - q[:, 1], 0.006)
     # Hollow, so you see up inside the hem instead of a flat lid.
@@ -119,45 +122,49 @@ def jersey(p):
 
 def pants(p):
     q = mirrored(p)
-    seat = ellipsoid(q, np.array([0.0, 1.03, 0.015]), np.array([0.185, 0.14, 0.158]))
-    leg = tube(q, [np.array([0.10, 1.0, 0.0]), np.array([0.122, 0.80, 0.0]), np.array([0.13, 0.62, -0.005])],
-               [0.136, 0.138, 0.126])
-    thigh_pad = box(q, np.array([0.165, 0.84, -0.03]), np.array([0.075, 0.13, 0.10]), 0.06)
-    d = join(join(seat, leg, 0.05), thigh_pad, 0.04)
-    d = d + 0.003 - 0.011 * wave(p, [0.2, 1.0, 0.2], 0.10, 0.5, 2.0) * smooth(-q[:, 1], -1.02, -0.86)
-    d = both(d, 0.655 - 0.10 * (0.12 - q[:, 2]) * 0.25 - q[:, 1], 0.014)
-    return cut(d, np.maximum(leg + 0.022, q[:, 1] - 0.72), 0.006)
+    seat = ellipsoid(q, np.array([0.0, 1.03, 0.012]), np.array([0.192, 0.15, 0.158]))
+    # A stiff shell: it hangs straight and stands off the leg at the bottom.
+    leg = tube(q, [np.array([0.100, 1.0, 0.0]), np.array([0.127, 0.82, -0.002]), np.array([0.136, 0.62, -0.006])],
+               [0.120, 0.119, 0.121])
+    thigh_pad = box(q, np.array([0.158, 0.84, -0.036]), np.array([0.080, 0.16, 0.086]), 0.055)
+    d = join(join(seat, leg, 0.03), thigh_pad, 0.035)
+    d = d + 0.003 - 0.009 * wave(p, [0.2, 1.0, 0.2], 0.13, 0.5, 2.0) * smooth(-q[:, 1], -1.04, -0.90)
+    d = both(d, 0.640 - 0.10 * (0.12 - q[:, 2]) * 0.25 - q[:, 1], 0.012)
+    return cut(d, np.maximum(leg + 0.020, q[:, 1] - 0.72), 0.006)
 
 
 def sock(p):
+    """Wool over shin pads: square in front, round behind, thin only at the skate."""
     q = mirrored(p)
-    leg = tube(q, [np.array([0.122, 0.74, 0.0]), KNEE, np.array([0.13, 0.42, 0.012]), np.array([0.134, 0.20, 0.018])],
-               [0.080, 0.078, 0.071, 0.055])
-    cap = ellipsoid(q, KNEE + [0, 0.005, -0.035], np.array([0.074, 0.090, 0.064]))
-    shin = box(q, np.array([0.130, 0.40, -0.030]), np.array([0.058, 0.160, 0.046]), 0.034)
-    calf = ellipsoid(q, np.array([0.132, 0.44, 0.045]), np.array([0.052, 0.10, 0.042]))
+    leg = tube(q, [np.array([0.122, 0.74, 0.0]), KNEE, np.array([0.13, 0.42, 0.012]), np.array([0.134, 0.21, 0.016])],
+               [0.090, 0.088, 0.080, 0.062])
+    cap = ellipsoid(q, KNEE + [0, 0.010, -0.040], np.array([0.084, 0.098, 0.074]))
+    shin = box(q, np.array([0.130, 0.40, -0.036]), np.array([0.070, 0.180, 0.052]), 0.040)
+    calf = ellipsoid(q, np.array([0.133, 0.45, 0.048]), np.array([0.064, 0.12, 0.054]))
     d = join(join(join(leg, cap, 0.03), shin, 0.03), calf, 0.03)
-    d = d + 0.002 - 0.006 * wave(p, [0.1, 1, 0.1], 0.055, 0.5, 1.0) * smooth(-np.abs(q[:, 1] - 0.24), -0.16, 0.0)
-    return both(d, 0.205 - q[:, 1], 0.008)
+    d = d + 0.002 - 0.008 * wave(p, [0.1, 1, 0.1], 0.060, 0.5, 1.0) * smooth(-np.abs(q[:, 1] - 0.25), -0.16, 0.0)
+    return both(d, 0.215 - q[:, 1], 0.008)
 
 
 # ---- skates ----
 
 def boot(p):
     q = mirrored(p) - ANKLE * [1, 0, 1]
-    q[:, 0] += 0.0
-    ankle = tube(q, [np.array([0, 0.245, 0.012]), np.array([0, 0.17, 0.004]), np.array([0, 0.105, 0.022])],
-                 [0.054, 0.047, 0.046])
-    foot = tube(q, [np.array([0, 0.108, 0.045]), np.array([0, 0.112, -0.05]), np.array([0, 0.098, -0.155])],
-                [0.040, 0.043, 0.039])
-    toe = ellipsoid(q, np.array([0, 0.095, -0.165]), np.array([0.047, 0.037, 0.055]))
-    tongue = box(q, np.array([0, 0.225, -0.052]), np.array([0.034, 0.075, 0.011]), 0.010,
-                 basis=[[1, 0, 0], [0, 0.95, 0.30], [0, -0.30, 0.95]])
-    d = join(join(join(ankle, foot, 0.03), toe, 0.012), tongue, 0.012)
-    laces = np.abs(np.sin(q[:, 1] * 150 + q[:, 2] * 120)) * smooth(-np.abs(q[:, 0]), -0.028, -0.018) * smooth(-q[:, 2], 0.02, 0.05) * smooth(-q[:, 2], -0.14, -0.12)
+    ankle = tube(q, [np.array([0, 0.255, 0.016]), np.array([0, 0.17, 0.006]), np.array([0, 0.108, 0.020])],
+                 [0.059, 0.050, 0.047])
+    foot = tube(q, [np.array([0, 0.110, 0.045]), np.array([0, 0.113, -0.05]), np.array([0, 0.100, -0.150])],
+                [0.041, 0.045, 0.040])
+    toe = ellipsoid(q, np.array([0, 0.098, -0.158]), np.array([0.0445, 0.036, 0.056]))
+    # The seam round the toe cap.
+    seam = np.abs(q[:, 2] + 0.146 + 0.25 * q[:, 1] - 0.025) - 0.0016
+    tongue = box(q, np.array([0, 0.238, -0.054]), np.array([0.040, 0.078, 0.011]), 0.010,
+                 basis=[[1, 0, 0], [0, 0.93, 0.36], [0, -0.36, 0.93]])
+    d = join(join(join(ankle, foot, 0.03), toe, 0.010), tongue, 0.010)
+    d = np.maximum(d, -np.maximum(seam, -d - 0.002))
+    laces = np.abs(np.sin(q[:, 1] * 150 + q[:, 2] * 120)) * smooth(-np.abs(q[:, 0]), -0.026, -0.018) * smooth(-q[:, 2], 0.02, 0.05) * smooth(-q[:, 2], -0.13, -0.11)
     d = d - 0.003 * laces
     d = both(d, 0.068 - q[:, 1], 0.006)
-    return both(d, q[:, 1] - 0.285 - 0.05 * np.clip(-q[:, 2], 0, 1), 0.01)
+    return both(d, q[:, 1] - 0.295 - 0.05 * np.clip(-q[:, 2], 0, 1), 0.01)
 
 
 def holder(p):
@@ -173,13 +180,15 @@ def blade(p):
     q = mirrored(p) - ANKLE * [1, 0, 1]
     d = box(q, np.array([0, 0.018, -0.045]), np.array([0.0042, 0.018, 0.152]), 0.003)
     # Turned up at both ends.
-    rocker = ellipsoid(q, np.array([0, 0.33, -0.045]), np.array([0.3, 0.33, 0.33]))
+    rocker = ellipsoid(q, np.array([0, 0.90, -0.045]), np.array([0.9, 0.90, 0.90]))
     return both(d, rocker * 0.6, 0.002)
 
 
 # ---- gloves, in hand space: x thumb side towards the blade, y out of the back of the hand, z along the fingers ----
 
 GRIP = np.array([0.0, -0.034, 0.078])
+GLOVE_SIZE = 1.24
+FIST_SIZE = 1.1
 
 
 def hand_frame(side):
@@ -192,24 +201,29 @@ def hand_frame(side):
 
 def glove_local(q):
     """A bit bigger than the hand in it. The hole for the stick stays where it was."""
-    return 1.13 * hand_shape((q - GRIP) / 1.13 + GRIP)
+    return GLOVE_SIZE * hand_shape((q - GRIP) / GLOVE_SIZE + GRIP)
 
 
 def hand_shape(q):
-    cuff = tube(q, [np.array([0, 0.0, -0.075]), np.array([0, 0.002, 0.0])], [0.066, 0.052])
-    cuff = both(cuff, -0.085 - q[:, 2], 0.01)
+    # The cuff opens out over the sleeve, split up the sides, and is hollow.
+    cuff = tube(q, [np.array([0, 0.004, -0.080]), np.array([0, 0.004, 0.0])], [0.074, 0.054])
+    cuff = both(cuff, -0.074 - q[:, 2], 0.008)
+    cuff = cut(cuff, np.maximum(tube(q, [np.array([0, 0.004, -0.085]), np.array([0, 0.004, -0.02])], [0.067, 0.050]), q[:, 2] + 0.064), 0.004)
     back = box(q, np.array([0.0, 0.014, 0.050]), np.array([0.052, 0.032, 0.056]), 0.024)
     d = join(cuff, back, 0.018)
-    # Padded rolls across the back of the hand and cuff.
-    for z, h in ((-0.045, 0.047), (0.0, 0.040), (0.036, 0.041), (0.070, 0.038)):
-        roll = box(q, np.array([0.0, h - 0.010, z]), np.array([0.050, 0.016, 0.0165]), 0.014)
-        d = join(d, roll, 0.004)
+    # Fat padded rolls across the back of the hand and the cuff, each split in two.
+    for z, h, wide in ((-0.054, 0.062, 0.054), (-0.024, 0.054, 0.052), (0.006, 0.046, 0.050), (0.040, 0.043, 0.050), (0.072, 0.040, 0.049)):
+        roll = box(q, np.array([0.0, h - 0.008, z]), np.array([wide, 0.019, 0.0172]), 0.0155)
+        roll = np.maximum(roll, 0.0014 - np.abs(q[:, 0] + 0.006))
+        d = join(d, roll, 0.003)
     # Four fingers curled round the shaft.
     for i in range(4):
         x = 0.040 - 0.0262 * i
         r = 0.0155 - 0.0008 * i
         pts = [np.array([x, 0.020, 0.095]), np.array([x, 0.002, 0.132]), np.array([x, -0.040, 0.134]), np.array([x, -0.066, 0.104])]
         d = join(d, tube(q, pts, [r + 0.003, r + 0.003, r + 0.001, r]), 0.003)
+        # A pad on top of each finger.
+        d = join(d, box(q, np.array([x, 0.026, 0.106]), np.array([0.0118, 0.012, 0.017]), 0.010), 0.003)
     thumb = tube(q, [np.array([0.045, 0.0, 0.020]), np.array([0.060, -0.030, 0.052]), np.array([0.054, -0.064, 0.080])],
                  [0.021, 0.0205, 0.017])
     palm = box(q, np.array([0, -0.014, 0.05]), np.array([0.044, 0.020, 0.045]), 0.018)
@@ -225,6 +239,28 @@ def glove(p):
     return out
 
 
+def fist_shape(q):
+    """His bare hand, closed. Hidden while he wears gloves."""
+    d = tube(q, [np.array([0, 0.0, -0.13]), np.array([0, 0.0, -0.01]), np.array([0, 0.0, 0.03])], [0.038, 0.029, 0.030])
+    d = join(d, box(q, np.array([0.0, 0.0, 0.052]), np.array([0.043, 0.019, 0.042]), 0.017), 0.016)
+    for i in range(4):
+        x = 0.033 - 0.0215 * i
+        r = 0.0122 - 0.0006 * i
+        pts = [np.array([x, 0.008, 0.084]), np.array([x, -0.002, 0.116]), np.array([x, -0.036, 0.114]), np.array([x, -0.042, 0.078])]
+        d = join(d, tube(q, pts, [r + 0.002, r + 0.001, r, r]), 0.0035)
+    thumb = tube(q, [np.array([0.034, -0.004, 0.022]), np.array([0.049, -0.028, 0.060]), np.array([0.022, -0.056, 0.088])], [0.0165, 0.0148, 0.0125])
+    return join(d, thumb, 0.006)
+
+
+def fist(p):
+    out = np.full(len(p), 9.0)
+    for side in (-1, 1):
+        rows, at = hand_frame(side)
+        mine = p[:, 0] * side > 0
+        out[mine] = FIST_SIZE * fist_shape(((p[mine] - at) @ rows.T) / FIST_SIZE)
+    return out
+
+
 def glove_paint(p):
     """How much trim colour, and how much dark palm, each glove vertex gets."""
     out = np.zeros((len(p), 2))
@@ -232,7 +268,10 @@ def glove_paint(p):
         rows, at = hand_frame(side)
         mine = p[:, 0] * side > 0
         q = (p[mine] - at) @ rows.T
-        out[mine, 0] = smooth(-np.abs(q[:, 2] + 0.050), -0.020, -0.016) + smooth(-np.abs(q[:, 2] - 0.070), -0.017, -0.013) * smooth(q[:, 1], 0.0, 0.01)
+        q = (q - GRIP) / GLOVE_SIZE + GRIP
+        # The two rolls on the cuff are in trim, and the palm is dark leather.
+        out[mine, 0] = smooth(-q[:, 2], 0.0375, 0.0395) * smooth(-q[:, 2], -0.072, -0.069)
+        out[mine, 1] = smooth(-q[:, 1], 0.004, 0.012) * smooth(q[:, 2], 0.0, 0.02)
         out[mine, 1] = smooth(-q[:, 1], 0.010, 0.018) * smooth(q[:, 2], 0.0, 0.01)
     return out
 
@@ -401,15 +440,16 @@ def gear():
     """What he wears: part number, shape, box round it, cell size and bone weights. Then what throws shade."""
     head = Head()
     parts = [
-        (JERSEY, jersey, [-0.63, 0.86, -0.44], [0.63, 1.70, 0.28], 0.0085, body_weights),
-        (PANTS, pants, [-0.32, 0.60, -0.24], [0.32, 1.22, 0.24], 0.0105, leg_weights),
-        (SOCK, sock, [-0.25, 0.17, -0.16], [0.25, 0.80, 0.14], 0.009, sock_weights),
-        (BOOT, boot, [-0.21, 0.05, -0.24], [0.21, 0.34, 0.12], 0.0065, rigid("foot")),
+        (JERSEY, jersey, [-0.63, 0.84, -0.44], [0.63, 1.70, 0.28], 0.0085, body_weights),
+        (PANTS, pants, [-0.32, 0.60, -0.24], [0.32, 1.22, 0.24], 0.0095, leg_weights),
+        (SOCK, sock, [-0.26, 0.17, -0.18], [0.26, 0.84, 0.15], 0.009, sock_weights),
+        (BOOT, boot, [-0.21, 0.05, -0.24], [0.21, 0.36, 0.12], 0.0052, rigid("foot")),
         (HOLDER, holder, [-0.19, 0.02, -0.24], [0.19, 0.085, 0.14], 0.0055, rigid("foot")),
         (STEEL, blade, [-0.16, -0.005, -0.24], [0.16, 0.045, 0.14], 0.0040, rigid("foot")),
-        (GLOVE, glove, [-0.66, 0.84, -0.54], [0.66, 1.38, -0.10], 0.0060, rigid("hand")),
+        (GLOVE, glove, [-0.68, 0.82, -0.58], [0.68, 1.42, -0.08], 0.0058, rigid("hand")),
         (HELMET, head.helmet, [-0.15, 1.66, -0.20], [0.15, 1.98, 0.17], 0.0040, rigid("head")),
         (STRAP, head.strap, [-0.13, 1.60, -0.16], [0.13, 1.80, 0.06], 0.0040, rigid("head")),
+        (FIST, fist, [-0.68, 0.82, -0.58], [0.68, 1.42, -0.08], 0.0052, rigid("hand")),
     ]
     skull = lambda p: ellipsoid(p, head.mid + [0, -0.03, 0], head.half + [-0.01, 0.03, -0.01])
     around = [part[1] for part in parts[:7]] + [head.helmet, skull]
@@ -441,7 +481,9 @@ def one(job):
     number, shape, lo, hi, cell, weigh = parts[i]
     v, n, t = mesh_of(shape, lo, hi, cell)
     colour = kit.colours(number, v, n)
-    colour[:, 3] = shade(lambda p: np.minimum.reduce([a(p) for a in around]), v, n)
+    # A fist only ever shows without the glove round it.
+    near = [a for a in around if a is not glove] + [fist] if number == FIST else around
+    colour[:, 3] = shade(lambda p: np.minimum.reduce([a(p) for a in near]), v, n)
     print("part", number, len(t), "triangles", flush=True)
     return (v, n, t, number, colour, *weigh(v))
 

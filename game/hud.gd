@@ -336,7 +336,7 @@ func show_state(s: SkaterState, sim: MatchSim, stats: MatchStats, over_head: Vec
 func tick(dt: float) -> void:
 	_ping_box.visible = ping >= 0.0
 	_ping_text.text = "%d MS   %s" % [roundi(ping), LineQuality.WORDS[line]]
-	_ping_text.modulate = [LobbyView.GREEN, UiKit.GOLD, LobbyView.RED][line]
+	_ping_text.modulate = [UiKit.GREEN, UiKit.GOLD, UiKit.RED][line]
 	_ping_box.position.x = _middle() * 2.0 - 310.0
 	_notice_left -= dt
 	_wait.visible = waiting_for != "" or _notice_left > 0.0

@@ -1,7 +1,8 @@
-"""Cuts the pictures for the main screen and the settings lists into assets/menu.
+"""Cuts the pictures for the boxes and the lists into assets/menu.
 
 They are photographs of our own game, taken for the menu mockups. Those lie in
-screenshots/mockups, on Ben's PC only. The team pictures come from menu_photos.tscn.
+screenshots/mockups/new, on Ben's PC only. The empty rinks behind the team select
+come from menu_photos.tscn.
 Needs Pillow.
 """
 import os
@@ -9,30 +10,33 @@ import os
 from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-FROM = os.path.join(ROOT, "screenshots", "mockups")
+FROM = os.path.join(ROOT, "screenshots", "mockups", "new", "ph")
 TO = os.path.join(ROOT, "assets", "menu")
 
-# Main screen: size of the box, height of the whole picture in it, where the man is.
+# Boxes: photo, size of the box, how much of the height to keep, where the middle is.
 TILES = {
-    "play": (967, 833, 967, 0.61),
-    "online": (778, 404, 702, 0.46),
-    "practice": (247, 405, 648, 0.50),
-    "tutorial": (247, 405, 581, 0.47),
-    "settings": (247, 405, 526, 0.46),
+    "play": ("act_04", (967, 833), 0.95, 0.74, 0.5),
+    "online": ("faceoff", (778, 404), 0.72, 0.50, 0.55),
+    "practice": ("act_05", (247, 405), 0.80, 0.53, 0.55),
+    "tutorial": ("low", (247, 405), 0.72, 0.71, 0.56),
+    "settings": ("helmet_1", (247, 405), 0.78, 0.60, 0.56),
+    "host": ("act_01", (880, 674), 0.88, 0.40, 0.55),
+    "join": ("act_03", (576, 674), 0.88, 0.45, 0.53),
 }
-# Settings: picture, where the man is, how much of the width to keep, where the middle of the height is.
+# Lists: photo, where the man is, how much of the width to keep, where the middle of the height is.
 LISTS = {
-    "players": ("source/ph/lineup_0", 0.5, 0.72, 0.52),
-    "level": ("round3/ph/low", 0.68, 0.94, 0.5),
-    "periods": ("source/ph/faceoff", 0.5, 0.72, 0.55),
-    "penalties": ("source/ph/act_02", 0.6, 0.8, 0.45),
-    "offside": ("source/ph/news_23", 0.47, 0.66, 0.52),
-    "icing": ("source/ph/news_04", 0.5, 0.7, 0.5),
-    "sound": ("source/ph/act_04", 0.46, 0.75, 0.45),
-    "crowd": ("source/ph/news_02", 0.52, 0.75, 0.4),
-    "graphics": ("source/ph/helmet_1", 0.6, 0.9, 0.5),
-    "screen": ("source/ph/hero_wide", 0.69, 0.8, 0.5),
-    "controls": ("source/ph/news_16", 0.52, 0.7, 0.5),
+    "versus": ("act_05", 0.62, 0.84, 0.55),
+    "players": ("lineup_0", 0.5, 0.72, 0.52),
+    "level": ("low", 0.68, 0.94, 0.5),
+    "periods": ("faceoff", 0.5, 0.72, 0.55),
+    "penalties": ("act_02", 0.62, 0.8, 0.45),
+    "offside": ("act_01", 0.52, 0.72, 0.5),
+    "icing": ("rink_1", 0.6, 0.72, 0.6),
+    "sound": ("act_04", 0.8, 0.9, 0.5),
+    "crowd": ("rink_0", 0.52, 0.7, 0.45),
+    "graphics": ("helmet_0", 0.62, 0.9, 0.5),
+    "screen": ("hero_wide", 0.69, 0.8, 0.5),
+    "controls": ("lineup_1", 0.5, 0.7, 0.5),
 }
 
 
@@ -43,10 +47,11 @@ def cut(im, left, top, wide, high, size, name):
 
 
 os.makedirs(TO, exist_ok=True)
-for name, (w, h, whole, x) in TILES.items():
-    im = Image.open(os.path.join(FROM, "final", name + ".jpg")).convert("RGB")
-    k = im.height / whole
-    cut(im, x * im.width - w * k / 2, (im.height - h * k) / 2, w * k, h * k, (round(w * 1.2), round(h * 1.2)), name)
+for name, (src, (w, h), keep, x, y) in TILES.items():
+    im = Image.open(os.path.join(FROM, src + ".jpg")).convert("RGB")
+    high = im.height * keep
+    wide = high * w / h
+    cut(im, x * im.width - wide / 2, y * im.height - high / 2, wide, high, (round(w * 1.2), round(h * 1.2)), name)
 for name, (src, x, keep, y) in LISTS.items():
     im = Image.open(os.path.join(FROM, src + ".jpg")).convert("RGB")
     w, h = im.width * keep, im.height * keep

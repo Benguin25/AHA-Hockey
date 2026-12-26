@@ -63,5 +63,5 @@ func summary() -> String:
 	var all: int = _seconds[0] + _seconds[1] + _seconds[2]
 	if all < 5:
 		return ""
-	return "CONNECTION   %d MS ON AVERAGE.  GOOD %d%%,  UNSTABLE %d%%,  BAD %d%% OF THE GAME" % [roundi(_ping_sum / all),
+	return "Connection: %d ms on average\nGood %d%%, unstable %d%%, bad %d%% of the game" % [roundi(_ping_sum / all),
 		roundi(_seconds[0] * 100.0 / all), roundi(_seconds[1] * 100.0 / all), roundi(_seconds[2] * 100.0 / all)]

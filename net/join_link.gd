@@ -45,6 +45,9 @@ var sim: MatchSim
 ## The host's match and nothing else, some way behind. Nobody plays from it.
 var truth: MatchSim
 var _record: Playback
+## How many times a team or jersey was picked here, and the last one the host answered.
+var _picks: int = 0
+var _answered: int = 0
 var shown: Array[SimEvent] = []
 ## Biggest correction of our own skater so far, for tests.
 var corrections: Array[float] = []
@@ -411,17 +414,39 @@ func _hear(what: int, p: Packet) -> void:
 				_read_snapshot(p)
 
 
+## Asks the host for this team in this jersey.
+func pick(team: int, jersey: int) -> void:
+	# Never back to 0, which means nothing was picked yet.
+	_picks = _picks % 255 + 1
+	var p := Packet.new()
+	for value: int in [Say.PICK, _picks, team, jersey]:
+		p.put_u8(value)
+	net.send(p.bytes, true)
+
+
+func has_picked() -> bool:
+	return _picks > 0
+
+
+## The host has answered the last pick, so what he says is the latest word.
+func is_settled() -> bool:
+	return _answered == _picks
+
+
 func _read_setup(p: Packet) -> void:
 	var number: int = p.get_u8()
 	var change: int = p.get_u8()
+	var heard: int = p.get_u8()
 	var next: LobbySetup = LobbySetup.read(p)
 	if next == null:
 		return
 	# The host may have played games before this friend came in.
 	if stage_here == Stage.LOBBY or stage_here == Stage.READY:
 		match_number = number
-		stage_here = Stage.LOBBY
+		if setup == null or change != setup_number:
+			stage_here = Stage.LOBBY
 	setup = next
+	_answered = heard
 	setup_number = change
 	send_stage()
 	lobby_changed.emit()

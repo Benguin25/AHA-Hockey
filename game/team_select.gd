@@ -1,18 +1,21 @@
 class_name TeamSelect
 extends Control
-## Pick your team and the one you play. A man from each stands face to face, and
+## Pick your team and the one you play. A living man from each stands face to face, and
 ## each side has a column of crests to cycle up and down, and three jerseys. The home team is on the left.
 
 signal changed
 signal clicked
 signal finished
+## The button at the bottom left, online.
+signal left_pressed
 
 const PICTURES := "res://assets/menu/"
 const SLIDE: float = 108.0
 const SLIDE_TIME: float = 0.19
 const WHEEL_GAP_MSEC: int = 110
 const PLATE := Color(0.03, 0.05, 0.08, 0.75)
-const INK := Color8(10, 13, 20)
+const INK := UiKit.INK
+const TAG_TOP: float = 48.0
 
 
 ## One side of the screen.
@@ -29,10 +32,37 @@ class Half:
 	var slide: Tween
 
 
+## What a game with a friend shows here, and which sides are yours to pick.
+class Table:
+	extends RefCounted
+	var names: Array[String] = ["You", ""]
+	var hands: Array[bool] = [true, false]
+	## How far the friend is, whose side he is on, and whether that is good news.
+	var state: String = ""
+	var state_side: int = 1
+	var state_good: bool = false
+	var rules: String = ""
+	var hint: String = ""
+	var left_words: String = ""
+	var next_words: String = ""
+	var can_go: bool = true
+
+
 var settings: GameSettings
 ## Who is being picked: 0 your team, 1 the other one.
 var who: int = 0
 var _halves: Array[Half] = []
+var _men: MenuMen
+var _slot: Control
+## What an online game adds. Null on your own.
+var _table: Table
+var _rules: Label
+var _hint: Label
+## Which keys change the jersey.
+var _keys: Label
+var _state: Label
+var _swap: Button
+var _next: Button
 var _ask: Label
 var _turned_at: int = 0
 var _opened_at: int = 0
@@ -40,8 +70,9 @@ var _opened_at: int = 0
 var _kept: Dictionary[String, Texture2D] = {}
 
 
-func build(p_settings: GameSettings) -> void:
+func build(p_settings: GameSettings, men: MenuMen) -> void:
 	settings = p_settings
+	_men = men
 	UiKit.cover(self, Color8(11, 14, 21))
 	# The right half lies underneath, and the left one fades out over it.
 	for left: bool in [false, true]:
@@ -54,7 +85,12 @@ func build(p_settings: GameSettings) -> void:
 			_halves.push_front(half)
 		else:
 			_halves.append(half)
-	UiKit.fade(self, Rect2(), Vector2.DOWN, Vector2(0, 0.78), Color(0.012, 0.024, 0.055, 0.0), Color(0.012, 0.024, 0.055, 0.85))
+	UiKit.fade(self, Rect2(), Vector2.DOWN, Vector2.ZERO, Color(UiKit.NIGHT, 0.92), Color(UiKit.NIGHT, 0.0), Vector2(0, 0.36))
+	_slot = Control.new()
+	_slot.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_slot)
+	UiKit.fade(self, Rect2(), Vector2.DOWN, Vector2(0, 0.84), Color(0.012, 0.024, 0.055, 0.0), Color(0.012, 0.024, 0.055, 0.85))
 	var stage: Control = UiKit.stage(self)
 	for i: int in 2:
 		var side: Button = UiKit.clear_button(stage, "Left team" if i == 0 else "Right team", Rect2(i * 960, 0, 960, 912))
@@ -64,18 +100,28 @@ func build(p_settings: GameSettings) -> void:
 		_build_half(stage, i)
 	_ask = UiKit.placed(stage, "", 62, Rect2(660, 41, 600, 70), Color.WHITE, UiKit.HEAVY)
 	UiKit.placed(stage, "VS", 91, Rect2(860, 480, 200, 100), Color.WHITE, UiKit.HEAVY)
-	var swap: Button = UiKit.pill(stage, "Swap sides", 41, Rect2(67, 955, 232, 67), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
-	swap.pressed.connect(func() -> void:
+	_rules = UiKit.placed(stage, "", 36, Rect2(790, 128, 340, 220), UiKit.SOFT)
+	_hint = UiKit.placed(stage, "", 38, Rect2(800, 720, 320, 220), Color.WHITE)
+	for label: Label in [_rules, _hint]:
+		label.add_theme_constant_override("outline_size", 12)
+		label.add_theme_color_override("font_outline_color", Color(UiKit.NIGHT, 0.6))
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_state = UiKit.placed(stage, "", 38, Rect2(0, TAG_TOP, 0, 55), Color.WHITE)
+	_swap = UiKit.pill(stage, "Swap sides", 41, Rect2(67, 955, 270, 67), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
+	_swap.pressed.connect(func() -> void:
+		if _table != null:
+			left_pressed.emit()
+			return
 		settings.swap_sides()
 		_tell())
-	UiKit.placed(stage, "Q  E", 38, Rect2(888, 955, 144, 67), UiKit.SOFT)
-	var next: Button = UiKit.pill(stage, "Next", 67, Rect2(1641, 938, 212, 101), Color.WHITE, INK, 0)
-	next.pressed.connect(func() -> void: finished.emit())
+	_keys = UiKit.placed(stage, "Q  E", 38, Rect2(888, 955, 144, 67), UiKit.SOFT)
+	_next = UiKit.pill(stage, "Next", 67, Rect2(1641, 938, 212, 101), Color.WHITE, INK, 0)
+	_next.pressed.connect(func() -> void: finished.emit())
 
 
 func _build_half(stage: Control, i: int) -> void:
 	var half: Half = _halves[i]
-	half.tag = UiKit.placed(stage, "", 38, Rect2(67, 48, 0, 55), Color.WHITE)
+	half.tag = UiKit.placed(stage, "", 38, Rect2(67, TAG_TOP, 0, 55), Color.WHITE)
 	half.city = UiKit.placed(stage, "", 43, Rect2(67, 105, 786, 52), UiKit.SOFT, UiKit.BOLD, _align(i))
 	half.name = UiKit.placed(stage, "", 125, Rect2(67, 146, 786, 130), Color.WHITE, UiKit.HEAVY, _align(i))
 	for label: Label in [half.city, half.name]:
@@ -123,20 +169,32 @@ func _sider(i: int) -> int:
 	return 1 - i if settings.away else i
 
 
+## Whose teams these are, and who may change what. No table for a game on your own.
+func use(p_settings: GameSettings, table: Table) -> void:
+	settings = p_settings
+	_table = table
+
+
+func _may(side: int) -> bool:
+	return _table == null or _table.hands[side]
+
+
 ## Every picture starts loading at once, so cycling never waits.
 func open(p_who: int = 0) -> void:
 	who = p_who
 	_opened_at = Time.get_ticks_msec()
 	for which: int in League.size():
-		for wear: int in League.Wear.size():
-			var file: String = _picture(which, wear)
-			if not _kept.has(file):
-				_kept[file] = null
-				ResourceLoader.load_threaded_request(file)
+		var file: String = rink_picture(which)
+		if not _kept.has(file):
+			_kept[file] = null
+			ResourceLoader.load_threaded_request(file)
 	refresh()
+	_men.sit(_slot)
+	_men.open()
 
 
 func close() -> void:
+	_men.close()
 	# A picture that was asked for has to be taken, or it stays in memory.
 	for file: String in _kept:
 		if _kept[file] == null:
@@ -146,12 +204,12 @@ func close() -> void:
 		half.photo.texture = null
 
 
-static func _picture(which: int, wear: int) -> String:
-	return "%s%s%s.jpg" % [PICTURES, League.CLUBS[which].get_file().get_basename(), ["", "_away", "_special"][wear]]
+static func rink_picture(which: int) -> String:
+	return "%srink_%s.jpg" % [PICTURES, League.CLUBS[which].get_file().get_basename()]
 
 
-func _photo(which: int, wear: int) -> Texture2D:
-	var file: String = _picture(which, wear)
+func _photo(which: int) -> Texture2D:
+	var file: String = rink_picture(which)
 	if not _kept.has(file):
 		_kept[file] = load(file) as Texture2D
 	elif _kept[file] == null:
@@ -164,37 +222,72 @@ func _team(side: int) -> int:
 
 
 func refresh() -> void:
+	if not _may(who):
+		who = 0
 	_ask.text = "Pick your team" if who == 0 else "Who do you play?"
+	_show_table()
 	for i: int in 2:
 		var side: int = _sider(i)
 		var half: Half = _halves[i]
 		var kit: TeamData = League.club(_team(side))
-		var picked: bool = side == who
-		half.photo.texture = _photo(_team(side), settings.wear[side])
+		var picked: bool = side == who and _may(side)
+		var mine: bool = _may(side)
+		half.photo.texture = _photo(_team(side))
+		_men.dress(i, _team(side), settings.wear[side] as League.Wear)
 		half.city.text = kit.city
 		half.name.text = kit.nickname
-		half.tag.text = ("You" if side == 0 else "Computer") + (", home" if i == 0 else ", away")
-		var plate: StyleBoxFlat = UiKit.panel(Color.WHITE if picked else PLATE)
-		plate.content_margin_left = 22
-		plate.content_margin_right = 22
-		half.tag.add_theme_stylebox_override("normal", plate)
-		half.tag.add_theme_color_override("font_color", INK if picked else Color.WHITE)
-		half.tag.size = Vector2(half.tag.get_minimum_size().x, 55)
-		half.tag.position.x = 67.0 if i == 0 else 1853.0 - half.tag.size.x
+		half.tag.text = (["You", "Computer"][side] if _table == null else _table.names[side]) + (", home" if i == 0 else ", away")
+		_put_tag(half.tag, i, 0.0, Color.WHITE if picked else PLATE, INK if picked else Color.WHITE)
+		if _table != null and side == _table.state_side:
+			_state.text = _table.state
+			_put_tag(_state, i, half.tag.size.x + 14.0, UiKit.GREEN if _table.state_good else UiKit.GOLD, INK)
 		half.crests[0].texture = League.club(League.next(_team(side), -1, _team(1 - side))).crest
 		half.crests[1].texture = kit.crest
 		half.crests[2].texture = League.club(League.next(_team(side), 1, _team(1 - side))).crest
 		for k: int in [0, 2]:
 			half.crests[k].modulate.a = 0.7 if picked else 0.22
+			half.crests[k].visible = mine
 		for arrow: Button in half.arrows:
 			arrow.modulate.a = 1.0 if picked else 0.45
+			arrow.visible = mine
 		for k: int in half.jerseys.size():
 			var worn: bool = k == settings.wear[side]
 			UiKit.tint(half.jerseys[k], Color.WHITE if worn else PLATE, INK if worn else Color.WHITE)
 			half.jerseys[k].modulate.a = 1.0 if picked else 0.6
+			half.jerseys[k].visible = mine or worn
+
+
+func _show_table() -> void:
+	var online: bool = _table != null
+	for label: Label in [_rules, _hint, _state]:
+		label.visible = online
+	_keys.visible = _may(0)
+	_state.visible = online and _table.state != ""
+	_swap.text = _table.left_words if online else "Swap sides"
+	_next.text = _table.next_words if online else "Next"
+	_next.disabled = online and not _table.can_go
+	_next.modulate.a = 0.35 if _next.disabled else 1.0
+	if online:
+		_rules.text = _table.rules
+		_hint.text = _table.hint
+		if not _table.hands[0]:
+			_ask.text = "Your friend picks"
+
+
+## A word on a plate, this far in from the edge of its half.
+func _put_tag(tag: Label, i: int, from_edge: float, colour: Color, ink: Color) -> void:
+	var plate: StyleBoxFlat = UiKit.panel(colour)
+	plate.content_margin_left = 22
+	plate.content_margin_right = 22
+	tag.add_theme_stylebox_override("normal", plate)
+	tag.add_theme_color_override("font_color", ink)
+	tag.size = Vector2(tag.get_minimum_size().x, 55)
+	tag.position.x = 67.0 + from_edge if i == 0 else 1853.0 - from_edge - tag.size.x
 
 
 func cycle(side: int, way: int) -> void:
+	if not _may(side):
+		return
 	who = side
 	settings.cycle_team(side, way)
 	_tell()
@@ -214,8 +307,11 @@ func change(way: int) -> void:
 
 
 func _put_on(side: int, jersey: int) -> void:
+	if not _may(side):
+		return
 	who = side
 	settings.put_on(side, jersey)
+	_men.stir(_sider(side))
 	_tell()
 
 
@@ -227,7 +323,7 @@ func _tell() -> void:
 
 func _look_at(side: int) -> void:
 	# A mouse that was already lying there when the screen opened picks nothing.
-	if side != who and Time.get_ticks_msec() - _opened_at > UiKit.SETTLE_MSEC:
+	if side != who and _may(side) and Time.get_ticks_msec() - _opened_at > UiKit.SETTLE_MSEC:
 		who = side
 		refresh()
 
@@ -248,7 +344,10 @@ func roll(way: int) -> void:
 
 
 func accept() -> void:
-	if who == 0:
+	if _table != null:
+		if _table.can_go:
+			finished.emit()
+	elif who == 0:
 		who = 1
 		clicked.emit()
 		refresh()
@@ -258,7 +357,7 @@ func accept() -> void:
 
 ## True if there was a step back to take on this screen.
 func go_back() -> bool:
-	if who == 0:
+	if who == 0 or _table != null:
 		return false
 	who = 0
 	refresh()

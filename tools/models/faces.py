@@ -81,7 +81,7 @@ def build(man, like=None):
     hv += push * np.maximum(front, 0.3)[:, None]
     # Below the collar the neck narrows, so his shoulders never poke through the jersey.
     out = np.hypot(hv[:, 0], hv[:, 2] + 0.022)
-    most = np.interp(hv[:, 1], [1.54, 1.585, 1.605, 1.622, 1.638], [0.048, 0.055, 0.062, 0.088, 1.0])
+    most = np.interp(hv[:, 1], [1.54, 1.585, 1.605, 1.622, 1.638], [0.046, 0.050, 0.054, 0.066, 1.0])
     pull = np.minimum(most / np.maximum(out, 1e-6), 1.0)
     hv[:, 0] *= pull
     hv[:, 2] = (hv[:, 2] + 0.022) * pull - 0.022
@@ -276,9 +276,9 @@ def paint(number, head):
     lips = lips_at(p)
     crease = noise3(np.stack([p[..., 0] * 900, p[..., 1] * 90, p[..., 2] * 0], axis=-1), 5)
     dark_skin = 1.0 if sum(man["skin"]) < 320 else 0.0
-    mix(np.array(man["skin"]) * ([0.90, 0.70, 0.72] if dark_skin else [0.86, 0.60, 0.60]), 0.72 * lips)
+    mix(np.array(man["skin"]) * ([0.90, 0.70, 0.72] if dark_skin else [0.90, 0.69, 0.67]), 0.55 * lips)
     c *= 1 - (0.16 * lips * crease)[..., None]
-    times([0.36, 0.24, 0.24], 0.85 * np.exp(-((y - np.interp(x, [0, 0.012, 0.0265], [1.6892, 1.6900, 1.6892])) / 0.0011) ** 2) * smooth(-x, -0.0275, -0.024) * front)
+    times([0.42, 0.30, 0.29], 0.75 * np.exp(-((y - np.interp(x, [0, 0.012, 0.0265], [1.6892, 1.6900, 1.6892])) / 0.0011) ** 2) * smooth(-x, -0.0275, -0.024) * front)
     # What sees little sky is darker and redder: nostrils, ears, under the lip.
     shut = 1 - np.clip((sky - 0.15) / 0.60, 0, 1)
     times([0.55, 0.36, 0.34], 0.85 * shut * (1 - eye))
@@ -338,7 +338,7 @@ def paint(number, head):
     ridge = np.interp(x, [0.010, 0.024, 0.040, 0.054], [1.7800, 1.7842, 1.7875, 1.7800])
     thin = np.interp(x, [0.010, 0.020, 0.040, 0.054], [0.0032, 0.0036, 0.0027, 0.0010])
     brow = smooth(-np.abs(y - ridge) / thin, -1.15, -0.55) * smooth(x, 0.0095, 0.0135) * smooth(-x, -0.055, -0.050) * front
-    hairs(brow, 1700, 5.5, lambda q: (out(q) * (0.5 + 22 * abs(q[0])), -0.8 + 30 * max(abs(q[0]) - 0.012, 0)), 1, 0.80, 0.22, 0.75)
+    hairs(brow, 1500, 5.0, lambda q: (out(q) * (0.5 + 22 * abs(q[0])), -0.8 + 30 * max(abs(q[0]) - 0.012, 0)), 1, 0.58, 0.26, 1.0)
     os.makedirs(PICTURES, exist_ok=True)
     picture.save(os.path.join(PICTURES, "face_%d.webp" % number), quality=90, method=6)
     return number

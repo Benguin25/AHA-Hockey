@@ -12,6 +12,8 @@ const LEFT: float = 101.0
 const WIDE: float = 744.0
 const TOP: float = 219.0
 const ROW: float = 101.0
+## All the lines together never take more than this.
+const TALL: float = 640.0
 const FADE_TIME: float = 0.4
 const DIM := Color(0.82, 0.82, 0.82)
 const RESTING := Color(1, 1, 1, 0.55)
@@ -47,32 +49,34 @@ var _big: Label
 var _help: Label
 var _fade: Tween
 var _opened_at: int = 0
+var _row: float = ROW
 
 
 func build(title: String, rows: Array[Row], last_words: String) -> void:
 	_rows = rows
+	_row = minf(ROW, TALL / rows.size())
 	UiKit.cover(self, Color8(11, 15, 23))
 	for row: Row in rows:
 		var photo: TextureRect = UiKit.backdrop(self)
 		photo.modulate = Color(DIM, 0.0)
 		_photos.append(photo)
-	var dark := Color(0.015, 0.03, 0.067)
+	var dark: Color = UiKit.NIGHT
 	UiKit.fade(self, Rect2(), Vector2.RIGHT, Vector2(0.30, 0), Color(dark, 0.94), Color(dark, 0.10), Vector2(0.78, 0))
 	UiKit.fade(self, Rect2(), Vector2.DOWN, Vector2(0, 0.6), Color(dark, 0.0), Color(dark, 0.8))
 	var stage: Control = UiKit.stage(self)
 	UiKit.placed(stage, title, 101, Rect2(LEFT, 77, 1000, 101), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
 	for i: int in rows.size():
-		var box := Rect2(LEFT, TOP + i * ROW, WIDE, ROW)
+		var box := Rect2(LEFT, TOP + i * _row, WIDE, _row)
 		_names.append(UiKit.placed(stage, rows[i].words, 65, box, Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT))
-		_values.append(UiKit.placed(stage, "", 65, Rect2(box.position, Vector2(WIDE - 48, ROW)), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_RIGHT))
+		_values.append(UiKit.placed(stage, "", 65, Rect2(box.position, Vector2(WIDE - 48, _row)), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_RIGHT))
 		var button: Button = UiKit.clear_button(stage, rows[i].words, box.grow_individual(20, 0, 20, 0))
 		button.mouse_entered.connect(_hover.bind(i))
 		button.pressed.connect(func() -> void:
 			_go_to(i)
 			accept())
 	for mark: String in ["\u2039", "\u203a"]:
-		_arrows.append(UiKit.placed(stage, mark, 65, Rect2(0, 0, 40, ROW), Color.WHITE, UiKit.HEAVY))
-	var below: float = TOP + rows.size() * ROW + 40
+		_arrows.append(UiKit.placed(stage, mark, 65, Rect2(0, 0, 40, _row), Color.WHITE, UiKit.HEAVY))
+	var below: float = TOP + rows.size() * _row + 40
 	_last = UiKit.placed(stage, last_words, 96, Rect2(LEFT, below, 400, 110), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
 	_last.pivot_offset = Vector2(0, 55)
 	var last_button: Button = UiKit.clear_button(stage, last_words, Rect2(LEFT - 20, below, 440, 110))
@@ -109,7 +113,7 @@ func refresh() -> void:
 		_arrows[i].visible = chosen != ""
 	if chosen != "":
 		var wide: float = _values[line].get_theme_font("font").get_string_size(chosen, HORIZONTAL_ALIGNMENT_LEFT, -1, 65).x
-		var y: float = TOP + line * ROW
+		var y: float = TOP + line * _row
 		_arrows[0].position = Vector2(LEFT + WIDE - 48 - wide - 48, y)
 		_arrows[1].position = Vector2(LEFT + WIDE - 40, y)
 	_last.modulate = RESTING if on_row else Color.WHITE

@@ -243,8 +243,8 @@ func _replay_view() -> void:
 func _goal_view(subject: Vector3, t: float) -> void:
 	var drift: float = _angle + DRIFT - t * 0.18
 	var reach: float = REACH if showing == Show.GOAL else REACH + 1.1
-	# Leave room for the score sheet or the goal sign on the left.
-	h_offset = -1.5 if showing == Show.FINAL else -0.8
+	# Leave room for the goal sign on the left.
+	h_offset = 0.0 if showing == Show.FINAL else -0.8
 	fov = 40.0
 	var at := Vector2(subject.x, subject.z) + Vector2.from_angle(drift) * reach
 	# Stay on the ice, out of the net and clear of the glass.

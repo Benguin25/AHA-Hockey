@@ -11,6 +11,7 @@ var _idle: Array[SkaterInput] = []
 
 
 func _ready() -> void:
+	GameSettings.keep_file = true
 	# Drawing is only switched on for the pictures: it is very slow without a graphics card.
 	RenderingServer.render_loop_enabled = false
 	super._ready()

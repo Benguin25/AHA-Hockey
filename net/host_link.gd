@@ -5,6 +5,8 @@ extends Link
 
 ## Called the friend, and he is not there or not there any more.
 signal out_of_reach
+## The friend wants this team in this jersey.
+signal friend_picked(team: int, jersey: int)
 
 ## Ticks over which the smallest number of waiting inputs is watched.
 const WATCH: int = 30
@@ -33,6 +35,8 @@ var _watched: int = 0
 var _extra: int = 0
 var _placed: int = 0
 var _met_at: float = -1.0
+## The friend's last pick, so he knows which of his picks an answer is about.
+var _pick: int = 0
 
 
 func open(port: int, bind: String = "*") -> Error:
@@ -66,14 +70,16 @@ func poll(now: float) -> void:
 		net.drop()
 
 
-## Shows the friend what the next game will be. A change means he has to say READY again.
+## Shows the friend what the next game will be. Other rules mean he has to say
+## READY again. Other teams or jerseys do not.
 func propose(next: LobbySetup) -> void:
 	if next.same(setup):
 		return
+	if not next.same_game(setup):
+		setup_number = (setup_number + 1) & 0xff
+		if stage_there == Stage.READY:
+			stage_there = Stage.LOBBY
 	setup = next
-	setup_number = (setup_number + 1) & 0xff
-	if stage_there == Stage.READY:
-		stage_there = Stage.LOBBY
 	_send_setup()
 	lobby_changed.emit()
 
@@ -85,6 +91,7 @@ func _send_setup() -> void:
 	p.put_u8(Say.SETUP)
 	p.put_u8(match_number)
 	p.put_u8(setup_number)
+	p.put_u8(_pick)
 	setup.write(p)
 	net.send(p.bytes, true)
 
@@ -180,6 +187,22 @@ func _hear(what: int, p: Packet) -> void:
 		_greet(p)
 	elif what == Say.INPUT and connected and p.get_u8() == match_number and side != null:
 		_take_inputs(p)
+	elif what == Say.PICK and connected:
+		_take_pick(p)
+
+
+func _take_pick(p: Packet) -> void:
+	var number: int = p.get_u8()
+	var team: int = p.get_u8()
+	var jersey: int = p.get_u8()
+	if p.bad or team >= League.size() or jersey >= League.Wear.size() or setup == null:
+		return
+	_pick = number
+	var choosing: bool = stage_there in [Stage.LOBBY, Stage.READY] and stage_here in [Stage.LOBBY, Stage.READY]
+	if choosing and setup.mode == Mode.VERSUS:
+		friend_picked.emit(team, jersey)
+	# Always an answer, even if nothing came of it, or he would wait for it forever.
+	_send_setup()
 
 
 ## Lets go at once, so he can come straight back in.
@@ -210,6 +233,7 @@ func _greet(p: Packet) -> void:
 	paused_there = false
 	name_there = ""
 	stage_there = Stage.LOBBY
+	_pick = 0
 	_send(Say.WELCOME)
 	_send_setup()
 	send_stage()

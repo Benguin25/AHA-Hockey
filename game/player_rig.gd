@@ -33,18 +33,9 @@ func _init(parent: Node3D, file: String, team: TeamData, player: int, p_face: in
 		rest[bone] = skeleton.get_bone_global_rest(i).origin
 	paint = ShaderMaterial.new()
 	paint.shader = load("res://game/shaders/kit.gdshader") as Shader
-	paint.set_shader_parameter("main_colour", team.main_colour)
-	paint.set_shader_parameter("trim_colour", team.trim_colour)
-	paint.set_shader_parameter("accent_colour", team.accent_colour)
-	paint.set_shader_parameter("pants_colour", team.pants_colour)
-	paint.set_shader_parameter("helmet_colour", team.helmet_colour)
-	paint.set_shader_parameter("glove_colour", team.glove_colour)
-	paint.set_shader_parameter("crest", team.crest)
-	paint.set_shader_parameter("design", team.design)
-	paint.set_shader_parameter("second_colour", team.second_colour)
 	paint.set_shader_parameter("cloth_page", load("res://assets/textures/cloth.png"))
 	paint.set_shader_parameter("knit_page", load("res://assets/textures/knit.png"))
-	KitPrint.put_on(paint, parent, team, player)
+	wear(team, player, parent)
 	# The pose can reach well outside the resting shape.
 	var room := AABB(Vector3(-2, -0.2, -2), Vector3(4, 3.4, 4))
 	for node: Node in skeleton.find_children("*", "MeshInstance3D", true, false):
@@ -58,6 +49,20 @@ func _init(parent: Node3D, file: String, team: TeamData, player: int, p_face: in
 	if body.mesh.get_surface_count() > 1:
 		body.set_surface_override_material(1, Materials.visor())
 	be(p_face)
+
+
+## Puts him in a team's colours, with his own name and number.
+func wear(team: TeamData, player: int, host: Node) -> void:
+	paint.set_shader_parameter("main_colour", team.main_colour)
+	paint.set_shader_parameter("trim_colour", team.trim_colour)
+	paint.set_shader_parameter("accent_colour", team.accent_colour)
+	paint.set_shader_parameter("pants_colour", team.pants_colour)
+	paint.set_shader_parameter("helmet_colour", team.helmet_colour)
+	paint.set_shader_parameter("glove_colour", team.glove_colour)
+	paint.set_shader_parameter("crest", team.crest)
+	paint.set_shader_parameter("design", team.design)
+	paint.set_shader_parameter("second_colour", team.second_colour)
+	KitPrint.put_on(paint, host, team, player)
 
 
 ## Puts another man in the same kit.

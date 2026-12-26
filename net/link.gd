@@ -12,7 +12,7 @@ signal replay_called
 ## A name, a status or what the host picked is different now.
 signal lobby_changed
 
-enum Say { HELLO, WELCOME, REFUSE, START, READY, INPUT, SNAPSHOT, PAUSE, BYE, SETUP, STAGE, REPLAY, SEEN, SKIP, KNOCK }
+enum Say { HELLO, WELCOME, REFUSE, START, READY, INPUT, SNAPSHOT, PAUSE, BYE, SETUP, STAGE, REPLAY, SEEN, SKIP, KNOCK, PICK }
 ## Where somebody is. Loading and paused follow from the match itself.
 enum Stage { LOBBY, READY, PLAYING, RESULTS }
 enum Mode { VERSUS, COOP }
@@ -25,7 +25,7 @@ const FRIEND_PORT: int = 24817
 const HELLO_MSEC: float = 4000.0
 ## Change this whenever messages or rules change, so two different versions
 ## never try to play each other.
-const PROTOCOL: int = 11
+const PROTOCOL: int = 12
 const MAGIC: int = 0x41484121
 
 var net: Transport
@@ -49,7 +49,7 @@ var stage_here: Stage = Stage.LOBBY
 var stage_there: Stage = Stage.LOBBY
 ## What the host picked. Null on the friend's side until he hears it.
 var setup: LobbySetup
-## Counts changes to it, so READY never counts for something he had not seen yet.
+## Counts changes to its rules, so READY never counts for something he had not seen yet.
 var setup_number: int = 0
 ## Who is done with the replay, or wants to skip it.
 var seen_here: bool = true

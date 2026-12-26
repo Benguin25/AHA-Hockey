@@ -589,6 +589,28 @@ func _draw(before: SkaterState, now: SkaterState, blend: float, t: SimTuning, dt
 	_marks.rotation.y = -rotation.y
 
 
+## Stands about on a menu, with no sim behind him. He faces -z of whatever holds him.
+func stand_idle(idle: IdlePose, left: bool, dt: float) -> void:
+	if left != _left:
+		_take_hand(left)
+	_dt = dt
+	_tilt = Vector2.ZERO
+	idle.step(dt)
+	idle.write(_pose)
+	_gaze = idle.gaze * Vector2(-1.0 if left else 1.0, 1.0)
+	_bend_body()
+	_bend_legs()
+	_bend_arms()
+
+
+## Another team, jersey or man, without building him again.
+func dress(kit: TeamData, spot: int, who: int) -> void:
+	_kit = kit
+	_man = spot
+	_rig.wear(kit, spot, self)
+	_rig.be(who)
+
+
 ## The sim turns him and his stick at full rate from one tick to the next. A body has
 ## weight: what is drawn swings after it, a few hundredths of a second behind.
 ## Tight, 0 to 1, is how closely it has to follow.
@@ -920,7 +942,8 @@ func _drag_toe(now: SkaterState, t: SimTuning) -> void:
 
 func _bare_hands(on: bool) -> void:
 	_dropped.clear()
-	_rig.paint.set_shader_parameter("glove_colour", PlayerRig.TONES[_rig.face] if on else _kit.glove_colour)
+	_rig.paint.set_shader_parameter("skin_colour", PlayerRig.TONES[_rig.face])
+	_rig.paint.set_shader_parameter("bare_hands", 1.0 if on else 0.0)
 	if on:
 		_drop_stick()
 

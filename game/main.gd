@@ -55,6 +55,8 @@ var _demo: bool = false
 ## Who the goal and final shots follow, and seconds until the goal shot starts.
 var _star: int = 0
 var _until_goal_shot: float = 0.0
+## Seconds until the final score covers the winners.
+var _until_result: float = 0.0
 var _replay: Replay
 ## Panes that were out before the replay started, and seconds it has been on.
 var _panes := PackedFloat32Array()
@@ -64,6 +66,9 @@ var _replay_time: float = 0.0
 const REPLAY_AT: float = 0.05
 ## A click this soon after it starts was meant for something else.
 const REPLAY_GUARD: float = 0.4
+## How long the winners celebrate before the final score, and how soon a click ends that.
+const RESULT_WAIT: float = 4.0
+const RESULT_GUARD: float = 1.0
 ## How fast the linesman throws the puck down.
 const DROP_SPEED: float = 2.6
 var _crew: GlassCrew
@@ -118,7 +123,10 @@ func _ready() -> void:
 		if online.host != null:
 			_propose()
 			online.host.friend_left.connect(_on_friend_left)
-			online.host.friend_paused.connect(_on_friend_paused))
+			online.host.friend_paused.connect(_on_friend_paused)
+			online.host.friend_picked.connect(func(team: int, jersey: int) -> void:
+				if _demo:
+					menu.friend_picked(team, jersey)))
 	menu.invite_pasted.connect(func(words: String) -> void:
 		online.open_join(words)
 		_listen_to_host())
@@ -170,9 +178,9 @@ func _propose() -> void:
 		return
 	var next := LobbySetup.new()
 	next.mode = menu.mode
-	next.team = settings.team
-	next.foe = settings.foe
-	next.wear = settings.wear
+	next.team = menu.lineup.team
+	next.foe = menu.lineup.foe
+	next.wear = menu.lineup.wear
 	next.minutes = settings.minutes
 	next.level = settings.level
 	next.rules = settings.rules()
@@ -190,11 +198,8 @@ func _open_lobby() -> void:
 		_open_main_menu()
 		return
 	_start_demo()
-	if online.host != null:
-		menu.open_host()
-	else:
-		menu.open_join()
 	online.back_to_lobby()
+	menu.open_lobby()
 	_update_mouse()
 
 
@@ -309,7 +314,7 @@ func _start_as_host() -> void:
 	if not online.can_start():
 		return
 	# The host is always the home team.
-	_matchup = League.Matchup.new(settings.team, settings.foe, HUMAN_TEAM, settings.wear)
+	_matchup = League.Matchup.new(menu.lineup.team, menu.lineup.foe, HUMAN_TEAM, menu.lineup.wear)
 	var versus: bool = menu.mode == Link.Mode.VERSUS
 	var levels: Array[AiLevel] = [_level(1), _level(1 if versus else settings.level)]
 	var config: MatchConfig = settings.config()
@@ -369,6 +374,7 @@ func _open_match(p_sim: MatchSim, practice: bool, intro: bool) -> void:
 	_demo = false
 	lessons = null
 	_until_goal_shot = 0.0
+	_until_result = 0.0
 	_friend_seat = null
 	if not _matchup.same(_built_for) or _built_rink != p_sim.rink:
 		League.now = _matchup
@@ -412,7 +418,8 @@ func _on_friend_left(why: String) -> void:
 		for g: GoalieState in sim.goalies:
 			g.forget(sim.puck)
 	if sim.phase == MatchSim.Phase.OVER:
-		menu.open_result.call_deferred(sim, stats)
+		if _until_result <= 0.0:
+			menu.open_result.call_deferred(sim, stats)
 	else:
 		hud.notice(why.to_upper() + " THE COMPUTER PLAYS ON.", 4.0)
 
@@ -851,6 +858,10 @@ func _process(delta: float) -> void:
 	if menu.visible and menu.can_pause_play(_demo):
 		sounds.hush()
 		return
+	if _until_result > 0.0:
+		_until_result -= delta
+		if _until_result <= 0.0:
+			_open_result()
 	if _until_goal_shot > 0.0:
 		_until_goal_shot -= delta
 		if _until_goal_shot <= 0.0:
@@ -870,7 +881,7 @@ func _process(delta: float) -> void:
 	if shots.showing == CameraShots.Show.FIGHT and sim.fight != null:
 		shots.turn_with(sim.fight.angle)
 	if shots.showing != CameraShots.Show.NONE:
-		var star: Vector3 = _skater_views[_star].position
+		var star: Vector3 = _skater_views[_star].global_position
 		var near: bool = shots.showing == CameraShots.Show.GOAL or shots.showing == CameraShots.Show.FINAL
 		if not shots.advance(delta, star if near else _fight_spot if shots.showing == CameraShots.Show.FIGHT else puck_at):
 			_cut_to(CameraShots.Show.NONE)
@@ -936,7 +947,7 @@ func _dropped(shown: MatchSim, at: Vector3, blend: float, delta: float) -> Vecto
 	return Vector3(lerpf(_drop_from.x, at.x, down), high, lerpf(_drop_from.z, at.z, down))
 
 
-## The winners get the picture, and the final score comes up beside them.
+## The winners get the picture first, and then the final score.
 func _end_game() -> void:
 	if _demo:
 		_start_demo()
@@ -950,6 +961,11 @@ func _end_game() -> void:
 	for i: int in _skater_views.size():
 		_skater_views[i].celebrate(sim.skaters[i].team == won and sim.score[0] != sim.score[1], i)
 	_cut_to(CameraShots.Show.FINAL)
+	_until_result = RESULT_WAIT
+
+
+func _open_result() -> void:
+	_until_result = 0.0
 	if online.connected():
 		online.link().set_stage(Link.Stage.RESULTS)
 	menu.open_result(sim, stats, _role(), online.link().line.summary() if online.connected() else "")
@@ -974,6 +990,10 @@ func _mark_skaters() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
 	var any: bool = click != null and click.pressed or event.is_action_pressed(&"pause") or event.is_action_pressed(&"stick_move") or event.is_action_pressed(&"ui_accept")
+	if _until_result > 0.0:
+		if any and _until_result < RESULT_WAIT - RESULT_GUARD:
+			_open_result()
+		return
 	if any and not menu.visible and shots.showing in [CameraShots.Show.INTRO, CameraShots.Show.GOAL, CameraShots.Show.REPLAY, CameraShots.Show.REPAIR]:
 		_skip_shot()
 		return
@@ -984,7 +1004,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_update_mouse()
 	elif event.is_action_pressed(&"pause"):
 		if not menu.visible:
-			menu.open_pause(_role())
+			menu.open_pause(_role(), sim)
 			if online.connected():
 				online.link().set_paused(true)
 			_update_mouse()

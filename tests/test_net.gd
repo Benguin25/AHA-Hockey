@@ -200,6 +200,61 @@ func test_lobby_names_ready_and_changes() -> void:
 	check(a.status_there() == "NOT READY" and b.status_there() == "READY", "back in the lobby he is " + a.status_there())
 
 
+func test_the_friend_picks_his_own_team_and_jersey() -> void:
+	var ends: Array[LoopTransport] = LoopTransport.pair()
+	var t: NetTuning = load("res://tuning/net.tres") as NetTuning
+	var a := HostLink.new(ends[0], t)
+	var b := JoinLink.new(ends[1], t)
+	var lineup := GameSettings.new()
+	var offer := func(mode: Link.Mode) -> void:
+		var next := LobbySetup.new()
+		next.mode = mode
+		next.team = lineup.team
+		next.foe = lineup.foe
+		next.wear = lineup.wear
+		a.propose(next)
+	var heard := func(team: int, jersey: int) -> void:
+		if lineup.take(1, team, jersey):
+			offer.call(Link.Mode.VERSUS)
+	a.friend_picked.connect(heard)
+	var talk := func() -> void:
+		for i: int in 4:
+			a.poll(0.0)
+			b.poll(0.0)
+	offer.call(Link.Mode.VERSUS)
+	talk.call()
+	check(not b.has_picked() and b.is_settled(), "he picked something by himself")
+	b.pick(5, League.Wear.SPECIAL)
+	check(not b.is_settled(), "settled before the host heard it")
+	talk.call()
+	check(b.is_settled() and b.setup.foe == 5 and b.setup.wear.y == League.Wear.SPECIAL, "his pick did not count: %d in %d" % [b.setup.foe, b.setup.wear.y])
+	# The host changes his own team: the friend stays ready, and settled.
+	b.set_stage(Link.Stage.READY)
+	talk.call()
+	lineup.take(0, 3, League.Wear.HOME)
+	offer.call(Link.Mode.VERSUS)
+	talk.call()
+	check(b.setup.team == 3 and b.is_settled(), "the host's new team did not arrive")
+	check(a.stage_there == Link.Stage.READY and b.stage_here == Link.Stage.READY, "another team made him not ready")
+	# The host's team is taken. He hears so, and keeps what he had.
+	b.pick(3, League.Wear.HOME)
+	talk.call()
+	check(b.is_settled() and b.setup.foe == 5 and b.setup.team == 3, "both have the same team")
+	# In co-op the host picks both teams.
+	offer.call(Link.Mode.COOP)
+	talk.call()
+	check(a.stage_there != Link.Stage.READY, "still ready for another mode")
+	b.pick(6, League.Wear.HOME)
+	talk.call()
+	check(b.is_settled(), "he still waits for an answer in co-op")
+	check(lineup.foe == 5 and b.setup.foe == 5, "a co-op friend changed a team")
+	# Nonsense changes nothing.
+	b.pick(200, 9)
+	talk.call()
+	check(lineup.foe == 5, "a team that does not exist was picked")
+	a.friend_picked.disconnect(heard)
+
+
 ## Over the real connection, on this PC only.
 func test_friend_leaves_the_lobby_and_comes_back_on_the_same_invite() -> void:
 	var t: NetTuning = load("res://tuning/net.tres") as NetTuning
@@ -366,7 +421,7 @@ func test_connection_is_judged_by_its_gaps() -> void:
 				next = now + (hole if i % 120 < 3 else 30.0)
 			line.step(now, 40.0, true)
 		check(line.level == want, "a hole of %.0f ms is called %s" % [hole, LineQuality.WORDS[line.level]])
-		check(line.summary().contains("40 MS"), "summary is '%s'" % line.summary())
+		check(line.summary().contains("40 ms"), "summary is '%s'" % line.summary())
 
 
 ## What the friend's replays are made from is the host's match, however bad the line.

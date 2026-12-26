@@ -1,6 +1,6 @@
 extends Node
-## Photographs a man from every team in each of its three jerseys, for
-## the team select. Run it again when a kit or crest changes, or a team is added:
+## Photographs the empty rink in every team's light, for behind the men on team
+## select (game/menu_men.gd). Run it again when the arena changes, or a team is added:
 ## godot --path . --windowed --resolution 640x360 res://tools/menu_photos.tscn
 ## Name teams after "--" to do only those.
 
@@ -8,15 +8,10 @@ const OUT := "res://assets/menu/"
 const SIZE := Vector2i(1920, 1080)
 const COLD := Color(0.62, 0.80, 1.0)
 const WARM := Color(1.0, 0.86, 0.68)
-## The light on each team, in the order of League.CLUBS.
-const GLOW: Array[Color] = [
-	Color(0.35, 0.62, 1.0), Color(1.0, 0.28, 0.25), Color(1.0, 0.50, 0.16), Color(0.30, 0.85, 0.50),
-	Color(1.0, 0.80, 0.25), Color(0.66, 0.42, 1.0), Color(0.20, 0.90, 0.88), Color(0.80, 0.86, 0.95)]
 
 var _main: Main
 var _port: SubViewport
 var _stage: Node3D
-var _scene := SkaterView.Scene.new()
 
 
 func _ready() -> void:
@@ -38,16 +33,13 @@ func _ready() -> void:
 	for node: Node in _main.find_children("*", "Node3D", true, false):
 		if node is Officials or node is GoalieView or node is PuckView or node is GPUParticles3D:
 			(node as Node3D).visible = false
-	_scene.rink = _main.sim.rink
-	_scene.carrier = PuckState.NOBODY
 	_build_camera()
 	_dim_the_arena()
 	var only: PackedStringArray = OS.get_cmdline_user_args()
 	for which: int in League.size():
 		var file: String = League.CLUBS[which].get_file().get_basename()
 		if only.is_empty() or file in only:
-			for wear: int in League.Wear.size():
-				await _photograph(League.dressed(which, wear as League.Wear), which, file + ["", "_away", "_special"][wear])
+			await _photograph(which, "rink_" + file)
 	get_tree().quit()
 
 
@@ -62,8 +54,8 @@ func _build_camera() -> void:
 	get_viewport().disable_3d = true
 	var eye := Camera3D.new()
 	_port.add_child(eye)
-	eye.look_at_from_position(Vector3(0, 0.75, 4.9), Vector3(0, 0.95, 0))
-	eye.fov = 35
+	eye.look_at_from_position(MenuMen.EYE, MenuMen.AIM)
+	eye.fov = MenuMen.WIDE
 	eye.near = 0.03
 	var lens := CameraAttributesPractical.new()
 	lens.dof_blur_far_enabled = true
@@ -102,16 +94,15 @@ func _dim_the_arena() -> void:
 			paint.shader = dull
 
 
-## The same team on both sides: the menu shows the left half of one picture and
+## The same light on both sides: the menu shows the left half of one picture and
 ## the right half of another.
-func _photograph(kit: TeamData, which: int, file: String) -> void:
+func _photograph(which: int, file: String) -> void:
 	if _stage != null:
 		_stage.free()
 	_stage = Node3D.new()
 	add_child(_stage)
 	for side: float in [-1.0, 1.0]:
-		_stand(kit, 1 if side < 0.0 else 3, Vector2(side * 1.75, 0.4), side * -38.0, side > 0.0, which)
-		_spot(Vector3(side * 8, 6, 5), Vector3(side * 1.75, 1.2, 0.4), 11, GLOW[which], 13)
+		_spot(Vector3(side * 8, 6, 5), Vector3(side * 1.75, 1.2, 0.4), 11, MenuMen.GLOW[which], 13)
 		_spot(Vector3(side * 3, 8, -7), Vector3(side * 1.75, 1.2, 0.4), 16, COLD, 12)
 	_spot(Vector3(0, 4, 9), Vector3(0, 1, 0), 4.5, WARM, 22)
 	for i: int in 40:
@@ -119,22 +110,6 @@ func _photograph(kit: TeamData, which: int, file: String) -> void:
 	await RenderingServer.frame_post_draw
 	_port.get_texture().get_image().save_jpg(OUT + file + ".jpg", 0.9)
 	print(file)
-
-
-## Turned this many degrees from the camera.
-func _stand(kit: TeamData, man: int, at: Vector2, turn: float, left: bool, face: int) -> void:
-	var view: SkaterView = SkaterView.stand_in(_stage)
-	view.build(kit, man, face)
-	var s := SkaterState.new()
-	s.man = man
-	s.id = 100
-	s.left = left
-	s.facing = PI * 0.5 - deg_to_rad(turn)
-	s.pos = at
-	var look: Vector2 = at + s.facing_dir() * 6.0
-	_scene.puck = Vector3(look.x, 0.0, look.y)
-	for i: int in 90:
-		view.show_state(s, s, 1.0, _main.sim.tuning, MatchSim.DT, _scene)
 
 
 func _spot(from: Vector3, at: Vector3, energy: float, colour: Color, wide: float) -> void:

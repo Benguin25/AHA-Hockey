@@ -47,10 +47,10 @@ func setup() -> LobbySetup:
 
 
 func friend_name() -> String:
-	return link().name_there if link() != null and link().name_there != "" else "YOUR FRIEND"
+	return link().name_there if link() != null and link().name_there != "" else "Your friend"
 
 
-## One of the words in LobbyView.TINTS.
+## READY, NOT READY, LOADING, PLAYING, PAUSED or AFTER GAME.
 func status_here() -> String:
 	var l: Link = link()
 	# The host decides when it starts, so he is always ready.
@@ -95,11 +95,11 @@ func _say_where_we_are() -> void:
 	if not connected():
 		changed.emit()
 	elif host != null:
-		_tell("%s is ready. Press START GAME." % friend_name() if can_start() else "Waiting for %s to press READY." % friend_name())
+		_tell("%s is ready.\nPress Start." % friend_name() if can_start() else "Waiting for %s to press Ready." % friend_name())
 	elif join.stage_here == Link.Stage.READY:
 		_tell("Waiting for %s to start the game." % friend_name())
 	else:
-		_tell("You are in. Press READY when you are set.")
+		_tell("Press Ready when you are set.")
 
 
 func open_host() -> void:
@@ -140,9 +140,9 @@ func call_friend(words: String) -> void:
 		return
 	var found: Invite = Invite.from_text(words)
 	if found == null:
-		_tell("That is not a whole friend code. Copy all of it, then press PASTE CODE again.")
+		_tell("That is not a whole friend code. Copy all of it, then paste it again.")
 	elif not found.from_friend:
-		_tell("That is an invite, not a friend code. To join with it, go back and press JOIN A FRIEND.")
+		_tell("That is an invite, not a friend code. To join with it, go back and choose Join a friend.")
 	else:
 		host.code = found.code
 		if host.call_friend(found.addresses, found.port) != OK:
@@ -156,7 +156,7 @@ func _on_out_of_reach() -> void:
 	host.calling = false
 	host.code = _code
 	if host.open(Link.PORT, "127.0.0.1" if only_this_pc else "*") != OK:
-		_tell("Could not start hosting again. Go back and press HOST A GAME.")
+		_tell("Could not start hosting again. Go back and choose Host a game.")
 	elif host.refused != "":
 		_tell(host.refused)
 	elif left:
@@ -195,10 +195,10 @@ func open_join(words: String) -> void:
 	close()
 	var found: Invite = Invite.from_text(words)
 	if found == null:
-		_tell("That is not a whole invite. Copy all of it, then press PASTE INVITE again.")
+		_tell("That is not a whole invite. Copy all of it, then paste it again.")
 		return
 	if found.from_friend:
-		_tell("That is a friend code. The one who hosts pastes it, on the HOST A GAME page.")
+		_tell("That is a friend code. The one who hosts pastes it, under Host a game.")
 		return
 	join = _new_join()
 	join.code = found.code
@@ -260,7 +260,7 @@ func _write_invite(addresses: PackedStringArray) -> void:
 	elif only_this_pc:
 		_tell("Ready, on this PC only. Copy the invite.")
 	else:
-		_tell("Your router would not open. You can still host:\nyour friend presses JOIN A FRIEND, then MAKE A FRIEND CODE, and sends it to you. Press PASTE CODE here.")
+		_tell("Your router would not open, but you can still host. Your friend chooses Join a friend,\nthen Make a friend code, and sends it to you. Copy it and paste it below.")
 
 
 func _fail(why: String) -> void:

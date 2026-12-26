@@ -18,6 +18,9 @@ uniform float stripes = 0.0;
 uniform float armband = 0.0;
 // 1 leaves out his helmet and its strap.
 uniform float bare_head = 0.0;
+// 1 leaves out his gloves and shows the fists in them.
+uniform float bare_hands = 0.0;
+uniform vec3 skin_colour : source_color = vec3(0.6, 0.4, 0.3);
 // Name and number for the back, and the crest for the front.
 // 1 for a man drawn as a mirror image, so his print still reads the right way.
 uniform float mirrored = 0.0;
@@ -156,10 +159,13 @@ void fragment() {
 	if (bare_head > 0.5 && (part == 6 || part == 9)) {
 		discard;
 	}
+	if (part == (bare_hands > 0.5 ? 5 : 13)) {
+		discard;
+	}
 	vec3 m = vec3(abs(p.x), p.yz);
 	vec3 c = main_colour;
 	float rough = 0.86;
-	float spec = 0.25;
+	float spec = 0.16;
 	float metal = 0.0;
 	float cloth = 0.0;
 	float weave = 0.0;
@@ -175,7 +181,7 @@ void fragment() {
 		vec3 upper = normalize(SHOULDER - ELBOW);
 		float down = dot(m - ELBOW, fore);
 		float sleeve = smoothstep(0.24, 0.27, m.x) * step(-0.09, down);
-		float rise = p.y + 0.02 * smoothstep(0.0, 0.2, m.x);
+		float rise = p.y + 0.012 * smoothstep(0.05, 0.25, m.x);
 		if (!plain) {
 			vec3 round = normalize(cross(fore, vec3(0.0, 1.0, 0.0)));
 			vec4 cloth_colour = woven(mix(vec2(p.x, p.y - 0.915), vec2(dot(m - ELBOW, round), 0.21 - down), sleeve));
@@ -183,10 +189,10 @@ void fragment() {
 			shine = cloth_colour.a;
 		}
 		// Yoke across the shoulders, piped in trim.
-		float yoke = above(rise + 0.10 * smoothstep(0.10, 0.02, m.x) * step(p.z, 0.0), 1.532);
+		float yoke = above(rise, 1.532);
 		float shoulders = plain || design == 1 || design == 3 || design == 5 ? 1.0 : 0.0;
 		c = mix(c, accent_colour, yoke * shoulders);
-		c = mix(c, trim_colour, shoulders * band(rise + 0.10 * smoothstep(0.10, 0.02, m.x) * step(p.z, 0.0), 1.514, 1.532));
+		c = mix(c, trim_colour, shoulders * band(rise, 1.514, 1.532));
 		// Waist stripes.
 		float low = plain ? 1.0 - smoothstep(0.24, 0.27, m.x) * step(1.15, p.y) : 0.0;
 		float cuffs = plain ? sleeve : 0.0;
@@ -219,16 +225,18 @@ void fragment() {
 		}
 		// Seams: down the sides, round the shoulder and along the hem.
 		float seam = band(p.z - 0.012, -0.0012, 0.0012) * step(m.x, 0.27) * step(p.y, 1.36) + band(m.x - 0.05 * (1.5 - p.y), 0.232, 0.2345) * step(1.36, p.y)
-			+ band(p.y, 0.9185, 0.9205) + band(p.y, 0.9235, 0.9255) + band(down, 0.206, 0.208) * sleeve;
+			+ band(p.y, 0.8985, 0.9005) + band(p.y, 0.9035, 0.9055) + band(down, 0.206, 0.208) * sleeve;
 		c *= 1.0 - 0.35 * clamp(seam, 0.0, 1.0);
-		c = mix(c, trim_colour, above(0.095 - length(vec2(p.x, p.z + 0.022)), 0.0) * step(1.555, p.y));
+		c = mix(c, trim_colour, above(0.0815 - length(vec2(p.x, p.z + 0.022)), 0.0) * step(1.555, p.y));
 	} else if (part == 1) {
 		cloth = 0.75;
 		weave = 0.35;
 		c = pants_colour;
 		c = mix(c, trim_colour, band(p.z, -0.022, 0.022) * step(0.15, m.x));
 		c = mix(c, accent_colour, band(p.z, -0.009, 0.009) * step(0.15, m.x) * (1.0 - stripes));
-		rough = 0.62;
+		// A stripe round the bottom of each leg.
+		c = mix(c, trim_colour, band(p.y, 0.668, 0.690) * (1.0 - stripes));
+		rough = 0.74;
 	} else if (part == 2) {
 		cloth = 0.55;
 		weave = 1.0;
@@ -247,7 +255,7 @@ void fragment() {
 		c = vec3(0.022, 0.023, 0.027);
 		float z = p.z - 0.02;
 		c = mix(c, vec3(0.62), 0.8 * band(m.x - 0.135, -0.022, 0.022) * smoothstep(-0.02, -0.04, z) * step(-0.13, z) * step(0.13, p.y));
-		c = mix(c, vec3(0.30, 0.31, 0.33), 0.7 * step(z, -0.165));
+		c = mix(c, vec3(0.050, 0.052, 0.058), step(z + 0.25 * p.y, -0.121));
 		c = mix(c, accent_colour * 0.8, 0.8 * band(p.y - 0.25 * z, 0.110, 0.122) * step(-0.14, z) * step(z, 0.05));
 		rough = 0.38;
 		spec = 0.5;
@@ -256,9 +264,13 @@ void fragment() {
 		metal = 1.0;
 		rough = 0.22;
 	} else if (part == 5) {
-		c = mix(glove_colour, trim_colour, COLOR.r);
+		c = mix(glove_colour, glove_colour * 1.5 + 0.02, COLOR.r);
 		c = mix(c, vec3(0.05), COLOR.g);
 		rough = 0.62;
+		spec = 0.35;
+	} else if (part == 13) {
+		c = skin_colour;
+		rough = 0.55;
 		spec = 0.35;
 	} else if (part == 6) {
 		c = helmet_colour;
@@ -298,7 +310,7 @@ void fragment() {
 		// this never turns to noise the way the slope of a height would.
 		vec4 crease = relief(cloth_page, p, COLOR.rgb, 0.52);
 		vec4 mesh = relief(knit_page, p, COLOR.rgb, 0.034);
-		vec3 slope = crease.xyz * 0.62 * cloth + mesh.xyz * 0.22 * weave;
+		vec3 slope = crease.xyz * 0.42 * cloth + mesh.xyz * 0.22 * weave;
 		vec3 dx = dFdx(VERTEX);
 		vec3 dy = dFdy(VERTEX);
 		vec3 r1 = cross(dy, NORMAL);
@@ -311,8 +323,8 @@ void fragment() {
 		c *= 1.0 - 0.12 * fold * cloth;
 		c *= 1.0 - 0.10 * weave * (1.0 - mesh.w);
 		// Loose fibres catch the light round the edges.
-		RIM = 0.18 * weave;
-		RIM_TINT = 0.6;
+		RIM = 0.06 * weave;
+		RIM_TINT = 0.9;
 	}
 	float shade = COLOR.a;
 	// The gloss of a helmet is not dirty in its grooves.

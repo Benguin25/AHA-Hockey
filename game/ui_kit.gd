@@ -13,6 +13,11 @@ const RAISED := Color(0.07, 0.10, 0.17, 0.94)
 const ICE := Color(0.29, 0.74, 0.97)
 const GOLD := Color(1.0, 0.76, 0.27)
 const SOFT := Color(0.68, 0.76, 0.87)
+const GREEN := Color(0.27, 0.86, 0.42)
+const RED := Color(0.95, 0.33, 0.27)
+## The dark of the full screens, and what is written on white.
+const NIGHT := Color(0.015, 0.03, 0.067)
+const INK := Color8(10, 13, 20)
 const SLANT: float = 0.16
 
 
@@ -66,34 +71,6 @@ static func picture(parent: Node, art: Texture2D, box: Rect2) -> TextureRect:
 	node.position = box.position
 	node.size = box.size
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(node)
-	return node
-
-
-static func button(parent: Node, words: String, wide: float, action: Callable, size: int = 40) -> Button:
-	var node := Button.new()
-	node.text = words
-	node.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	node.custom_minimum_size = Vector2(wide, size * 1.55)
-	node.add_theme_font_override("font", load(HEAVY) as Font)
-	node.add_theme_font_size_override("font_size", size)
-	for state: String in ["font_color", "font_hover_color", "font_focus_color"]:
-		node.add_theme_color_override(state, Color.WHITE)
-	node.add_theme_color_override("font_pressed_color", GOLD)
-	var rest: StyleBoxFlat = panel(Color(0.06, 0.09, 0.16, 0.80), SLANT)
-	var lit: StyleBoxFlat = panel(Color(0.06, 0.36, 0.66, 0.96), SLANT)
-	lit.border_width_left = 8
-	lit.border_color = GOLD
-	for box: StyleBoxFlat in [rest, lit]:
-		box.content_margin_left = 34
-		box.content_margin_right = 26
-	node.add_theme_stylebox_override("normal", rest)
-	node.add_theme_stylebox_override("hover", lit)
-	node.add_theme_stylebox_override("pressed", lit)
-	node.add_theme_stylebox_override("focus", lit)
-	# One highlight: the mouse moves the same one the arrow keys do.
-	node.mouse_entered.connect(node.grab_focus)
-	node.pressed.connect(action)
 	parent.add_child(node)
 	return node
 

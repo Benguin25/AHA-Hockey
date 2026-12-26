@@ -16,7 +16,23 @@
 - **Ben's list after 0.7.0 (goalie holds, cellies, penalty replays, smoother everything): built, waiting for Ben to play it.** Version 0.8.0, protocol 9. See "Version 0.8.0" below.
 - **Ben's list after 0.8.0 (smooth online, Zach can host, lefties, sticks): built, waiting for Ben to play it.** Version 0.9.0, protocol 10. See "Version 0.9.0" below.
 - **New menus, eight teams, three jerseys each (Ben picked the mockup and asked for the rest): built, waiting for Ben to play it.** Version 0.10.0, protocol 11. See "Version 0.10.0" below.
+- **New player model, idle animation, and every other screen (Ben's picks from the mockups): built, waiting for Ben to play it.** Version 0.11.0, protocol 12. See "Version 0.11.0" below.
 - **Order from here:** Ben's feedback, the two-house test for 5, then created players, and the Sim and Arcade presets with sliders (rest of 6, and 9). After that, Be a Pro.
+
+## Version 0.11.0: new players, the rest of the screens
+
+Protocol 12. Older copies cannot join.
+
+- **Players:** new body, faces and bare fists in `tools/models/skater.py` and `faces.py`. Same 17 bones, so every animation still works. In team select and on the final score two live men stand and move by themselves (`game/menu_men.gd`, `game/idle_pose.gd`).
+- **Screens (Ben's picks):** Online 1 (`online_boxes.gd`), host and join with one paste box (`invite_page.gd`), Pause 1 (`pause_list.gd`), final score 2 (`result_page.gd`), Controls 1 and 3 together with tabs (`controls_page.gd`).
+- **Online lobby is separate screens (Ben):** the friend joins, then the host sets the match settings, then both pick teams. In versus each picks his own team and jersey and the other sees it at once. In co-op the host picks both teams. Changing a team does not cancel Ready, changing the rules does. Two players cannot have the same team, the one who has it keeps it.
+- The winners celebrate for 4 s before the final score. A click ends it after 1 s.
+- **Bug fixed:** the camera looked at empty boards when the star of the game was a lefty.
+- Menu pictures are new photographs with the new players. The check tools no longer change Ben's saved settings (`GameSettings.keep_file`).
+- Checked: all tests, versus and co-op with two copies on this PC, a second game after the first, a crash, pictures of every screen.
+- **Not checked:** the frame rate with nothing else running. It read 45 to 48 fps while Ben's own copy was open and using the graphics card. Hiding the skaters took 2.6 ms off 20.8 ms. Measure again with `tools/look.tscn`. Also not looked at: goalie saves up close with the new body.
+- The sim did not change, so no new AI-vs-AI run.
+- `tools/export.ps1 -Name something` builds beside a copy that is still open.
 
 ## Version 0.10.0: new menus, eight teams, jerseys
 
@@ -30,8 +46,6 @@ Protocol 11. Older copies cannot join.
 - If the two jerseys look too much alike, the side you did not just change puts on another one. A new team that clashes changes itself.
 - The Stags' home jersey is now red. Their white one is the away jersey.
 - The home team's crest, ribbon boards and fans are in the building. Online the host is always at home and picks both teams and jerseys.
-- Online, Rules, Controls, Pause and the final score keep their old look for now. Three mockups of each are waiting for Ben to pick: `screenshots/mockups/rest/index.html` (on his PC only). Rules has no page of its own there, it moves into the lobby's match settings.
-- **Asked for by Ben, not built yet:** in an online lobby each player picks his own team and jersey. Build it together with the lobby he picks. The friend has to send his pick to the host, so the protocol goes up. Ben does not mind either way about the automatic change when jerseys look alike, so it stays.
 - **Menu look, what Ben likes:** real arena pictures, big clean lists. Hates boxes on a settings page, stiff players on gradients, generic panels. Mockups: `screenshots/mockups/final/index.html`, on his PC only.
 - Checked: all tests, versus and co-op with two copies on this PC, every pairing of teams and jerseys for clashes, and pictures of the screens and ten matchups. The sim did not change, so no new AI-vs-AI run.
 

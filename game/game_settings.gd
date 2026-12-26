@@ -14,6 +14,9 @@ const REFS: Array[String] = ["Off", "Lenient", "Normal", "Strict"]
 const STRICTNESS: Array[float] = [0.0, 0.4, 0.7, 1.0]
 const GRAPHICS: Array[String] = ["Low", "Medium", "High"]
 
+## The check tools set this, so they never change the player's own settings.
+static var keep_file: bool = false
+
 var level: int = 1
 ## Minutes per period.
 var minutes: int = 4
@@ -59,6 +62,26 @@ func cycle_team(side: int, way: int) -> void:
 func put_on(side: int, jersey: int) -> void:
 	wear[side] = posmod(jersey, League.Wear.size())
 	_settle(1 - side)
+
+
+## Your team from an online game stays yours.
+func keep_team(which: int) -> void:
+	team = which
+	if foe == team:
+		foe = League.next(foe, 1, team)
+	_settle(1)
+
+
+## This side wants another team, in this jersey. False if the other side has that team.
+func take(side: int, which: int, jersey: int) -> bool:
+	if which == (foe if side == 0 else team):
+		return false
+	if side == 0:
+		team = which
+	else:
+		foe = which
+	put_on(side, jersey)
+	return true
 
 
 ## The home and away jerseys go with the place. A special one stays on.
@@ -140,6 +163,8 @@ func read() -> void:
 
 
 func write() -> void:
+	if keep_file:
+		return
 	var file := ConfigFile.new()
 	file.set_value("game", "level", level)
 	file.set_value("game", "minutes", minutes)
