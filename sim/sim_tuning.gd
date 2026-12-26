@@ -51,7 +51,9 @@ extends Resource
 @export_range(2, 60, 1) var pickup_max_speed: float
 @export_range(0, 2, 0.05) var pickup_height: float
 @export_range(0, 1.5, 0.05) var pickup_cooldown: float
-## Hitting the boards or a net faster than this knocks the puck loose.
+## Hitting the boards or a net faster than this is a bump you can see and hear.
+@export_range(1, 15, 0.1) var bump_speed: float
+## And faster than this knocks the puck loose: only a sprint nearly straight in.
 @export_range(1, 15, 0.1) var bump_lose_speed: float
 
 @export_group("Puck friction and bounce")

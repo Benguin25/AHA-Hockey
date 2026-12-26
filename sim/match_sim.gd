@@ -54,6 +54,8 @@ var _brains: Array[SkaterBrain] = []
 var _shot_live: bool = false
 var _period_over: bool = false
 var _stuck_clock: float = 0.0
+## A net is between the carried puck and where he wants it.
+var _round_corner: bool = false
 
 
 func _init(p_rink: RinkSpec, p_tuning: SimTuning, p_config: MatchConfig, seed_value: int,
@@ -217,9 +219,9 @@ func _move_skater(s: SkaterState, input: SkaterInput) -> void:
 	var impact: float = Skating.collide(s, rink, tuning)
 	for g: GoalieState in goalies:
 		impact = maxf(impact, Skating.collide_goalie(s, g, tuning))
-	if impact > tuning.bump_lose_speed:
+	if impact > tuning.bump_speed:
 		emit(SimEvent.BUMP, on_ice(s.pos), s.id, impact)
-		if has_puck and puck.carrier == s.id:
+		if impact > tuning.bump_lose_speed and has_puck and puck.carrier == s.id:
 			lose_puck(s)
 
 
@@ -621,7 +623,10 @@ func _drop_off(s: SkaterState) -> void:
 ## collides with everything, so it can be knocked or dragged off the stick.
 func _move_carried_puck() -> void:
 	var s: SkaterState = skaters[puck.carrier]
-	var chase: Vector2 = s.vel + (Skating.blade(s, tuning) - puck.flat_pos()) * (tuning.deke_tightness if s.deke_left > 0.0 else tuning.carry_tightness)
+	var spot: Vector2 = _carry_spot(s)
+	# His own speed carries it along, except round the corner of a net, where that would press it into the netting.
+	var along: Vector2 = Vector2.ZERO if _round_corner else s.vel
+	var chase: Vector2 = along + (spot - puck.flat_pos()) * (tuning.deke_tightness if s.deke_left > 0.0 else tuning.carry_tightness)
 	puck.vel = Vector3(chase.x, puck.vel.y, chase.y)
 	var before: Vector3 = puck.pos
 	_physics.move(puck, DT, tick_count, [], goalies)
@@ -632,8 +637,42 @@ func _move_carried_puck() -> void:
 		lose_puck(s)
 		puck.vel = Vector3.ZERO
 		return
-	if puck.flat_pos().distance_to(Skating.blade(s, tuning)) > tuning.lose_distance:
+	# Pulled in by the boards or round a net it lags a little, and that is fine
+	# as long as he could still reach it.
+	var free: bool = spot == Skating.blade(s, tuning)
+	var far: float = puck.flat_pos().distance_to(spot if free else s.pos)
+	if far > tuning.lose_distance + (0.0 if free else tuning.stick_reach):
 		lose_puck(s)
+
+
+## Where he wants the puck: on his blade, or pulled in to where there is room when
+## the blade is over the boards or through the side of a net.
+func _carry_spot(s: SkaterState) -> Vector2:
+	var blade: Vector2 = Skating.blade(s, tuning)
+	var room: float = tuning.puck_radius * 1.5
+	var over: float = rink.boards_distance(blade) + room
+	if over > 0.0:
+		blade -= rink.boards_normal(blade) * over
+	if rink.net_between(s.pos, blade):
+		blade = _short_of_net(s.pos, blade, room)
+	_round_corner = rink.net_between(puck.flat_pos(), blade)
+	if _round_corner:
+		# The puck is round the corner from the stick, so it goes by way of the corner.
+		return rink.net_corner(puck.flat_pos(), s.pos, room)
+	return blade
+
+
+## The last spot on the way that is still clear of the netting.
+func _short_of_net(from: Vector2, to: Vector2, room: float) -> Vector2:
+	var clear: float = 0.0
+	var blocked: float = 1.0
+	for i: int in 8:
+		var middle: float = (clear + blocked) * 0.5
+		if rink.net_between(from, from.lerp(to, middle)):
+			blocked = middle
+		else:
+			clear = middle
+	return from.lerp(to, clear).move_toward(from, room)
 
 
 ## A stick near a loose puck. Slow pucks and good passes stick to it. The faster

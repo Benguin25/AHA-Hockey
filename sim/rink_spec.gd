@@ -86,6 +86,16 @@ func net_between(a: Vector2, b: Vector2) -> bool:
 	return false
 
 
+## Just outside the corner of a net that something at p has to pass to get to
+## a point on another side of it.
+func net_corner(p: Vector2, to: Vector2, room: float) -> Vector2:
+	var out := Vector2(-1.0 if p.x < 0.0 else 1.0, -1.0 if p.y < 0.0 else 1.0)
+	var back: bool = absf(to.y) > goal_line_z() + net_depth * 0.5
+	var x: float = net_width * 0.5 + post_radius + room
+	var y: float = goal_line_z() + net_depth + room if back else goal_line_z() - room
+	return Vector2(x, y) * out
+
+
 ## Signed distance from a point (x, z) to the boards. Negative means inside.
 func boards_distance(p: Vector2) -> float:
 	var q: Vector2 = _corner_offset(p)

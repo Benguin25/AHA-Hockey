@@ -17,6 +17,8 @@ var offside: Array[bool] = [false, false]
 ## Whose long clear from his own half is still on its way, or -1.
 var icing: int = NOBODY
 var _was_in: Array[bool] = [false, false]
+## Play just started. A puck that is already in the zone was not brought in.
+var _fresh: bool = true
 
 
 ## Someone did something he should not. It hurts either way, but the ref has to
@@ -90,7 +92,7 @@ func _watch_lines(sim: MatchSim) -> void:
 		var inside: bool = puck_is_in(sim, team)
 		var ahead: bool = someone_ahead(sim, team)
 		var brought: bool = sim.puck.last_touch >= 0 and sim.skaters[sim.puck.last_touch].team == team
-		if inside and not _was_in[team] and brought and ahead:
+		if inside and not _was_in[team] and not _fresh and brought and ahead:
 			offside[team] = true
 		elif not inside or not ahead:
 			offside[team] = false
@@ -100,6 +102,7 @@ func _watch_lines(sim: MatchSim) -> void:
 			var side: float = 1.0 if sim.puck.pos.x >= 0.0 else -1.0
 			sim.blow(sim.tuning.freeze_pause, sim.rink.nearest_dot(Vector2(side * sim.rink.dot_from_centre, (sim.rink.blue_line_z() - 1.0) * dir)), "offside")
 			return
+	_fresh = false
 
 
 ## Sent from his own half, untouched over the far goal line, with one of theirs
@@ -182,7 +185,7 @@ func _owes(id: int) -> bool:
 func on_stop(sim: MatchSim) -> void:
 	icing = NOBODY
 	offside = [false, false]
-	_was_in = [false, false]
+	_fresh = true
 	for p: Penalty in delayed:
 		if p.free_shot:
 			sim.emit(SimEvent.PENALTY, sim.on_ice(sim.skaters[p.skater].pos), p.skater, 0.0, p.kind, p.team, shot_for)

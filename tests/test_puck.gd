@@ -131,3 +131,54 @@ func test_a_body_cannot_squeeze_the_puck_through_the_netting() -> void:
 			s.pos += s.vel * MatchSim.DT
 			physics.move(p, MatchSim.DT, k, [s] as Array[SkaterState])
 			check(physics.goal_end == 0, "squeezed in, try %d" % i)
+
+
+## Skates at the right-hand boards this many degrees off going along them, stick
+## aimed somewhere. True if he still has the puck after.
+func _keeps_it_at_the_boards(degrees: float, sprint: bool, aim_at: Vector2) -> bool:
+	var sim: MatchSim = new_sim()
+	var s: SkaterState = sim.skaters[0]
+	var way := Vector2(sin(deg_to_rad(degrees)), -cos(deg_to_rad(degrees)))
+	s.pos = Vector2(sim.rink.half_width() - (5.0 if degrees > 10.0 else 1.2), 8)
+	s.facing = way.angle()
+	s.vel = way * 7.5
+	var input := SkaterInput.new()
+	input.move = way
+	input.sprint = sprint
+	input.call_puck = true
+	for i: int in 90:
+		input.aim = Vector3(s.pos.x + aim_at.x, 0, s.pos.y + aim_at.y)
+		sim.tick(one(input))
+		input.call_puck = false
+		for e: SimEvent in sim.events:
+			if e.type == SimEvent.PUCK_LOST:
+				return false
+	return true
+
+
+func test_only_a_sprint_straight_into_the_boards_loses_the_puck() -> void:
+	for degrees: float in [5.0, 25.0, 45.0, 90.0]:
+		for aim_at: Vector2 in [Vector2(0, -6), Vector2(-6, -3), Vector2(6, -3), Vector2(6, 3)]:
+			check(_keeps_it_at_the_boards(degrees, false, aim_at), "lost it at %d degrees aiming %s" % [degrees, aim_at])
+			if degrees < 50.0:
+				check(_keeps_it_at_the_boards(degrees, true, aim_at), "lost it sprinting at %d degrees aiming %s" % [degrees, aim_at])
+	check(not _keeps_it_at_the_boards(90.0, true, Vector2(6, 0)), "a full sprint into the boards should cost him the puck")
+
+
+func test_the_puck_stays_with_him_round_the_net() -> void:
+	for gap: float in [0.5, 0.7, 0.9, 1.2, 1.6]:
+		for aim_at: Vector2 in [Vector2(6, 0), Vector2(3, 6), Vector2(3, -6)]:
+			var sim: MatchSim = new_sim()
+			var s: SkaterState = sim.skaters[0]
+			s.pos = Vector2(-5, -(sim.rink.goal_line_z() + sim.rink.net_depth + gap))
+			s.facing = 0.0
+			s.vel = Vector2(7.5, 0)
+			var input := SkaterInput.new()
+			input.move = Vector2(1, 0)
+			input.call_puck = true
+			for i: int in 70:
+				input.aim = Vector3(s.pos.x + aim_at.x, 0, s.pos.y + aim_at.y)
+				sim.tick(one(input))
+				input.call_puck = false
+				for e: SimEvent in sim.events:
+					check(e.type != SimEvent.PUCK_LOST, "lost it %.1f m behind the net aiming %s" % [gap, aim_at])

@@ -101,3 +101,26 @@ func test_five_line_up_on_every_dot_without_touching() -> void:
 			for b: SkaterState in sim.active:
 				if a.id < b.id:
 					check(a.pos.distance_to(b.pos) > sim.tuning.skater_radius * 2.0, "%d and %d overlap at %s" % [a.id, b.id, spot])
+
+
+func test_winning_a_draw_in_their_zone_is_not_offside() -> void:
+	for team: int in 2:
+		for real: bool in [false, true]:
+			var sim: MatchSim = _five()
+			var spot: Vector2 = sim.rink.nearest_dot(Vector2(7, 20 * MatchSim.attack_dir(team)))
+			sim.blow(0.1, spot, "test")
+			var inputs: Array[SkaterInput] = _blank(sim)
+			for i: int in 30:
+				sim.tick(inputs)
+			check(sim.phase == MatchSim.Phase.FACEOFF, "no faceoff was set")
+			var centre: int = sim.centre_of(team).id
+			for i: int in 200:
+				inputs[centre].shoot = sim.faceoff_timer <= 0.0
+				sim.tick(inputs)
+				if sim.phase == MatchSim.Phase.PLAY:
+					break
+			# The draw goes back to a teammate, who holds it with everyone in there.
+			inputs = _blank(sim)
+			if real:
+				inputs[centre + 1].call_puck = true
+			check(_whistle(sim, inputs, 1.0) == "", "team %d was offside off its own draw" % team)

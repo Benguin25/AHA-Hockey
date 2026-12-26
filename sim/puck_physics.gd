@@ -187,17 +187,19 @@ func _hit_nets(p: PuckState, before: Vector3, tick: int) -> void:
 	var depth: float = (p.pos.z - line * end) * end
 	var depth_before: float = (before.z - line * end) * end
 	var top: float = bar_y
+	# The mesh swallows a loose puck. One on a stick is dragged along it.
+	var slide: float = _t.net_bounce if p.carrier == PuckState.NOBODY else _t.board_slide
 	if depth > 0.0 and depth < _rink.net_depth + r and p.pos.y < top:
 		for side: float in [-1.0, 1.0]:
 			var wall: float = post_x * side
 			if absf(p.pos.x - wall) < r and depth < _rink.net_depth:
 				var s: float = -1.0 if before.x < wall else 1.0
 				p.pos.x = wall + s * r
-				_bounce(p, Vector3(s, 0.0, 0.0), _t.net_bounce, _t.net_bounce, SimEvent.NET, tick)
+				_bounce(p, Vector3(s, 0.0, 0.0), _t.net_bounce, slide, SimEvent.NET, tick)
 		if absf(p.pos.x) < post_x and absf(depth - _rink.net_depth) < r:
 			var s: float = -1.0 if depth_before < _rink.net_depth else 1.0
 			p.pos.z = (line + _rink.net_depth + s * r) * end
-			_bounce(p, Vector3(0.0, 0.0, s * end), _t.net_bounce, _t.net_bounce, SimEvent.NET, tick)
+			_bounce(p, Vector3(0.0, 0.0, s * end), _t.net_bounce, slide, SimEvent.NET, tick)
 	if depth > 0.0 and depth < _rink.net_depth and absf(p.pos.x) < post_x and absf(p.pos.y - top) < r:
 		var s: float = -1.0 if before.y < top else 1.0
 		p.pos.y = top + s * r
