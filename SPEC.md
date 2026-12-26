@@ -1,4 +1,4 @@
-# SPEC: arcade hockey game (no name yet)
+# SPEC: Barn Burner
 
 What the game is. Build order is in `INSTRUCTIONS.md`. Working rules are in `CLAUDE.md`.
 
@@ -77,6 +77,8 @@ Keyboard and mouse, all rebindable. Layout is **[default]**.
 | Holding left click as a pass arrives | One-timer | |
 
 **Shooting:** aim with the cursor and click. In the attacking zone the cursor picks a spot on the net. A pull-back-and-flick option like NHL's skill stick can be added later as a setting.
+
+**One-timers:** always go on net in the attacking zone. The cursor's side of the net when the shot leaves picks the side, and pointing above the net goes high.
 
 **Player switching:** works like NHL.
 - When you pass, you control the receiver.
@@ -218,7 +220,6 @@ Ben shared an NHL 25 screenshot as roughly how the camera, graphics and on-ice p
 
 ## 16. Still undecided
 
-- The name.
 - Whether 3-on-3 or 5-on-5 is the main mode long term. Decide after playing 3-on-3.
 - Whether to add the flick-style shot.
 - Line changes: none in the MVP. The bench only matters once injuries exist.

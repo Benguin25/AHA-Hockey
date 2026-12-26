@@ -60,7 +60,7 @@ func _ready() -> void:
 	menu.resumed.connect(_resume)
 	menu.clicked.connect(func() -> void: sounds.play("click", 0.6))
 	start(false)
-	menu.open("ARCADE HOCKEY", "", false)
+	menu.open("BARN BURNER", "", false)
 	Input.set_default_cursor_shape(Input.CURSOR_CROSS)
 	_update_mouse()
 
@@ -132,6 +132,8 @@ func _physics_process(_delta: float) -> void:
 	if _input.take_switch():
 		seat.switch_player(sim)
 	inputs[seat.skater] = _input.read(_aim_point(), _attack_dir())
+	if _is_one_timer(inputs[seat.skater].shoot):
+		inputs[seat.skater].aim = _one_timer_point()
 	if sim.config.periods > 0:
 		inputs[seat.skater].call_puck = false
 	seat.assist(inputs[seat.skater], sim)
@@ -208,7 +210,7 @@ func _process(delta: float) -> void:
 	camera.follow(puck_at, sim.puck.vel,
 		_before_skaters[seat.skater].pos.lerp(me.pos, blend), delta)
 	hud.show_state(me, sim, stats, delta)
-	_aim_marker.position = _aim_point() + Vector3(0, 0.03, 0)
+	_aim_marker.position = (_one_timer_point() if _is_one_timer(false) else _aim_point()) + Vector3(0, 0.03, 0)
 
 
 func _result() -> String:
@@ -263,6 +265,17 @@ func _attack_dir() -> float:
 func _aim_point() -> Vector3:
 	return Aiming.world_point(camera, _input.cursor,
 		sim.skaters[seat.skater].pos, _attack_dir(), sim.rink, _camera_tuning)
+
+
+## Shoot is pressed, or was a moment ago, with a pass on its way to you near their net.
+func _is_one_timer(shooting: bool) -> bool:
+	var me: SkaterState = sim.skaters[seat.skater]
+	return ((shooting or me.one_timer_ready) and sim.pass_coming_to(me)
+		and Aiming.near_net(me.pos, _attack_dir(), sim.rink))
+
+
+func _one_timer_point() -> Vector3:
+	return Aiming.one_timer_point(camera, _input.cursor, _attack_dir(), sim.rink, _camera_tuning)
 
 
 func _remember() -> void:

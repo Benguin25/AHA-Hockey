@@ -21,15 +21,15 @@
 | 40 AI-vs-AI games (about 2 minutes) | `powershell -ExecutionPolicy Bypass -File tools\ai_games.ps1 -Games 40 -Team0 pro -Team1 pro` |
 | Screenshots (real game, fake keys and mouse) | `powershell -ExecutionPolicy Bypass -File tools\screenshots.ps1` |
 | Make the sounds again (needs Python with numpy) | `python tools\make_sounds.py` |
-| Build `build\ArcadeHockey.exe` | `powershell -ExecutionPolicy Bypass -File tools\export.ps1` |
+| Build `build\BarnBurner.exe` | `powershell -ExecutionPolicy Bypass -File tools\export.ps1` |
 | Look screenshots with close-ups, plus drawing speed | `godot --path . --windowed --resolution 1920x1080 res://tools/look.tscn -- name 3` |
 | Rebuild models (needs numpy, and the MakeHuman files from `ASSETS.md` in `.tools/mh`) | `python tools\models\skater.py`, also `goalie.py`, `stick.py`, `fans.py` |
 | Rebuild textures (needs numpy, Pillow) | `python tools\make_textures.py` |
 
 ## Waiting on Ben
 
-- **One-timer aiming.** He finds it hard: the mouse is on the receiver for the pass, then has to reach the net in time. Today the shot goes exactly where the cursor is. Proposal: in the attacking zone a one-timer always goes on net, and a small mouse nudge after the pass picks the corner. Can live in `game/` with no change to `sim/`.
-- **The name.** He asked for options.
+- **Try the new one-timers**, then say yes or no to the step 1 look. Step 2 has not started.
+- **The name.** Ben picked Barn Burner. "Barnburners", also an arcade hockey game, is on Steam (In2itiv Gaming, 8 December 2026). Keep or change before anything is sold.
 
 ## Decisions
 
@@ -38,6 +38,8 @@
 - A carried puck chases the blade. It comes loose if it falls too far behind, or on a hard bump into the boards or a net.
 - With the puck the stick follows the cursor. Without it, the stick reaches for a loose puck nearby. Otherwise aiming behind you made you skate past the puck.
 - In the attacking zone the cursor picks a spot on the net. The net counts as 2.2x bigger to the cursor (`net_aim_assist`) because it is small on screen. The green dot shows the real target.
+- One-timers in the attacking zone always aim on net (Ben's call). The cursor's side of the net on screen when the shot leaves picks the side, and above the net goes high. The normal shot error still applies. It lives in `game/` (`Aiming.one_timer_point`), so the sim and the AI are unchanged. `one_timer_inset` (0.3 m, F1 panel) is how far inside the posts it aims.
+- The camera slides with the pass, so a still mouse can change sides of the net before the shot. The green dot shows the live target while shoot is held.
 - Shots within 70 degrees of where you face have no accuracy penalty (`free_shot_angle`).
 - Boards are drawn only from the inside so the near ones never hide play.
 - Puck radius is 6 cm (real is 3.8) and it is drawn 1.5x bigger for readability.
@@ -96,6 +98,7 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 - How goals went in: wrist 62%, rebounds 20%, one-timers 11%, no shot (jammed or carried in) 6%, slap 1%. 83% from inside 6 m, 2% from beyond 10 m.
 - 20 games: All-Star beat Rookie 20-0.
 - Pro goalie, set, perfect aim: best spot on the ice scores about 50% (6 m out). A cross-crease one-timer scores 56%, a straight wrist shot from the same spot 7%.
+- Assisted one-timers, 600 test shots from all over the zone: 93% on net. The rest miss through normal shot error.
 
 ## Known issues
 

@@ -18,3 +18,4 @@ furthest_back = 37.5
 furthest_forward = -3.0
 shake_size = 0.35
 net_aim_assist = 2.2
+one_timer_inset = 0.3

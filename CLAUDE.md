@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Arcade hockey game for Windows PC, modelled on EA's NHL series ("Chell") with bigger hits. Made in Godot by Ben, with you doing all the building.
+**Barn Burner**: arcade hockey game for Windows PC, modelled on EA's NHL series ("Chell") with bigger hits. Made in Godot by Ben, with you doing all the building.
 
 - `SPEC.md`: what the game is. Read it before any gameplay work.
 - `INSTRUCTIONS.md`: milestones and how to pass each one. Read the current milestone before starting.

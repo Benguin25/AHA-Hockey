@@ -38,6 +38,19 @@ func _process(delta: float) -> void:
 	_slowest = maxf(_slowest, delta)
 
 
+## Says where each one-timer was heading when it left the stick.
+func _physics_process(_delta: float) -> void:
+	if _main == null or _main.sim == null or _main.menu.visible:
+		return
+	for e: SimEvent in _main.sim.events:
+		if e.type == SimEvent.SHOT and e.detail == "one_timer" and _main.sim.skaters[e.skater].team == 0:
+			var rink: RinkSpec = _main.sim.rink
+			var at: Vector3 = rink.crossing(_main.sim.puck.pos, _main.sim.puck.vel, -1.0, _main.sim.tuning.gravity)
+			var net: Vector2 = _main.camera.unproject_position(Vector3(0, 0, -rink.goal_line_z()))
+			print("one-timer: cursor %+.0f px from the middle of the net, aimed at %s, crosses the line at %s, on net %s" % [
+				_main._input.cursor.x - net.x, _main._one_timer_point(), at, rink.in_net_mouth(at)])
+
+
 func _play() -> void:
 	# The window sends its own mouse event on opening, so point after that.
 	await _wait(0.5)
@@ -78,7 +91,9 @@ func _practice() -> void:
 		await _wait(0.1)
 		_click(false, MOUSE_BUTTON_RIGHT)
 		await _wait(0.03)
-		_aim_at_net(Vector2(-0.6 if i % 2 == 0 else 0.6, 0.8))
+		# The last one leaves the cursor on the passer's target: it must still go on net.
+		if i < 2:
+			_aim_at_net(Vector2(-0.6 if i == 0 else 0.6, 0.8))
 		_click(true)
 		await _wait(0.15)
 		await _shot("03_one_timer_ready_%d" % i)

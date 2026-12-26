@@ -1,6 +1,6 @@
-# Arcade Hockey
+# Barn Burner
 
-Arcade hockey prototype for Windows, made in Godot 4.8. No name yet.
+Arcade hockey for Windows, made in Godot 4.8.
 
 - Play: double-click `play.bat`
 - Test: `powershell -ExecutionPolicy Bypass -File tools\test.ps1`
