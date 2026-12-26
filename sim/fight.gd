@@ -1,7 +1,7 @@
 class_name Fight
 extends RefCounted
-## Two men drop the gloves. It is offered at a whistle after something dirty or
-## huge, and only happens if both want it. A punch beats a grab, a grab beats a
+## Two men drop the gloves. It is offered right after something dirty or huge,
+## while play goes on, and only happens if both want it before the time is up. A punch beats a grab, a grab beats a
 ## block, a block beats a punch.
 
 enum Stage { OFFER, MEET, FIGHT }
@@ -82,14 +82,24 @@ static func anger(sim: MatchSim, by: SkaterState, on: SkaterState) -> void:
 		sim.grudge_tick = sim.tick_count
 
 
-## At a whistle: do they want to settle it?
+## Once a tick during play: a moment after the hit they are asked, and nobody stops for it.
+static func in_play(sim: MatchSim, inputs: Array[SkaterInput]) -> void:
+	if sim.fight != null:
+		sim.fight.wait_for_answers(sim, inputs)
+	elif not sim.grudge.is_empty() and (sim.tick_count - sim.grudge_tick) * MatchSim.DT > sim.tuning.fight_ask_delay:
+		maybe_offer(sim)
+
+
+## Do they want to settle it?
 static func maybe_offer(sim: MatchSim) -> void:
-	if sim.grudge.is_empty():
+	if sim.grudge.is_empty() or sim.fight != null:
 		return
 	var pair: Array[int] = sim.grudge
 	sim.grudge = []
 	var t: SimTuning = sim.tuning
 	if (sim.tick_count - sim.grudge_tick) * MatchSim.DT > t.fight_memory or sim.ref.shot_for >= 0:
+		return
+	if sim.offer_tick >= 0 and (sim.tick_count - sim.offer_tick) * MatchSim.DT < t.fight_between:
 		return
 	for id: int in pair:
 		if sim.skaters[id].place != SkaterState.Place.ICE or sim.skaters[id].hurt:
@@ -102,24 +112,55 @@ static func maybe_offer(sim: MatchSim) -> void:
 		m.will = sim.ai != null and sim.rng.randf() < sim.ai.fight_will
 		m.wait = sim.rng.randf_range(0.4, 1.2)
 	sim.fight = fight
+	sim.offer_tick = sim.tick_count
 	sim.emit(SimEvent.FIGHT_OFFER, sim.on_ice(sim.skaters[pair[0]].pos), pair[0], t.fight_offer_time, "", sim.skaters[pair[0]].team, pair[1])
 
 
-## Waits for both to say yes. Play cannot restart while this is open.
+## Waits for both to say yes. At a whistle play cannot restart while this is open.
 func wait_for_answers(sim: MatchSim, inputs: Array[SkaterInput]) -> void:
 	clock -= MatchSim.DT
 	var ready: bool = true
-	for m: Man in men:
+	for i: int in 2:
+		var m: Man = men[i]
 		var s: SkaterState = sim.skaters[m.id]
-		var pressed: bool = inputs[m.id].protect
+		var pressed: bool = _says_yes(sim, m, inputs)
 		m.fresh = m.fresh or not pressed
 		m.yes = m.yes or (pressed and m.fresh)
+		if not m.yes and men[1 - i].yes and _is_no(sim, m):
+			sim.fight = null
+			sim.emit(SimEvent.FIGHT_OFFER, sim.on_ice(s.pos), m.id, 0.0, "no", s.team, men[1 - i].id)
+			return
 		# He has to be on his feet first.
 		ready = ready and m.yes and s.stun_left == 0.0 and s.place == SkaterState.Place.ICE
-	if ready:
+	var agreed: bool = men[0].yes and men[1].yes
+	if agreed and sim.phase == MatchSim.Phase.PLAY:
+		sim.blow(sim.tuning.fight_hold, sim.rink.nearest_dot(sim.puck.flat_pos()), "fight")
+	elif ready:
 		_square_off(sim)
-	elif clock <= 0.0 and not (men[0].yes and men[1].yes and clock > -sim.tuning.smash_time):
+	elif clock <= 0.0 and not (agreed and clock > -sim.tuning.smash_time):
 		sim.fight = null
+
+
+## Somebody playing for his team answers for him, whoever they are skating as.
+## Without anybody he makes up his own mind.
+func _says_yes(sim: MatchSim, m: Man, inputs: Array[SkaterInput]) -> bool:
+	if not _has_boss(sim, m):
+		return m.will and clock < sim.tuning.fight_offer_time - m.wait
+	for s: SkaterState in sim.skaters:
+		if s.team == sim.skaters[m.id].team and sim.played[s.id] and inputs[s.id].protect:
+			return true
+	return false
+
+
+func _is_no(sim: MatchSim, m: Man) -> bool:
+	return not _has_boss(sim, m) and not m.will and clock < sim.tuning.fight_offer_time - m.wait
+
+
+static func _has_boss(sim: MatchSim, m: Man) -> bool:
+	for s: SkaterState in sim.skaters:
+		if s.team == sim.skaters[m.id].team and sim.played[s.id]:
+			return true
+	return false
 
 
 func _square_off(sim: MatchSim) -> void:
@@ -136,6 +177,7 @@ func _square_off(sim: MatchSim) -> void:
 	var over: float = sim.rink.boards_distance(spot) + room
 	if over > 0.0:
 		spot -= sim.rink.boards_normal(spot) * over
+	sim.emit(SimEvent.FIGHT_OFFER, sim.on_ice(spot), men[0].id, 0.0, "on", sim.skaters[men[0].id].team, men[1].id)
 
 
 func place_of(i: int, t: SimTuning) -> Vector2:
@@ -303,10 +345,10 @@ func think(sim: MatchSim, s: SkaterState) -> SkaterInput:
 		return input
 	var m: Man = men[i]
 	var foe: Man = men[1 - i]
-	m.wait -= MatchSim.DT
 	if stage == Stage.OFFER:
-		input.protect = m.will and m.wait <= 0.0
+		input.protect = m.will and clock < sim.tuning.fight_offer_time - m.wait
 		return input
+	m.wait -= MatchSim.DT
 	if stage != Stage.FIGHT:
 		return input
 	if m.wait <= 0.0:

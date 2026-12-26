@@ -227,6 +227,10 @@ extends Resource
 ## Slides into the boards faster than this may go over them, into the bench or
 ## through the broken glass.
 @export_range(0, 20, 0.1) var over_speed: float
+## The furthest a man can slide after a hit and still go over the boards, and
+## still break the glass. Metres.
+@export_range(0, 15, 0.1) var over_slide: float
+@export_range(0, 15, 0.1) var glass_slide: float
 @export_range(0, 1, 0.01) var over_chance: float
 ## How fast he goes over, how far outside the boards he lands, and how long he
 ## takes to climb back once he is on his feet.
@@ -236,9 +240,11 @@ extends Resource
 ## Hits this hard can put him out for the rest of the game.
 @export_range(5, 30, 0.1) var injury_force: float
 @export_range(0, 1, 0.01) var injury_chance: float
-## Play goes on this long after broken glass or an injury, and then stops for this long.
+## Play goes on at least this long after broken glass or an injury, and then
+## stops for this long. Putting in a new pane comes on top.
 @export_range(0.1, 5, 0.1) var trouble_wait: float
 @export_range(0.5, 6, 0.1) var trouble_pause: float
+@export_range(1, 8, 0.1) var glass_fix_time: float
 
 @export_group("Shots that knock the goalie over")
 ## How hard the shot has to hit him. 0 chance turns it off.
@@ -314,6 +320,9 @@ extends Resource
 ## The puck drops at a random moment between these.
 @export_range(0.2, 4, 0.05) var faceoff_wait_min: float
 @export_range(0.2, 5, 0.05) var faceoff_wait_max: float
+## They skate in to the dot from at most this far away, this fast.
+@export_range(0, 8, 0.1) var faceoff_glide: float
+@export_range(1, 10, 0.1) var faceoff_glide_speed: float
 ## Pressing before the drop locks you out for this long after it.
 @export_range(0, 2, 0.05) var faceoff_jump_penalty: float
 ## Nobody pressed for this long: it is a coin flip.
@@ -360,9 +369,12 @@ extends Resource
 @export_range(0.5, 6, 0.1) var solo_pause: float
 
 @export_group("Fights")
-## How long a dirty or huge hit is remembered, and how often the next whistle brings an offer.
+## How long a dirty or huge hit is remembered, and how often it brings an offer.
 @export_range(0, 60, 1) var fight_memory: float
 @export_range(0, 1, 0.05) var fight_offer_chance: float
+## Seconds after the hit before they are asked, and at least this long between two offers.
+@export_range(0, 3, 0.1) var fight_ask_delay: float
+@export_range(0, 300, 5) var fight_between: float
 ## Seconds to answer, and what is left of the stop after that.
 @export_range(0.5, 6, 0.1) var fight_offer_time: float
 @export_range(0.1, 3, 0.1) var fight_hold: float

@@ -68,6 +68,8 @@ var stun_left: float = 0.0
 var down: bool = false
 ## Knocked down and still sliding from it: the boards may not hold him.
 var flying: bool = false
+## Metres he has slid since that hit.
+var flew: float = 0.0
 ## Out of the game. Stays down until the next stop.
 var hurt: bool = false
 ## Seconds until he is back from over the boards.
@@ -106,6 +108,7 @@ func stand_ready(p_facing: float) -> void:
 	stun_left = 0.0
 	down = false
 	flying = false
+	flew = 0.0
 	away_left = 0.0
 	wall_speed = 0.0
 	pickup_wait = 0.0
@@ -162,6 +165,7 @@ func copy_from(other: SkaterState) -> void:
 	poke_used = other.poke_used
 	down = other.down
 	flying = other.flying
+	flew = other.flew
 	hurt = other.hurt
 	away_left = other.away_left
 	fired_left = other.fired_left

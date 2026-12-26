@@ -19,7 +19,8 @@ const DETAILS: Array[String] = [
 	"tripping", "hooking", "high_stick", "interference", "boarding", "charging",
 	"offside", "icing", "penalty", "shootout", "penalty_shot", "scored",
 	"smash", "bench", "glass", "injury", "cross", "slash", "cross_checking", "slashing",
-	"landed", "blocked", "grab", "knockout", "decision"]
+	"landed", "blocked", "grab", "knockout", "decision",
+	"fight", "on", "no"]
 const SIZE: int = 18
 ## Fits in one message together with the snapshot.
 const MOST: int = 32

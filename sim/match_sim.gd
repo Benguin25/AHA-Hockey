@@ -41,14 +41,21 @@ var ref := Referee.new()
 ## Someone is alone against the goalie. Null the rest of the time.
 var solo: Solo = null
 var shootout: Shootout = null
-## Seconds until the whistle for broken glass or an injury, and which it is.
+## Seconds until the whistle for broken glass, and whether a pane is out.
 var trouble_left: float = 0.0
-var trouble: String = ""
+var glass_out: bool = false
+## Whose man is lying there hurt, or -1, and seconds everyone gets to see it.
+var hurt_team: int = -1
+var hurt_wait: float = 0.0
 ## Two men dropping the gloves, or being asked to. Null the rest of the time.
 var fight: Fight = null
 ## Who did what to whom last, and when. Empty when there is nothing to settle.
 var grudge: Array[int] = []
 var grudge_tick: int = 0
+## When two men were last asked, or -1.
+var offer_tick: int = -1
+## Which skaters somebody outside gave inputs for this tick. The AI has the rest.
+var played: Array[bool] = []
 ## Off for five minutes after a fight, and out for the game, by team and roster spot.
 var sitting: Array[Fight.Sitting] = []
 var unfit: Array[Vector2i] = []
@@ -156,6 +163,9 @@ func tick(given: Array[SkaterInput]) -> void:
 	assert(given.size() == skaters.size())
 	events.clear()
 	tick_count += 1
+	played.clear()
+	for input: SkaterInput in given:
+		played.append(input != null)
 	var inputs: Array[SkaterInput] = _fill_inputs(given)
 	if solo != null and solo.wait > 0.0:
 		inputs[solo.shooter] = SkaterInput.new()
@@ -181,6 +191,8 @@ func tick(given: Array[SkaterInput]) -> void:
 			elif phase == Phase.PLAY:
 				ref.step(self)
 				_run_clock()
+				if phase == Phase.PLAY:
+					Fight.in_play(self, inputs)
 		Phase.DEAD:
 			_wait_for_restart(inputs)
 		Phase.FIGHT:
@@ -378,6 +390,7 @@ func _next_try() -> void:
 ## Clears the ice for one man and puts the puck on his stick at centre.
 func _start_solo(shooter: int, for_shootout: bool) -> void:
 	solo = Solo.new(shooter, for_shootout, tuning.solo_wait)
+	glass_out = false
 	Smash.send_in(self)
 	var watching: Array[int] = [0, 0]
 	for s: SkaterState in skaters:
@@ -443,10 +456,14 @@ func _end_solo(scored: bool) -> void:
 func _stop_play(seconds: float, spot: Vector2) -> void:
 	phase = Phase.DEAD
 	dead_timer = seconds if ref.delayed.is_empty() else maxf(seconds, tuning.penalty_pause)
+	if glass_out:
+		# Two men put a new pane in before anyone lines up.
+		dead_timer += tuning.glass_fix_time
 	faceoff_spot = spot
 	_stuck_clock = 0.0
 	_shot_live = false
 	trouble_left = 0.0
+	hurt_team = -1
 	puck.clear_pass()
 	ref.on_stop(self)
 
@@ -474,27 +491,29 @@ func _run_clock() -> void:
 		emit(SimEvent.PERIOD_END, puck.pos, -1, float(period))
 
 
-## Lines everyone up around a dot and waits for the drop.
+## Everyone skates in to his place round a dot, and then waits for the drop.
 func _set_faceoff(spot: Vector2) -> void:
 	phase = Phase.FACEOFF
 	faceoff_spot = spot
 	faceoff_timer = rng.randf_range(tuning.faceoff_wait_min, tuning.faceoff_wait_max)
+	glass_out = false
 	Smash.send_in(self)
 	ref.line_up(self)
-	var lined_up: Array[int] = [0, 0]
+	var homes: PackedVector2Array = _faceoff_homes()
 	for s: SkaterState in active:
-		var place: int = lined_up[s.team]
-		lined_up[s.team] += 1
-		var side: float = 1.0 if place % 2 == 1 else -1.0
-		var offset := Vector2(side * config.line_spacing * ceilf(place / 2.0),
-			tuning.faceoff_gap if place == 0 else config.start_back)
-		if place > 0 and place <= config.faceoff_spots.size():
-			offset = config.faceoff_spots[place - 1]
-		s.pos = spot + offset * Vector2(1.0, -attack_dir(s.team))
-		var over: float = rink.boards_distance(s.pos) + tuning.skater_radius
-		if over > 0.0:
-			s.pos -= rink.boards_normal(s.pos) * over
-		s.stand_ready(Vector2(0.0, attack_dir(s.team)).angle())
+		var home: Vector2 = homes[s.id]
+		var ahead := Vector2(0.0, attack_dir(s.team))
+		# He comes from where he was, but only the last few metres of it.
+		var from: Vector2 = s.pos - home
+		if s.pos == Vector2.ZERO or rink.boards_distance(s.pos) > 0.0:
+			from = -ahead * tuning.faceoff_glide
+		# Never through the other team.
+		if from.dot(ahead) > 0.0:
+			from.y = 0.0
+		s.pos = _on_the_ice(home + from.limit_length(tuning.faceoff_glide))
+		if rink.net_between(s.pos, home):
+			s.pos = home
+		s.stand_ready((home - s.pos).angle() if s.pos.distance_to(home) > 1.0 else ahead.angle())
 		s.stamina = minf(s.stamina + tuning.whistle_stamina, 1.0)
 		s.winded = false
 	_reset_puck()
@@ -504,9 +523,53 @@ func _set_faceoff(spot: Vector2) -> void:
 	emit(SimEvent.FACEOFF_SET, puck.pos)
 
 
+## Where everyone lines up, by skater.
+func _faceoff_homes() -> PackedVector2Array:
+	var homes := PackedVector2Array()
+	homes.resize(skaters.size())
+	var lined_up: Array[int] = [0, 0]
+	for s: SkaterState in active:
+		var place: int = lined_up[s.team]
+		lined_up[s.team] += 1
+		var side: float = 1.0 if place % 2 == 1 else -1.0
+		var offset := Vector2(side * config.line_spacing * ceilf(place / 2.0),
+			tuning.faceoff_gap if place == 0 else config.start_back)
+		if place > 0 and place <= config.faceoff_spots.size():
+			offset = config.faceoff_spots[place - 1]
+		homes[s.id] = _on_the_ice(faceoff_spot + offset * Vector2(1.0, -attack_dir(s.team)))
+	return homes
+
+
+func _on_the_ice(at: Vector2) -> Vector2:
+	var over: float = rink.boards_distance(at) + tuning.skater_radius
+	return at - rink.boards_normal(at) * over if over > 0.0 else at
+
+
+## The last few metres to the dot, slowing down. True once everyone is there.
+func _glide_in() -> bool:
+	var homes: PackedVector2Array = _faceoff_homes()
+	var there: bool = true
+	for s: SkaterState in active:
+		var gap: Vector2 = homes[s.id] - s.pos
+		var look: float = Vector2(0.0, attack_dir(s.team)).angle()
+		if gap.length() < 0.03:
+			s.pos = homes[s.id]
+			s.vel = Vector2.ZERO
+		else:
+			there = false
+			s.vel = gap.normalized() * minf(gap.length() * 3.2 + 0.5, tuning.faceoff_glide_speed)
+			s.pos = s.pos.move_toward(homes[s.id], s.vel.length() * DT)
+			if gap.length() > 1.0:
+				look = gap.angle()
+		s.facing = rotate_toward(s.facing, look, 7.0 * DT)
+	return there
+
+
 ## The first centre to press shoot or pass after the drop wins it back to a
 ## teammate. Pressing early locks you out for a moment.
 func _hold_faceoff(inputs: Array[SkaterInput]) -> void:
+	if not _glide_in():
+		return
 	var dropped_before: bool = faceoff_timer <= 0.0
 	faceoff_timer -= DT
 	if faceoff_timer <= 0.0 and not dropped_before:

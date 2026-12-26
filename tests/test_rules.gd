@@ -115,6 +115,34 @@ func test_first_press_after_the_drop_wins_and_jumping_early_loses() -> void:
 		check(winner == (1 if early else 0), "early %s: team %d won" % [early, winner])
 
 
+func test_they_skate_in_to_the_dot_and_it_is_quick() -> void:
+	for spot: Vector2 in [Vector2.ZERO, Vector2(6.7, -20.1), Vector2(-6.7, 20.1)]:
+		var sim: MatchSim = match_sim(4)
+		for s: SkaterState in sim.skaters:
+			s.pos = Vector2(-9 + s.id * 3.5, 8 - s.id * 3)
+		sim._set_faceoff(spot)
+		var homes: PackedVector2Array = sim._faceoff_homes()
+		var moved: float = 0.0
+		for s: SkaterState in sim.active:
+			moved = maxf(moved, s.pos.distance_to(homes[s.id]))
+		check(moved > 1.0 and moved <= sim.tuning.faceoff_glide + 0.01, "they start %.1f m out" % moved)
+		var ticks: int = 0
+		var fastest: float = 0.0
+		var idle: Array[SkaterInput] = []
+		for i: int in sim.skaters.size():
+			idle.append(SkaterInput.new())
+		while sim.faceoff_timer > 0.0 and ticks < 600:
+			var was: Vector2 = sim.skaters[0].pos
+			sim.tick(idle)
+			fastest = maxf(fastest, sim.skaters[0].pos.distance_to(was) * 60.0)
+			ticks += 1
+		for s: SkaterState in sim.active:
+			check(s.pos.distance_to(homes[s.id]) < 0.05, "skater %d is not in his place" % s.id)
+			check(absf(angle_difference(s.facing, Vector2(0.0, MatchSim.attack_dir(s.team)).angle())) < 0.05, "skater %d looks the wrong way" % s.id)
+		check(ticks < 180, "the drop took %.1f s" % (ticks / 60.0))
+		check(fastest <= sim.tuning.faceoff_glide_speed + 0.1, "%.1f m/s is a jump" % fastest)
+
+
 func test_shot_error_grows_under_pressure() -> void:
 	var t: SimTuning = tuning()
 	var s := SkaterState.new()

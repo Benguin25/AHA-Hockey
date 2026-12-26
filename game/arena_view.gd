@@ -246,6 +246,28 @@ func broken_glass() -> PackedFloat32Array:
 	return _broken.duplicate()
 
 
+## The foot of the first pane that is out, and the way in to the ice from there.
+## Empty when they are all whole.
+func hole() -> Array[Vector3]:
+	var which: float = -1.0
+	for pane: float in _broken:
+		which = maxf(which, pane)
+	if which < 0.0:
+		return []
+	var left: float = which * PANE
+	var loop: PackedVector2Array = _rink.perimeter(24)
+	for i: int in loop.size():
+		var from: Vector3 = RinkView._off(loop[i], _rink, Vector2(0.09, 0.0))
+		var to: Vector3 = RinkView._off(loop[(i + 1) % loop.size()], _rink, Vector2(0.09, 0.0))
+		var long: float = Vector2(from.x, from.z).distance_to(Vector2(to.x, to.z))
+		if left <= long:
+			var at: Vector3 = from.lerp(to, left / long)
+			var out: Vector2 = _rink.boards_normal(Vector2(at.x, at.z) * 0.995)
+			return [Vector3(at.x, 0.0, at.z), Vector3(-out.x, 0.0, -out.y)]
+		left -= long
+	return []
+
+
 func leave_broken(panes: PackedFloat32Array) -> void:
 	mend_glass()
 	_broken = panes

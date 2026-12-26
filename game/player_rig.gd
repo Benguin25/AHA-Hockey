@@ -156,11 +156,11 @@ func pose_limb(first: StringName, second: StringName, end: StringName, a: Vector
 ## The same when the middle joint is already known. Front is the way the knee or elbow faces.
 func point_limb(first: StringName, second: StringName, end: StringName, a: Vector3, b: Vector3, c: Vector3,
 		pole: Vector3, rest_pole := Vector3.FORWARD) -> void:
-	set_bone(first, _limb_frame(b - a, pole) * _limb_frame(rest[second] - rest[first], rest_pole).transposed(), a)
-	set_bone(second, _limb_frame(c - b, pole) * _limb_frame(rest[end] - rest[second], rest_pole).transposed(), b)
+	set_bone(first, limb_frame(b - a, pole) * limb_frame(rest[second] - rest[first], rest_pole).transposed(), a)
+	set_bone(second, limb_frame(c - b, pole) * limb_frame(rest[end] - rest[second], rest_pole).transposed(), b)
 
 
-static func _limb_frame(along: Vector3, pole: Vector3) -> Basis:
+static func limb_frame(along: Vector3, pole: Vector3) -> Basis:
 	var y: Vector3 = along.normalized()
 	var x: Vector3 = (pole - y * y.dot(pole)).normalized()
 	return Basis(x, y, x.cross(y))

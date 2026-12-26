@@ -19,6 +19,8 @@ const RUB: float = 0.03
 const PULL: float = 5.0
 ## The floor beside the rink.
 const FLOOR: float = 0.20
+## How fast an arm or leg may twist round itself, radians a second.
+const TWIST: float = 14.0
 
 ## Pairs that keep their distance: joint, joint, how stiffly.
 const LINKS: Array[Array] = [
@@ -42,6 +44,12 @@ var _at := PackedVector3Array()
 var _was := PackedVector3Array()
 var _long := PackedFloat32Array()
 var _spare: float = 0.0
+## The joints one step ago. He is drawn between then and now, or he would stand
+## still in some frames and jump in others.
+var _old := PackedVector3Array()
+## How each half of each arm and leg was turned when last drawn, by bone.
+var _turns: Dictionary[StringName, Basis] = {}
+var _dt: float = 0.0
 ## How the stick lies on its two points.
 var _stick: Transform3D
 var _blade: Transform3D
@@ -73,6 +81,14 @@ func _init(rig: PlayerRig, body: Transform3D, shaft: Transform3D, blade: Transfo
 		elif i in [Joint.HAND_L, Joint.HAND_R, Joint.FOOT_L]:
 			go += way.rotated(Vector3.UP, 1.4 if i == Joint.HAND_L else -1.2) * spin * 0.5
 		_was.append(_at[i] - go * STEP)
+	_old = _at.duplicate()
+	for word: String in ["_L", "_R"]:
+		for limb: Array in [["upper_arm", "forearm", "hand"], ["thigh", "shin", "foot"]]:
+			var pole := Vector3(-0.9 if word == "_L" else 0.9, -0.45, 0.75) if limb[0] == "upper_arm" else Vector3.FORWARD
+			for i: int in 2:
+				var bone := StringName(limb[i] + word)
+				var rest: Basis = PlayerRig.limb_frame(rig.offset(bone, StringName(limb[i + 1] + word)), pole)
+				_turns[bone] = body.basis * rig.pose_of(bone) * rest
 
 
 ## Where he is lifted to when he goes over the boards.
@@ -86,9 +102,11 @@ func throw_over(out: Vector3, speed: float) -> void:
 ## the end (-1 or 1) whose net he is knocked into, or 0.
 func step(dt: float, goal: Vector2, rink: RinkSpec, over: bool, net: float = 0.0) -> void:
 	_net = net
+	_dt = dt
 	_spare += dt
 	while _spare >= STEP:
 		_spare -= STEP
+		_old = _at.duplicate()
 		_advance(goal, rink, over)
 
 
@@ -190,9 +208,12 @@ func lies() -> Vector2:
 ## goalie's stick is all one piece, the blade.
 func show(body: Transform3D, shaft: Node3D, blade: Node3D) -> void:
 	var here: Transform3D = body.affine_inverse()
+	var part: float = _spare / STEP
+	var world := PackedVector3Array()
 	var p := PackedVector3Array()
-	for at: Vector3 in _at:
-		p.append(here * at)
+	for i: int in _at.size():
+		world.append(_old[i].lerp(_at[i], part))
+		p.append(here * world[i])
 	var pelvis: Basis = _turned(p, Joint.LEG_L, Joint.LEG_R, Joint.HIPS, Joint.CHEST)
 	var ribs: Basis = _turned(p, Joint.ARM_L, Joint.ARM_R, Joint.HIPS, Joint.CHEST)
 	var look: Basis = _turned(p, Joint.ARM_L, Joint.ARM_R, Joint.CHEST, Joint.HEAD)
@@ -209,21 +230,21 @@ func show(body: Transform3D, shaft: Node3D, blade: Node3D) -> void:
 		var word: String = "_L" if i == 0 else "_R"
 		var side: float = -1.0 if i == 0 else 1.0
 		var shoulder: Vector3 = at + ribs * _rig.offset(&"chest", StringName("upper_arm" + word))
-		_limb(["upper_arm" + word, "forearm" + word, "hand" + word], shoulder, p[Joint.ELBOW_L + i], p[Joint.HAND_L + i],
+		_limb(body.basis, ["upper_arm" + word, "forearm" + word, "hand" + word], shoulder, p[Joint.ELBOW_L + i], p[Joint.HAND_L + i],
 			ribs * Vector3(side * 0.9, -0.45, 0.75), Vector3(side * 0.9, -0.45, 0.75))
 		var hip: Vector3 = p[Joint.HIPS] + pelvis * _rig.offset(&"hips", StringName("thigh" + word))
-		_limb(["thigh" + word, "shin" + word, "foot" + word], hip, p[Joint.KNEE_L + i], p[Joint.FOOT_L + i],
+		_limb(body.basis, ["thigh" + word, "shin" + word, "foot" + word], hip, p[Joint.KNEE_L + i], p[Joint.FOOT_L + i],
 			pelvis * Vector3.FORWARD, Vector3.FORWARD)
-	var up: Vector3 = (_at[Joint.BUTT] - _at[Joint.HEEL]).normalized()
+	var up: Vector3 = (world[Joint.BUTT] - world[Joint.HEEL]).normalized()
 	_stick.basis = (Basis(Quaternion(_up, up)) * _stick.basis).orthonormalized()
 	_up = up
-	var lies_at := Transform3D(_stick.basis, _at[Joint.HEEL])
+	var lies_at := Transform3D(_stick.basis, world[Joint.HEEL])
 	if shaft != null:
 		shaft.transform = here * lies_at * Transform3D(Basis.from_scale(Vector3(1, SkaterView.SHAFT_LENGTH, 1)), Vector3.ZERO)
 	blade.transform = here * lies_at * _blade
 
 
-func _limb(bones: Array[String], a: Vector3, b: Vector3, c: Vector3, pole: Vector3, rest_pole: Vector3) -> void:
+func _limb(body: Basis, bones: Array[String], a: Vector3, b: Vector3, c: Vector3, pole: Vector3, rest_pole: Vector3) -> void:
 	var first := StringName(bones[0])
 	var second := StringName(bones[1])
 	var end := StringName(bones[2])
@@ -231,8 +252,24 @@ func _limb(bones: Array[String], a: Vector3, b: Vector3, c: Vector3, pole: Vecto
 	var joint: Vector3 = a + (b - a).normalized() * _rig.offset(first, second).length()
 	var tip: Vector3 = joint + (c - joint).normalized() * _rig.offset(second, end).length()
 	var bend: Vector3 = joint - (a + tip) * 0.5
-	_rig.point_limb(first, second, end, a, joint, tip, pole.lerp(bend.normalized(), clampf(bend.length() * 8.0, 0.0, 1.0)), rest_pole)
+	var front: Vector3 = body * pole.lerp(bend.normalized(), clampf(bend.length() * 8.0, 0.0, 1.0))
+	_rig.set_bone(first, body.transposed() * _follow(first, body * (joint - a), front) * PlayerRig.limb_frame(_rig.offset(first, second), rest_pole).transposed(), a)
+	_rig.set_bone(second, body.transposed() * _follow(second, body * (tip - joint), front) * PlayerRig.limb_frame(_rig.offset(second, end), rest_pole).transposed(), joint)
 	_rig.set_bone(end, _rig.pose_of(second), tip)
+
+
+## Swings a bone from how it was last drawn to where it points now. An arm that
+## is nearly straight has no clear front, so it only twists towards it bit by bit.
+func _follow(bone: StringName, along: Vector3, front: Vector3) -> Basis:
+	var y: Vector3 = along.normalized()
+	var old: Basis = _turns[bone]
+	var now: Basis = (Basis(Quaternion(old.y.normalized(), y)) * old).orthonormalized()
+	var flat: Vector3 = front - y * front.dot(y)
+	if flat.length() > 0.05:
+		var off: float = now.x.signed_angle_to(flat, y)
+		now = Basis(y, clampf(off, -TWIST * _dt, TWIST * _dt)) * now
+	_turns[bone] = now
+	return now
 
 
 ## How far a part has turned from the resting pose.

@@ -54,8 +54,8 @@ static func swing_stick(s: SkaterState, t: SimTuning, dt: float) -> void:
 			if done < t.deke_fake:
 				goal *= -0.6
 		Kind.TOE_DRAG:
-			# Shows it out on one side, then drags it back across in front of his skates.
-			goal = lerpf(-t.toe_swing, t.toe_swing, smoothstep(0.15, 0.85, done)) * s.deke_side
+			# Shows it far out on one side, then drags it in and across in front of his skates.
+			goal = lerpf(-t.toe_swing, t.toe_swing, smoothstep(0.32, 0.86, done)) * s.deke_side
 		Kind.SPIN:
 			goal = 0.0
 	s.stick_angle = move_toward(s.stick_angle, deg_to_rad(goal), deg_to_rad(t.deke_swing_rate) * dt)
@@ -68,7 +68,9 @@ static func reach(s: SkaterState, t: SimTuning) -> float:
 	var middle: float = sin(progress(s, t) * PI)
 	match s.deke_kind:
 		Kind.TOE_DRAG:
-			return lerpf(1.0, t.toe_reach, middle)
+			# Held out, then right in by his feet, then out again on the other side.
+			var done: float = progress(s, t)
+			return lerpf(1.0, t.toe_reach, smoothstep(0.26, 0.56, done) * smoothstep(1.0, 0.76, done))
 		Kind.SPIN:
 			return lerpf(1.0, t.spin_reach, middle)
 	return 1.0

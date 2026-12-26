@@ -35,6 +35,16 @@ func test_the_best_moment_since_the_last_whistle_is_kept() -> void:
 	check(not replay.ready(), "it is gone at the next faceoff")
 
 
+func test_an_old_hit_is_not_shown() -> void:
+	var sim: MatchSim = _playing()
+	var replay := Replay.new(sim)
+	_record(replay, sim, 100)
+	_record(replay, sim, 60 * 14, [_event(SimEvent.HIT, "smash")])
+	check(replay.ready(), "14 seconds is still fresh")
+	_record(replay, sim, 60 * 4)
+	check(not replay.ready(), "18 seconds is too long ago")
+
+
 func test_it_shows_what_happened_in_slow_motion_and_ends() -> void:
 	var sim: MatchSim = _playing()
 	var replay := Replay.new(sim)

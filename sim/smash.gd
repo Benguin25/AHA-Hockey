@@ -7,6 +7,8 @@ extends RefCounted
 ## Once a tick, after everyone has moved.
 static func step(sim: MatchSim) -> void:
 	for s: SkaterState in sim.skaters:
+		if s.flying:
+			s.flew += s.vel.length() * MatchSim.DT
 		if s.wall_speed > 0.0:
 			_into_boards(sim, s, s.wall_speed)
 			s.wall_speed = 0.0
@@ -16,18 +18,22 @@ static func step(sim: MatchSim) -> void:
 			_climb_back(sim, s)
 	if sim.phase != MatchSim.Phase.PLAY:
 		return
+	if sim.hurt_team >= 0:
+		# Play goes on until his own team has the puck.
+		sim.hurt_wait -= MatchSim.DT
+		if sim.hurt_wait <= 0.0 and sim.puck.carrier != PuckState.NOBODY and sim.skaters[sim.puck.carrier].team == sim.hurt_team:
+			sim.blow(sim.tuning.trouble_pause, sim.rink.nearest_dot(sim.puck.flat_pos()), "injury")
+			return
 	if sim.trouble_left > 0.0:
 		sim.trouble_left -= MatchSim.DT
 		if sim.trouble_left <= 0.0:
-			sim.blow(sim.tuning.trouble_pause, sim.rink.nearest_dot(sim.puck.flat_pos()), sim.trouble)
+			sim.blow(sim.tuning.trouble_pause, sim.rink.nearest_dot(sim.puck.flat_pos()), "glass")
 
 
 ## The referee stops play in a moment, not at once, so everyone sees what happened.
-static func _stop_soon(sim: MatchSim, why: String) -> void:
+static func _stop_soon(sim: MatchSim) -> void:
 	if sim.phase != MatchSim.Phase.PLAY or sim.config.periods == 0 or sim.solo != null:
 		return
-	if sim.trouble_left <= 0.0 or why == "injury":
-		sim.trouble = why
 	if sim.trouble_left <= 0.0:
 		sim.trouble_left = sim.tuning.trouble_wait
 
@@ -38,7 +44,10 @@ static func _into_boards(sim: MatchSim, s: SkaterState, speed: float) -> void:
 	if not s.flying or s.place != SkaterState.Place.ICE or sim.solo != null:
 		return
 	s.flying = false
-	var over: bool = speed > t.over_speed and sim.rng.randf() < t.over_chance
+	# Only a hit right at the boards sends him over, and one from far out breaks nothing.
+	if s.flew > t.glass_slide:
+		return
+	var over: bool = speed > t.over_speed and s.flew <= t.over_slide and sim.rng.randf() < t.over_chance
 	if not sim.rink.at_bench(s.pos):
 		if speed < t.glass_break_speed or sim.rng.randf() > t.glass_break_chance:
 			return
@@ -50,7 +59,8 @@ static func _into_boards(sim: MatchSim, s: SkaterState, speed: float) -> void:
 static func _break_glass(sim: MatchSim, at: Vector2, speed: float, id: int) -> void:
 	var wall: Vector2 = at - sim.rink.boards_normal(at) * sim.rink.boards_distance(at)
 	sim.emit(SimEvent.GLASS_BREAK, Vector3(wall.x, sim.rink.board_height + sim.rink.glass_height * 0.4, wall.y), id, speed)
-	_stop_soon(sim, "glass")
+	sim.glass_out = sim.config.periods > 0
+	_stop_soon(sim)
 
 
 ## His team plays on without him until he has climbed back.
@@ -110,7 +120,8 @@ static func maybe_hurt(sim: MatchSim, victim: SkaterState, force: float) -> void
 		return
 	victim.hurt = true
 	sim.emit(SimEvent.INJURY, sim.on_ice(victim.pos), victim.id, force, "", victim.team)
-	_stop_soon(sim, "injury")
+	sim.hurt_team = victim.team
+	sim.hurt_wait = t.trouble_wait
 
 
 ## The first name on the roster who is free to play, or -1.

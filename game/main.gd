@@ -63,6 +63,12 @@ var _replay_time: float = 0.0
 const REPLAY_AT: float = 0.05
 ## A click this soon after it starts was meant for something else.
 const REPLAY_GUARD: float = 0.4
+## How fast the linesman throws the puck down.
+const DROP_SPEED: float = 2.6
+var _crew: GlassCrew
+## Where the puck was let go for a faceoff, and seconds since then.
+var _drop_from := Vector3.ZERO
+var _drop_time: float = 10.0
 
 
 func _ready() -> void:
@@ -225,7 +231,7 @@ func _skip_shot() -> void:
 		else:
 			_end_replay()
 		return
-	if shots.showing == CameraShots.Show.GOAL or _until_goal_shot > 0.0:
+	if shots.showing in [CameraShots.Show.GOAL, CameraShots.Show.REPAIR] or _until_goal_shot > 0.0:
 		_until_goal_shot = 0.0
 		if online.connected():
 			_cut_to(CameraShots.Show.NONE)
@@ -417,6 +423,13 @@ func _build_players() -> void:
 	officials.build()
 	officials.visible = sim.config.periods > 0
 	officials.place(sim)
+	_crew = GlassCrew.new()
+	_players.add_child(_crew)
+	_crew.build(sim.rink)
+	_crew.pane_in.connect(func() -> void:
+		arena.mend_glass()
+		sounds.play("glass", 0.9)
+		sounds.play("boards", 0.5))
 	for g: GoalieState in sim.goalies:
 		var view := GoalieView.new()
 		_players.add_child(view)
@@ -545,8 +558,29 @@ func _step(inputs: Array[SkaterInput]) -> void:
 
 ## The stop is nearly over, and something in the last stretch is worth seeing again.
 func _is_replay_due() -> bool:
-	return (not _demo and sim.config.periods > 0 and sim.phase == MatchSim.Phase.DEAD
-		and sim.dead_timer <= REPLAY_AT and _replay.ready())
+	# With a pane out it comes first, and then they put a new one in.
+	var last: float = REPLAY_AT if arena.hole().is_empty() else sim.tuning.glass_fix_time
+	return (not _demo and sim.config.periods > 0 and sim.phase == MatchSim.Phase.DEAD and sim.fight == null
+		and sim.dead_timer <= last and _replay.ready())
+
+
+## Two men mend the glass in the last part of a stop.
+func _mend(delta: float) -> void:
+	if _crew.busy and sim.phase != MatchSim.Phase.DEAD:
+		_crew.stop()
+		if shots.showing == CameraShots.Show.REPAIR:
+			_cut_to(CameraShots.Show.NONE)
+	elif not _crew.busy and sim.phase == MatchSim.Phase.DEAD and sim.fight == null and sim.config.periods > 0 and sim.dead_timer <= sim.tuning.glass_fix_time:
+		var hole: Array[Vector3] = arena.hole()
+		if hole.is_empty() or (not _demo and _replay.ready()):
+			return
+		_crew.start(hole[0], hole[1])
+		if not _demo:
+			_until_goal_shot = 0.0
+			_cut_to(CameraShots.Show.REPAIR)
+			shots.begin_repair(hole[0], hole[1])
+	if _crew.busy:
+		_crew.work(clampf(1.0 - sim.dead_timer / sim.tuning.glass_fix_time, 0.0, 1.0), _sim_tuning, delta, _scene)
 
 
 ## The host's game stopped for a replay. This side shows its own copy of it.
@@ -725,7 +759,7 @@ func _show_event(e: SimEvent) -> void:
 			rink_view.marks.clean()
 		SimEvent.FACEOFF_SET, SimEvent.PUCK_RESET:
 			_until_goal_shot = 0.0
-			if shots.showing in [CameraShots.Show.GOAL, CameraShots.Show.FIGHT]:
+			if shots.showing in [CameraShots.Show.GOAL, CameraShots.Show.FIGHT, CameraShots.Show.REPAIR]:
 				_cut_to(CameraShots.Show.NONE)
 			for view: GoalieView in _goalie_views:
 				view.feel(0.0)
@@ -759,6 +793,7 @@ func _process(delta: float) -> void:
 		return
 	var blend: float = Engine.get_physics_interpolation_fraction()
 	var puck_at: Vector3 = _draw_play(sim, blend, delta)
+	_mend(delta)
 	var me: SkaterState = sim.skaters[seat.skater]
 	camera.follow(puck_at, sim.puck.vel,
 		_before_skaters[seat.skater].pos.lerp(me.pos, blend) if me.place == SkaterState.Place.ICE else sim.puck.flat_pos(), delta)
@@ -779,7 +814,7 @@ func _process(delta: float) -> void:
 ## Everyone and the puck, somewhere between the last tick and this one. Returns
 ## where the puck was drawn.
 func _draw_play(shown: MatchSim, blend: float, delta: float) -> Vector3:
-	var puck_at: Vector3 = _before_puck.pos.lerp(shown.puck.pos, blend)
+	var puck_at: Vector3 = _dropped(shown, _before_puck.pos.lerp(shown.puck.pos, blend), blend, delta)
 	_scene.puck = puck_at
 	_scene.puck_vel = shown.puck.vel
 	_scene.carrier = shown.puck.carrier
@@ -801,6 +836,24 @@ func _draw_play(shown: MatchSim, blend: float, delta: float) -> Vector3:
 	_puck_view.show_state(puck_at + (_skater_views[shown.puck.carrier].puck_sway if held else Vector3.ZERO))
 	effects.draw_trail(puck_at)
 	return puck_at
+
+
+## At a faceoff the linesman has the puck until the drop, and then it falls. In
+## the sim it lies on the dot all along.
+func _dropped(shown: MatchSim, at: Vector3, blend: float, delta: float) -> Vector3:
+	var waiting: bool = shown.phase == MatchSim.Phase.FACEOFF and officials.visible and shown.faceoff_timer > 0.0
+	if waiting:
+		_drop_from = officials.puck_in_hand(shown, blend)
+		_drop_time = 0.0
+	officials.hold_puck(_drop_from, waiting, delta)
+	if waiting:
+		return _drop_from
+	_drop_time += delta
+	var high: float = _drop_from.y - DROP_SPEED * _drop_time - 4.9 * _drop_time * _drop_time
+	if high <= at.y or _drop_time > 1.0:
+		return at
+	var down: float = 1.0 - high / _drop_from.y
+	return Vector3(lerpf(_drop_from.x, at.x, down), high, lerpf(_drop_from.z, at.z, down))
 
 
 ## The winners get the picture, and the final score comes up beside them.

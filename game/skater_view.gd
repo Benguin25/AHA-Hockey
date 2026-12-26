@@ -97,6 +97,8 @@ var _charge: float = 0.0
 var _lunge: float = 0.0
 var _poke: float = 0.0
 var _deked: float = 0.0
+## How far the blade is turned over to pull the puck in with its toe. -1 to 1.
+var _hook: float = 0.0
 var _one_hand: float = 0.0
 var _carry: float = 0.0
 var _set: float = 0.0
@@ -292,7 +294,7 @@ func show_state(before: SkaterState, now: SkaterState, blend: float, t: SimTunin
 	_smooth(before, now, t, dt, scene)
 	var stick: float = lerpf(before.stick_angle, now.stick_angle, blend)
 	_skate(now, stick, t, dt)
-	_work_stick(now, stick, t, scene)
+	_work_stick(now, stick, t, scene, dt)
 	_lay_moves(now, t, dt)
 	_put_up_fists(now, dt, scene)
 	_bend_body()
@@ -319,7 +321,7 @@ func _go_limp(now: SkaterState, t: SimTuning, dt: float, scene: Scene) -> void:
 			var out: Vector2 = scene.rink.boards_normal(now.pos)
 			_doll.throw_over(Vector3(out.x, 0.0, out.y), t.over_flight)
 		_over = over
-		_doll.step(minf(dt, 0.1), now.pos, scene.rink, over)
+		_doll.step(minf(dt, 0.1), Vector2(position.x, position.z), scene.rink, over)
 		_doll.show(global_transform, _shaft, _blade)
 		if not now.down or now.stun_left < t.down_time - RISE_FROM and not now.hurt:
 			_get_up(now)
@@ -360,7 +362,7 @@ func _smooth(before: SkaterState, now: SkaterState, t: SimTuning, dt: float, sce
 	_lunge = _ease(_lunge, 1.0 if now.check_left > 0.0 else 0.0, 22.0, dt)
 	_deked = _ease(_deked, 1.0 if now.deke_left > 0.0 else 0.0, 16.0, dt)
 	_poke = _ease(_poke, 1.0 if now.poke_left > 0.0 else 0.0, 30.0 if now.poke_left > 0.0 else 9.0, dt)
-	_set = _ease(_set, 1.0 if scene.faceoff else 0.0, 7.0, dt)
+	_set = _ease(_set, 1.0 if scene.faceoff and now.vel.length() < 1.2 else 0.0, 7.0, dt)
 	# The body leans towards whatever pushes it: into turns, forward off the
 	# mark, back against a stop.
 	var lean: Vector2 = (gain / 9.8 * TILT_PER_G).limit_length(MAX_TILT) if up else Vector2.ZERO
@@ -420,7 +422,7 @@ func _skate(now: SkaterState, stick: float, t: SimTuning, dt: float) -> void:
 
 
 ## Blade, hands, stickhandling, wind-up, poke and the arm swing of a sprint.
-func _work_stick(now: SkaterState, stick: float, t: SimTuning, scene: Scene) -> void:
+func _work_stick(now: SkaterState, stick: float, t: SimTuning, scene: Scene, dt: float) -> void:
 	var swing := Basis(Vector3.UP, -stick)
 	var tip: Vector3 = swing * Vector3(t.stick_side + BLADE_BACK * 0.4, 0.0, -Skating.reach_of(now, t) + BLADE_BACK)
 	# Stickhandling: the blade crosses over the puck and pulls it back and forth.
@@ -448,7 +450,14 @@ func _work_stick(now: SkaterState, stick: float, t: SimTuning, scene: Scene) -> 
 	_pose.tip += Vector3(-0.10 - 0.16 * pump, 0.03 + 0.05 * absf(pump), 0.06 * pump) * _one_hand
 
 	# In the middle of a move he sinks into it, and his shoulders sell it.
-	if _deked > 0.01:
+	var hook: float = 0.0
+	if now.deke_left > 0.0 and now.deke_kind == Dekes.Kind.TOE_DRAG:
+		var done: float = Dekes.progress(now, t)
+		hook = now.deke_side * smoothstep(0.12, 0.34, done) * smoothstep(1.0, 0.82, done)
+	_hook = _ease(_hook, hook, 24.0, dt)
+	if _deked > 0.01 and now.deke_kind == Dekes.Kind.TOE_DRAG:
+		_drag_toe(now, t)
+	elif _deked > 0.01:
 		var spins: bool = now.deke_kind == Dekes.Kind.SPIN
 		_pose.hip.y -= (0.13 if spins else 0.09) * _deked
 		_pose.chest.x += (0.22 if spins else 0.12) * _deked
@@ -478,6 +487,25 @@ func _work_stick(now: SkaterState, stick: float, t: SimTuning, scene: Scene) -> 
 		_pose.chest = _pose.chest.lerp(Vector3(0.62, -0.95, -0.08), _charge)
 		_pose.pelvis.y = lerpf(_pose.pelvis.y, -0.45, _charge)
 		_pose.hip = _pose.hip.lerp(Vector3(0.10, 0.84, 0.20), _charge)
+
+
+## Three beats: he leans out over the puck on one side, pulls it in to his feet
+## with the toe of the blade, and pushes off past his man on the other side.
+func _drag_toe(now: SkaterState, t: SimTuning) -> void:
+	var done: float = Dekes.progress(now, t) if now.deke_left > 0.0 else 1.0
+	var side: float = now.deke_side
+	var over: float = lerpf(-1.0, 1.0, smoothstep(0.30, 0.80, done)) * side
+	var pull: float = smoothstep(0.24, 0.54, done) * smoothstep(1.0, 0.74, done)
+	_pose.hip.y -= (0.13 + 0.05 * pull) * _deked
+	_pose.hip.x += 0.17 * over * _deked
+	_pose.chest.x += (0.24 - 0.16 * pull) * _deked
+	_pose.chest.z -= 0.40 * over * _deked
+	_pose.chest.y += 0.34 * over * _deked
+	_pose.pelvis.y -= 0.36 * over * _deked
+	_pose.head.z += 0.22 * over * _deked
+	# The top hand goes up and out in front as the puck comes in under him.
+	_pose.grip = _pose.grip.lerp(Vector3(-0.06, -0.20, -0.40).lerp(Vector3(-0.02, -0.02, -0.54), pull), _deked)
+	_pose.hands_apart = lerpf(_pose.hands_apart, 0.36, _deked)
 
 
 func _bare_hands(on: bool) -> void:
@@ -661,6 +689,9 @@ func _bend_arms() -> void:
 		var spare: float = clampf(SHAFT_LENGTH - 0.02 - top.distance_to(tip), 0.0, 0.2)
 		top += SPARE_WAY.rotated(Vector3.UP, _pose.chest.y * 0.6) * spare * (1.0 - _cheering)
 	var flat: Vector3 = Vector3(tip.x - top.x, 0, tip.z - top.z).normalized()
+	if absf(_hook) > 0.01:
+		# Turned over, round the far side of the puck.
+		flat = flat.rotated(Vector3.UP, -1.35 * _hook)
 	var air: float = clampf(tip.y * 4.0 - 0.2, 0.0, 1.0)
 	var heel: Vector3 = tip - flat * BLADE_HALF * (1.0 - air)
 	var up: Vector3 = (top - heel).normalized()

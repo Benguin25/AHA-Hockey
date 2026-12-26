@@ -97,6 +97,7 @@ static func _hit(sim: MatchSim, hitter: SkaterState, victim: SkaterState, closin
 	var huge: bool = force > t.smash_force
 	victim.down = cross or force > t.knock_down_force
 	victim.flying = victim.down
+	victim.flew = 0.0
 	victim.stun_left = t.smash_time if huge else t.down_time if victim.down else t.stagger_time
 	victim.vel += way * force * (t.smash_push if huge else t.hit_push)
 	victim.check_left = 0.0

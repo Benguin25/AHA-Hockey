@@ -79,6 +79,43 @@ func test_a_hit_in_open_ice_breaks_nothing() -> void:
 	check(_run(sim, 200, SimEvent.GLASS_BREAK) == null and man.place == SkaterState.Place.ICE and not man.down, "he should just get up")
 
 
+func test_only_hits_near_the_boards_send_him_over_or_break_glass() -> void:
+	for set_up: Array in [[1.5, 13.0, true, true], [3.5, 13.0, false, true], [5.0, 15.0, false, true], [9.0, 15.0, false, false], [12.5, 18.0, false, false]]:
+		var sim: MatchSim = _calm()
+		var man: SkaterState = _smash(sim, Vector2(sim.rink.half_width() - float(set_up[0]), -8.0), Vector2.RIGHT, set_up[1])
+		var broke: bool = false
+		var over: bool = false
+		for i: int in 150:
+			sim.tick(_idle(sim))
+			for e: SimEvent in sim.events:
+				broke = broke or e.type == SimEvent.GLASS_BREAK
+				over = over or e.type == SimEvent.OVER_BOARDS
+		check(over == set_up[2] and broke == set_up[3], "hit %.1f m out: over %s, glass %s, slid %.1f m" % [set_up[0], over, broke, man.flew])
+
+
+func test_an_injury_stops_play_only_when_his_team_has_the_puck() -> void:
+	var sim: MatchSim = _calm()
+	sim.tuning.injury_chance = 1.0
+	_smash(sim, Vector2(0, -5), Vector2.RIGHT, 13.0)
+	sim._give_puck(sim.skaters[1])
+	check(_run(sim, 300, SimEvent.WHISTLE) == null, "the other team has the puck, so play goes on")
+	sim.release_puck(sim.skaters[1])
+	sim._give_puck(sim.skaters[4])
+	var whistle: SimEvent = _run(sim, 5, SimEvent.WHISTLE)
+	check(whistle != null and whistle.detail == "injury", "his team has it now")
+
+
+func test_broken_glass_is_mended_before_the_faceoff() -> void:
+	var sim: MatchSim = _calm()
+	Smash._break_glass(sim, Vector2(sim.rink.half_width() - 0.5, 0.0), 10.0, 0)
+	sim.blow(1.5, Vector2.ZERO, "offside")
+	check(sim.dead_timer >= 1.5 + sim.tuning.glass_fix_time, "only %.1f s to put a pane in" % sim.dead_timer)
+	sim._set_faceoff(Vector2.ZERO)
+	sim.phase = MatchSim.Phase.PLAY
+	sim.blow(1.5, Vector2.ZERO, "offside")
+	check(sim.dead_timer < 2.0, "it is mended already")
+
+
 func test_an_injured_man_stays_down_and_a_new_one_comes_on() -> void:
 	for spare: int in [9, 3]:
 		var sim: MatchSim = _calm(1, spare)
@@ -88,6 +125,7 @@ func test_an_injured_man_stays_down_and_a_new_one_comes_on() -> void:
 			check(not man.hurt, "nobody is left to replace him, so he cannot be hurt")
 			continue
 		check(man.hurt, "he should be hurt")
+		sim._give_puck(sim.skaters[4])
 		var whistle: SimEvent = _run(sim, 400, SimEvent.WHISTLE)
 		check(whistle != null and whistle.detail == "injury" and man.down, "play should stop with him still down")
 		check(_run(sim, 400, SimEvent.SUBSTITUTE) != null and man.man == 3, "the fourth name should have his spot, not %d" % man.man)

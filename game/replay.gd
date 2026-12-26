@@ -6,8 +6,8 @@ extends RefCounted
 
 ## Ticks kept.
 const KEEP: int = 420
-## A moment older than this at the next whistle is not shown any more.
-const TOO_OLD: int = 3000
+## A moment older than this at the whistle is not shown any more: 15 seconds.
+const TOO_OLD: int = 900
 ## Ticks before and after the moment, and before a shot that went in.
 const BEFORE: int = 64
 const AFTER: int = 78
@@ -120,7 +120,7 @@ func _notice(e: SimEvent, sim: MatchSim) -> void:
 	var now := Moment.new()
 	now.kind = e.type
 	now.rank = RANKS[e.type]
-	if best != null and best.rank > now.rank:
+	if best != null and best.rank > now.rank and _count - best.until <= TOO_OLD:
 		return
 	now.skater = e.skater
 	now.team = e.team

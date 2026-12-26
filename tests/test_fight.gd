@@ -95,6 +95,68 @@ func test_holding_the_key_from_before_is_not_a_yes() -> void:
 	check(not sim.fight.men[0].yes and not sim.fight.men[1].yes, "nobody pressed anything new")
 
 
+## A huge hit with no whistle.
+func _hit_in_play(will: bool) -> MatchSim:
+	var sim: MatchSim = _calm()
+	sim.ai = (load("res://tuning/ai.tres") as AiTuning).duplicate() as AiTuning
+	sim.ai.fight_will = 1.0 if will else 0.0
+	sim.skaters[0].pos = Vector2(0, 5)
+	sim.skaters[3].pos = Vector2(0.95, 5)
+	Contact._hit(sim, sim.skaters[0], sim.skaters[3], 13.5)
+	return sim
+
+
+## ai is whether nobody plays for the red team.
+func _tick_team(sim: MatchSim, ai: bool, press: int) -> void:
+	var inputs: Array[SkaterInput] = _idle(sim)
+	if ai:
+		for i: int in range(3, 6):
+			inputs[i] = null
+	if press >= 0:
+		inputs[press].protect = true
+	sim.tick(inputs)
+
+
+func test_play_goes_on_while_they_are_asked() -> void:
+	var sim: MatchSim = _hit_in_play(true)
+	var asked: int = 0
+	for i: int in 400:
+		_tick_team(sim, false, -1)
+		check(sim.phase == MatchSim.Phase.PLAY, "nobody said yes, so play should not stop")
+		asked += int(sim.fight != null)
+	check(absi(asked - int(sim.tuning.fight_offer_time * 60.0)) < 4, "they were asked for %.1f s" % (asked / 60.0))
+
+
+func test_a_team_mate_you_are_playing_says_yes_and_it_starts() -> void:
+	var sim: MatchSim = _hit_in_play(true)
+	var seat := HumanSeat.new(0, 1)
+	var whistle: String = ""
+	for i: int in 900:
+		# You are skater 1, not the one who made the hit.
+		_tick_team(sim, true, 1 if sim.fight != null and i % 10 < 3 else -1)
+		seat.follow_play(sim)
+		for e: SimEvent in sim.events:
+			if e.type == SimEvent.WHISTLE:
+				whistle = e.detail
+		if sim.fight != null and sim.fight.stage == Fight.Stage.FIGHT:
+			break
+	check(whistle == "fight" and sim.phase == MatchSim.Phase.FIGHT, "no fight: whistle '%s'" % whistle)
+	check(seat.skater == 0, "you should be the one fighting, not %d" % seat.skater)
+
+
+func test_a_no_is_said_out_loud_and_play_goes_on() -> void:
+	var sim: MatchSim = _hit_in_play(false)
+	var no: int = -1
+	for i: int in 300:
+		if no >= 0:
+			break
+		_tick_team(sim, true, 0 if sim.fight != null and i % 10 < 3 else -1)
+		for e: SimEvent in sim.events:
+			if e.type == SimEvent.FIGHT_OFFER and e.detail == "no":
+				no = e.skater
+	check(no == 3 and sim.fight == null and sim.phase == MatchSim.Phase.PLAY, "skater 3 should have said no, got %d" % no)
+
+
 func test_punch_beats_grab_beats_block_beats_punch() -> void:
 	var sim: MatchSim = _calm()
 	check(_start(sim), "the fight never started")
@@ -181,9 +243,19 @@ func test_ai_fights_end_and_the_better_one_wins_more() -> void:
 func test_your_team_mate_who_is_asked_becomes_you() -> void:
 	var sim: MatchSim = _calm()
 	var seat := HumanSeat.new(1, 5)
+	sim.events.clear()
 	_offer(sim)
 	seat.follow_play(sim)
-	check(seat.skater == 3, "you should be the one who was asked")
+	check(seat.skater == 5, "nobody said yes yet, so you stay who you are")
+	for i: int in 400:
+		var inputs: Array[SkaterInput] = _idle(sim)
+		inputs[0].protect = i > 2
+		inputs[5].protect = i > 2
+		sim.tick(inputs)
+		seat.follow_play(sim)
+		if sim.phase == MatchSim.Phase.FIGHT:
+			break
+	check(seat.skater == 3, "you should be the one who fights")
 	seat.switch_player(sim)
 	check(seat.skater == 3, "you cannot switch away from a fight")
 
@@ -215,8 +287,8 @@ func test_a_whole_fight_online() -> void:
 		if m.view.fight != null and m.view.fight.side_of(his) >= 0:
 			var me: Fight.Man = m.view.fight.men[m.view.fight.side_of(his)]
 			me.will = true
-			check(m.friend.seat_now().skater == his, "the friend is not the one fighting")
 			if m.view.fight.stage == Fight.Stage.FIGHT:
+				check(m.friend.seat_now().skater == his, "the friend is not the one fighting")
 				me.wait = 1.0 if i % 40 != 0 else 0.0
 				up += MatchSim.DT
 				var gap: float = m.view.skaters[his].pos.distance_to(m.view.skaters[m.friend.side.skater(0)].pos)

@@ -163,7 +163,12 @@ func _think(me: int) -> SkaterInput:
 	if friend.playback.newest == null:
 		return SkaterInput.new()
 	view.plans[0].update(view)
-	return view._brains[me].think(view, view.skaters[me])
+	var input: SkaterInput = view._brains[me].think(view, view.skaters[me])
+	if view.fight != null and view.fight.stage == Fight.Stage.OFFER:
+		# He answers for his man, whoever he is skating as himself.
+		for m: Fight.Man in view.fight.men:
+			input.protect = input.protect or (view.skaters[m.id].team == 0 and m.will and view.fight.clock < 2.0)
+	return input
 
 
 func _build_friend(offer: JoinLink.Offer) -> void:
