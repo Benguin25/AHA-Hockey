@@ -42,7 +42,7 @@ func test_ten_minutes_of_random_play() -> void:
 		check(sim.rink.boards_distance(s.pos) < 0.001, "skater out of the rink at tick %d" % i)
 	print("      events: %s, score %s" % [counts, sim.score])
 	for type: StringName in [SimEvent.SHOT, SimEvent.PICKUP, SimEvent.PUCK_LOST, SimEvent.BOARDS]:
-		check(counts.get(type, 0) > 5, "only %d %s events" % [counts.get(type, 0), type])
+		check(counts.get(type, 0) > (2 if type == SimEvent.PUCK_LOST else 5), "only %d %s events" % [counts.get(type, 0), type])
 
 
 func test_same_seed_and_inputs_give_the_same_game() -> void:
@@ -132,6 +132,9 @@ func test_carrying_survives_turns_but_not_the_boards() -> void:
 		input.aim = Vector3(0, 0, -27)
 		sim.tick(one(input))
 	check(sim.puck.carrier == 0, "lost the puck just turning")
+	# Rested again, so he really does hit them at a sprint.
+	sim.skaters[0].stamina = 1.0
+	sim.skaters[0].winded = false
 	input.move = Vector2(1, 0)
 	var lost: bool = false
 	for i: int in 60 * 4:

@@ -21,6 +21,15 @@ extends Resource
 @export_range(5, 40, 0.5) var longest_pass: float
 ## The last skater back stays this far behind the puck.
 @export_range(0, 20, 0.5) var safety_gap: float
+## The same once the puck is in their zone, where he joins the attack, and how
+## far over their blue line he may go.
+@export_range(-5, 20, 0.5) var safety_gap_deep: float
+@export_range(0, 15, 0.5) var safety_deepest: float
+## The man with the puck is in trouble when someone is this close. Then a spot
+## within a short pass is worth this much more.
+@export_range(0, 6, 0.1) var trouble_distance: float
+@export_range(0, 5, 0.05) var weight_outlet: float
+@export_range(2, 20, 0.5) var short_pass: float
 
 ## How fast a defender is assumed to close on a passing lane.
 @export_range(0, 10, 0.1) var lane_reach: float
@@ -64,6 +73,11 @@ extends Resource
 ## Stays this far on the net side of the puck carrier until it is time to go.
 @export_range(0, 6, 0.1) var pressure_gap: float
 @export_range(0.5, 8, 0.1) var engage_distance: float
+## While he is being patient he backs off to this far, far from his net and close to it.
+@export_range(0, 8, 0.1) var contain_far: float
+@export_range(0, 8, 0.1) var contain_near: float
+## Then he goes for it this long, and backs off again if it did not work.
+@export_range(0.2, 5, 0.1) var attack_time: float
 ## Distance to his man near his own net, and far from it.
 @export_range(0.3, 6, 0.1) var mark_near: float
 @export_range(0.3, 15, 0.1) var mark_far: float

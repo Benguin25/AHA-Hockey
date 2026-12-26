@@ -323,6 +323,11 @@ func _work_stick(now: SkaterState, stick: float, t: SimTuning, scene: Scene) -> 
 	var across: Vector3 = swing * Vector3.RIGHT
 	tip += across * tap * 0.12 * calm + Vector3.UP * 0.035 * absf(cos(_clock * TAU * quick)) * calm
 	puck_sway = global_basis * (across * sin(_clock * TAU * quick - 0.75) * 0.07 * calm)
+	if scene.carrier == now.id:
+		# By the boards or a net the puck is pulled in closer. The blade goes with it.
+		var near: Vector3 = global_transform.affine_inverse() * scene.puck
+		near = Vector3(near.x, tip.y, near.z)
+		tip = tip.lerp(near, smoothstep(0.4, 0.65, tip.distance_to(near)))
 	_pose.tip = tip
 	_pose.grip = Vector3(-0.18 + 0.05 * tap * calm, -0.20 - 0.06 * _set, -0.30 - 0.02 * tap * calm)
 	_pose.hands_apart = lerpf(0.42, 0.55, _set)

@@ -22,6 +22,9 @@ var _carry_time: float = 0.0
 var _pass_seen: int = PuckState.NOBODY
 var _will_one_time: bool = false
 var _draw_at: float = 0.0
+## Whose puck he is watching, for how long, and how long he has been going at him.
+var _watching: int = PuckState.NOBODY
+var _watched: float = 0.0
 var _draw_ready: bool = false
 
 
@@ -296,11 +299,22 @@ func _pressure(input: SkaterInput, sim: MatchSim, s: SkaterState) -> void:
 	var net: Vector2 = _own_net(sim, s)
 	var goal_side: bool = s.pos.distance_to(net) < foe.pos.distance_to(net)
 	var target: Vector2 = ahead
-	if gap > ai.engage_distance or not goal_side:
+	if _watching != foe.id:
+		_watching = foe.id
+		_watched = 0.0
+	_watched += MatchSim.DT
+	if _watched > level.patience + ai.attack_time:
+		_watched = 0.0
+	# Give him room to look up, then go for it, then back off and start again.
+	var waiting: bool = _watched < level.patience and goal_side
+	if waiting:
+		var close: float = clampf(foe.pos.distance_to(net) / sim.rink.goal_line_z(), 0.0, 1.0)
+		target = ahead.move_toward(net, lerpf(ai.contain_near, ai.contain_far, close))
+	elif gap > ai.engage_distance or not goal_side:
 		target = ahead.move_toward(net, ai.pressure_gap * level.cover_gap)
 	input.aim = Vector3(puck.x, 0.0, puck.y)
 	input.move = (IceSense.route(sim, s.pos, target) - s.pos).limit_length(1.0)
-	input.sprint = gap > 2.5 and s.stamina > ai.sprint_stamina
+	input.sprint = gap > (ai.engage_distance + 1.0 if waiting else 2.5) and s.stamina > ai.sprint_stamina
 	if foe.steady_left > 0.0 or s.stun_left > 0.0:
 		return
 	if gap < ai.check_distance and s.check_wait == 0.0 and (foe.pos - s.pos).dot(s.vel - foe.vel) > 0.0:

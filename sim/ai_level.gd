@@ -21,6 +21,8 @@ extends Resource
 @export_range(0, 5, 0.1) var deke_rate: float
 ## How loosely he covers his man. 1 is normal.
 @export_range(0.3, 4, 0.05) var cover_gap: float
+## Seconds he lets the man with the puck look around before he goes at him.
+@export_range(0, 5, 0.05) var patience: float
 ## How long he takes to notice who to cover after play changes.
 @export_range(0.05, 2, 0.05) var read_time: float
 @export_range(0.05, 1, 0.01) var faceoff_reaction: float

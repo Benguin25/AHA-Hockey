@@ -14,6 +14,7 @@ lift_rate = 0.7
 check_rate = 1.0
 deke_rate = 1.1
 cover_gap = 0.95
+patience = 0.8
 read_time = 0.25
 faceoff_reaction = 0.21
 goalie_reaction = 0.135

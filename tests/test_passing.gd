@@ -152,3 +152,38 @@ func test_tapping_pass_early_is_a_one_touch_pass() -> void:
 	var seen: Dictionary[StringName, int] = _tap_early(true)
 	check(seen.has(SimEvent.PASS), "early pass press was lost")
 	check(seen.get(SimEvent.PASS, 99) - seen.get(SimEvent.PICKUP, 0) <= 2, "one-touch pass was slow: %s" % seen)
+
+
+## The man with the puck gets time to look up before the nearest defender goes at him.
+func test_a_defender_gives_you_room_first_and_then_attacks() -> void:
+	var sim: MatchSim = match_sim(3)
+	var places := PackedVector2Array([Vector2(0, 2), Vector2(-9, 4), Vector2(9, 4), Vector2(0, -4), Vector2(-6, -9), Vector2(6, -9)])
+	sim.arrange(places, 0)
+	var inputs: Array[SkaterInput] = []
+	inputs.resize(6)
+	inputs[0] = SkaterInput.new()
+	var closest_early: float = INF
+	var closest: float = INF
+	for i: int in 240:
+		sim.tick(inputs)
+		var gap: float = sim.skaters[3].pos.distance_to(sim.skaters[0].pos)
+		closest = minf(closest, gap)
+		if i < int(sim.levels[1].patience * 45.0):
+			closest_early = minf(closest_early, gap)
+	check(closest_early > 2.0, "he was on you at once, %.1f m away" % closest_early)
+	check(closest < 1.8, "he never came, %.1f m away" % closest)
+
+
+func test_the_last_man_joins_the_attack_in_their_zone() -> void:
+	var sim: MatchSim = match_sim(5)
+	var places := PackedVector2Array([Vector2(8, -22), Vector2(-5, -20), Vector2(0, 0), Vector2(3, -24), Vector2(-3, -22), Vector2(0, -16)])
+	sim.arrange(places, 0)
+	var inputs: Array[SkaterInput] = []
+	inputs.resize(6)
+	inputs[0] = SkaterInput.new()
+	inputs[0].protect = true
+	var highest: float = 0.0
+	for i: int in 180:
+		sim.tick(inputs)
+		highest = minf(highest, maxf(sim.skaters[1].pos.y, sim.skaters[2].pos.y))
+	check(highest < -sim.rink.blue_line_z() - 1.0, "the point man stayed at %.1f" % highest)

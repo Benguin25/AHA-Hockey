@@ -135,11 +135,15 @@ func _best_spot(sim: MatchSim, s: SkaterState, safety: bool, taken: Array[Vector
 	var best_score: float = -INF
 	# The grid is for the normal rink. A wider one spreads them out more.
 	var wide: float = sim.rink.half_width() / GRID_HALF_WIDTH
+	var deep: bool = puck.y * dir > sim.rink.blue_line_z()
+	var trouble: bool = (sim.puck.carrier != PuckState.NOBODY and sim.skaters[sim.puck.carrier].team == team
+		and IceSense.opponent_gap(sim, puck, team) < t.trouble_distance)
 	for ahead: float in AHEAD:
 		var up_ice: float = puck.y * dir + ahead
 		if safety:
-			# Never past the top of the circles, so somebody is always back.
-			up_ice = minf(puck.y * dir - t.safety_gap - ahead * 0.25, sim.rink.blue_line_z() + 4.0)
+			# Never past the top of the circles, so somebody is always back. In their
+			# zone he comes up level, so there is a pass that is not backwards.
+			up_ice = minf(puck.y * dir - (t.safety_gap_deep if deep else t.safety_gap) - ahead * 0.25, sim.rink.blue_line_z() + t.safety_deepest)
 		up_ice = clampf(up_ice, -deepest, deepest)
 		for x: float in ACROSS:
 			var spot := Vector2(x * wide, up_ice * dir)
@@ -148,6 +152,8 @@ func _best_spot(sim: MatchSim, s: SkaterState, safety: bool, taken: Array[Vector
 			score += t.weight_lane * clampf(
 				IceSense.lane_room(sim, puck, spot, sim.tuning.pass_speed_max, team) * 0.5, -1.0, 1.0)
 			score -= maxf(pass_length / t.longest_pass - 1.0, 0.0) * 3.0
+			if trouble:
+				score += t.weight_outlet * clampf(2.0 - pass_length / t.short_pass, 0.0, 1.0)
 			score -= t.weight_travel * spot.distance_to(s.pos) / t.longest_pass
 			if not safety:
 				score += t.weight_threat * minf(IceSense.shot_view(sim, spot, team) / t.enough_net, 1.0)
