@@ -1,9 +1,11 @@
 """Draws the textures in assets/textures: ice wear and board ads. Needs numpy and Pillow.
 
 Everything is made here from maths and two open-licence fonts. No outside pictures.
+"python tools/make_textures.py ribbons" draws only the teams' ribbons.
 """
 import math
 import os
+import sys
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -108,6 +110,48 @@ def ribbon(team, name, city, back, accent):
     strip.save(os.path.join(OUT, f"ribbon_{team}.png"))
 
 
+# What each ribbon says, its background and its second colour.
+RIBBONS = {
+    "krackers": ("KRACKERS", "SEADDLE", (4, 14, 44), (70, 180, 240)),
+    "hotwings": ("HOT WINGS", "DETOOT", (52, 6, 10), (255, 190, 70)),
+    "fryers": ("FRYERS", "FILLYDELPHIA", (62, 20, 4), (255, 160, 60)),
+    "mild": ("MILD", "MINNESNOWTA", (4, 34, 20), (228, 180, 110)),
+    "brewins": ("BREWINS", "BAWSTON", (14, 14, 18), (255, 205, 40)),
+    "quacks": ("QUACKS", "ANAHYPE", (28, 10, 52), (196, 160, 245)),
+    "shakes": ("SHAKES", "SAN NOSE", (2, 36, 42), (80, 225, 220)),
+    "boilers": ("BOILERS", "DEADMONTON", (24, 27, 33), (255, 110, 70)),
+    "savers": ("SAVERS", "BUFFALOAF", (7, 22, 45), (131, 159, 255)),
+    "flans": ("FLANS", "COWGARY", (61, 13, 13), (255, 133, 94)),
+    "candycanes": ("CANDY CANES", "CAROWHINER", (64, 7, 14), (255, 112, 121)),
+    "backhoes": ("BACKHOES", "CHICAGOOSE", (57, 9, 13), (255, 144, 102)),
+    "avalunch": ("AVALUNCH", "COLORODEO", (39, 13, 22), (207, 140, 178)),
+    "jorts": ("BLUE JORTS", "CLUMSYBUS", (9, 21, 39), (140, 169, 255)),
+    "stares": ("STARES", "DULLEST", (0, 35, 25), (121, 255, 178)),
+    "pancakes": ("PANCAKES", "FLOORIDA", (61, 9, 18), (255, 169, 140)),
+    "rings": ("RINGS", "LOUD ANGELES", (12, 12, 13), (226, 232, 255)),
+    "canoedians": ("CANOEDIANS", "MOANREAL", (60, 9, 17), (255, 121, 140)),
+    "breadators": ("BREADATORS", "GNASHVILLE", (76, 62, 17), (255, 221, 131)),
+    "evileggs": ("EVIL EGGS", "NEW JERKY", (63, 7, 11), (255, 106, 102)),
+    "eyelanders": ("EYELANDERS", "NEW YUCK", (0, 32, 55), (121, 178, 255)),
+    "strangers": ("STRANGERS", "NEW YOLK", (7, 27, 57), (131, 159, 255)),
+    "cinnators": ("CINNATORS", "OTTAWAFFLE", (13, 12, 12), (255, 150, 131)),
+    "pigeons": ("PIGEONS", "PITSBURGHER", (13, 13, 13), (255, 226, 140)),
+    "boos": ("BOOS", "ST. LOUSY", (7, 29, 54), (140, 178, 255)),
+    "lightbulbs": ("LIGHTBULBS", "TAMPER BAY", (5, 24, 44), (178, 213, 255)),
+    "leaks": ("MAPLE LEAKS", "TORONTOE", (5, 21, 45), (150, 188, 255)),
+    "manmoths": ("MAN MOTHS", "UTAAAH", (10, 11, 13), (169, 217, 255)),
+    "coconuts": ("COCONUTS", "VANCOUCH", (0, 25, 41), (121, 236, 198)),
+    "knits": ("GOLDEN KNITS", "LOST WAGES", (45, 39, 25), (255, 226, 159)),
+    "bottlecaps": ("BOTTLECAPS", "WASHINGTUB", (63, 9, 16), (255, 131, 140)),
+    "jetlags": ("JET LAGS", "WHINNYPEG", (6, 19, 34), (150, 198, 255)),
+}
+
+
+def ribbons():
+    for team, words in RIBBONS.items():
+        ribbon(team, *words)
+
+
 def league_mark(size=1024):
     """AHA in heavy slanted letters over a blade of ice. White, for any background."""
     big = Image.new("RGBA", (size * 2, size), (0, 0, 0, 0))
@@ -155,15 +199,11 @@ def ice_ads():
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
+    if sys.argv[1:] == ["ribbons"]:
+        ribbons()
+        sys.exit()
     ice_wear()
     ads()
-    ribbon("krackers", "KRACKERS", "SEADDLE", (4, 14, 44), (70, 180, 240))
-    ribbon("hotwings", "HOT WINGS", "DETOOT", (52, 6, 10), (255, 190, 70))
-    ribbon("fryers", "FRYERS", "FILLYDELPHIA", (62, 20, 4), (255, 160, 60))
-    ribbon("mild", "MILD", "MINNESNOWTA", (4, 34, 20), (228, 180, 110))
-    ribbon("brewins", "BREWINS", "BAWSTON", (14, 14, 18), (255, 205, 40))
-    ribbon("quacks", "QUACKS", "ANAHYPE", (28, 10, 52), (196, 160, 245))
-    ribbon("shakes", "SHAKES", "SAN NOSE", (2, 36, 42), (80, 225, 220))
-    ribbon("boilers", "BOILERS", "DEADMONTON", (24, 27, 33), (255, 110, 70))
+    ribbons()
     ice_ads()
     league_mark().save(os.path.join(OUT, "league.png"))

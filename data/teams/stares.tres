@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="TeamData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://data/team.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/crest_stares.png" id="2"]
+[ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+
+[sub_resource type="Resource" id="special"]
+script = ExtResource("3")
+title = "Staring Contest"
+design = 16
+main_colour = Color(0.03, 0.035, 0.033, 1)
+trim_colour = Color(0.94, 0.95, 0.96, 1)
+accent_colour = Color(0.05, 0.62, 0.36, 1)
+second_colour = Color(0.6, 0.95, 0.75, 1)
+pants_colour = Color(0.02, 0.025, 0.022, 1)
+helmet_colour = Color(0.02, 0.025, 0.022, 1)
+glove_colour = Color(0.02, 0.025, 0.022, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0, 0.27, 0.16, 1)
+
+[resource]
+script = ExtResource("1")
+city = "Dullest"
+nickname = "Stares"
+short_name = "DUL"
+main_colour = Color(0, 0.27, 0.16, 1)
+trim_colour = Color(0.94, 0.95, 0.96, 1)
+accent_colour = Color(0.74, 0.77, 0.78, 1)
+pants_colour = Color(0.03, 0.04, 0.035, 1)
+helmet_colour = Color(0.03, 0.04, 0.035, 1)
+glove_colour = Color(0.03, 0.04, 0.035, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0.03, 0.04, 0.035, 1)
+brand_colour = Color(0.02, 0.4, 0.25, 1)
+glow_colour = Color(0.3, 1, 0.6, 1)
+crest = ExtResource("2")
+special = SubResource("special")
+player_names = PackedStringArray("ROBBERTSON", "TAKEAHINTZ", "RANTALOT", "HEISTCANNON", "HARDLY", "YAWNSTON", "DUCHEESE", "BORK", "LENTIL", "OATINGER")
+player_numbers = PackedInt32Array(21, 24, 96, 4, 55, 53, 95, 22, 23, 29)
+lefties = PackedInt32Array(0, 1, 2, 3, 4, 6, 8)
+skater_skills = PackedInt32Array(80, 96, 89, 90, 74, 83, 99, 84, 88, 79, 81, 70, 83, 82, 99, 93, 76, 85, 78, 69, 85, 80, 80, 92, 75, 68, 76, 76, 87, 93, 76, 91, 82, 87, 78, 78, 74, 79, 88, 83, 76, 73, 82, 82, 74, 75, 80, 74, 67, 64, 70, 69, 86, 88)
+goalie_skills = PackedInt32Array(76, 78, 77)

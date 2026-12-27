@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="TeamData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://data/team.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/crest_evileggs.png" id="2"]
+[ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+
+[sub_resource type="Resource" id="special"]
+script = ExtResource("3")
+title = "Scrambled"
+design = 12
+main_colour = Color(0.95, 0.92, 0.82, 1)
+trim_colour = Color(0.05, 0.05, 0.055, 1)
+accent_colour = Color(1, 0.76, 0.12, 1)
+second_colour = Color(0.98, 0.62, 0.05, 1)
+pants_colour = Color(0.72, 0.02, 0.04, 1)
+helmet_colour = Color(0.72, 0.02, 0.04, 1)
+glove_colour = Color(0.72, 0.02, 0.04, 1)
+print_colour = Color(0.05, 0.05, 0.055, 1)
+print_edge = Color(0.94, 0.95, 0.96, 1)
+
+[resource]
+script = ExtResource("1")
+city = "New Jerky"
+nickname = "Evil Eggs"
+short_name = "NJK"
+main_colour = Color(0.72, 0.02, 0.04, 1)
+trim_colour = Color(0.94, 0.95, 0.96, 1)
+accent_colour = Color(0.05, 0.05, 0.055, 1)
+pants_colour = Color(0.05, 0.05, 0.055, 1)
+helmet_colour = Color(0.05, 0.05, 0.055, 1)
+glove_colour = Color(0.05, 0.05, 0.055, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0.05, 0.05, 0.055, 1)
+brand_colour = Color(0.76, 0.05, 0.07, 1)
+glow_colour = Color(1, 0.22, 0.2, 1)
+crest = ExtResource("2")
+special = SubResource("special")
+player_names = PackedStringArray("BRATWURST", "MIREMEIER", "HUGE", "HUGER", "NUMNECK", "HICCUPER", "HASHBROWN", "MERCY", "HAMILTONNE", "MARKDOWN")
+player_numbers = PackedInt32Array(63, 28, 86, 43, 17, 13, 16, 91, 7, 25)
+lefties = PackedInt32Array(0, 1, 2, 3, 5)
+skater_skills = PackedInt32Array(77, 70, 80, 75, 70, 72, 73, 80, 62, 69, 83, 75, 75, 79, 87, 89, 64, 93, 80, 63, 66, 64, 67, 80, 61, 64, 59, 62, 77, 75, 75, 74, 70, 71, 72, 74, 80, 66, 67, 68, 67, 73, 67, 69, 62, 67, 69, 76, 59, 68, 64, 59, 77, 65)
+goalie_skills = PackedInt32Array(64, 66, 64)

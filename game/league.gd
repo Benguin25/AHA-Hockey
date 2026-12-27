@@ -5,7 +5,13 @@ extends RefCounted
 
 const CLUBS: Array[String] = [
 	"res://data/teams/krackers.tres", "res://data/teams/hotwings.tres", "res://data/teams/fryers.tres", "res://data/teams/mild.tres",
-	"res://data/teams/brewins.tres", "res://data/teams/quacks.tres", "res://data/teams/shakes.tres", "res://data/teams/boilers.tres"]
+	"res://data/teams/brewins.tres", "res://data/teams/quacks.tres", "res://data/teams/shakes.tres", "res://data/teams/boilers.tres",
+	"res://data/teams/savers.tres", "res://data/teams/flans.tres", "res://data/teams/candycanes.tres", "res://data/teams/backhoes.tres",
+	"res://data/teams/avalunch.tres", "res://data/teams/jorts.tres", "res://data/teams/stares.tres", "res://data/teams/pancakes.tres",
+	"res://data/teams/rings.tres", "res://data/teams/canoedians.tres", "res://data/teams/breadators.tres", "res://data/teams/evileggs.tres",
+	"res://data/teams/eyelanders.tres", "res://data/teams/strangers.tres", "res://data/teams/cinnators.tres", "res://data/teams/pigeons.tres",
+	"res://data/teams/boos.tres", "res://data/teams/lightbulbs.tres", "res://data/teams/leaks.tres", "res://data/teams/manmoths.tres",
+	"res://data/teams/coconuts.tres", "res://data/teams/knits.tres", "res://data/teams/bottlecaps.tres", "res://data/teams/jetlags.tres"]
 const WHITE := Color(0.93, 0.93, 0.92)
 
 

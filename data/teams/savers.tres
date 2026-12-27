@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="TeamData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://data/team.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/crest_savers.png" id="2"]
+[ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+
+[sub_resource type="Resource" id="special"]
+script = ExtResource("3")
+title = "Piggy Bank"
+design = 10
+main_colour = Color(0.93, 0.45, 0.6, 1)
+trim_colour = Color(0.94, 0.95, 0.96, 1)
+accent_colour = Color(1, 0.8, 0.86, 1)
+second_colour = Color(0.75, 0.2, 0.4, 1)
+pants_colour = Color(0.35, 0.08, 0.18, 1)
+helmet_colour = Color(0.35, 0.08, 0.18, 1)
+glove_colour = Color(0.35, 0.08, 0.18, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0.45, 0.08, 0.22, 1)
+
+[resource]
+script = ExtResource("1")
+city = "Buffaloaf"
+nickname = "Savers"
+short_name = "BFL"
+main_colour = Color(0.02, 0.13, 0.42, 1)
+trim_colour = Color(0.94, 0.95, 0.96, 1)
+accent_colour = Color(1, 0.72, 0.1, 1)
+pants_colour = Color(0.02, 0.07, 0.24, 1)
+helmet_colour = Color(0.02, 0.07, 0.24, 1)
+glove_colour = Color(0.02, 0.07, 0.24, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0.02, 0.07, 0.24, 1)
+brand_colour = Color(0.04, 0.22, 0.6, 1)
+glow_colour = Color(0.35, 0.5, 1, 1)
+crest = ExtResource("2")
+special = SubResource("special")
+player_names = PackedStringArray("THUMPSON", "DOANUT", "TOUCHY", "DAHLING", "SAMOSASON", "MCCLOUDY", "QUINNOA", "ZUCKERPUNCH", "BUYRAM", "LYONDOWN")
+player_numbers = PackedInt32Array(72, 91, 89, 26, 23, 71, 22, 17, 4, 34)
+lefties = PackedInt32Array(3, 4, 5, 7, 8)
+skater_skills = PackedInt32Array(86, 99, 86, 91, 78, 79, 81, 87, 80, 95, 77, 99, 84, 90, 81, 91, 83, 95, 77, 80, 89, 84, 76, 86, 81, 75, 75, 70, 93, 78, 95, 74, 87, 88, 68, 94, 90, 85, 83, 80, 73, 69, 74, 89, 81, 82, 77, 64, 82, 72, 76, 72, 76, 76)
+goalie_skills = PackedInt32Array(81, 79, 75)

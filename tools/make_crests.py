@@ -1,7 +1,9 @@
-"""Draws the eight team crests into assets/textures. Our own cartoons, nothing taken from
+"""Draws the team crests into assets/textures. Our own cartoons, nothing taken from
 a real team. Needs Pillow, and Edge to turn the drawing into a picture.
 
-    python tools/make_crests.py SCRATCH_FOLDER
+    python tools/make_crests.py SCRATCH_FOLDER [team ...]
+
+On another machine, BROWSER says where Chrome or Edge is.
 """
 import os
 import subprocess
@@ -11,7 +13,7 @@ from PIL import Image
 
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "textures").replace("\\", "/")
 TMP = os.path.abspath(sys.argv[1]).replace("\\", "/")
-EDGE = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
+EDGE = os.environ.get("BROWSER") or "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
 WHITE = "#f2f3f0"
 
 
@@ -136,13 +138,242 @@ boilers += p("M140 246Q146 178 214 170Q170 210 160 300L142 420L112 420Z", "#c6ce
 boilers += line("M436 140Q410 112 440 86Q468 60 440 30", K, 40) + line("M436 140Q410 112 440 86Q468 60 440 30", WHITE, 20)
 boilers += eyes(236, 278, 54, 33, K) + p("M178 344Q236 326 294 344Q284 394 236 394Q188 394 178 344Z", K) + p("M196 341L212 364L226 337ZM276 341L260 364L246 337Z", WHITE)
 
-ART = dict(krackers=krackers, hotwings=wings, fryers=fryers, mild=mild, brewins=brewins, quacks=quacks, shakes=shakes, boilers=boilers)
+
+def bare(d):
+    """A shape that takes its colour from what is round it."""
+    return p(d, "").replace('fill=""', "")
+
+
+def inked(d, fill, dark, width=10):
+    return p(d, fill, f'stroke="{dark}" stroke-width="{width}" stroke-linejoin="round"')
+
+
+def disc(x, y, r, fill="", dark="", width=8, ry=0):
+    paint = (f' fill="{fill}"' if fill else "") + (f' stroke="{dark}" stroke-width="{width}"' if dark else "")
+    return f'<ellipse cx="{x}" cy="{y}" rx="{r}" ry="{ry or r}"{paint}/>'
+
+
+def grin(x, y, w, h, dark, teeth=4):
+    """An open mouth with a row of teeth."""
+    out = p(f"M{x - w} {y}Q{x} {y - h * .3} {x + w} {y}Q{x + w * .85} {y + h} {x} {y + h}Q{x - w * .85} {y + h} {x - w} {y}Z", dark)
+    step = 1.5 * w / teeth
+    for i in range(teeth):
+        a = x - .75 * w + i * step
+        out += p(f"M{a + 2} {y - h * .02}L{a + step / 2} {y + h * .42}L{a + step - 2} {y - h * .02}Z", WHITE)
+    return out
+
+
+# A piggy bank with a coin going in.
+A = "#071640"
+PIG = "M96 262Q96 150 250 146Q300 146 336 164L388 122L394 196Q430 226 434 262L470 268L470 330L426 340Q408 376 372 396L372 456L312 456L304 418L214 418L206 456L146 456L144 392Q96 344 96 262Z"
+savers = "".join(line("M100 268Q44 262 52 214Q62 184 84 208", c, w) for c, w in ((A, 60), (WHITE, 40), ("#2d63d8", 22)))
+savers += edged(bare(PIG) + disc(238, 92, 54), "#2d63d8", A) + disc(238, 92, 54, "#ffc21c", A, 10) + disc(238, 92, 32, "", "#b97c00", 7).replace("<ellipse", '<ellipse fill="none"')
+savers += inked(PIG, "#2d63d8", A) + line("M180 156Q240 140 300 156", A, 16) + p("M130 250Q134 186 206 180Q160 210 158 270Q160 330 190 372Q132 336 130 250Z", "#7ba2f5")
+savers += eyes(330, 244, 42, 26, A) + disc(428, 300, 34, "#ffc21c", A, 9, 42) + disc(418, 300, 6, A) + disc(440, 300, 6, A) + line("M318 340Q352 366 386 344", A, 11)
+
+# A flan on fire.
+A = "#2a0705"
+FLAMES = "M112 250Q80 170 130 108Q140 150 164 158Q160 74 226 28Q226 92 258 112Q286 86 284 40Q352 84 346 158Q376 142 380 104Q432 176 400 250Z"
+FLAN = "M132 214L380 214Q396 214 402 232L446 404Q452 436 420 436L92 436Q60 436 66 404L110 232Q116 214 132 214Z"
+flans = edged(bare(FLAMES) + bare(FLAN) + disc(256, 436, 228, ry=34), "#ff5a1c", A) + inked(FLAMES, "#ff5a1c", A)
+flans += p("M156 230Q138 178 160 158Q190 176 206 134Q218 100 224 84Q240 134 268 142Q298 130 306 100Q336 150 318 184Q350 182 360 170Q370 204 354 230Z", "#ffc53a")
+flans += disc(256, 436, 228, WHITE, A, 10, 34) + inked(FLAN, "#ffd35c", A)
+flans += inked("M132 214L380 214Q396 214 402 232L414 280Q396 316 376 286Q352 262 336 296Q316 340 292 300Q270 268 246 302Q222 332 202 296Q180 266 160 296Q132 322 98 280L110 232Q116 214 132 214Z", "#a13d0c", A)
+flans += eyes(256, 344, 58, 27, A) + line("M206 400Q256 384 306 400", A, 12)
+
+# A candy cane in a hurry.
+A = "#170507"
+HOOK = "M330 452L236 208Q206 112 292 78Q384 52 410 146"
+candycanes = "".join(line(HOOK, c, w) for c, w in ((A, 126), (WHITE, 104), (A, 86), (WHITE, 72)))
+candycanes += f'<path d="{HOOK}" fill="none" stroke="#d3102a" stroke-width="72" stroke-dasharray="38 34"/>'
+candycanes += "".join(line(f"M{x} {y}L{x + l} {y}", c, w) for x, y, l in ((40, 180, 116), (74, 262, 124), (52, 344, 170)) for c, w in ((A, 36), (WHITE, 18)))
+candycanes += disc(282, 208, 88, WHITE, A, 12) + eyes(290, 192, 36, 25, A) + grin(290, 236, 48, 40, A)
+
+# A digger with a big mouth.
+A = "#170d08"
+ARM = "M176 300L150 128L330 66L356 100L214 164L236 300Z"
+BUCKET = "M322 74L388 80L476 164Q470 250 392 264L330 196L372 158Z"
+CAB = "M56 262L250 262L276 392L56 392Z"
+backhoes = edged(bare(ARM) + bare(BUCKET) + bare(CAB) + '<rect x="40" y="380" width="300" height="84" rx="42"/>', "#f5b31a", A)
+backhoes += inked(ARM, "#f5b31a", A) + inked(BUCKET, "#d8262f", A) + p("M330 196L352 236L364 214L380 250L390 226L404 262L392 264Z", WHITE, f'stroke="{A}" stroke-width="6"')
+backhoes += eyes(406, 146, 25, 17, A) + inked(CAB, "#f5b31a", A) + inked("M78 282L178 282L190 348L78 348Z", "#9fd4ee", A, 8)
+backhoes += f'<rect x="40" y="380" width="300" height="84" rx="42" fill="{A}"/>' + "".join(disc(x, 422, 24, "#8b8f98", WHITE, 6) for x in (88, 158, 228, 298))
+
+# A lunch box under a load of snow.
+A = "#1d0610"
+BOX = "M82 224L430 224Q446 224 446 242L446 440Q446 462 424 462L88 462Q66 462 66 440L66 242Q66 224 82 224Z"
+SNOW = "M44 262Q30 190 96 184Q104 132 164 146Q184 84 256 92Q328 84 348 146Q408 132 416 184Q482 190 468 262Q452 300 424 268Q400 246 384 284Q362 318 338 278Q314 252 292 280Q268 314 240 276Q214 250 192 282Q166 312 144 274Q122 250 100 276Q62 302 44 262Z"
+GRIP2 = "M176 160Q176 40 256 40Q336 40 336 160"
+avalunch = "".join(line(GRIP2, c, w) for c, w in ((A, 70), (WHITE, 48), ("#4f9bd9", 28)))
+avalunch += edged(bare(BOX) + bare(SNOW), "#8a1c3c", A) + inked(BOX, "#8a1c3c", A) + p("M66 392H446V440Q446 462 424 462H88Q66 462 66 440Z", "#4f9bd9")
+avalunch += inked(SNOW, WHITE, A) + p("M96 214Q120 160 170 176Q196 118 252 126Q190 146 180 200Q130 190 96 214Z", "#c3dcee") + eyes(256, 340, 62, 32, A) + grin(256, 392, 78, 52, A, 6)
+
+# Jean shorts that stand by themselves.
+A = "#081634"
+JORTS = "M108 86L404 86L424 214L456 420L300 440L256 286L212 440L56 420L88 214Z"
+jorts = edged(bare(JORTS), "#3d78c4", A) + inked(JORTS, "#3d78c4", A) + p("M108 86L404 86L411 134L101 134Z", "#2a579b")
+jorts += "".join(f'<rect x="{x}" y="78" width="20" height="66" rx="5" fill="#3d78c4" stroke="{A}" stroke-width="7"/>' for x in (134, 358)) + disc(256, 110, 15, "#f0c14b", A, 6)
+jorts += line("M100 148Q160 164 172 214M412 148Q352 164 340 214", "#f0c14b", 7) + line("M256 134V280", "#f0c14b", 6)
+jorts += eyes(256, 206, 52, 31, A) + line("M206 262Q256 284 306 262", A, 11)
+jorts += "".join(line(f"M{x} {y}l{d} 34", c, w) for x, y, d in ((70, 420, -6), (102, 426, 4), (136, 430, -4), (168, 434, 5), (198, 438, -3), (314, 438, 5), (346, 434, -5), (378, 430, 4), (410, 426, -4), (442, 420, 6)) for c, w in ((A, 17), (WHITE, 9)))
+
+# A star that will not look away.
+A = "#04120c"
+STAR = "M256 28L320 184L488 196L360 304L402 468L256 378L110 468L152 304L24 196L192 184Z"
+stares = edged(bare(STAR), "#0c8f58", A) + inked(STAR, "#0c8f58", A, 12) + p("M256 62L304 196L256 230L208 196Z", "#4cc78f")
+stares += "".join(disc(x, 252, 58, WHITE, A, 11) + disc(x + s * 5, 256, 17, A) + line(f"M{x - 44} {232}l18 8M{x + 44} {232}l-18 8M{x - 42} {282}l18 -8M{x + 42} {282}l-18 -8", "#d3262f", 5) for x, s in ((194, 1), (318, -1))) + line("M222 352H290", A, 14)
+
+# A stack of pancakes with butter on top.
+A = "#2b1006"
+def cake(y, w, fill): return disc(256, y, w, fill, A, 10, 46)
+pancakes = edged("".join(disc(256, y, w, ry=48) for y, w in ((404, 214), (342, 200), (280, 206), (218, 192))) + '<rect x="196" y="112" width="120" height="70" rx="14"/>', "#e8a94a", A)
+pancakes += cake(404, 214, "#d8923a") + cake(342, 200, "#eab35c") + cake(280, 206, "#d8923a") + cake(218, 192, "#f0c274")
+pancakes += inked("M106 214Q120 160 256 164Q392 160 406 214Q414 262 398 306Q382 330 370 300Q362 262 338 268Q318 280 316 336Q300 372 286 336Q280 280 246 274Q214 274 210 316Q196 346 182 310Q178 268 150 268Q128 276 126 300Q112 312 108 284Z", "#8e2f0c", A, 9)
+pancakes += f'<rect x="196" y="112" width="120" height="70" rx="14" fill="#ffe27a" stroke="{A}" stroke-width="10"/>' + eyes(256, 218, 46, 25, A) + grin(256, 380, 74, 50, A, 5)
+
+# An onion ring that thinks it is a king.
+A = "#141416"
+CROWN = "M128 176L104 44L190 104L256 24L322 104L408 44L384 176Z"
+rings = edged(disc(256, 308, 186, ry=170) + bare(CROWN), "#dc9a35", A) + disc(256, 308, 186, "#dc9a35", A, 11, 170) + disc(256, 318, 88, WHITE, A, 11, 74)
+rings += "".join(disc(x, y, 8, "#a9661a") for x, y in ((96, 300), (118, 380), (180, 440), (256, 458), (336, 440), (396, 372), (416, 296), (142, 420), (370, 420), (110, 250), (402, 246)))
+rings += inked(CROWN, "#c3c9d1", A) + "".join(disc(x, y, 14, "#d3262f", A, 6) for x, y in ((190, 142), (256, 130), (322, 142))) + eyes(256, 306, 38, 26, A) + line("M222 356Q256 372 290 356", A, 11)
+
+# A canoe that has had enough.
+A = "#0a1238"
+HULL = "M22 214Q66 236 110 246Q256 268 402 246Q446 236 490 214Q484 352 392 388Q256 418 120 388Q28 352 22 214Z"
+PADDLES = "M112 40L142 26L300 372L264 386Z"
+canoedians = "".join(line(d, c, w) for c, w in ((A, 66), (WHITE, 46), ("#c98f4a", 24)) for d in ("M126 96L236 300", "M386 96L276 300"))
+canoedians += edged(disc(112, 74, 40, ry=62) + disc(400, 74, 40, ry=62), "#c98f4a", A) + edged(bare(HULL), "#c8182c", A) + inked(HULL, "#c8182c", A)
+canoedians += p("M32 250Q256 320 480 250L472 282Q256 350 40 282Z", WHITE) + p("M34 262Q256 332 478 262L475 272Q256 341 37 272Z", "#1c3a9c") + eyes(256, 300, 66, 32, A) + line("M196 372Q256 338 316 372", A, 13)
+canoedians += "".join(line(f"M40 {y}Q94 {y - 34} 148 {y}T256 {y}T364 {y}T472 {y}", c, w) for y in (444,) for c, w in ((A, 40), (WHITE, 26), ("#5aa7e8", 13)))
+
+# A loaf with fangs.
+A = "#111c3c"
+LOAF = "M106 224Q52 206 60 142Q72 62 256 58Q440 62 452 142Q460 206 406 224L412 420Q412 452 380 452L132 452Q100 452 100 420Z"
+breadators = edged(bare(LOAF), "#f2b01e", A) + inked(LOAF, "#b8691c", A) + p("M138 212Q92 192 98 148Q112 96 256 94Q400 96 414 148Q420 192 374 212L380 416L132 416Z", "#ffdf9a")
+breadators += eyes(256, 196, 66, 38, A) + p("M222 252H290L256 288Z", A) + p("M140 300Q256 268 372 300Q376 388 256 394Q136 388 140 300Z", A)
+breadators += p("M166 300L186 430L214 292ZM298 292L326 430L346 300Z", WHITE, f'stroke="{A}" stroke-width="7" stroke-linejoin="round"') + p("M226 290L238 316L250 288ZM262 288L274 316L286 290Z", WHITE)
+
+# A devilled egg, or a devil of an egg.
+A = "#1a0606"
+EGG = "M256 78Q366 92 418 252Q450 430 256 446Q62 430 94 252Q146 92 256 78Z"
+HORNS = "M138 178Q64 146 74 36Q118 98 206 106ZM374 178Q448 146 438 36Q394 98 306 106Z"
+TAIL = "M400 386Q476 404 470 322"
+evileggs = "".join(line(TAIL, c, w) for c, w in ((A, 58), (WHITE, 38), ("#d3101f", 18))) + edged(bare(EGG) + bare(HORNS) + bare("M432 336L470 264L504 340Z"), "#d3101f", A)
+evileggs += inked("M432 336L470 264L504 340Z", "#d3101f", A, 8) + inked(HORNS, "#d3101f", A) + inked(EGG, WHITE, A) + disc(256, 306, 124, "#ffc02e", A, 9, 106)
+evileggs += eyes(256, 270, 52, 31, A, "#fff6d8", .6) + grin(256, 324, 78, 62, A, 5) + p("M130 236Q148 158 206 126Q170 180 164 236Z", "#d9dcda")
+
+# An island with one big eye.
+A = "#06183c"
+LAND = "M40 402Q86 212 256 200Q426 212 472 402Q256 456 40 402Z"
+PALM = "M246 214Q240 150 262 96L292 104Q274 154 282 214Z"
+LEAVES = "M276 100Q200 24 128 88Q196 80 226 122Q160 126 146 188Q208 138 276 110Q340 138 398 190Q388 128 326 120Q360 80 426 92Q352 20 276 100Z"
+eyelanders = edged(bare(LAND) + bare(PALM) + bare(LEAVES), "#f2742a", A) + inked(PALM, "#9a5a22", A) + inked(LEAVES, "#2f9a56", A) + inked(LAND, "#f2a24a", A)
+eyelanders += p("M124 318Q256 196 388 318Q256 424 124 318Z", WHITE, f'stroke="{A}" stroke-width="12" stroke-linejoin="round"') + disc(256, 314, 50, "#1f6fd6", A, 9) + disc(256, 314, 22, A) + disc(272, 298, 10, WHITE)
+eyelanders += line("M140 312L98 292M176 276L146 240M372 312L414 292M336 276L366 240", A, 11)
+eyelanders += "".join(line(f"M30 {y}Q86 {y - 36} 142 {y}T256 {y}T370 {y}T484 {y}", c, w) for y in (430,) for c, w in ((A, 50), (WHITE, 34), ("#2a7fe0", 18)))
+
+# Nobody knows who he is: a hat, a collar and dark glasses.
+A = "#081334"
+HAT = "M136 190L156 66Q208 34 256 62Q304 34 356 66L376 190Z"
+BRIM = "M30 206Q256 148 482 206Q470 246 256 238Q42 246 30 206Z"
+COAT = "M150 316L78 286L42 470L470 470L434 286L362 316L256 420Z"
+strangers = edged(bare(HAT) + bare(BRIM) + bare(COAT) + disc(256, 280, 112, ry=126), "#2458cf", A) + disc(256, 280, 112, "#e7b48c", A, 10, 126)
+strangers += inked(COAT, "#2458cf", A) + inked("M150 316L78 286L132 470H214L256 420ZM362 316L434 286L380 470H298L256 420Z", "#3d74ee", A) + inked(HAT, "#2458cf", A) + p("M142 156L370 156L376 194H136Z", "#d3262f") + inked(BRIM, "#2458cf", A)
+strangers += f'<rect x="156" y="246" width="88" height="56" rx="18" fill="{A}"/><rect x="268" y="246" width="88" height="56" rx="18" fill="{A}"/>' + line("M236 262H276", A, 12) + line("M176 262L200 262M288 262L312 262", "#8fb1ff", 8) + line("M224 350Q256 336 288 350", A, 11)
+
+# A cinnamon roll of the old school.
+A = "#240a05"
+cinnators = edged(disc(256, 280, 184) + disc(70, 190, 26) + disc(442, 190, 26), "#c4762c", A) + disc(256, 280, 184, "#c4762c", A, 11)
+cinnators += line("M256 270Q300 262 296 304Q282 350 226 336Q172 312 188 244Q214 182 292 192Q372 212 368 300Q352 402 246 406Q134 396 122 280Q124 168 244 146Q350 140 398 214", "#6d3210", 20)
+cinnators += inked("M108 196Q160 96 262 98Q366 98 410 206Q392 250 370 212Q344 176 326 214Q306 246 284 208Q256 172 234 210Q212 248 190 208Q166 178 148 216Q122 244 108 196Z", WHITE, A, 9)
+LEAF = "".join(f'<ellipse cx="{x}" cy="{y}" rx="34" ry="15" transform="rotate({r} {x} {y})"/>' for x, y, r in ((62, 214, 70), (84, 156, 40), (124, 106, 20), (176, 72, 0), (450, 214, -70), (428, 156, -40), (388, 106, -20), (336, 72, 0)))
+cinnators += f'<g fill="#f0b429" stroke="{A}" stroke-width="8">{LEAF}</g>' + eyes(256, 272, 56, 32, A) + grin(256, 330, 70, 50, A)
+
+# A pigeon that wants your lunch.
+A = "#121214"
+BIRD = "M150 210Q140 74 264 62Q376 66 384 178Q392 240 440 300Q470 404 380 452L150 452Q58 420 78 316Q96 250 150 210Z"
+BILL = "M168 168L36 206Q70 246 176 236Z"
+pigeons = edged(bare(BIRD) + bare(BILL), "#8d95a3", A) + inked(BIRD, "#8d95a3", A) + inked(BILL, "#ffbe1f", A) + line("M52 208Q110 214 168 200", A, 8)
+pigeons += p("M156 232Q260 284 382 222Q398 258 414 280Q280 352 112 286Q132 256 156 232Z", "#3aa58a") + p("M132 264Q270 318 398 254L414 280Q280 352 112 286Z", "#9a62c4")
+pigeons += inked("M206 330Q310 296 432 352Q420 430 320 446Q222 432 206 330Z", "#6a7280", A) + line("M262 384Q330 396 398 372M284 416Q334 424 376 408", A, 9)
+pigeons += disc(234, 148, 38, "#ff7a1f", A, 9) + disc(226, 152, 15, A) + line("M176 112L282 128", A, 20)
+
+# A ghost who plays the trumpet, badly.
+A = "#04153c"
+GHOST = "M94 470L94 230Q98 52 256 48Q414 52 418 230L418 470L364 424L310 470L256 424L202 470L148 424Z"
+boos = edged(bare(GHOST), "#2b6fe0", A) + inked(GHOST, "#f4f7ff", A, 12) + p("M124 410L124 236Q130 110 226 82Q166 140 164 236L164 392L148 384Z", "#b9cdf7")
+boos += f'<ellipse cx="200" cy="196" rx="32" ry="46" fill="{A}"/><ellipse cx="312" cy="196" rx="32" ry="46" fill="{A}"/>' + disc(208, 180, 10, WHITE) + disc(320, 180, 10, WHITE) + line("M156 134L226 118M356 134L286 118", A, 17)
+boos += disc(256, 308, 44, A, "", 0, 56) + disc(256, 336, 26, "#ffbe1f", "", 0, 20)
+
+# A light bulb with an idea, and not a good one.
+A = "#061a44"
+BULB = "M256 34Q412 42 414 192Q412 268 348 324L342 372L170 372L164 324Q100 268 98 192Q100 42 256 34Z"
+BASE = "M172 372H340V424L310 470H202L172 424Z"
+lightbulbs = edged(bare(BULB) + bare(BASE), "#ffd736", A) + inked(BASE, "#b9c2cf", A) + line("M172 398L340 390M176 428L336 420", A, 9) + inked(BULB, "#ffd736", A)
+lightbulbs += p("M130 194Q134 92 222 70Q172 122 172 200Q172 260 196 300Q132 262 130 194Z", "#fff1a6") + eyes(256, 186, 60, 35, A) + p("M188 258L222 250L214 274L262 256L250 284L324 252L286 316L296 296L246 324L254 298L206 316L216 290Z", A)
+
+# A bottle of maple syrup with a leak.
+A = "#04143c"
+JUG = "M196 96H316V146Q404 176 408 270L408 404Q408 460 352 460H160Q104 460 104 404V270Q108 176 196 146Z"
+EAR = "M326 122Q414 104 404 190"
+leaks = "".join(line(EAR, c, w) for c, w in ((A, 66), (WHITE, 44), ("#a9501a", 24))) + edged(bare(JUG) + '<rect x="184" y="42" width="144" height="58" rx="14"/>', "#a9501a", A)
+leaks += inked(JUG, "#a9501a", A) + f'<rect x="184" y="42" width="144" height="58" rx="14" fill="#2458cf" stroke="{A}" stroke-width="10"/>' + p("M132 280Q136 206 208 176Q168 226 164 290L164 410Q132 408 132 380Z", "#dd8a42")
+leaks += f'<rect x="150" y="226" width="212" height="164" rx="20" fill="{WHITE}" stroke="{A}" stroke-width="9"/>' + eyes(256, 284, 48, 28, A, tilt=-.35) + line("M216 358Q256 328 296 358", A, 11)
+leaks += inked("M196 300Q164 352 180 384Q200 404 218 382Q230 352 196 300Z", "#5fb4ff", A, 6) + inked("M400 316Q444 322 442 372L442 424Q456 474 430 482Q400 480 410 424V374Z", "#ffa41c", A, 8)
+
+# A moth, and a man.
+A = "#0c1118"
+WINGS = "M238 186Q180 60 30 72Q18 214 122 260Q60 300 96 408Q196 432 246 306ZM274 186Q332 60 482 72Q494 214 390 260Q452 300 416 408Q316 432 266 306Z"
+MOTH = "M256 118Q318 122 314 212Q312 262 296 296L286 420Q256 474 226 420L216 296Q200 262 198 212Q194 122 256 118Z"
+manmoths = "".join(line("M232 128Q212 60 156 34M280 128Q300 60 356 34", c, w) for c, w in ((A, 46), (WHITE, 28), (A, 13))) + edged(bare(WINGS) + bare(MOTH), "#5fb0e6", A)
+manmoths += inked(WINGS, "#5fb0e6", A) + "".join(disc(x, y, r, WHITE, A, 8) + disc(x, y, r * .45, A) for x, y, r in ((112, 158, 38), (400, 158, 38), (146, 344, 26), (366, 344, 26)))
+manmoths += inked(MOTH, "#cbb79c", A) + line("M222 334H290M228 372H284M234 408H278", A, 10) + eyes(256, 194, 31, 26, A) + line("M206 246Q232 226 256 246Q280 226 306 246", A, 17)
+
+# A coconut who lifts.
+A = "#0a1a24"
+SHELL = "M256 70Q440 78 444 270Q436 456 256 462Q76 456 68 270Q72 78 256 70Z"
+coconuts = edged(bare(SHELL) + bare("M190 84Q150 30 100 40Q138 66 152 104ZM322 84Q362 30 412 40Q374 66 360 104ZM230 76L256 14L282 76Z"), "#1f9a5a", A)
+coconuts += inked("M190 104Q150 30 100 40Q138 66 152 124ZM322 104Q362 30 412 40Q374 66 360 124ZM222 96L256 14L290 96Z", "#1f9a5a", A) + inked(SHELL, "#8a5426", A)
+coconuts += line("M112 200Q100 270 118 340M146 150Q160 128 190 118M400 200Q412 270 394 340M366 150Q352 128 322 118M150 408Q176 428 206 438M362 408Q336 428 306 438", "#c08a4e", 10)
+coconuts += eyes(256, 226, 68, 38, A) + p("M140 320Q256 292 372 320Q362 424 256 426Q150 424 140 320Z", WHITE, f'stroke="{A}" stroke-width="11"') + line("M144 362Q256 340 368 362M200 312V410M256 306V424M312 312V410", A, 7)
+
+# A ball of wool in a knight's helmet.
+A = "#15171b"
+knits = "".join(line("M372 392Q470 408 452 470", c, w) for c, w in ((A, 48), (WHITE, 30), ("#c9a14a", 14))) + "".join(line(d, c, w) for c, w in ((A, 54), (WHITE, 34), ("#9aa3ad", 16)) for d in ("M150 330L52 62", "M362 330L460 62"))
+knits += edged(disc(256, 284, 172), "#c9a14a", A) + disc(256, 284, 172, "#c9a14a", A, 11)
+knits += line("M96 330Q190 440 330 438M100 372Q196 460 300 450M412 330Q360 420 262 452M422 288Q380 392 300 432M92 296Q160 400 260 430", "#86641d", 9)
+HELM = "M112 288Q104 104 256 98Q408 104 400 288L344 312L330 236H282L272 372H240L230 236H182L168 312Z"
+knits += inked(HELM, "#b4bcc6", A) + p("M140 260Q142 146 226 124Q184 172 178 224L160 284Z", "#e4e9ee") + inked("M238 106Q236 28 330 30Q300 56 334 84Q292 80 274 106Z", "#c8182c", A) + eyes(256, 268, 47, 24, A)
+
+# A bottle cap with a temper.
+import math
+A = "#0a1238"
+TEETH = "M" + "L".join("%.1f %.1f" % (256 + r * math.cos(a), 256 + r * math.sin(a)) for a, r in ((math.pi * i / 21, 226 if i % 2 else 196) for i in range(42))) + "Z"
+bottlecaps = edged(bare(TEETH), "#d3182c", A) + inked(TEETH, "#d3182c", A) + disc(256, 256, 160, WHITE, A, 9) + disc(256, 256, 136, "#1c3a9c", A, 7)
+bottlecaps += "".join(disc(x, y, r, "#6f93f0") for x, y, r in ((170, 180, 11), (196, 150, 7), (344, 186, 9), (320, 154, 6), (256, 142, 8))) + eyes(256, 232, 58, 35, A) + grin(256, 298, 78, 60, A, 5)
+
+# A plane that needs a nap.
+A = "#071c36"
+PLANE = "M256 28Q316 66 318 160L318 210L488 322V376L318 334L306 410L370 452V484L256 462L142 484V452L206 410L194 334L24 376V322L194 210L194 160Q196 66 256 28Z"
+jetlags = edged(bare(PLANE), "#5aa6e0", A) + inked(PLANE, "#5aa6e0", A) + p("M256 44Q304 78 304 150H208Q208 78 256 44Z", "#c8182c") + line("M60 348L190 300M452 348L322 300", WHITE, 12)
+jetlags += "".join(disc(x, 208, 29, WHITE, A, 8) + p(f"M{x - 31} 210A31 31 0 0 1 {x + 31} 210Z", "#2d6ea6", f'stroke="{A}" stroke-width="7"') + disc(x, 220, 9, A) + line(f"M{x - 20} 250Q{x} 262 {x + 20} 250", "#2d6ea6", 8) for x in (224, 288))
+jetlags += disc(256, 304, 22, A, "", 0, 30)
+jetlags += "".join(p(f"M{x} {y}h{w}v{w * .24}l{-w * .62} {w * .56}h{w * .62}v{w * .24}h{-w}v{-w * .24}l{w * .62} {-w * .56}h{-w * .62}Z", WHITE, f'stroke="{A}" stroke-width="{w * .3}" stroke-linejoin="round" paint-order="stroke"') for x, y, w in ((356, 128, 46), (420, 54, 66)))
+
+ART = dict(krackers=krackers, hotwings=wings, fryers=fryers, mild=mild, brewins=brewins, quacks=quacks, shakes=shakes, boilers=boilers,
+           savers=savers, flans=flans, candycanes=candycanes, backhoes=backhoes, avalunch=avalunch, jorts=jorts, stares=stares, pancakes=pancakes,
+           rings=rings, canoedians=canoedians, breadators=breadators, evileggs=evileggs, eyelanders=eyelanders, strangers=strangers,
+           cinnators=cinnators, pigeons=pigeons, boos=boos, lightbulbs=lightbulbs, leaks=leaks, manmoths=manmoths, coconuts=coconuts,
+           knits=knits, bottlecaps=bottlecaps, jetlags=jetlags)
 if __name__ == "__main__":
     for name, art in ART.items():
+        if sys.argv[2:] and name not in sys.argv[2:]:
+            continue
         page = f"{TMP}/{name}.html"
         with open(page, "w") as f:
             f.write(f'<style>*{{margin:0}}</style><svg width=1024 height=1024 viewBox="-14 -14 540 540">{art}</svg>')
-        subprocess.run([EDGE, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--default-background-color=00000000",
+        subprocess.run([EDGE, "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", "--default-background-color=00000000",
                         f"--user-data-dir={TMP}/ec", "--window-size=1024,1200", f"--screenshot={TMP}/{name}.png", "file:///" + page],
                        stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
         Image.open(f"{TMP}/{name}.png").convert("RGBA").crop((0, 0, 1024, 1024)).resize((512, 512), Image.LANCZOS).save(f"{D}/crest_{name}.png")

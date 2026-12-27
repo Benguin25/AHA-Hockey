@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="TeamData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://data/team.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/crest_jorts.png" id="2"]
+[ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+
+[sub_resource type="Resource" id="special"]
+script = ExtResource("3")
+title = "Acid Wash"
+design = 12
+main_colour = Color(0.3, 0.48, 0.7, 1)
+trim_colour = Color(0.9, 0.62, 0.2, 1)
+accent_colour = Color(0.52, 0.68, 0.85, 1)
+second_colour = Color(0.16, 0.3, 0.52, 1)
+pants_colour = Color(0.08, 0.17, 0.34, 1)
+helmet_colour = Color(0.08, 0.17, 0.34, 1)
+glove_colour = Color(0.08, 0.17, 0.34, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0.05, 0.12, 0.27, 1)
+
+[resource]
+script = ExtResource("1")
+city = "Clumsybus"
+nickname = "Blue Jorts"
+short_name = "CLZ"
+main_colour = Color(0.03, 0.12, 0.32, 1)
+trim_colour = Color(0.94, 0.95, 0.96, 1)
+accent_colour = Color(0.78, 0.08, 0.1, 1)
+pants_colour = Color(0.02, 0.06, 0.18, 1)
+helmet_colour = Color(0.02, 0.06, 0.18, 1)
+glove_colour = Color(0.02, 0.06, 0.18, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0.02, 0.06, 0.18, 1)
+brand_colour = Color(0.06, 0.22, 0.52, 1)
+glow_colour = Color(0.4, 0.55, 1, 1)
+crest = ExtResource("2")
+special = SubResource("special")
+player_names = PackedStringArray("COIL", "FANTASTILLI", "MUNCHENKO", "WEARINSKI", "SEVERANCE", "PARCHMENT", "GENERIC", "MOANAHAN", "PROVOLONE", "GRIEVANCE")
+player_numbers = PackedInt32Array(3, 19, 86, 8, 78, 17, 38, 23, 9, 73)
+lefties = PackedInt32Array(1, 3, 5, 6, 7, 8)
+skater_skills = PackedInt32Array(79, 74, 78, 80, 80, 84, 86, 78, 75, 76, 82, 73, 91, 82, 80, 89, 72, 97, 79, 76, 83, 78, 70, 83, 69, 66, 68, 68, 75, 83, 65, 75, 74, 80, 77, 88, 73, 74, 76, 72, 95, 69, 72, 68, 70, 72, 70, 78, 70, 66, 62, 62, 74, 78)
+goalie_skills = PackedInt32Array(83, 82, 84)

@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="TeamData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://data/team.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/crest_backhoes.png" id="2"]
+[ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+
+[sub_resource type="Resource" id="special"]
+script = ExtResource("3")
+title = "Dig Site"
+design = 14
+main_colour = Color(0.96, 0.68, 0.03, 1)
+trim_colour = Color(0.05, 0.05, 0.05, 1)
+accent_colour = Color(0.07, 0.07, 0.07, 1)
+second_colour = Color(0.9, 0.3, 0.02, 1)
+pants_colour = Color(0.05, 0.05, 0.05, 1)
+helmet_colour = Color(0.05, 0.05, 0.05, 1)
+glove_colour = Color(0.05, 0.05, 0.05, 1)
+print_colour = Color(0.05, 0.05, 0.05, 1)
+print_edge = Color(0.94, 0.95, 0.96, 1)
+
+[resource]
+script = ExtResource("1")
+city = "Chicagoose"
+nickname = "Backhoes"
+short_name = "GOO"
+main_colour = Color(0.62, 0.03, 0.05, 1)
+trim_colour = Color(0.94, 0.95, 0.96, 1)
+accent_colour = Color(0.96, 0.7, 0.04, 1)
+pants_colour = Color(0.045, 0.04, 0.045, 1)
+helmet_colour = Color(0.045, 0.04, 0.045, 1)
+glove_colour = Color(0.045, 0.04, 0.045, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0.045, 0.04, 0.045, 1)
+brand_colour = Color(0.68, 0.05, 0.07, 1)
+glow_colour = Color(1, 0.42, 0.2, 1)
+crest = ExtResource("2")
+special = SubResource("special")
+player_names = PackedStringArray("NASAL", "MICROCHEF", "BEDHEAD", "CREVICE", "LEFTSHOE", "BURPAKOVSKY", "BURRITOZZI", "TEARYVAINEN", "VLASAGNA", "GOODKNIGHT")
+player_numbers = PackedInt32Array(91, 95, 98, 46, 55, 28, 59, 86, 72, 30)
+lefties = PackedInt32Array(1, 5, 6, 7, 8)
+skater_skills = PackedInt32Array(84, 67, 66, 69, 66, 73, 82, 65, 58, 62, 61, 69, 72, 77, 76, 77, 61, 71, 72, 62, 58, 55, 85, 62, 64, 55, 61, 55, 78, 56, 66, 59, 63, 67, 62, 73, 54, 72, 62, 68, 64, 64, 58, 62, 60, 62, 63, 64, 66, 53, 55, 54, 70, 69)
+goalie_skills = PackedInt32Array(78, 76, 80)

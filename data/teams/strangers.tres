@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="TeamData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://data/team.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/crest_strangers.png" id="2"]
+[ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+
+[sub_resource type="Resource" id="special"]
+script = ExtResource("3")
+title = "Trench Coat"
+design = 15
+main_colour = Color(0.6, 0.46, 0.27, 1)
+trim_colour = Color(0.2, 0.13, 0.06, 1)
+accent_colour = Color(0.44, 0.32, 0.17, 1)
+second_colour = Color(0.2, 0.13, 0.06, 1)
+pants_colour = Color(0.16, 0.11, 0.06, 1)
+helmet_colour = Color(0.16, 0.11, 0.06, 1)
+glove_colour = Color(0.16, 0.11, 0.06, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0.16, 0.1, 0.05, 1)
+
+[resource]
+script = ExtResource("1")
+city = "New Yolk"
+nickname = "Strangers"
+short_name = "YLK"
+main_colour = Color(0.02, 0.18, 0.62, 1)
+trim_colour = Color(0.94, 0.95, 0.96, 1)
+accent_colour = Color(0.8, 0.05, 0.1, 1)
+pants_colour = Color(0.02, 0.1, 0.34, 1)
+helmet_colour = Color(0.02, 0.1, 0.34, 1)
+glove_colour = Color(0.02, 0.1, 0.34, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0.02, 0.1, 0.34, 1)
+brand_colour = Color(0.04, 0.26, 0.74, 1)
+glow_colour = Color(0.35, 0.5, 1, 1)
+crest = ExtResource("2")
+special = SubResource("special")
+player_names = PackedStringArray("ZIPLINEJAD", "SOX", "PAYCHECK", "SCHNITZEL", "GRAVYKOV", "LAUGHRENIERE", "WINDMILLER", "LAVALAMP", "CRUELLER", "CHESTERCAN")
+player_numbers = PackedInt32Array(93, 23, 16, 4, 44, 13, 8, 42, 50, 31)
+lefties = PackedInt32Array(4, 5, 6, 8)
+skater_skills = PackedInt32Array(73, 81, 76, 79, 77, 79, 60, 62, 83, 81, 74, 95, 80, 69, 76, 75, 93, 78, 69, 58, 58, 56, 94, 71, 75, 64, 59, 59, 74, 70, 73, 73, 72, 74, 76, 75, 79, 74, 76, 70, 81, 63, 85, 62, 65, 63, 88, 67, 75, 73, 62, 61, 99, 59)
+goalie_skills = PackedInt32Array(85, 84, 84)

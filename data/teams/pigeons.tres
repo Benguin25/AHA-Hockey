@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="TeamData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://data/team.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/crest_pigeons.png" id="2"]
+[ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+
+[sub_resource type="Resource" id="special"]
+script = ExtResource("3")
+title = "Statue Duty"
+design = 10
+main_colour = Color(0.48, 0.51, 0.55, 1)
+trim_colour = Color(0.94, 0.95, 0.96, 1)
+accent_colour = Color(0.93, 0.94, 0.93, 1)
+second_colour = Color(0.3, 0.62, 0.52, 1)
+pants_colour = Color(0.17, 0.18, 0.21, 1)
+helmet_colour = Color(0.17, 0.18, 0.21, 1)
+glove_colour = Color(0.17, 0.18, 0.21, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0.14, 0.15, 0.18, 1)
+
+[resource]
+script = ExtResource("1")
+city = "Pitsburgher"
+nickname = "Pigeons"
+short_name = "PGN"
+main_colour = Color(0.05, 0.05, 0.055, 1)
+trim_colour = Color(0.94, 0.95, 0.96, 1)
+accent_colour = Color(1, 0.74, 0.12, 1)
+pants_colour = Color(0.05, 0.05, 0.055, 1)
+helmet_colour = Color(0.05, 0.05, 0.055, 1)
+glove_colour = Color(0.05, 0.05, 0.055, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0.05, 0.05, 0.055, 1)
+brand_colour = Color(0.64, 0.46, 0.04, 1)
+glow_colour = Color(1, 0.85, 0.4, 1)
+crest = ExtResource("2")
+special = SubResource("special")
+player_names = PackedStringArray("CROSSEYED", "MANATEE", "MILKIN", "SNARLSSON", "TABLESPOON", "RACCOON", "RUSTY", "NOVACUUM", "LEMONTANG", "SKIMMER")
+player_numbers = PackedInt32Array(87, 39, 71, 65, 28, 67, 17, 18, 58, 74)
+lefties = PackedInt32Array(0, 1, 2, 4, 7)
+skater_skills = PackedInt32Array(82, 90, 95, 94, 68, 75, 81, 96, 85, 90, 69, 71, 68, 90, 99, 99, 64, 91, 88, 79, 89, 86, 64, 83, 68, 68, 77, 73, 88, 75, 81, 90, 81, 88, 74, 77, 81, 89, 85, 83, 69, 62, 73, 80, 82, 87, 63, 79, 72, 70, 79, 74, 78, 72)
+goalie_skills = PackedInt32Array(67, 70, 69)

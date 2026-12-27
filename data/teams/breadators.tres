@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="TeamData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://data/team.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/crest_breadators.png" id="2"]
+[ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+
+[sub_resource type="Resource" id="special"]
+script = ExtResource("3")
+title = "Burnt Toast"
+design = 13
+main_colour = Color(0.33, 0.17, 0.06, 1)
+trim_colour = Color(0.98, 0.88, 0.65, 1)
+accent_colour = Color(0.68, 0.42, 0.16, 1)
+second_colour = Color(0.98, 0.88, 0.65, 1)
+pants_colour = Color(0.15, 0.07, 0.02, 1)
+helmet_colour = Color(0.15, 0.07, 0.02, 1)
+glove_colour = Color(0.15, 0.07, 0.02, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0.15, 0.07, 0.02, 1)
+
+[resource]
+script = ExtResource("1")
+city = "Gnashville"
+nickname = "Breadators"
+short_name = "GNA"
+main_colour = Color(1, 0.71, 0.08, 1)
+trim_colour = Color(0.94, 0.95, 0.96, 1)
+accent_colour = Color(0.02, 0.08, 0.22, 1)
+pants_colour = Color(0.02, 0.08, 0.22, 1)
+helmet_colour = Color(0.02, 0.08, 0.22, 1)
+glove_colour = Color(0.02, 0.08, 0.22, 1)
+print_colour = Color(0.02, 0.08, 0.22, 1)
+print_edge = Color(0.94, 0.95, 0.96, 1)
+brand_colour = Color(0.74, 0.5, 0.02, 1)
+glow_colour = Color(1, 0.82, 0.35, 1)
+crest = ExtResource("2")
+special = SubResource("special")
+player_names = PackedStringArray("OREALLY", "STAMPCOST", "FORKSBERG", "JOSTLY", "SKYDIVE", "AVOCADOLISTA", "HAULAHOOP", "MARCHSALT", "PERBICKER", "SORROWS")
+player_numbers = PackedInt32Array(90, 91, 9, 59, 76, 77, 56, 81, 48, 74)
+lefties = PackedInt32Array(0, 3, 4, 6)
+skater_skills = PackedInt32Array(68, 72, 81, 87, 64, 93, 77, 90, 67, 78, 71, 68, 66, 88, 74, 89, 74, 91, 62, 70, 76, 70, 69, 68, 77, 59, 63, 61, 71, 72, 71, 68, 84, 78, 61, 73, 74, 69, 69, 66, 79, 60, 59, 73, 70, 69, 70, 64, 55, 58, 57, 58, 71, 68)
+goalie_skills = PackedInt32Array(71, 69, 75)

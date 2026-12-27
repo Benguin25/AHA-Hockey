@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="TeamData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://data/team.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/crest_rings.png" id="2"]
+[ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+
+[sub_resource type="Resource" id="special"]
+script = ExtResource("3")
+title = "Deep Fried"
+design = 16
+main_colour = Color(0.86, 0.56, 0.16, 1)
+trim_colour = Color(0.98, 0.88, 0.6, 1)
+accent_colour = Color(0.55, 0.27, 0.05, 1)
+second_colour = Color(0.98, 0.88, 0.6, 1)
+pants_colour = Color(0.2, 0.09, 0.02, 1)
+helmet_colour = Color(0.2, 0.09, 0.02, 1)
+glove_colour = Color(0.2, 0.09, 0.02, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0.28, 0.12, 0.02, 1)
+
+[resource]
+script = ExtResource("1")
+city = "Loud Angeles"
+nickname = "Rings"
+short_name = "LDA"
+main_colour = Color(0.045, 0.045, 0.05, 1)
+trim_colour = Color(0.94, 0.95, 0.96, 1)
+accent_colour = Color(0.68, 0.71, 0.74, 1)
+pants_colour = Color(0.045, 0.045, 0.05, 1)
+helmet_colour = Color(0.045, 0.045, 0.05, 1)
+glove_colour = Color(0.045, 0.045, 0.05, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0.045, 0.045, 0.05, 1)
+brand_colour = Color(0.38, 0.41, 0.46, 1)
+glow_colour = Color(0.85, 0.88, 1, 1)
+crest = ExtResource("2")
+special = SubResource("special")
+player_names = PackedStringArray("LAFFERTAFFY", "BYEFIELD", "KEMPTY", "CLARKNET", "EDAMAMESON", "PANINI", "FAILA", "COPYCAT", "ANDEROVER", "GRUMPER")
+player_numbers = PackedInt32Array(14, 55, 9, 92, 6, 10, 22, 11, 44, 35)
+lefties = PackedInt32Array(1, 2, 4, 6, 7, 8)
+skater_skills = PackedInt32Array(83, 71, 62, 65, 98, 74, 86, 71, 62, 71, 73, 87, 87, 81, 71, 74, 80, 78, 66, 60, 67, 63, 86, 78, 63, 59, 61, 52, 86, 65, 66, 74, 82, 77, 63, 75, 65, 75, 68, 71, 71, 76, 63, 63, 67, 67, 74, 83, 58, 52, 56, 52, 89, 68)
+goalie_skills = PackedInt32Array(70, 73, 71)

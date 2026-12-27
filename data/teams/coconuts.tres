@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="TeamData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://data/team.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/crest_coconuts.png" id="2"]
+[ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+
+[sub_resource type="Resource" id="special"]
+script = ExtResource("3")
+title = "Beach Day"
+design = 15
+main_colour = Color(0.05, 0.62, 0.62, 1)
+trim_colour = Color(0.98, 0.9, 0.66, 1)
+accent_colour = Color(0.96, 0.45, 0.32, 1)
+second_colour = Color(0.98, 0.9, 0.66, 1)
+pants_colour = Color(0.3, 0.16, 0.07, 1)
+helmet_colour = Color(0.3, 0.16, 0.07, 1)
+glove_colour = Color(0.3, 0.16, 0.07, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0.02, 0.25, 0.27, 1)
+
+[resource]
+script = ExtResource("1")
+city = "Vancouch"
+nickname = "Coconuts"
+short_name = "VCH"
+main_colour = Color(0, 0.15, 0.36, 1)
+trim_colour = Color(0.94, 0.95, 0.96, 1)
+accent_colour = Color(0, 0.46, 0.26, 1)
+pants_colour = Color(0, 0.08, 0.2, 1)
+helmet_colour = Color(0, 0.08, 0.2, 1)
+glove_colour = Color(0, 0.08, 0.2, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0, 0.08, 0.2, 1)
+brand_colour = Color(0, 0.36, 0.5, 1)
+glow_colour = Color(0.3, 0.9, 0.7, 1)
+crest = ExtResource("2")
+special = SubResource("special")
+player_names = PackedStringArray("ROSTI", "HURRIKANE", "PETTINGSSON", "HORNET", "BOOM", "KARLSNORE", "DEBRUNCH", "BULLDOESER", "PETTERSNOT", "LANKYKNEES")
+player_numbers = PackedInt32Array(93, 91, 40, 17, 24, 94, 74, 6, 29, 32)
+lefties = PackedInt32Array(0, 1, 2, 4, 6, 8)
+skater_skills = PackedInt32Array(56, 64, 71, 70, 61, 56, 66, 68, 61, 62, 67, 53, 66, 64, 71, 71, 68, 63, 58, 57, 65, 61, 66, 61, 64, 53, 58, 54, 55, 45, 62, 67, 66, 66, 64, 50, 76, 72, 59, 60, 58, 43, 54, 71, 63, 63, 55, 45, 47, 52, 53, 50, 68, 51)
+goalie_skills = PackedInt32Array(58, 56, 59)

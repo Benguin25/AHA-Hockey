@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="TeamData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://data/team.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/crest_lightbulbs.png" id="2"]
+[ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+
+[sub_resource type="Resource" id="special"]
+script = ExtResource("3")
+title = "Short Circuit"
+design = 5
+main_colour = Color(0.03, 0.03, 0.05, 1)
+trim_colour = Color(0.94, 0.95, 0.96, 1)
+accent_colour = Color(1, 0.88, 0.2, 1)
+second_colour = Color(1, 0.95, 0.6, 1)
+pants_colour = Color(0.02, 0.02, 0.03, 1)
+helmet_colour = Color(0.02, 0.02, 0.03, 1)
+glove_colour = Color(0.02, 0.02, 0.03, 1)
+print_colour = Color(1, 0.88, 0.2, 1)
+print_edge = Color(0.3, 0.22, 0, 1)
+
+[resource]
+script = ExtResource("1")
+city = "Tamper Bay"
+nickname = "Lightbulbs"
+short_name = "TMP"
+main_colour = Color(0.01, 0.14, 0.4, 1)
+trim_colour = Color(0.94, 0.95, 0.96, 1)
+accent_colour = Color(0.93, 0.94, 0.96, 1)
+pants_colour = Color(0.01, 0.08, 0.22, 1)
+helmet_colour = Color(0.01, 0.08, 0.22, 1)
+glove_colour = Color(0.01, 0.08, 0.22, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0.01, 0.08, 0.22, 1)
+brand_colour = Color(0.03, 0.24, 0.6, 1)
+glow_colour = Color(0.6, 0.78, 1, 1)
+crest = ExtResource("2")
+special = SubResource("special")
+player_names = PackedStringArray("COUCHEROV", "CEREALI", "BAGEL", "RADISH", "DISASTROUS", "PRETZEL", "POINTLESS", "PERRYWINKLE", "LAWNMOSER", "VASELINSKIY")
+player_numbers = PackedInt32Array(86, 71, 38, 43, 51, 59, 21, 10, 90, 88)
+lefties = PackedInt32Array(0, 1, 2, 4, 5, 8)
+skater_skills = PackedInt32Array(82, 98, 99, 99, 71, 85, 81, 84, 83, 87, 79, 92, 90, 94, 87, 96, 74, 99, 68, 86, 89, 80, 79, 75, 75, 73, 77, 74, 88, 79, 79, 90, 90, 90, 73, 80, 99, 80, 87, 83, 69, 76, 65, 84, 80, 77, 74, 64, 77, 69, 72, 69, 81, 84)
+goalie_skills = PackedInt32Array(86, 87, 88)

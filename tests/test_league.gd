@@ -3,6 +3,8 @@ extends TestCase
 
 
 func test_every_team_is_whole() -> void:
+	check(League.size() == 32, "there are %d teams" % League.size())
+	var people: Dictionary[String, bool] = {}
 	var names: Dictionary[String, bool] = {}
 	for which: int in League.size():
 		var kit: TeamData = League.club(which)
@@ -13,6 +15,9 @@ func test_every_team_is_whole() -> void:
 			names[word] = true
 		check(kit.short_name.length() == 3, "%s is not three letters" % kit.short_name)
 		check(kit.player_names.size() == 10 and kit.player_numbers.size() == 10, "%s does not have 10 men" % file)
+		for person: String in kit.player_names:
+			check(not people.has(person) and person.length() <= 12, "%s is there twice or too long" % person)
+			people[person] = true
 		var numbers: Dictionary[int, bool] = {}
 		for number: int in kit.player_numbers:
 			numbers[number] = true
@@ -22,7 +27,8 @@ func test_every_team_is_whole() -> void:
 
 
 func test_every_team_has_three_jerseys() -> void:
-	var designs: Dictionary[int, bool] = {}
+	var designs: Dictionary[int, int] = {}
+	var looks: Dictionary[String, bool] = {}
 	for which: int in League.size():
 		var kit: TeamData = League.club(which)
 		check(kit.special != null and kit.special.title != "", "%s has no special jersey" % kit.nickname)
@@ -30,8 +36,12 @@ func test_every_team_has_three_jerseys() -> void:
 		var made: TeamData = League.dressed(which, League.Wear.SPECIAL)
 		check(made.design != Jersey.Design.PLAIN and made.main_colour == kit.special.main_colour, "the special jersey is not on")
 		check(made.nickname == kit.nickname and made.lefties == kit.lefties, "the team changed with its jersey")
-		check(not designs.has(made.design), "%s shares its design" % kit.nickname)
-		designs[made.design] = true
+		designs[made.design] = designs.get(made.design, 0) + 1
+		var look: String = "%d %s" % [made.design, made.main_colour.to_html()]
+		check(not looks.has(look), "%s has somebody else's special jersey" % kit.nickname)
+		looks[look] = true
+	for design: int in designs:
+		check(designs[design] <= 4, "design %d is on %d teams" % [design, designs[design]])
 
 
 func test_one_side_never_changes_the_other() -> void:

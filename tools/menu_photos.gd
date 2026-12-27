@@ -102,7 +102,7 @@ func _photograph(which: int, file: String) -> void:
 	_stage = Node3D.new()
 	add_child(_stage)
 	for side: float in [-1.0, 1.0]:
-		_spot(Vector3(side * 8, 6, 5), Vector3(side * 1.75, 1.2, 0.4), 11, MenuMen.GLOW[which], 13)
+		_spot(Vector3(side * 8, 6, 5), Vector3(side * 1.75, 1.2, 0.4), 11, League.club(which).glow_colour, 13)
 		_spot(Vector3(side * 3, 8, -7), Vector3(side * 1.75, 1.2, 0.4), 16, COLD, 12)
 	_spot(Vector3(0, 4, 9), Vector3(0, 1, 0), 4.5, WARM, 22)
 	for i: int in 40:

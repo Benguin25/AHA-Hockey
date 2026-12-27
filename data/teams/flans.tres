@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="TeamData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://data/team.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/crest_flans.png" id="2"]
+[ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+
+[sub_resource type="Resource" id="special"]
+script = ExtResource("3")
+title = "Burnt Sugar"
+design = 9
+main_colour = Color(0.36, 0.15, 0.04, 1)
+trim_colour = Color(0.94, 0.95, 0.96, 1)
+accent_colour = Color(0.95, 0.68, 0.25, 1)
+second_colour = Color(0.6, 0.28, 0.06, 1)
+pants_colour = Color(0.14, 0.06, 0.02, 1)
+helmet_colour = Color(0.14, 0.06, 0.02, 1)
+glove_colour = Color(0.14, 0.06, 0.02, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0.14, 0.06, 0.02, 1)
+
+[resource]
+script = ExtResource("1")
+city = "Cowgary"
+nickname = "Flans"
+short_name = "COW"
+main_colour = Color(0.68, 0.05, 0.05, 1)
+trim_colour = Color(0.94, 0.95, 0.96, 1)
+accent_colour = Color(0.98, 0.68, 0.12, 1)
+pants_colour = Color(0.16, 0.04, 0.03, 1)
+helmet_colour = Color(0.16, 0.04, 0.03, 1)
+glove_colour = Color(0.16, 0.04, 0.03, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0.16, 0.04, 0.03, 1)
+brand_colour = Color(0.74, 0.1, 0.05, 1)
+glow_colour = Color(1, 0.36, 0.16, 1)
+crest = ExtResource("2")
+special = SubResource("special")
+player_names = PackedStringArray("DEFROST", "BACKLOG", "COLDMAN", "BAHLDY", "SNOOZNETSOV", "CORNONACOB", "FARABEAN", "BOOMERANGO", "WIFICLOUD", "WEREWOLF")
+player_numbers = PackedInt32Array(16, 11, 20, 7, 37, 27, 86, 17, 28, 32)
+lefties = PackedInt32Array(0, 1, 2, 3, 4, 6, 7)
+skater_skills = PackedInt32Array(75, 67, 61, 65, 72, 68, 66, 67, 62, 66, 64, 82, 71, 71, 57, 67, 89, 83, 61, 53, 52, 59, 82, 88, 65, 58, 52, 49, 87, 61, 72, 69, 65, 64, 64, 64, 67, 65, 57, 62, 71, 71, 65, 68, 56, 59, 65, 66, 59, 53, 53, 49, 90, 64)
+goalie_skills = PackedInt32Array(76, 73, 79)

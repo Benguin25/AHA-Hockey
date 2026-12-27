@@ -3,7 +3,8 @@ extends Resource
 ## A team's special jersey: its own colours and a picture woven into the cloth.
 
 ## What kit.gdshader draws on it.
-enum Design { PLAIN, WAVES, SASH, FLAMES, PLAID, LIGHTNING, NIGHT_SKY, ICE, MOLTEN }
+enum Design { PLAIN, WAVES, SASH, FLAMES, PLAID, LIGHTNING, NIGHT_SKY, ICE, MOLTEN,
+	HOOPS, SPOTS, ARGYLE, CAMO, CHECKERS, CHEVRONS, HALVES, BUBBLES }
 
 @export var title: String
 @export var design: Design

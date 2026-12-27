@@ -20,10 +20,6 @@ const KEY_AT := Vector3(-1.6, 4.4, 4.2)
 const KEY: float = 8.0
 const NEAR_KEY_AT := Vector3(-4.2, 3.6, 2.6)
 const NEAR_KEY: float = 4.6
-## The light on each team, in the order of League.CLUBS.
-const GLOW: Array[Color] = [
-	Color(0.35, 0.62, 1.0), Color(1.0, 0.28, 0.25), Color(1.0, 0.50, 0.16), Color(0.30, 0.85, 0.50),
-	Color(1.0, 0.80, 0.25), Color(0.66, 0.42, 1.0), Color(0.20, 0.90, 0.88), Color(0.80, 0.86, 0.95)]
 ## How far from the middle each man stands, and how far he is turned from you.
 const APART: float = 1.78
 const TURNED: float = 34.0
@@ -180,7 +176,7 @@ func dress(side: int, which: int, wear: League.Wear) -> void:
 	if who == _men[1 - side].view.face():
 		who += 1
 	_men[side].view.dress(kit, SPOT[side], who)
-	_men[side].glow.light_color = GLOW[which].lerp(COLD, 0.35)
+	_men[side].glow.light_color = League.club(which).glow_colour.lerp(COLD, 0.35)
 
 
 ## Only the right man, as a created player. Nobody at all for null.
@@ -193,7 +189,7 @@ func show_one(which: int, wear: League.Wear, player: CreatedPlayer) -> void:
 	_worn[1] = Vector2i(-1, -1)
 	_men[1].left = player.left
 	_men[1].view.dress(League.dressed(which, wear), SPOT[1], player.face)
-	_men[1].glow.light_color = GLOW[which].lerp(COLD, 0.35)
+	_men[1].glow.light_color = League.club(which).glow_colour.lerp(COLD, 0.35)
 
 
 ## The screens take turns with the same two men.

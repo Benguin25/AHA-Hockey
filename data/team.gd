@@ -18,6 +18,8 @@ extends Resource
 @export var print_edge: Color
 ## Reads on a dark background: score bug, ribbon boards, seats.
 @export var brand_colour: Color
+## The light on it in the menus.
+@export var glow_colour := Color.WHITE
 @export var crest: Texture2D
 @export var special: Jersey
 ## Filled in when the special jersey is worn.
@@ -28,7 +30,7 @@ extends Resource
 ## Places on the roster of those who shoot left. Everybody else shoots right.
 @export var lefties: PackedInt32Array
 ## Six numbers for every skater in a row, as Skills.Skater orders them, and three for
-## the goalie, who is the last man. Drawn once at random (tools/draw_stats.py).
+## the goalie, who is the last man. Worked out from a real season (tools/rate_league.py).
 @export var skater_skills: PackedInt32Array
 @export var goalie_skills: PackedInt32Array
 ## Faces of the created players on it, by place on the roster.

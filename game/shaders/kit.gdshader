@@ -150,6 +150,67 @@ vec4 woven(vec2 at) {
 		c = mix(c, accent_colour, 0.35 * heat * heat);
 		c = mix(c, mix(accent_colour, second_colour, heat * (1.0 - smoothstep(0.0, 0.12, edge))), crack);
 		shine = crack * heat;
+	} else if (design == 9) {
+		// Slanted hoops, like a barber's pole.
+		float k = (at.y + at.x * 0.45) / 0.15;
+		float w = fwidth(k) + 0.004;
+		float saw = abs(fract(k) - 0.5);
+		c = mix(c, trim_colour, 1.0 - smoothstep(0.27 - w, 0.27 + w, saw));
+		c = mix(c, accent_colour, 1.0 - smoothstep(0.21 - w, 0.21 + w, saw));
+		c = mix(c, second_colour, 1.0 - smoothstep(0.07 - w, 0.07 + w, saw));
+	} else if (design == 10) {
+		vec2 k = at / vec2(0.082, 0.071);
+		float row = floor(k.y);
+		k.x += 0.5 * mod(row, 2.0);
+		float far = length((fract(k) - 0.5) * vec2(0.082, 0.071));
+		float w = fwidth(far) + 0.0005;
+		c = mix(c, mod(row, 2.0) < 0.5 ? accent_colour : second_colour, 1.0 - smoothstep(0.022 - w, 0.022 + w, far));
+	} else if (design == 11) {
+		// Diamonds, with a thin line across them.
+		vec2 k = at / vec2(0.125, 0.17);
+		vec2 q = abs(fract(k) - 0.5);
+		float w = fwidth(k.x) + fwidth(k.y) + 0.004;
+		float side = mod(floor(k.x), 2.0);
+		c = mix(c, mix(accent_colour, second_colour, side * 0.55), 1.0 - smoothstep(0.46 - w, 0.46 + w, q.x + q.y));
+		vec2 o = abs(fract(k + 0.5) - 0.5);
+		c = mix(c, trim_colour, 1.0 - smoothstep(0.018, 0.018 + w, abs(o.x + o.y - 0.5)));
+	} else if (design == 12) {
+		// Blots, one colour over the other.
+		vec2 k = at * 21.0;
+		float a = sin(k.x + 1.7 * sin(k.y * 0.9)) + sin(k.y * 1.3 + 1.4 * sin(k.x * 0.8 + 2.0));
+		float b = sin(k.x * 1.2 + 4.0 + 1.5 * sin(k.y * 1.1 + 1.0)) + sin(k.y * 1.1 + 2.5 + 1.6 * sin(k.x * 0.9));
+		float d = sin(k.x * 1.7 + 1.0 + 1.3 * sin(k.y * 1.6)) + sin(k.y * 1.9 + 5.0 + 1.2 * sin(k.x * 1.4));
+		c = mix(c, accent_colour, above(a, 0.35));
+		c = mix(c, second_colour, above(b, 0.65));
+		c = mix(c, trim_colour, above(d, 1.35));
+	} else if (design == 13) {
+		vec2 k = at / 0.078;
+		vec2 w = fwidth(k) + 0.004;
+		vec2 on = smoothstep(0.25 - w * 0.5, 0.25 + w * 0.5, abs(fract(k * 0.5) - 0.5));
+		c = mix(c, accent_colour, on.x + on.y - 2.0 * on.x * on.y);
+		c = mix(c, second_colour, band(at.y, 0.0, 0.022));
+	} else if (design == 14) {
+		// Arrows, one on top of the other.
+		float k = (at.y - abs(at.x) * 0.75) / 0.19;
+		float w = fwidth(k) + 0.004;
+		float saw = fract(k + 0.6);
+		c = mix(c, trim_colour, smoothstep(0.42 - w, 0.42 + w, saw) - smoothstep(0.98 - w, 0.98, saw));
+		c = mix(c, accent_colour, smoothstep(0.48 - w, 0.48 + w, saw) - smoothstep(0.92 - w, 0.92 + w, saw));
+		c = mix(c, second_colour, smoothstep(0.66 - w, 0.66 + w, saw) - smoothstep(0.74 - w, 0.74 + w, saw));
+	} else if (design == 15) {
+		// One colour on his left, another on his right.
+		c = mix(c, accent_colour, above(at.x, 0.0));
+		c = mix(c, second_colour, band(at.x, -0.008, 0.008));
+		c = mix(c, second_colour, band(at.y, 0.03, 0.045));
+	} else if (design == 16) {
+		// Rings of every size.
+		vec2 k = at / 0.092;
+		vec2 cell = floor(k);
+		float big = 0.17 + 0.22 * chance(cell + 2.3);
+		float far = length(fract(k) - 0.5 - 0.16 * (vec2(chance(cell), chance(cell + 7.7)) - 0.5));
+		float w = fwidth(k.x) + fwidth(k.y) + 0.006;
+		c = mix(c, chance(cell + 9.1) < 0.6 ? accent_colour : second_colour, 1.0 - smoothstep(big - w, big + w, far));
+		c = mix(c, main_colour, 1.0 - smoothstep(big * 0.52 - w, big * 0.52 + w, far));
 	}
 	return vec4(c, shine);
 }
