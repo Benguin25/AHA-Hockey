@@ -94,7 +94,7 @@ func build(p_settings: GameSettings, men: MenuMen) -> void:
 	_slot.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_slot)
-	UiKit.fade(self, Rect2(), Vector2.DOWN, Vector2(0, 0.66), Color(0.012, 0.024, 0.055, 0.0), Color(0.012, 0.024, 0.055, 0.95))
+	UiKit.fade(self, Rect2(), Vector2.DOWN, Vector2(0, 0.54), Color(0.012, 0.024, 0.055, 0.0), Color(0.012, 0.024, 0.055, 0.97), Vector2(0, 0.94))
 	var stage: Control = UiKit.stage(self)
 	for i: int in 2:
 		var side: Button = UiKit.clear_button(stage, "Left team" if i == 0 else "Right team", Rect2(i * 960, 0, 960, 912))
@@ -127,10 +127,13 @@ func build(p_settings: GameSettings, men: MenuMen) -> void:
 func _build_half(stage: Control, i: int) -> void:
 	var half: Half = _halves[i]
 	half.tag = UiKit.placed(stage, "", 38, Rect2(67, TAG_TOP, 0, 55), Color.WHITE)
-	half.city = UiKit.placed(stage, "", 38, Rect2(67, 105, 786, 52), UiKit.SOFT, UiKit.BOLD, _align(i))
+	half.city = UiKit.placed(stage, "", 52, Rect2(67, 734, 786, 60), Color.WHITE, UiKit.BOLD, _align(i))
 	half.name = UiKit.placed(stage, "", 125, Rect2(67, 776, 786, 130), Color.WHITE, UiKit.HEAVY, _align(i))
 	for label: Label in [half.city, half.name]:
 		label.position.x = 67.0 if i == 0 else 1067.0
+	# It has to read on a white jersey and across its stripes.
+	half.city.add_theme_constant_override("outline_size", 14)
+	half.city.add_theme_color_override("font_outline_color", Color(UiKit.NIGHT, 0.7))
 	half.column = Control.new()
 	half.column.position = Vector2(617 if i == 0 else 942, 214)
 	half.column.size = Vector2(360, 570)

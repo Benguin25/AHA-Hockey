@@ -58,6 +58,8 @@ Higher values (0.11 speed, 0.55 aim, 0.4 goalie) were tried: the best team won 4
 - The blade could bend up to 163 degrees off the shaft when the stick was in the air. Now never over 29, in play and in celebrations (`tools/check_animation.gd` counts it, 0 bad frames of 54,000).
 - The hand on the stick bends less at the wrist, and the glove cuff is shorter and closes round the sleeve.
 
+**Team select (Ben):** the city now sits right above the team name, not in the top corner.
+
 Checked: 179 tests, versus and co-op with two copies on this PC, pictures of the menus, team select, celebrations and a game.
 
 ## Version 0.13.0: stats, created players, known problems
