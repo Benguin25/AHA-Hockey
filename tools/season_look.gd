@@ -29,23 +29,23 @@ func _ready() -> void:
 	for i: int in 6:
 		page._more.pressed.emit()
 	await _shot("3_count")
-	page._sim.pressed.emit()
+	_sim(page)
 	await _shot("4_skipped")
 	page._views[1].pressed.emit()
 	await _shot("5_table")
 	page._less.pressed.emit()
-	page._sim.pressed.emit()
+	_sim(page)
 	await _shot("6_playoffs_out")
 	_menu.season = Season.begin(12, 41, 4)
 	_menu.season.sim_games(41)
 	_menu.open_season()
 	await _shot("7_playoffs_in")
-	page._sim.pressed.emit()
+	_sim(page)
 	page._more.pressed.emit()
 	await _shot("8_after_one")
-	page._sim.pressed.emit()
+	_sim(page)
 	page._less.pressed.emit()
-	page._sim.pressed.emit()
+	_sim(page)
 	await _shot("9_over")
 	page._views[0].pressed.emit()
 	await _shot("9b_calendar_after")
@@ -56,3 +56,9 @@ func _shot(title: String) -> void:
 	await get_tree().create_timer(0.6).timeout
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(_out + title + ".png")
+
+
+## Without the show: these are pictures of the season itself.
+func _sim(page: SeasonPage) -> void:
+	page._sim.pressed.emit()
+	page._show.shut()

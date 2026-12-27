@@ -144,6 +144,7 @@ func _ready() -> void:
 	menu.practice_chosen.connect(func() -> void: start(true))
 	menu.tutorial_chosen.connect(start_tutorial)
 	menu.resumed.connect(_resume)
+	menu.heard.connect(func(sound: String, loudness: float) -> void: sounds.play(sound, loudness))
 	menu.clicked.connect(func() -> void: sounds.play("click", 0.6))
 	menu.quit_to_menu.connect(_open_main_menu)
 	menu.settings_changed.connect(_use_settings)

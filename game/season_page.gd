@@ -10,6 +10,8 @@ signal new_pressed
 signal back_pressed
 ## Something was worked out, so the season should be kept.
 signal moved_on
+## One of SoundBoard's sounds, for the show of a skipped game.
+signal heard(sound: String, loudness: float)
 
 enum View { CALENDAR, TABLE, PLAYOFFS }
 ## How far to skip in the playoffs, where nobody knows how many games are left.
@@ -50,6 +52,7 @@ var _back: Button
 var _rules: Button
 var _new: Button
 var _ring: ButtonRing
+var _show: SimShow
 ## Which month the calendar shows, counted in months from year 0.
 var _month: int = 0
 ## The bracket was opened by itself once, when the playoffs started.
@@ -91,6 +94,10 @@ func build() -> void:
 	_back = _button("Back", 41, Rect2(LEFT, 975, 180, 67), GREY, Color.WHITE, 40, back_pressed.emit)
 	_rules = _button("Match settings", 41, Rect2(LEFT + 200, 975, 290, 67), GREY, Color.WHITE, 40, rules_pressed.emit)
 	_new = _button("New season", 41, Rect2(LEFT + 510, 975, 240, 67), GREY, Color.WHITE, 40, new_pressed.emit)
+	_show = SimShow.new()
+	add_child(_show)
+	_show.build()
+	_show.heard.connect(func(sound: String, loudness: float) -> void: heard.emit(sound, loudness))
 
 
 func _button(words: String, letters: int, box: Rect2, colour: Color, ink: Color, corner: int, press: Callable) -> Button:
@@ -114,6 +121,7 @@ func open(p_season: Season) -> void:
 
 
 func close() -> void:
+	_show.shut()
 	_photo.texture = null
 
 
@@ -168,6 +176,7 @@ func _pick_day(day: int) -> void:
 
 
 func _skip_games() -> void:
+	var before: Array[Season.Game] = season.own_games().filter(func(game: Season.Game) -> bool: return game.played())
 	if season.in_playoffs():
 		match count:
 			Skip.GAME:
@@ -178,9 +187,13 @@ func _skip_games() -> void:
 				season.sim_all()
 	else:
 		season.sim_to(_left_to_play()[count - 1].day)
+	# Kept first, so nothing is lost if he quits during the show.
 	moved_on.emit()
 	_look_ahead()
 	refresh()
+	var skipped: Array[Season.Game] = season.own_games().filter(func(game: Season.Game) -> bool: return game.played() and game not in before)
+	if not skipped.is_empty():
+		_show.open(season, skipped)
 
 
 # ---- drawing ----
@@ -401,9 +414,21 @@ func _draw_playoffs() -> void:
 			_say(str(fight.wins[side]), 32, Rect2(box.end.x - 42, y, 34, 36), ink, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_CENTER)
 
 
+## True if a show was on, which this ends.
+func end_show() -> bool:
+	if not _show.visible:
+		return false
+	_show.push()
+	return true
+
+
 func steer(way: Vector2i) -> void:
+	if _show.visible:
+		return
 	_ring.steer(way)
 
 
 func accept() -> void:
+	if end_show():
+		return
 	_ring.accept()

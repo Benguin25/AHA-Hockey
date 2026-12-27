@@ -15,6 +15,8 @@ signal tutorial_chosen
 signal resumed
 signal quit_to_menu
 signal clicked
+## One of SoundBoard's sounds.
+signal heard(sound: String, loudness: float)
 signal settings_changed
 signal host_opened
 signal host_started
@@ -162,7 +164,10 @@ func go_back() -> bool:
 				_leave_lobby()
 			elif not _teams.go_back():
 				_show(Page.MAIN)
-		Page.ONLINE, Page.PLAYERS, Page.SEASON, Page.PRO:
+		Page.SEASON:
+			if not _season.end_show():
+				_show(Page.MAIN)
+		Page.ONLINE, Page.PLAYERS, Page.PRO:
 			_show(Page.MAIN)
 		Page.CREATOR:
 			_open_players()
@@ -515,6 +520,7 @@ func _build_season() -> void:
 	_fill(Page.SEASON, _season)
 	_season.build()
 	_season.clicked.connect(func() -> void: clicked.emit())
+	_season.heard.connect(func(sound: String, loudness: float) -> void: heard.emit(sound, loudness))
 	_season.play_pressed.connect(func() -> void: season_game_chosen.emit())
 	_season.moved_on.connect(func() -> void: season.write())
 	_season.back_pressed.connect(go_back)

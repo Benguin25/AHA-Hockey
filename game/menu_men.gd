@@ -168,6 +168,7 @@ func dress(side: int, which: int, wear: League.Wear) -> void:
 	for man: Man in _men:
 		man.holder.visible = true
 	_men[1].left = true
+	_men[1].idle.ready = false
 	if _worn[side] == Vector2i(which, wear):
 		return
 	_worn[side] = Vector2i(which, wear)
@@ -188,6 +189,7 @@ func show_one(which: int, wear: League.Wear, player: CreatedPlayer) -> void:
 	# Dressed properly again when the two of them come back.
 	_worn[1] = Vector2i(-1, -1)
 	_men[1].left = player.left
+	_men[1].idle.ready = true
 	_men[1].view.dress(League.dressed(which, wear), SPOT[1], player.face)
 	_men[1].glow.light_color = League.club(which).glow_colour.lerp(COLD, 0.35)
 

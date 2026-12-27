@@ -78,7 +78,7 @@ func build(men: MenuMen) -> void:
 	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	for i: int in 2:
 		var button: Button = UiKit.pill(stage, ["Back", "Start"][i], [43, 67][i], [Rect2(LEFT, 958, 180, 72), Rect2(1553, 938, 300, 101)][i], Color.WHITE, UiKit.INK, 0)
-		button.mouse_entered.connect(func() -> void: _go_to(WORDS.size() + i))
+		button.mouse_entered.connect(_look_at.bind(WORDS.size() + i))
 		button.pressed.connect(func() -> void:
 			_go_to(WORDS.size() + i)
 			accept())
@@ -90,14 +90,15 @@ func _build_line(stage: Control, i: int) -> void:
 	_names.append(UiKit.placed(stage, WORDS[i], 52, Rect2(LEFT, y, 270, ROW), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT))
 	_values.append(UiKit.placed(stage, "", 52, Rect2(VALUE_AT + ARROW, y, ON_AT - VALUE_AT - ARROW, ROW), Color.WHITE, UiKit.HEAVY))
 	var hover: Button = UiKit.clear_button(stage, WORDS[i], Rect2(LEFT - 20, y, 280, ROW))
-	hover.mouse_entered.connect(_go_to.bind(i))
+	hover.mouse_entered.connect(_look_at.bind(i))
+	hover.pressed.connect(_go_to.bind(i))
 	if i == Line.NAME:
 		return
 	for way: int in [-1, 1]:
 		var x: float = ON_AT if way > 0 else VALUE_AT
 		UiKit.placed(stage, "\u2039" if way < 0 else "\u203a", 60, Rect2(x, y, ARROW, ROW), Color.WHITE, UiKit.HEAVY)
 		var arrow: Button = UiKit.clear_button(stage, WORDS[i] + (" before" if way < 0 else " next"), Rect2(x, y, ARROW, ROW))
-		arrow.mouse_entered.connect(_go_to.bind(i))
+		arrow.mouse_entered.connect(_look_at.bind(i))
 		arrow.pressed.connect(func() -> void:
 			_go_to(i)
 			_turn(way))
@@ -141,8 +142,17 @@ func refresh() -> void:
 	_men.show_one(_club, League.Wear.HOME, _him)
 
 
+## The mouse passing over a line. It leaves him alone while he types his name.
+func _look_at(to: int) -> void:
+	if not _name.has_focus():
+		_go_to(to)
+
+
+## A click or a key always gets there, and ends the typing.
 func _go_to(to: int) -> void:
-	if to != line and not _name.has_focus():
+	if to != Line.NAME and _name.has_focus():
+		_name.release_focus()
+	if to != line:
 		line = to
 		refresh()
 

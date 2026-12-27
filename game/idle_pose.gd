@@ -16,6 +16,9 @@ const REST := Vector2(3.5, 7.5)
 var home := Vector2.ZERO
 var gaze := Vector2.ZERO
 var act: Act = Act.NONE
+## Loose, his knees bent and his stick across his thighs in both hands, like a man on
+## a hockey card. For the one you make yourself.
+var ready: bool = false
 var _clock: float = 0.0
 var _look_at := Vector2.ZERO
 var _look_left: float = 1.0
@@ -55,6 +58,9 @@ func step(dt: float) -> void:
 
 
 func write(pose: SkaterPose) -> void:
+	if ready:
+		_write_ready(pose)
+		return
 	var breath: float = sin(_clock * TAU / BREATH)
 	# His weight wanders from one leg to the other, never in step with his breath.
 	var lean: float = 0.65 * sin(_clock * 0.47) + 0.35 * sin(_clock * 0.81 + 1.3)
@@ -95,3 +101,50 @@ func write(pose: SkaterPose) -> void:
 			pose.chest += Vector3(-0.09 * roll, 0.16 * sin(t * TAU / 1.9), 0.05 * sin(t * TAU / 1.9))
 			pose.palm += Vector3(0.03, 0.05, 0.06) * roll
 			pose.head.z += 0.16 * sin(t * TAU / 1.9)
+
+
+## Nothing here is the same on both sides, and nothing stops at once: hips lead,
+## chest and head come after.
+func _write_ready(pose: SkaterPose) -> void:
+	var breath: float = sin(_clock * TAU / BREATH)
+	var lean: float = _sway(0.0)
+	var late: float = _sway(0.35)
+	var drift: float = sin(_clock * 0.37 + 2.0)
+	pose.hip = Vector3(0.050 * lean, 0.895 - 0.012 * absf(lean) + 0.004 * breath, 0.10 + 0.015 * drift)
+	pose.pelvis = Vector3(0.16, -0.10 + 0.05 * drift, -0.05 * lean)
+	pose.chest = Vector3(0.30 + 0.018 * breath, 0.13 + 0.06 * sin(_clock * 0.37 + 1.6), 0.045 * late)
+	pose.head = Vector3(0.05, 0.0, 0.05 * late + 0.03)
+	pose.foot_l = Vector3(-0.235, 0.0, -0.13)
+	pose.foot_r = Vector3(0.225, 0.0, 0.11)
+	pose.skate_l = Vector3(0.0, 0.16, 0.0)
+	pose.skate_r = Vector3(0.0, -0.42, 0.0)
+	pose.knee_l = Vector3(-0.22, 0.0, -1.0)
+	pose.knee_r = Vector3(0.45, 0.0, -1.0)
+	pose.tip = Vector3(0.98, 0.52 + 0.03 * late, -0.62 + 0.012 * drift)
+	pose.grip = Vector3(-0.36, -0.47 + 0.008 * breath, -0.30)
+	pose.hands_apart = 0.52
+	pose.free = 0.0
+	var t: float = _act_time
+	match act:
+		Act.TAP:
+			# Bounces the stick on his thighs twice.
+			var lift: float = pow(maxf(sin(t * TAU / 0.75), 0.0), 1.3) * smoothstep(1.5, 1.35, t)
+			pose.tip.y += 0.09 * lift
+			pose.grip.y += 0.03 * lift
+		Act.SLIDE:
+			# Tips the blade up and has a look at the tape.
+			var on: float = smoothstep(0.0, 0.8, t) * smoothstep(3.4, 2.5, t)
+			pose.tip.y += (0.22 + 0.03 * sin(t * TAU / 1.1)) * on
+			pose.chest.y -= 0.10 * on
+			pose.head.x += 0.10 * on
+			pose.head.y -= 0.35 * on
+		Act.SHOULDERS:
+			var roll: float = sin(clampf(t / 1.9, 0.0, 1.0) * PI)
+			pose.hip.y += 0.045 * roll
+			pose.chest += Vector3(-0.16 * roll, 0.12 * sin(t * TAU / 1.9), 0.06 * sin(t * TAU / 1.9))
+			pose.head.z += 0.18 * sin(t * TAU / 1.9)
+
+
+## Which leg he stands on, -1 to 1. He rests on one for a while, then moves over.
+func _sway(late: float) -> float:
+	return smoothstep(-0.55, 0.55, sin((_clock - late) * 0.62)) * 2.0 - 1.0

@@ -1,0 +1,115 @@
+class_name SimStory
+extends RefCounted
+## What happened in a skipped game. Only the score was worked out, so this makes up the
+## rest to fit it: who scored, when, and what else there was to see. The same game always
+## gives the same story. No nodes in here, so it can be tested by itself.
+
+enum Kind { GOAL, SAVE, POST, HIT, FIGHT }
+
+const PERIOD: float = 20.0
+const FULL: float = 60.0
+## No two goals closer than this, in minutes.
+const GAP: float = 0.6
+## How often a defender is the one who scores, against a forward as good as he is.
+const BACK_SHARE: float = 0.35
+## How much more a better shooter scores.
+const SKILL_WORTH: float = 0.07
+const SAYS: Dictionary[Kind, String] = {Kind.SAVE: "Huge save", Kind.POST: "Off the post", Kind.HIT: "Big hit", Kind.FIGHT: "Fight"}
+
+
+class Moment:
+	extends RefCounted
+	## Minutes since the start.
+	var at: float = 0.0
+	var kind: Kind = Kind.GOAL
+	## 0 for the home team.
+	var side: int = 0
+	var who: String = ""
+	var helpers: PackedStringArray = []
+
+
+var moments: Array[Moment] = []
+## When the game ended, in minutes.
+var ends: float = FULL
+
+
+static func of(game: Season.Game, year: int) -> SimStory:
+	var story := SimStory.new()
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([year, game.day, game.clubs, game.score])
+	var goals: Array[int] = []
+	for side: int in 2:
+		for i: int in game.score[side]:
+			goals.append(side)
+	var last: int = 0 if game.score.x > game.score.y else 1
+	if game.late:
+		goals.erase(last)
+	for i: int in range(goals.size() - 1, 0, -1):
+		var k: int = dice.randi_range(0, i)
+		var was: int = goals[i]
+		goals[i] = goals[k]
+		goals[k] = was
+	# Random moments in order, then spread by the gap, so they never land on each other.
+	var gap: float = minf(GAP, 30.0 / maxf(goals.size(), 1.0))
+	var times: Array[float] = []
+	for i: int in goals.size():
+		times.append(dice.randf_range(0.4, FULL - 0.4 - gap * goals.size()))
+	times.sort()
+	for i: int in goals.size():
+		story._goal(dice, game, goals[i], times[i] + gap * i)
+	if game.late:
+		story.ends = FULL + dice.randf_range(0.5, 4.8)
+		story._goal(dice, game, last, story.ends)
+	for i: int in dice.randi_range(4, 6):
+		var it := Moment.new()
+		it.at = dice.randf_range(1.0, FULL - 1.0)
+		it.side = dice.randi_range(0, 1)
+		var luck: float = dice.randf()
+		it.kind = Kind.SAVE if luck < 0.45 else Kind.HIT if luck < 0.80 else Kind.POST if luck < 0.93 else Kind.FIGHT
+		var kit: TeamData = League.club(game.clubs[it.side])
+		it.who = kit.player_names[kit.skaters()] if it.kind == Kind.SAVE else kit.player_names[dice.randi_range(0, mini(kit.skaters(), TeamData.CORE) - 1)]
+		story.moments.append(it)
+	story.moments.sort_custom(func(a: Moment, b: Moment) -> bool: return a.at < b.at)
+	return story
+
+
+func _goal(dice: RandomNumberGenerator, game: Season.Game, side: int, at: float) -> void:
+	var it := Moment.new()
+	it.at = at
+	it.side = side
+	var kit: TeamData = League.club(game.clubs[side])
+	var chances: Array[float] = []
+	for man: int in kit.skaters():
+		chances.append(exp((Skills.offense(kit.skills_of(man)) - 75) * SKILL_WORTH) * (BACK_SHARE if man in kit.backs else 1.0))
+	var men: Array[int] = []
+	var count: int = 1 + (0 if dice.randf() < 0.1 else 1 if dice.randf() < 0.25 else 2)
+	for i: int in mini(count, chances.size()):
+		men.append(_draw(dice, chances))
+		chances[men[i]] = 0.0
+	it.who = kit.player_names[men[0]]
+	for i: int in range(1, men.size()):
+		it.helpers.append(kit.player_names[men[i]])
+	moments.append(it)
+
+
+static func _draw(dice: RandomNumberGenerator, chances: Array[float]) -> int:
+	var all: float = 0.0
+	for one: float in chances:
+		all += one
+	var left: float = dice.randf() * all
+	for i: int in chances.size():
+		left -= chances[i]
+		if left <= 0.0 and chances[i] > 0.0:
+			return i
+	return chances.find(chances.max())
+
+
+## The scoreboard clock counts down.
+static func clock_words(at: float, over: bool = false) -> String:
+	var into: float = at - FULL if at > FULL else fmod(at, PERIOD)
+	var left: float = 0.0 if over else (5.0 if at > FULL else PERIOD) - into
+	return "%d:%02d" % [int(left), int(fmod(left, 1.0) * 60.0)]
+
+
+static func period_words(at: float) -> String:
+	return "Overtime" if at > FULL else ["1st period", "2nd period", "3rd period"][clampi(int(at / PERIOD), 0, 2)]
