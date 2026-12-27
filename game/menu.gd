@@ -5,6 +5,9 @@ extends CanvasLayer
 
 signal play_chosen
 signal practice_chosen
+## Play the next game of the season, and look at the season again after one.
+signal season_game_chosen
+signal season_opened
 signal tutorial_chosen
 signal resumed
 signal quit_to_menu
@@ -22,15 +25,22 @@ signal online_closed
 
 ## SHARED is the match settings of a game with a friend, and RULES is where the
 ## friend watches the host set them. TEAMS is for both.
-enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, HOST, JOIN, SHARED, RULES, SLIDERS, PLAYERS, CREATOR }
+enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, HOST, JOIN, SHARED, RULES, SLIDERS, PLAYERS, CREATOR, SEASON, NEW_SEASON, SEASON_RULES }
 ## Playing alone, or which end of an online game this is.
 enum Role { ALONE, HOST, FRIEND }
+
+## Room for the longest team name in a list.
+const NAME_WIDE: float = 380.0
 
 var settings: GameSettings
 ## Versus or co-op, for the next online game you host.
 var mode: Link.Mode = Link.Mode.VERSUS
 ## Who plays whom in what online. Your own side is always 0.
 var lineup := GameSettings.new()
+## Null until you start one or open the page.
+var season: Season
+## The game being played counts for it.
+var season_game: bool = false
 ## The host is done with the rules, so his friend may pick a team.
 var teams_open: bool = false
 
@@ -59,6 +69,13 @@ var _join: InvitePage
 var _men: MenuMen
 var _roster: RosterPage
 var _creator: CreatorPage
+var _season: SeasonPage
+var _new_season: MenuList
+var _season_rules: MenuList
+var _season_team: MenuList.Row
+## What the new season will be.
+var _new_club: int = 0
+var _new_length: int = 0
 ## The game with a friend, if there is one, and whether TEAMS is about it.
 var _online: Online
 var _shared: bool = false
@@ -82,6 +99,7 @@ func build(p_settings: GameSettings) -> void:
 	_build_teams()
 	_build_players()
 	_build_lists()
+	_build_season()
 	_build_controls()
 	_build_pause()
 	_build_result()
@@ -97,7 +115,7 @@ func open_main() -> void:
 
 func open_pause(role: Role = Role.ALONE, sim: MatchSim = null) -> void:
 	_home = Page.PAUSE
-	_pause.set_game(sim, role == Role.ALONE)
+	_pause.set_game(sim, role == Role.ALONE and not season_game)
 	if _online != null:
 		show_online(_online)
 	_show(Page.PAUSE)
@@ -106,7 +124,7 @@ func open_pause(role: Role = Role.ALONE, sim: MatchSim = null) -> void:
 ## The final score, with everything that was counted.
 func open_result(sim: MatchSim, stats: MatchStats, role: Role = Role.ALONE, line: String = "") -> void:
 	_show(Page.RESULT)
-	_result.open(sim, stats, "Play again" if role == Role.ALONE else "Back to lobby", line)
+	_result.open(sim, stats, "Season" if season_game else "Play again" if role == Role.ALONE else "Back to lobby", line)
 
 
 ## True if Escape did something here, such as leaving the controls page.
@@ -130,10 +148,17 @@ func go_back() -> bool:
 				_leave_lobby()
 			elif not _teams.go_back():
 				_show(Page.MAIN)
-		Page.ONLINE, Page.PLAYERS:
+		Page.ONLINE, Page.PLAYERS, Page.SEASON:
 			_show(Page.MAIN)
 		Page.CREATOR:
 			_open_players()
+		Page.SEASON_RULES:
+			open_season()
+		Page.NEW_SEASON:
+			if season != null:
+				open_season()
+			else:
+				_show(Page.MAIN)
 		Page.SHARED:
 			_show(Page.HOST)
 		Page.HOST, Page.JOIN, Page.RULES:
@@ -183,13 +208,15 @@ func _on_shown() -> void:
 		_roster.open(_roster.which)
 	elif _page == Page.CREATOR:
 		_creator.open()
+	elif _page == Page.SEASON:
+		_season.open(season)
 	elif _screens[_page] is MenuList:
 		var list: MenuList = _screens[_page]
 		list.open(list.line)
 
 
 func _drop_pictures() -> void:
-	if _page in [Page.TEAMS, Page.PAUSE, Page.RESULT, Page.PLAYERS, Page.CREATOR] or _screens[_page] is MenuList:
+	if _page in [Page.TEAMS, Page.PAUSE, Page.RESULT, Page.PLAYERS, Page.CREATOR, Page.SEASON] or _screens[_page] is MenuList:
 		_screens[_page].call(&"close")
 
 
@@ -255,6 +282,8 @@ func _open_box(which: MenuBoxes.Box) -> void:
 	match which:
 		MenuBoxes.Box.PLAY:
 			_open_teams()
+		MenuBoxes.Box.SEASON:
+			open_season()
 		MenuBoxes.Box.ONLINE:
 			_show(Page.ONLINE)
 		MenuBoxes.Box.PLAYERS:
@@ -360,6 +389,8 @@ func _build_lists() -> void:
 	rows.insert(1, level)
 	_match_list = _list(Page.MATCH, "Match settings", rows, "Start")
 	_match_list.finished.connect(func() -> void: play_chosen.emit())
+	_season_rules = _list(Page.SEASON_RULES, "Match settings", rows, "Back")
+	_season_rules.finished.connect(func() -> void: go_back())
 	rows = [
 		MenuList.Row.new("Sound", "sound", "How loud the whole game is.",
 			func() -> String: return loud.call(settings.volume), func(way: int) -> void:
@@ -434,10 +465,10 @@ func _build_rules() -> void:
 	_rules_list.finished.connect(func() -> void: go_back())
 
 
-func _list(page: Page, title: String, rows: Array[MenuList.Row], last_words: String) -> MenuList:
+func _list(page: Page, title: String, rows: Array[MenuList.Row], last_words: String, value_wide: float = MenuList.VALUE) -> MenuList:
 	var list := MenuList.new()
 	_fill(page, list)
-	list.build(title, rows, last_words)
+	list.build(title, rows, last_words, value_wide)
 	list.clicked.connect(func() -> void: clicked.emit())
 	return list
 
@@ -445,6 +476,68 @@ func _list(page: Page, title: String, rows: Array[MenuList.Row], last_words: Str
 func _open_settings(line: int = 0) -> void:
 	_show(Page.SETTINGS)
 	_settings_list.open(line)
+
+
+# ---- the season ----
+
+func _build_season() -> void:
+	_season = SeasonPage.new()
+	_fill(Page.SEASON, _season)
+	_season.build()
+	_season.clicked.connect(func() -> void: clicked.emit())
+	_season.play_pressed.connect(func() -> void: season_game_chosen.emit())
+	_season.moved_on.connect(func() -> void: season.write())
+	_season.back_pressed.connect(go_back)
+	_season.new_pressed.connect(_open_new_season)
+	_season.rules_pressed.connect(func() -> void:
+		_show(Page.SEASON_RULES)
+		_season_rules.open(0))
+	var lengths: PackedInt32Array = (load("res://tuning/season.tres") as SeasonTuning).lengths
+	_new_club = settings.team
+	_new_length = lengths[0]
+	_season_team = MenuList.Row.new("Team", _rink_of(_new_club), "", func() -> String: return League.club(_new_club).nickname, Callable())
+	_season_team.turn = func(way: int) -> void:
+		_new_club = League.next(_new_club, way)
+		_season_team.picture = _rink_of(_new_club)
+		_tell_about(_season_team)
+		_new_season.open(0)
+	var games := MenuList.Row.new("Games", "crowd", "The top 16 teams then play for the cup, best of 3.",
+		func() -> String: return str(_new_length), func(way: int) -> void:
+			_new_length = lengths[posmod(lengths.find(_new_length) + way, lengths.size())]
+			_new_season.refresh())
+	_new_season = _list(Page.NEW_SEASON, "New season", [_season_team, games] as Array[MenuList.Row], "Start", NAME_WIDE)
+	_new_season.finished.connect(func() -> void:
+		season = Season.begin(_new_club, _new_length, int(Time.get_unix_time_from_system()))
+		season.write()
+		open_season())
+
+
+static func _rink_of(club: int) -> String:
+	return TeamSelect.rink_picture(club).get_file().get_basename()
+
+
+func _tell_about(row: MenuList.Row) -> void:
+	var kit: TeamData = League.club(_new_club)
+	row.help = "Offense %d, defense %d, goalie %d." % [kit.offense(), kit.defense(), kit.goalie()]
+	if season != null and not season.is_over():
+		row.help += " Starting ends the season you are in."
+
+
+## The season you are in, or the start of a new one.
+func open_season() -> void:
+	if season == null:
+		season = Season.read()
+	if season == null:
+		_open_new_season()
+		return
+	_show(Page.SEASON)
+	_season.open(season)
+
+
+func _open_new_season() -> void:
+	_show(Page.NEW_SEASON)
+	_tell_about(_season_team)
+	_new_season.open(0)
 
 
 func _build_controls() -> void:
@@ -497,6 +590,8 @@ func _build_result() -> void:
 		clicked.emit()
 		if _online != null and _online.connected():
 			lobby_opened.emit()
+		elif season_game:
+			season_opened.emit()
 		else:
 			play_chosen.emit())
 
@@ -783,5 +878,5 @@ func refresh() -> void:
 
 
 func _refresh() -> void:
-	for list: MenuList in [_match_list, _shared_list, _rules_list, _settings_list, _slider_list]:
+	for list: MenuList in [_match_list, _season_rules, _shared_list, _rules_list, _settings_list, _slider_list]:
 		list.refresh()

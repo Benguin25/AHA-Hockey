@@ -113,6 +113,11 @@ func _ready() -> void:
 	add_child(menu)
 	menu.build(settings)
 	menu.play_chosen.connect(func() -> void: start(false, true))
+	menu.season_game_chosen.connect(start_season_game)
+	menu.season_opened.connect(func() -> void:
+		_start_demo()
+		menu.open_season()
+		_update_mouse())
 	menu.practice_chosen.connect(func() -> void: start(true))
 	menu.tutorial_chosen.connect(start_tutorial)
 	menu.resumed.connect(_resume)
@@ -313,6 +318,27 @@ func start(practice: bool, intro: bool = false) -> void:
 	hud.tutorial = not practice and not settings.taught
 
 
+## The next game of the season, by your own match settings.
+func start_season_game() -> void:
+	online.close()
+	var game: Season.Game = menu.season.next_game()
+	var at_home: bool = game.clubs.x == menu.season.club
+	var wear := Vector2i(League.Wear.HOME, League.Wear.AWAY) if at_home else Vector2i(League.Wear.AWAY, League.Wear.HOME)
+	_matchup = League.Matchup.new(menu.season.club, game.other(menu.season.club), HUMAN_TEAM if at_home else 1 - HUMAN_TEAM, wear)
+	_matchup.invite(HUMAN_TEAM, settings.star())
+	_use_sliders(settings.picks.duplicate())
+	_open_match(_new_sim(settings.config(), [_level(1), _level(settings.level)], _played), false, true)
+	menu.season_game = true
+	hud.tutorial = not settings.taught
+
+
+## A season game counts once it is over, not before.
+func _keep_season_game() -> void:
+	var home: int = _matchup.home
+	menu.season.play(Vector2i(sim.score[home], sim.score[1 - home]), sim.is_overtime() or sim.shootout != null)
+	menu.season.write()
+
+
 ## Playable lessons, one move at a time.
 func start_tutorial() -> void:
 	online.close()
@@ -408,6 +434,7 @@ func _role() -> Menu.Role:
 
 func _open_match(p_sim: MatchSim, practice: bool, intro: bool) -> void:
 	_demo = false
+	menu.season_game = false
 	lessons = null
 	_until_goal_shot = 0.0
 	_until_result = 0.0
@@ -994,6 +1021,8 @@ func _end_game() -> void:
 		menu.visible = true
 		_update_mouse()
 		return
+	if menu.season_game:
+		_keep_season_game()
 	var won: int = 0 if sim.score[0] >= sim.score[1] else 1
 	for s: SkaterState in sim.skaters:
 		if s.team == won:

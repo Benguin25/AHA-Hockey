@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="SeasonTuning" format=3]
+
+[ext_resource type="Script" path="res://game/season_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+lengths = PackedInt32Array(10, 20, 41, 82)
+playoff_teams = 16
+series_wins = 2
+first_year = 2026
+first_month = 10
+first_day = 6
+gaps = PackedInt32Array(2, 2, 3)
+playoff_rest = 4
+win_points = 2
+late_loss_points = 1
+goals = 3.0
+rating_worth = 0.02
+goalie_share = 0.6
+home_edge = 1.05

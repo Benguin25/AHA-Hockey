@@ -37,11 +37,11 @@ func build(men: MenuMen) -> void:
 		_buttons.append(button)
 
 
-## Practice has no score, and only a game on your own can be started again.
-func set_game(sim: MatchSim, alone: bool) -> void:
+## Practice has no score, and only a single game on your own can be started again.
+func set_game(sim: MatchSim, can_restart: bool) -> void:
 	var y: float = TOP
 	for i: int in WORDS.size():
-		_buttons[i].visible = alone or i != Item.NEW_GAME
+		_buttons[i].visible = can_restart or i != Item.NEW_GAME
 		if _buttons[i].visible:
 			_buttons[i].position.y = y
 			y += ROW

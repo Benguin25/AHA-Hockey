@@ -134,9 +134,9 @@ Every one has to work online and obey the sliders. Physics for show can look dif
 
 ## 9. Teams and created players
 
-- 8 made-up teams with rosters.
+- 32 made-up teams with rosters.
 - Player creator, usable online.
 
 ## Later
 
-5-on-5, controller, Be a Pro, season or franchise, ranked, commentary, Steam or Epic release. Before any release: check every licence in `ASSETS.md` and the store's current fees.
+5-on-5, controller, Be a Pro, franchise, ranked, commentary, Steam or Epic release. Before any release: check every licence in `ASSETS.md` and the store's current fees.

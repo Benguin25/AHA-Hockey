@@ -23,4 +23,6 @@ Every outside asset goes here before it is used: source link, licence, date.
 | Ice wear, board and ice ads, ribbon messages and the AHA logo in `assets/textures/` | `tools/make_textures.py` |
 | Team crests | Drawn in code (`tools/make_crests.py`). The team and player names are jokes on real ones, the logos are our own cartoons and copy nothing from a real team. The sponsors are made up |
 | Special jerseys | Drawn in code by `game/shaders/kit.gdshader` |
+| Skills in `data/teams/` | Our own sums (`tools/rate_league.py`) on statistics from the NHL's public web pages (api-web.nhle.com), read 2026-12-27. No names, pictures or tables from there are in the game |
+| Arenas of the 24 new teams in `assets/menu/rink_*.jpg` | Worked out from our own 8 photographs by `tools/tint_rinks.py` |
 | Menu pictures in `assets/menu/` | Photographs of this game: `tools/menu_photos.tscn`, `tools/player_photos.tscn` and `tools/slider_photos.tscn` |

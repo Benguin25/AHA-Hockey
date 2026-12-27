@@ -167,7 +167,7 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 
 ## 11. Teams and players
 
-- A set of made-up teams with their own names, colours and rosters. Start with 8 **[default]**.
+- A set of made-up teams with their own names, colours and rosters. 32 of them, jokes on every real team and player, with skills worked out from the real 2025-26 season (Ben's call).
 - Create your own player: name, number, look, and a skill build.
 - Created players can be used in local and online games.
 
@@ -178,7 +178,9 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 2. Online versus: Ben against Zach.
 3. Online co-op: Ben and Zach against the AI.
 
-**Later:** Be a Pro, season or franchise, ranked, unlocks, controller support, commentary.
+4. Season (Ben's call): 10, 20, 41 or 82 games with one team, then playoffs for the top 16, best of 3. Play each game or let the computer work it out, one at a time, several, or up to a date.
+
+**Later:** Be a Pro, franchise, ranked, unlocks, controller support, commentary.
 
 ## 13. Online
 

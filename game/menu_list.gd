@@ -12,10 +12,11 @@ const LEFT: float = 101.0
 const WIDE: float = 744.0
 const TOP: float = 219.0
 const ROW: float = 101.0
+## Room for the value.
+const VALUE: float = 260.0
 ## All the lines together never take more than this.
 const TALL: float = 640.0
 ## The arrows never move, so you can click one again and again. The value stands between them.
-const BACK_AT: float = LEFT + WIDE - 380.0
 const ON_AT: float = LEFT + WIDE - 60.0
 const ARROW: float = 60.0
 const FADE_TIME: float = 0.4
@@ -58,10 +59,12 @@ var _help: Label
 var _fade: Tween
 var _opened_at: int = 0
 var _row: float = ROW
+var _back_at: float = 0.0
 
 
-func build(title: String, rows: Array[Row], last_words: String) -> void:
+func build(title: String, rows: Array[Row], last_words: String, value_wide: float = VALUE) -> void:
 	_rows = rows
+	_back_at = ON_AT - value_wide - ARROW
 	_row = minf(ROW, TALL / rows.size())
 	UiKit.cover(self, Color8(11, 15, 23))
 	for row: Row in rows:
@@ -76,7 +79,7 @@ func build(title: String, rows: Array[Row], last_words: String) -> void:
 	for i: int in rows.size():
 		var box := Rect2(LEFT, TOP + i * _row, WIDE, _row)
 		_names.append(UiKit.placed(stage, rows[i].words, 65, box, Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT))
-		_values.append(UiKit.placed(stage, "", 65, Rect2(BACK_AT + ARROW, box.position.y, ON_AT - BACK_AT - ARROW, _row), Color.WHITE, UiKit.HEAVY))
+		_values.append(UiKit.placed(stage, "", 65, Rect2(_back_at + ARROW, box.position.y, value_wide, _row), Color.WHITE, UiKit.HEAVY))
 		var button: Button = UiKit.clear_button(stage, rows[i].words, box.grow_individual(20, 0, 20, 0))
 		button.mouse_entered.connect(_hover.bind(i))
 		button.pressed.connect(func() -> void:
@@ -84,7 +87,7 @@ func build(title: String, rows: Array[Row], last_words: String) -> void:
 				_go_to(i)
 				accept())
 	for i: int in 2:
-		var spot := Rect2(BACK_AT if i == 0 else ON_AT, TOP, ARROW, _row)
+		var spot := Rect2(_back_at if i == 0 else ON_AT, TOP, ARROW, _row)
 		_arrows.append(UiKit.placed(stage, "\u2039" if i == 0 else "\u203a", 65, spot, Color.WHITE, UiKit.HEAVY))
 		# On top of the line's own button, which always goes forward.
 		var button: Button = UiKit.clear_button(stage, "Back" if i == 0 else "Forward", spot)

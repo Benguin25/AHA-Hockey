@@ -23,7 +23,58 @@
 - **Carve skating, switching and shooting fixes (Ben played the skating and approved it):** version 0.14.0, protocol 16. See below. The switching and shooting fixes are waiting for Ben to play them.
 - **Hits, one-timers, strides and shot help (Ben's list):** version 0.16.0, protocol 18. See below. Waiting for Ben to play it.
 - **Both put together:** version 0.17.0, protocol 19.
+- **All 32 joke teams, 5-on-5 goalies (Ben's overnight list):** version 0.18.0, protocol 20. See below. Waiting for Ben to play it.
+- **Season mode (Ben's overnight list):** version 0.19.0, protocol 20. See below. Waiting for Ben to play it.
 - **Order from here:** Ben's feedback, the two-house test for 5. After that, Be a Pro.
+
+## Version 0.19.0: season mode
+
+Protocol 20, the same as 0.18.0.
+
+- **Season** on the main menu. Pick a team and 10, 20, 41 or 82 games. Then the top 16 of the table play off, best of 3, four rounds, first against sixteenth.
+- The season screen: next game with **Play**, a calendar, the table and the bracket. Sim any number of games, or click a day in the calendar to sim up to it. In the playoffs: one game, the round, or to the end.
+- Games are played by your own match settings (button on the season screen). Your created player plays too. A game you leave halfway does not count and is still there. The pause has no New game.
+- Every team plays on the same days, so the table is always level. Overtime losses give a point.
+- Games nobody plays are worked out from the team ratings (`game/season.gd`, `tuning/season.tres`). Over 82 games the Avalunch get about 117 points and the Coconuts 56. Their real twins got 121 and 58.
+- Kept in `user://season.cfg` after every game. One season at a time. If the list of teams ever changes, the old season is dropped.
+- Checked: 8 season tests, `tools/season_check.tscn` (start, leave, finish and return in the real game), pictures of every season screen (`tools/season_look.tscn`). Nobody has played a whole season by hand.
+
+## Version 0.18.0: all 32 joke teams, better 5-on-5 goalies
+
+Protocol 20. Older copies cannot join.
+
+**Teams**
+- 24 new teams, so every real one has its joke twin: names, logo, three jerseys, arena colours, 9 skaters and a goalie. Eight new jersey patterns.
+- Skills of all 32 are worked out from the real 2025-26 season (`tools/rate_league.py`, `tools/league.json`). The old legends made way for today's players.
+- The new teams' arena pictures in the menus are worked out from the eight old ones (`tools/tint_rinks.py`). All 32 show the Krackers' rink in the team's light, as the old eight always did.
+- Long names on team select shrink a little, so they stay off the ratings.
+
+| 3-on-3, Pro vs Pro, real skills | Games | Wins | Goals | Saves |
+|---|---|---|---|---|
+| Avalunch v Coconuts (best v worst) | 16 | 16 to 0 | 6.69 / 1.62 | 76.3% |
+| Stares v Golden Knits | 12 | 5 to 7 | 3.25 / 3.67 | 78.1% |
+
+**5-on-5 goalies**
+- They faced too many point-blank shots, because the computer passed until it was at the crease. Now it also shoots from further out. The goalies are 5% quicker and better placed, in 5-on-5 only (`goalie_help`). 3-on-3 is exactly as it was.
+
+| `tuning/ai_5.tres` | From | To |
+|---|---|---|
+| `goalie_help` | new | 0.05 (0 in `ai.tres`) |
+| `shot_threshold` | 0.07 | 0.055 |
+| `shot_eagerness` | 1.9 | 2.4 |
+| `block_zone` | 14 | 5 |
+| `block_reach` | 2.0 | 0.8 |
+
+| 5-on-5, Pro vs Pro | Before (16 games) | After (40 games) |
+|---|---|---|
+| Saves | 73.7% | 78.2% |
+| Goals per team | 2.69 | 2.84 |
+| Passes | 70.7% | 72.9% |
+| Goals from under 6 m | 84% | 77% |
+
+`goalie_help` 0.35 gave 83 to 84% but only 1.7 to 1.8 goals. Raise it if 5-on-5 still feels too easy to score in. Stares v Golden Knits, 12 games of 5-on-5: 2.42 goals, 80.5%.
+
+Also run: two copies online on one machine, a goal and its replay on both. Not run: All-Star v Rookie, a whole online game.
 
 ## Version 0.17.0: both chats' work in one game
 
@@ -143,7 +194,7 @@ Checked: 179 tests, versus and co-op with two copies on this PC, pictures of the
 Protocol 15. Older copies cannot join.
 
 **Stats**
-- Every skater has Speed, Shooting, Passing, Hands, Checking and Stealing. Goalies have Reflexes, Position and Glove. Drawn once at random into the team files (`tools/draw_stats.py`, `--again` draws new ones).
+- Every skater has Speed, Shooting, Passing, Hands, Checking and Stealing. Goalies have Reflexes, Position and Glove. Drawn once at random into the team files (0.18.0 replaced that with real ones).
 - Team ratings are the averages of its players: Offense (speed, shooting, passing, hands), Defense (speed, checking, stealing), Goalie. Shown on team select and on the new **Players** page.
 - 75 is average, and an all-75 game is exactly the game without stats (a test checks it). How much 25 points matter: `skill_*` in `tuning/sim.tres` (0.14.0 raised them, see above).
 - `-Try "teams=krackers,hotwings"` on `tools/ai_games.ps1` plays with real stats. Without it everybody is average.
@@ -343,6 +394,11 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 |---|---|
 | Play | double-click `play.bat` |
 | Tests | `powershell -ExecutionPolicy Bypass -File tools\test.ps1` |
+| Rate all 32 teams again from the real season (needs the internet) | `python tools/rate_league.py` |
+| Arena pictures for new teams, from the old ones | `python tools/tint_rinks.py`, then import |
+| Every team's jerseys, into `screenshots/kits` | `godot --path . --windowed --resolution 640x360 res://tools/kit_look.tscn` |
+| Play season games in the real game and check they count (4 seconds) | `godot --headless --path . res://tools/season_check.tscn` |
+| Pictures of the season screens | `godot --path . --windowed --resolution 1920x1080 res://tools/season_look.tscn` |
 | 40 AI-vs-AI games (about 2 minutes) | `powershell -ExecutionPolicy Bypass -File tools\ai_games.ps1 -Games 40 -Team0 pro -Team1 pro` |
 | 5-on-5 AI games (10 take about a minute) | add `-Five` to the line above |
 | AI games on a preset | add `-Style sim` or `-Style arcade`. `-AtOnce 3` uses fewer cores |
@@ -377,7 +433,9 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 
 ## Waiting on Ben
 
-- **Try the Boilers, then the Brewins,** and say whether the gap feels right. Say which names are not funny.
+- **Try the Avalunch, then the Coconuts,** and say whether the gap feels right. Say which of the new names, logos and jerseys are not funny.
+- **Play a short season** (10 games) and say what is missing.
+- **Play 5-on-5** and say whether the goalies are good enough now.
 - **Play a game on Sim and one on Arcade** and say whether they feel different enough, and whether 1.1x is too fast.
 - **Pick a mockup** for Online, Lobby, Join a friend, Pause, Controls and Final score.
 - **Try the new menus and jerseys** and say which special jerseys are not cool enough.
@@ -584,7 +642,9 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 - Online, the friend may briefly see a pick-up, steal or shot that the host then takes back. More often with a higher ping.
 - Limbs still snap for one frame now and then on the sharpest turns, and bodies overlap for a frame in the tightest heaps. Both are rare now.
 - All-Star vs Rookie is lopsided (8.9 goals to 1.2, was 6.9 to 1.8).
-- 5-on-5 is still a little under target: 2.8 goals per team (3 wanted) and 75% saves (78 wanted). Eleven sets of AI values levelled off there. More would need easier goalies or more shots getting through.
+- 5-on-5 is a little under target on goals: 2.8 per team (3 wanted). Saves are just inside.
+- Once in 40 games of 5-on-5 a loose puck lay beside the net for 3.4 seconds with men round it.
+- The best team is very strong: the Avalunch beat the Coconuts 16 to 0.
 - In a fight the two fighters' replacements appear at the faceoff. Nobody is drawn in the box for the five minutes.
 - Going over the boards is now rare: about once in 14 games between computers.
 - Fighters keep their helmets on.
@@ -595,6 +655,10 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 
 ## Later (ideas, not built)
 
+- The joke players' stat lines (goals, assists) on the Players page. Offered to Ben, not picked.
+- Season extras: player stats, trades, more than one season in a row, conferences.
+- Real photographs of every team's own rink for the menus. Needs a PC with a graphics card (`tools/menu_photos.tscn`, which has to load each team's own arena).
+- Have the joke names and logos checked by somebody before the game is ever sold.
 - Easier hosting in one house: the game finds the other PC by itself, no invite (Ben asked if it was possible, not for it to be built).
 - A how-to-host page (Ben: later).
 - More than two humans online.
