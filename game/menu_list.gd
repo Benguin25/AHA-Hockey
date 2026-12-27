@@ -14,6 +14,10 @@ const TOP: float = 219.0
 const ROW: float = 101.0
 ## All the lines together never take more than this.
 const TALL: float = 640.0
+## The arrows never move, so you can click one again and again. The value stands between them.
+const BACK_AT: float = LEFT + WIDE - 380.0
+const ON_AT: float = LEFT + WIDE - 60.0
+const ARROW: float = 60.0
 const FADE_TIME: float = 0.4
 const DIM := Color(0.82, 0.82, 0.82)
 const RESTING := Color(1, 1, 1, 0.55)
@@ -39,11 +43,15 @@ class Row:
 
 ## The same as rows.size() on the last line.
 var line: int = 0
+## Somebody else sets these: nothing to click but the last line, and the list goes
+## to whatever he changes.
+var watching: bool = false
 var _rows: Array[Row] = []
 var _names: Array[Label] = []
 var _values: Array[Label] = []
 var _photos: Array[TextureRect] = []
 var _arrows: Array[Label] = []
+var _arrow_buttons: Array[Button] = []
 var _last: Label
 var _big: Label
 var _help: Label
@@ -68,20 +76,30 @@ func build(title: String, rows: Array[Row], last_words: String) -> void:
 	for i: int in rows.size():
 		var box := Rect2(LEFT, TOP + i * _row, WIDE, _row)
 		_names.append(UiKit.placed(stage, rows[i].words, 65, box, Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT))
-		_values.append(UiKit.placed(stage, "", 65, Rect2(box.position, Vector2(WIDE - 48, _row)), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_RIGHT))
+		_values.append(UiKit.placed(stage, "", 65, Rect2(BACK_AT + ARROW, box.position.y, ON_AT - BACK_AT - ARROW, _row), Color.WHITE, UiKit.HEAVY))
 		var button: Button = UiKit.clear_button(stage, rows[i].words, box.grow_individual(20, 0, 20, 0))
 		button.mouse_entered.connect(_hover.bind(i))
 		button.pressed.connect(func() -> void:
-			_go_to(i)
-			accept())
-	for mark: String in ["\u2039", "\u203a"]:
-		_arrows.append(UiKit.placed(stage, mark, 65, Rect2(0, 0, 40, _row), Color.WHITE, UiKit.HEAVY))
+			if not watching:
+				_go_to(i)
+				accept())
+	for i: int in 2:
+		var spot := Rect2(BACK_AT if i == 0 else ON_AT, TOP, ARROW, _row)
+		_arrows.append(UiKit.placed(stage, "\u2039" if i == 0 else "\u203a", 65, spot, Color.WHITE, UiKit.HEAVY))
+		# On top of the line's own button, which always goes forward.
+		var button: Button = UiKit.clear_button(stage, "Back" if i == 0 else "Forward", spot)
+		button.pressed.connect(func() -> void: steer(Vector2i(-1 if i == 0 else 1, 0)))
+		_arrow_buttons.append(button)
 	var below: float = TOP + rows.size() * _row + 40
 	_last = UiKit.placed(stage, last_words, 96, Rect2(LEFT, below, 400, 110), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
 	_last.pivot_offset = Vector2(0, 55)
 	var last_button: Button = UiKit.clear_button(stage, last_words, Rect2(LEFT - 20, below, 440, 110))
 	last_button.mouse_entered.connect(_hover.bind(rows.size()))
 	last_button.pressed.connect(func() -> void:
+		if watching:
+			clicked.emit()
+			finished.emit()
+			return
 		_go_to(rows.size())
 		accept())
 	_big = UiKit.placed(stage, "", 180, Rect2(819, 766, 1000, 180), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -104,19 +122,21 @@ func close() -> void:
 
 func refresh() -> void:
 	for i: int in _rows.size():
+		var before: String = _values[i].text
 		_values[i].text = _rows[i].value.call()
+		if watching and before != "" and _values[i].text != before and i != line:
+			_go_to.call_deferred(i)
 		_names[i].modulate = Color.WHITE if i == line else RESTING
 		_values[i].modulate = _names[i].modulate
 	var on_row: bool = line < _rows.size()
 	var chosen: String = _values[line].text if on_row else ""
 	for i: int in 2:
-		_arrows[i].visible = chosen != ""
-	if chosen != "":
-		var wide: float = _values[line].get_theme_font("font").get_string_size(chosen, HORIZONTAL_ALIGNMENT_LEFT, -1, 65).x
-		var y: float = TOP + line * _row
-		_arrows[0].position = Vector2(LEFT + WIDE - 48 - wide - 48, y)
-		_arrows[1].position = Vector2(LEFT + WIDE - 40, y)
-	_last.modulate = RESTING if on_row else Color.WHITE
+		_arrows[i].visible = chosen != "" and not watching
+		_arrow_buttons[i].visible = _arrows[i].visible
+		if on_row:
+			_arrows[i].position.y = TOP + line * _row
+			_arrow_buttons[i].position.y = TOP + line * _row
+	_last.modulate = RESTING if on_row and not watching else Color.WHITE
 	_last.scale = Vector2.ONE * (1.0 if on_row else 1.08)
 	_big.text = chosen
 	_help.text = _rows[line].help if on_row else ""
@@ -124,7 +144,7 @@ func refresh() -> void:
 
 ## A mouse that was already lying there when the screen opened picks nothing.
 func _hover(to: int) -> void:
-	if Time.get_ticks_msec() - _opened_at > UiKit.SETTLE_MSEC:
+	if not watching and Time.get_ticks_msec() - _opened_at > UiKit.SETTLE_MSEC:
 		_go_to(to)
 
 
@@ -143,6 +163,8 @@ func _go_to(to: int) -> void:
 
 
 func steer(way: Vector2i) -> void:
+	if watching:
+		return
 	if way.y != 0:
 		_go_to(posmod(line + way.y, _rows.size() + 1))
 	elif line < _rows.size() and _values[line].text != "":
@@ -151,6 +173,8 @@ func steer(way: Vector2i) -> void:
 
 
 func accept() -> void:
+	if watching:
+		return
 	clicked.emit()
 	if line < _rows.size():
 		_rows[line].turn.call(1)

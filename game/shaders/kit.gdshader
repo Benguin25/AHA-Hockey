@@ -46,7 +46,8 @@ float above(float x, float at) {
 
 // Reads a page from three sides and gives the slope in bind space, and the height.
 vec4 relief(sampler2D page, vec3 p, vec3 faces, float size) {
-	vec3 w = pow(faces, vec3(4.0)) + 0.0001;
+	vec3 w = faces * faces;
+	w = w * w + 0.0001;
 	w /= w.x + w.y + w.z;
 	vec3 a = texture(page, p.zy / size + 0.31).rgb;
 	vec3 b = texture(page, p.xz / size + 0.67).rgb;
@@ -265,7 +266,7 @@ void fragment() {
 	} else if (part == 3) {
 		c = vec3(0.022, 0.023, 0.027);
 		float z = p.z - 0.02;
-		c = mix(c, vec3(0.62), 0.8 * band(m.x - 0.135, -0.022, 0.022) * smoothstep(-0.02, -0.04, z) * step(-0.13, z) * step(0.13, p.y));
+		c = mix(c, vec3(0.62), 0.8 * band(m.x - 0.135, -0.022, 0.022) * (1.0 - smoothstep(-0.04, -0.02, z)) * step(-0.13, z) * step(0.13, p.y));
 		c = mix(c, vec3(0.050, 0.052, 0.058), step(z + 0.25 * p.y, -0.121));
 		c = mix(c, accent_colour * 0.8, 0.8 * band(p.y - 0.25 * z, 0.110, 0.122) * step(-0.14, z) * step(z, 0.05));
 		rough = 0.38;
@@ -324,12 +325,23 @@ void fragment() {
 		vec3 slope = crease.xyz * 0.42 * cloth + mesh.xyz * 0.22 * weave;
 		vec3 dx = dFdx(VERTEX);
 		vec3 dy = dFdy(VERTEX);
+		// One pixel is a few millimetres, and that to the fourth power is nothing at all
+		// on a graphics card that rounds more: the normal broke and the men glowed white.
+		// So the pixel is made about 1 big first. The answer is the same.
+		vec3 most = max(abs(dx), abs(dy));
+		float zoom = 1.0 / max(max(most.x, max(most.y, most.z)), 0.00001);
+		dx *= zoom;
+		dy *= zoom;
 		vec3 r1 = cross(dy, NORMAL);
 		vec3 r2 = cross(NORMAL, dx);
 		float det = dot(dx, r1);
-		float hx = dot(slope, dFdx(p)) + dFdx(raised) * 0.0016;
-		float hy = dot(slope, dFdy(p)) + dFdy(raised) * 0.0016;
-		NORMAL = normalize(abs(det) * NORMAL - sign(det) * (hx * r1 + hy * r2));
+		float hx = (dot(slope, dFdx(p)) + dFdx(raised) * 0.0016) * zoom;
+		float hy = (dot(slope, dFdy(p)) + dFdy(raised) * 0.0016) * zoom;
+		vec3 bent = abs(det) * NORMAL - sign(det) * (hx * r1 + hy * r2);
+		float long = dot(bent, bent);
+		if (long > 0.0001) {
+			NORMAL = bent / sqrt(long);
+		}
 		fold = 1.0 - smoothstep(0.05, 0.45, crease.w);
 		c *= 1.0 - 0.12 * fold * cloth;
 		c *= 1.0 - 0.10 * weave * (1.0 - mesh.w);

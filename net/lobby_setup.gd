@@ -12,6 +12,8 @@ var minutes: int = 4
 var level: int = 1
 ## As GameSettings.rules().
 var rules: Array[int] = [0, 2, 0, 0]
+## The host is done with the rules, so both pick teams now.
+var teams_open: bool = true
 
 
 func write(p: Packet) -> void:
@@ -30,7 +32,9 @@ static func read(p: Packet) -> LobbySetup:
 	made.level = p.get_u8()
 	for i: int in 4:
 		made.rules[i] = p.get_u8()
-	if p.bad or raw_mode >= Link.Mode.size() or not good_teams(made.team, made.foe, made.wear) or made.minutes not in GameSettings.MINUTES \
+	var open: int = p.get_u8()
+	made.teams_open = open == 1
+	if p.bad or open > 1 or raw_mode >= Link.Mode.size() or not good_teams(made.team, made.foe, made.wear) or made.minutes not in GameSettings.MINUTES \
 			or made.level >= GameSettings.LEVELS.size() or not GameSettings.good_rules(made.rules):
 		return null
 	made.mode = raw_mode as Link.Mode
@@ -38,7 +42,7 @@ static func read(p: Packet) -> LobbySetup:
 
 
 static func good_teams(ours: int, theirs: int, jerseys: Vector2i) -> bool:
-	return ours < League.size() and theirs < League.size() and ours != theirs and maxi(jerseys.x, jerseys.y) < League.Wear.size()
+	return ours < League.size() and theirs < League.size() and maxi(jerseys.x, jerseys.y) < League.Wear.size()
 
 
 func same(other: LobbySetup) -> bool:
@@ -63,4 +67,5 @@ func words() -> String:
 func _values() -> Array[int]:
 	var all: Array[int] = [mode, team, foe, wear.x, wear.y, minutes, level]
 	all.append_array(rules)
+	all.append(int(teams_open))
 	return all

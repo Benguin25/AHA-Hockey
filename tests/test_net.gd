@@ -178,10 +178,11 @@ func test_lobby_names_ready_and_changes() -> void:
 	b.join.set_stage(Link.Stage.READY)
 	var other := LobbySetup.new()
 	other.rules = [1, 3, 1, 1]
+	other.teams_open = false
 	a.host.propose(other)
 	talk.call()
 	check(not a.can_start() and b.status_here() == "NOT READY", "still ready for a game he had not seen")
-	check(b.setup().size() == 5, "the change did not arrive")
+	check(b.setup().size() == 5 and not b.setup().teams_open, "the change did not arrive")
 	b.join.set_stage(Link.Stage.READY)
 	talk.call()
 	a.host.start_match(Link.Mode.VERSUS, League.Matchup.new(), 4, 1, other.rules, GameSettings.config_for(4, other.rules), load("res://tuning/sim.tres") as SimTuning)
@@ -214,8 +215,8 @@ func test_the_friend_picks_his_own_team_and_jersey() -> void:
 		next.wear = lineup.wear
 		a.propose(next)
 	var heard := func(team: int, jersey: int) -> void:
-		if lineup.take(1, team, jersey):
-			offer.call(Link.Mode.VERSUS)
+		lineup.take(1, team, jersey)
+		offer.call(Link.Mode.VERSUS)
 	a.friend_picked.connect(heard)
 	var talk := func() -> void:
 		for i: int in 4:
@@ -236,10 +237,12 @@ func test_the_friend_picks_his_own_team_and_jersey() -> void:
 	talk.call()
 	check(b.setup.team == 3 and b.is_settled(), "the host's new team did not arrive")
 	check(a.stage_there == Link.Stage.READY and b.stage_here == Link.Stage.READY, "another team made him not ready")
-	# The host's team is taken. He hears so, and keeps what he had.
+	# Both may have the same team.
 	b.pick(3, League.Wear.HOME)
 	talk.call()
-	check(b.is_settled() and b.setup.foe == 5 and b.setup.team == 3, "both have the same team")
+	check(b.is_settled() and b.setup.foe == 3 and b.setup.team == 3, "he did not get the host's team")
+	b.pick(5, League.Wear.HOME)
+	talk.call()
 	# In co-op the host picks both teams.
 	offer.call(Link.Mode.COOP)
 	talk.call()

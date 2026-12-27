@@ -241,9 +241,9 @@ func refresh() -> void:
 		if _table != null and side == _table.state_side:
 			_state.text = _table.state
 			_put_tag(_state, i, half.tag.size.x + 14.0, UiKit.GREEN if _table.state_good else UiKit.GOLD, INK)
-		half.crests[0].texture = League.club(League.next(_team(side), -1, _team(1 - side))).crest
+		half.crests[0].texture = League.club(League.next(_team(side), -1)).crest
 		half.crests[1].texture = kit.crest
-		half.crests[2].texture = League.club(League.next(_team(side), 1, _team(1 - side))).crest
+		half.crests[2].texture = League.club(League.next(_team(side), 1)).crest
 		for k: int in [0, 2]:
 			half.crests[k].modulate.a = 0.7 if picked else 0.22
 			half.crests[k].visible = mine

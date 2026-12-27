@@ -20,8 +20,9 @@ signal lobby_opened
 signal invite_pasted(words: String)
 signal online_closed
 
-## SHARED is the match settings of a game with a friend. TEAMS is for both.
-enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, HOST, JOIN, SHARED }
+## SHARED is the match settings of a game with a friend, and RULES is where the
+## friend watches the host set them. TEAMS is for both.
+enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, HOST, JOIN, SHARED, RULES }
 ## Playing alone, or which end of an online game this is.
 enum Role { ALONE, HOST, FRIEND }
 
@@ -30,6 +31,8 @@ var settings: GameSettings
 var mode: Link.Mode = Link.Mode.VERSUS
 ## Who plays whom in what online. Your own side is always 0.
 var lineup := GameSettings.new()
+## The host is done with the rules, so his friend may pick a team.
+var teams_open: bool = false
 
 var _pages: Array[Control] = []
 var _screens: Array[Control] = []
@@ -41,6 +44,7 @@ var _boxes: MenuBoxes
 var _teams: TeamSelect
 var _match_list: MenuList
 var _shared_list: MenuList
+var _rules_list: MenuList
 var _settings_list: MenuList
 var _controls: ControlsPage
 var _pause: PauseList
@@ -119,7 +123,7 @@ func go_back() -> bool:
 			_show(Page.MAIN)
 		Page.SHARED:
 			_show(Page.HOST)
-		Page.HOST, Page.JOIN:
+		Page.HOST, Page.JOIN, Page.RULES:
 			online_closed.emit()
 			_show(Page.ONLINE)
 		_:
@@ -172,7 +176,7 @@ func _drop_pictures() -> void:
 		_screens[_page].call(&"close")
 
 
-## Nothing here has focus: keys steer the screen directly, unless he is typing his name.
+## Nothing here has focus: keys steer the screen directly, unless he is typing.
 func _input(event: InputEvent) -> void:
 	if not visible or get_viewport().gui_get_focus_owner() is LineEdit:
 		return
@@ -306,6 +310,7 @@ func _build_lists() -> void:
 				_next_level(way)))
 	_shared_list = _list(Page.SHARED, "Match settings", shared, "Next")
 	_shared_list.finished.connect(open_lobby)
+	_build_rules()
 	rows.insert(1, level)
 	_match_list = _list(Page.MATCH, "Match settings", rows, "Start")
 	_match_list.finished.connect(func() -> void: play_chosen.emit())
@@ -330,6 +335,25 @@ func _build_lists() -> void:
 			func() -> String: return "", func(_way: int) -> void: _open_controls())]
 	_settings_list = _list(Page.SETTINGS, "Settings", rows, "Back")
 	_settings_list.finished.connect(func() -> void: go_back())
+
+
+## What the host is setting, on his friend's screen.
+func _build_rules() -> void:
+	var shows := func(words: String, picture: String, value: Callable) -> MenuList.Row:
+		return MenuList.Row.new(words, picture, "Your friend is setting the rules. The teams are next.", func() -> String:
+			var setup: LobbySetup = _online.setup() if _online != null else null
+			return value.call(setup) if setup != null else "", func(_way: int) -> void: pass)
+	var rows: Array[MenuList.Row] = [
+		shows.call("Mode", "versus", func(s: LobbySetup) -> String: return "Versus" if s.mode == Link.Mode.VERSUS else "Co-op"),
+		shows.call("Players", "players", func(s: LobbySetup) -> String: return "%d on %d" % [s.size(), s.size()]),
+		shows.call("Periods", "periods", func(s: LobbySetup) -> String: return "%d min" % s.minutes),
+		shows.call("Penalties", "penalties", func(s: LobbySetup) -> String: return GameSettings.REFS[s.rules[1]]),
+		shows.call("Offside", "offside", func(s: LobbySetup) -> String: return "On" if s.rules[2] else "Off"),
+		shows.call("Icing", "icing", func(s: LobbySetup) -> String: return "On" if s.rules[3] else "Off"),
+		shows.call("Level", "level", func(s: LobbySetup) -> String: return GameSettings.LEVEL_NAMES[s.level] if s.mode == Link.Mode.COOP else "Co-op only")]
+	_rules_list = _list(Page.RULES, "Match settings", rows, "Leave")
+	_rules_list.watching = true
+	_rules_list.finished.connect(func() -> void: go_back())
 
 
 func _list(page: Page, title: String, rows: Array[MenuList.Row], last_words: String) -> MenuList:
@@ -429,10 +453,10 @@ func _build_online() -> void:
 	_join = _invite_page(Page.JOIN, "join")
 	_join.main_pressed.connect(func() -> void:
 		if _has_door():
-			_copy_invite()
-		else:
-			clicked.emit()
-			invite_pasted.emit(DisplayServer.clipboard_get()))
+			_copy_invite())
+	_join.entered.connect(func(words: String) -> void:
+		clicked.emit()
+		invite_pasted.emit(words))
 	_join.other_pressed.connect(func() -> void:
 		clicked.emit()
 		if _has_door():
@@ -466,6 +490,7 @@ func open_host() -> void:
 	lineup.foe = settings.foe
 	lineup.wear = Vector2i(settings.wear[0], League.Wear.AWAY)
 	lineup.put_on(0, lineup.wear[0])
+	teams_open = false
 	_show(Page.HOST)
 
 
@@ -478,6 +503,14 @@ func open_join() -> void:
 func open_shared() -> void:
 	_show(Page.SHARED)
 	_shared_list.open(0)
+	_let_friend_pick(false)
+
+
+## Tells the friend whether to look at the rules or pick his team.
+func _let_friend_pick(on: bool) -> void:
+	teams_open = on
+	if _online != null and _online.host != null:
+		settings_changed.emit()
 
 
 ## The last step, for both: teams and jerseys.
@@ -486,6 +519,7 @@ func open_lobby() -> void:
 	_set_table()
 	_show(Page.TEAMS)
 	_teams.open()
+	_let_friend_pick(true)
 
 
 ## One step back for the host, all the way out for the friend.
@@ -499,7 +533,7 @@ func _leave_lobby() -> void:
 
 ## You changed a team or jersey for the game with your friend.
 func _picked() -> void:
-	settings.keep_team(lineup.team)
+	settings.team = lineup.team
 	settings.write()
 	if _online.join != null and _online.join.connected:
 		_online.join.set_stage(Link.Stage.LOBBY)
@@ -511,8 +545,8 @@ func _picked() -> void:
 
 ## The friend wants this team in this jersey.
 func friend_picked(team: int, jersey: int) -> void:
-	if lineup.take(1, team, jersey):
-		settings_changed.emit()
+	lineup.take(1, team, jersey)
+	settings_changed.emit()
 	if visible and _page == Page.TEAMS:
 		_teams.refresh()
 
@@ -522,8 +556,7 @@ func _hear_lineup() -> void:
 	var join: JoinLink = _online.join
 	var versus: bool = join.setup.mode == Link.Mode.VERSUS
 	if versus and not join.has_picked():
-		var mine: int = settings.team if settings.team != join.setup.team else League.next(settings.team, 1, join.setup.team)
-		join.pick(mine, League.Wear.AWAY)
+		join.pick(settings.team, League.Wear.AWAY)
 	if not join.is_settled():
 		return
 	var teams := Vector2i(join.setup.team, join.setup.foe)
@@ -577,18 +610,24 @@ func show_online(online: Online) -> void:
 		_join.say("Join a friend", "Your friend code is ready" if online.invite != "" else "Getting your code...",
 			"Copied" if online.invited else "Copy", online.invite != "", "I have an invite after all", online.status)
 	else:
-		_join.say("Join a friend", "Paste the invite here", "Paste", true, "Not working? Make a friend code",
+		_join.ask("Join a friend", "Paste the invite here", "Not working? Make a friend code",
 			online.status if online.status != "" else "Copy the message your friend sent you first.")
 	_pause.show_friend("%s: %s, %d ms" % [online.friend_name(), _plain(online.status_there()).to_lower(), roundi(online.link().ping() / 5.0) * 5] if together else "")
 	if online.join != null and together and online.setup() != null:
 		_hear_lineup()
 	if not visible:
 		return
-	var in_lobby: bool = _page == Page.SHARED or _page == Page.TEAMS and _shared
+	var in_lobby: bool = _page in [Page.SHARED, Page.RULES] or _page == Page.TEAMS and _shared
 	if in_lobby and not together:
 		_show(Page.HOST if hosting else Page.JOIN)
-	elif _page == Page.JOIN and online.join != null and known and online.setup() != null:
+		_let_friend_pick(false)
+	elif online.join != null and known and online.setup() != null and online.setup().teams_open and _page in [Page.JOIN, Page.RULES]:
 		open_lobby()
+	elif online.join != null and known and online.setup() != null and not online.setup().teams_open and (_page == Page.JOIN or in_lobby and _page != Page.RULES):
+		_show(Page.RULES)
+		_rules_list.open(0)
+	elif _page == Page.RULES:
+		_rules_list.refresh()
 	elif _page == Page.TEAMS and _shared:
 		_set_table()
 		_teams.refresh()
@@ -669,5 +708,5 @@ func refresh() -> void:
 
 
 func _refresh() -> void:
-	for list: MenuList in [_match_list, _shared_list, _settings_list]:
+	for list: MenuList in [_match_list, _shared_list, _rules_list, _settings_list]:
 		list.refresh()

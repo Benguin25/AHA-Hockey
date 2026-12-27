@@ -17,6 +17,11 @@ const SHAFT_LENGTH: float = 1.42
 const ARM_REACH: float = 0.60
 ## Where the top hand goes when the stick is longer than the gap.
 const SPARE_WAY := Vector3(-0.42, -0.28, 0.86)
+## With his body in the way the hands may come this close together, in metres.
+const HANDS_CLOSEST: float = 0.24
+## Shoulders turned towards the stick, so the lower hand gets down the shaft.
+const TURNED_IN: float = 0.35
+const TURNS: int = 5
 const LEG_REACH: float = 0.872
 const BLADE_HALF: float = 0.15
 ## The puck sits against the front of the blade, not inside it.
@@ -85,7 +90,7 @@ class Scene:
 
 
 var _left: bool = false
-## How far his top hand is moved to keep the stick out of him.
+## How far his top hand is moved so both arms reach the stick and it stays out of him.
 var _round_him := Vector3.ZERO
 var _dt: float = 0.0
 ## His stick after a big hit, where it lies until he is up again: shaft, blade.
@@ -502,6 +507,20 @@ func joints() -> Dictionary:
 	return found
 
 
+## He is holding his stick with both hands: not celebrating, falling or fighting.
+func both_hands() -> bool:
+	return _shaft.visible and _dropped.is_empty() and _lying.is_empty() and _doll == null and _old_left == 0.0 \
+		and _clip_in == 0.0 and _fists < 0.01 and _pose.free < 0.05
+
+
+## Where on the shaft a hand is, in metres from the blade, and how far the shaft
+## is from the middle of that glove.
+func hand_on_shaft(i: int) -> Vector2:
+	var at: Vector3 = _rig.held_point(i) - _shaft.position
+	var up: Vector3 = _shaft.transform.basis.y.normalized()
+	return Vector2(at.dot(up), (at - up * at.dot(up)).length())
+
+
 ## Cuts the ice where his skates went since the last frame.
 func mark_ice(marks: IceMarks) -> void:
 	for i: int in 2:
@@ -837,7 +856,7 @@ func _skate(now: SkaterState, stick: float, t: SimTuning, dt: float) -> void:
 	var roll: float = _gait.weight * -0.05
 	_pose.pelvis = Vector3(hunch * 0.45, _gait.hips_yaw + _gait.weight * 0.14, roll)
 	# Shoulders turn against the hips, and go with the stick.
-	_pose.chest = Vector3(hunch, _gait.hips_yaw * 0.35 - _gait.weight * 0.16 - stick * 0.42, -roll * 0.6)
+	_pose.chest = Vector3(hunch, _gait.hips_yaw * 0.35 - _gait.weight * 0.16 - stick * 0.42 + TURNED_IN * (1.0 - _one_hand), -roll * 0.6)
 	_pose.head = Vector3.ZERO
 	var knees := Basis(Vector3.UP, _gait.hips_yaw)
 	_pose.knee_l = knees * Vector3(-0.32 - 0.2 * _set, 0, -1)
@@ -1131,10 +1150,14 @@ func _bend_arms() -> void:
 	# And round a raised knee, not through it.
 	var out := Vector3(tip.x - top.x, 0, tip.z - top.z).normalized()
 	var foot: Vector3 = tip - out * (BLADE_HALF + 0.09) * clampf(1.2 - tip.y * 4.0, 0.0, 1.0) + Vector3.UP * 0.135
-	# The end of it sticks out past his hand, so that has to miss him too.
-	var end: Vector3 = foot + (top - foot).normalized() * SHAFT_LENGTH
-	var aside: Vector3 = StickRoom.way_round(_rig, foot, end, Vector3.FORWARD) * minf(foot.distance_to(top) / SHAFT_LENGTH, 1.0)
-	_round_him = _round_him.lerp(aside, 1.0 - exp(-ROUND_EASE * _dt))
+	# Both arms have to reach it, and the end of it sticks out past his hand, so that
+	# has to miss him too. One spoils the other a little, so they take turns.
+	var goal: Vector3 = top
+	for pass_number: int in TURNS:
+		goal = _both_can_reach(foot, goal, lerpf(_pose.hands_apart, minf(_pose.hands_apart, HANDS_CLOSEST), float(pass_number) / (TURNS - 1)))
+		var end: Vector3 = foot + (goal - foot).normalized() * SHAFT_LENGTH
+		goal += StickRoom.way_round(_rig, foot, end, Vector3.FORWARD) * minf(foot.distance_to(goal) / SHAFT_LENGTH, 1.0)
+	_round_him = _round_him.lerp(goal - top, 1.0 - exp(-ROUND_EASE * _dt))
 	top += _round_him
 	var flat: Vector3 = Vector3(tip.x - top.x, 0, tip.z - top.z).normalized()
 	if absf(_hook) > 0.01:
@@ -1167,6 +1190,22 @@ func _bend_arms() -> void:
 	if not _dropped.is_empty():
 		_shaft.transform = transform.affine_inverse() * _dropped[0]
 		_blade.transform = transform.affine_inverse() * _dropped[1]
+
+
+## Moves the top hand until the lower one gets to its own place on the shaft too.
+## Without this the lower hand slides up the stick and into the other glove.
+func _both_can_reach(start: Vector3, top: Vector3, apart: float) -> Vector3:
+	var left: Vector3 = _chest * _rig.offset(&"chest", &"upper_arm_L")
+	var right: Vector3 = _chest * _rig.offset(&"chest", &"upper_arm_R")
+	var goal: Vector3 = top
+	for pass_number: int in 12:
+		var long: float = maxf(start.distance_to(goal), 0.3)
+		var high: float = minf(long, SHAFT_LENGTH - 0.07)
+		var low: float = maxf(high - apart, 0.25)
+		var off: Vector3 = start + (goal - start) / long * low - right
+		goal -= off.normalized() * maxf(off.length() - ARM_REACH, 0.0) * long / low
+		goal = left + (goal - left).limit_length(ARM_REACH)
+	return top.lerp(goal, 1.0 - _pose.free)
 
 
 ## Slides a hand along the shaft from the wanted spot to one his arm can reach.

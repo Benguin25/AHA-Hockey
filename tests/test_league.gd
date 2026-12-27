@@ -34,36 +34,20 @@ func test_every_team_has_three_jerseys() -> void:
 		designs[made.design] = true
 
 
-func test_two_teams_never_look_the_same() -> void:
+func test_one_side_never_changes_the_other() -> void:
 	for a: int in League.size():
-		for b: int in League.size():
-			if a == b:
-				continue
-			for wear: int in League.Wear.size():
-				for start: int in League.Wear.size():
-					var s := GameSettings.new()
-					s.team = a
-					s.foe = b
-					s.wear = Vector2i(0, start)
-					s.put_on(0, wear)
-					check(s.wear[0] == wear, "the jersey that was picked did not stay on")
-					check(not League.alike(s.dressed(0), s.dressed(1)), "%s %d and %s %d look alike" % [s.dressed(0).nickname, s.wear[0], s.dressed(1).nickname, s.wear[1]])
-					for step: int in 3:
-						s.cycle_team(1, 1)
-						check(not League.alike(s.dressed(0), s.dressed(1)), "alike after a change of team")
-					s.swap_sides()
-					check(not League.alike(s.dressed(0), s.dressed(1)), "alike after swapping sides")
-
-
-func test_cycling_goes_round_and_skips_the_other_team() -> void:
-	for way: int in [-1, 1]:
-		var seen: Dictionary[int, bool] = {}
-		var at: int = 0
-		for i: int in League.size() - 1:
-			at = League.next(at, way, 3)
-			check(at != 3, "landed on the other team")
-			seen[at] = true
-		check(seen.size() == League.size() - 1 and at == 0, "a full turn saw %d teams" % seen.size())
+		for wear: int in League.Wear.size():
+			var s := GameSettings.new()
+			s.team = a
+			s.foe = a
+			s.wear = Vector2i(0, wear)
+			for jersey: int in League.Wear.size():
+				s.put_on(0, jersey)
+				check(s.wear == Vector2i(jersey, wear), "his jersey changed with yours")
+			for step: int in League.size():
+				s.cycle_team(0, 1)
+				check(s.foe == a and s.wear.y == wear, "his team or jersey changed with yours")
+			check(s.team == a, "a full turn did not come back")
 
 
 func test_both_ends_of_an_online_game_agree_on_the_teams() -> void:
@@ -78,4 +62,5 @@ func test_both_ends_of_an_online_game_agree_on_the_teams() -> void:
 	setup.foe = 6
 	p = Packet.new()
 	setup.write(p)
-	check(LobbySetup.read(Packet.from(p.bytes)) == null, "a team may not play itself")
+	heard = LobbySetup.read(Packet.from(p.bytes))
+	check(heard != null and heard.team == 6 and heard.foe == 6, "a team may play itself")

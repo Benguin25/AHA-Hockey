@@ -1,9 +1,14 @@
 extends SceneTree
 ## Plays AI hockey without drawing it and measures the animation: skates that
-## slide sideways, blades off the ice, hands off the stick and parts that jump.
+## slide sideways, blades off the ice, hands off the stick or on top of each other,
+## and parts that jump.
 ## Run: godot --headless --path . -s res://tools/check_animation.gd
 
 const SECONDS: int = 150
+## Closer together than this on the stick, one glove is inside the other.
+const GLOVES_TOUCH: float = 0.17
+## The shaft may miss the hole through a closed glove by this much.
+const LOOSE: float = 0.03
 
 
 func _initialize() -> void:
@@ -44,6 +49,12 @@ func _run() -> void:
 	## Frames where his stick goes through him, and how deep, by what he was doing.
 	var poked: Dictionary[String, int] = {}
 	var deepest: Dictionary[String, float] = {}
+	## Frames with both hands on the stick, those with the gloves in each other, and
+	## those with a glove beside the shaft. The last two by what he was doing.
+	var held: Dictionary[String, int] = {}
+	var bunched: Dictionary[String, int] = {}
+	var missed: Dictionary[String, int] = {}
+	var apart: Array[float] = []
 	var puck_off: float = 0.0
 	var carried: int = 0
 	var jumps: Dictionary[String, int] = {}
@@ -75,6 +86,16 @@ func _run() -> void:
 				var move: String = view.doing().get_slice(" at ", 0) + (" limp" if view._doll != null else " down" if s.down else "")
 				poked[move] = poked.get(move, 0) + 1
 				deepest[move] = maxf(deepest.get(move, 0.0), snappedf(deep, 0.01))
+			if view.both_hands():
+				var doing: String = view.doing().get_slice(" at ", 0)
+				var top: Vector2 = view.hand_on_shaft(0)
+				var low: Vector2 = view.hand_on_shaft(1)
+				held[doing] = held.get(doing, 0) + 1
+				apart.append(top.x - low.x)
+				if top.x - low.x < GLOVES_TOUCH:
+					bunched[doing] = bunched.get(doing, 0) + 1
+				if maxf(top.y, low.y) > LOOSE:
+					missed[doing] = missed.get(doing, 0) + 1
 			var now: Dictionary = view.joints()
 			if not last[i].is_empty():
 				for k: int in 2:
@@ -111,6 +132,9 @@ func _run() -> void:
 		frames, slide_total / on_ice, 100.0 * slid / on_ice])
 	print("skate under the ice: %d. Jumps in one frame: %s" % [under, jumps])
 	print("stick through his own body: ", poked, " deepest ", deepest)
+	apart.sort()
+	print("both hands on the stick: ", held, "\n  gloves in each other: ", bunched, "\n  a glove beside the shaft: ", missed)
+	print("  between the hands: %.2f m in the worst 1%%, %.2f m in the worst 10%%, %.2f m usually" % [apart[apart.size() / 100], apart[apart.size() / 10], apart[apart.size() / 2]])
 	print("two bodies in one place: %d frames of %d. The puck is drawn %.2f m from the heel of the blade" % [inside, SECONDS * 60, puck_off / maxi(carried, 1)])
 	quit()
 

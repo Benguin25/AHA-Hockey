@@ -6,8 +6,6 @@ extends RefCounted
 const CLUBS: Array[String] = [
 	"res://data/teams/breakers.tres", "res://data/teams/stags.tres", "res://data/teams/foxes.tres", "res://data/teams/axemen.tres",
 	"res://data/teams/voltage.tres", "res://data/teams/owls.tres", "res://data/teams/narwhals.tres", "res://data/teams/anvils.tres"]
-## Two jerseys closer than this are hard to tell apart on the ice.
-const ALIKE: float = 0.5
 const WHITE := Color(0.93, 0.93, 0.92)
 
 
@@ -48,16 +46,6 @@ static func team(side: int) -> TeamData:
 	return dressed(now.clubs[side], now.wear[side] as Wear)
 
 
-static func alike(a: TeamData, b: TeamData) -> bool:
-	return _seen(a.main_colour).distance_to(_seen(b.main_colour)) < ALIKE
-
-
-## A colour as a place, so that far apart means it looks different.
-static func _seen(colour: Color) -> Vector3:
-	var strong: float = colour.ok_hsl_s * minf(colour.ok_hsl_l, 1.0 - colour.ok_hsl_l) * 1.2
-	return Vector3(colour.ok_hsl_l, strong * cos(colour.ok_hsl_h * TAU), strong * sin(colour.ok_hsl_h * TAU))
-
-
 ## The team in one of its jerseys.
 static func dressed(which: int, wear: Wear) -> TeamData:
 	var own: TeamData = club(which)
@@ -82,16 +70,6 @@ static func dressed(which: int, wear: Wear) -> TeamData:
 	return made
 
 
-## What this team should wear against the other one: what it wanted, or the first
-## of its jerseys that does not look like theirs.
-static func fitting(which: int, wanted: Wear, against: TeamData) -> Wear:
-	for wear: Wear in [wanted, Wear.HOME, Wear.AWAY, Wear.SPECIAL]:
-		if not alike(dressed(which, wear), against):
-			return wear
-	return wanted
-
-
-## The next team up or down the list, round and round, that is not the other one.
-static func next(from: int, way: int, taken: int) -> int:
-	var to: int = posmod(from + way, size())
-	return to if to != taken else posmod(to + way, size())
+## The next team up or down the list, round and round. Both sides may be the same team.
+static func next(from: int, way: int) -> int:
+	return posmod(from + way, size())

@@ -15,17 +15,17 @@ TO = os.path.join(ROOT, "assets", "menu")
 
 # Boxes: photo, size of the box, how much of the height to keep, where the middle is.
 TILES = {
-    "play": ("act_04", (967, 833), 0.95, 0.74, 0.5),
+    "play": ("act_04", (967, 833), 0.95, 0.70, 0.55),
     "online": ("faceoff", (778, 404), 0.72, 0.50, 0.55),
-    "practice": ("act_05", (247, 405), 0.80, 0.53, 0.55),
+    "practice": ("act_05", (247, 405), 0.80, 0.48, 0.58),
     "tutorial": ("low", (247, 405), 0.72, 0.71, 0.56),
     "settings": ("helmet_1", (247, 405), 0.78, 0.60, 0.56),
-    "host": ("act_01", (880, 674), 0.88, 0.40, 0.55),
-    "join": ("act_03", (576, 674), 0.88, 0.45, 0.53),
+    "host": ("act_01", (880, 674), 0.88, 0.53, 0.55),
+    "join": ("act_03", (576, 674), 0.88, 0.52, 0.56),
 }
 # Lists: photo, where the man is, how much of the width to keep, where the middle of the height is.
 LISTS = {
-    "versus": ("act_05", 0.62, 0.84, 0.55),
+    "versus": ("act_05", 0.62, 0.90, 0.55),
     "players": ("lineup_0", 0.5, 0.72, 0.52),
     "level": ("low", 0.68, 0.94, 0.5),
     "periods": ("faceoff", 0.5, 0.72, 0.55),

@@ -31,7 +31,7 @@ var volume: int = 7
 var crowd: int = 7
 var graphics: int = 2
 var fullscreen: bool = true
-## Your team and the other one, as League.CLUBS numbers them. Never the same.
+## Your team and the other one, as League.CLUBS numbers them.
 var team: int = 0
 var foe: int = 1
 ## You play in the other team's building.
@@ -48,40 +48,27 @@ func matchup() -> League.Matchup:
 	return League.Matchup.new(team, foe, 1 if away else 0, wear)
 
 
-## The next team up or down for you (0) or the other side (1). If their jerseys
-## would look alike, the new team puts on another one.
+## The next team up or down for you (0) or the other side (1). Neither side's
+## team or jersey ever changes the other's.
 func cycle_team(side: int, way: int) -> void:
 	if side == 0:
-		team = League.next(team, way, foe)
+		team = League.next(team, way)
 	else:
-		foe = League.next(foe, way, team)
-	_settle(side)
+		foe = League.next(foe, way)
 
 
-## Puts a side in this jersey. The other side changes if that looks too much like theirs.
+## Puts a side in this jersey.
 func put_on(side: int, jersey: int) -> void:
 	wear[side] = posmod(jersey, League.Wear.size())
-	_settle(1 - side)
 
 
-## Your team from an online game stays yours.
-func keep_team(which: int) -> void:
-	team = which
-	if foe == team:
-		foe = League.next(foe, 1, team)
-	_settle(1)
-
-
-## This side wants another team, in this jersey. False if the other side has that team.
-func take(side: int, which: int, jersey: int) -> bool:
-	if which == (foe if side == 0 else team):
-		return false
+## This side wants another team, in this jersey.
+func take(side: int, which: int, jersey: int) -> void:
 	if side == 0:
 		team = which
 	else:
 		foe = which
 	put_on(side, jersey)
-	return true
 
 
 ## The home and away jerseys go with the place. A special one stays on.
@@ -90,15 +77,10 @@ func swap_sides() -> void:
 	for side: int in 2:
 		if wear[side] != League.Wear.SPECIAL:
 			wear[side] = League.Wear.AWAY if wear[side] == League.Wear.HOME else League.Wear.HOME
-	_settle(0 if away else 1)
 
 
 func dressed(side: int) -> TeamData:
 	return League.dressed(foe if side == 1 else team, wear[side] as League.Wear)
-
-
-func _settle(side: int) -> void:
-	wear[side] = League.fitting(foe if side == 1 else team, wear[side] as League.Wear, dressed(1 - side))
 
 
 ## Everything the other end of an online game needs to play by the same rules.
@@ -141,14 +123,11 @@ func read() -> void:
 	if minutes not in MINUTES:
 		minutes = 4
 	team = clampi(int(file.get_value("game", "team", team)), 0, League.size() - 1)
-	foe = clampi(int(file.get_value("game", "foe", League.next(0, 0, team))), 0, League.size() - 1)
-	if foe == team:
-		foe = League.next(team, 1, team)
+	foe = clampi(int(file.get_value("game", "foe", foe)), 0, League.size() - 1)
 	away = bool(file.get_value("game", "away", away))
 	for side: int in 2:
 		var usual: int = League.Wear.HOME if (side == 1) == away else League.Wear.AWAY
 		wear[side] = clampi(int(file.get_value("game", "jersey_%d" % side, usual)), 0, League.Wear.size() - 1)
-	_settle(1)
 	player_name = clean_name(str(file.get_value("game", "name", player_name)))
 	taught = bool(file.get_value("game", "taught", taught))
 	players = clampi(int(file.get_value("rules", "players", players)), 0, PLAYERS.size() - 1)

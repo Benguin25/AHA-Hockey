@@ -189,6 +189,7 @@ func _propose() -> void:
 	next.minutes = settings.minutes
 	next.level = settings.level
 	next.rules = settings.rules()
+	next.teams_open = menu.teams_open
 	online.host.propose(next)
 
 

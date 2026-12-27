@@ -186,6 +186,15 @@ func hold(i: int, chest: Transform3D, at: Vector3, to_blade: Vector3) -> void:
 	pose_arm(i, chest, grip(i, chest, at, to_blade))
 
 
+## The middle of the hole through a closed glove, where the shaft should be.
+func held_point(i: int) -> Vector3:
+	var side: float = -1.0 if i == 0 else 1.0
+	var word: String = "_L" if i == 0 else "_R"
+	var hand := StringName("hand" + word)
+	var rest_hand: Basis = hand_frame(rest[hand] - rest[StringName("forearm" + word)], Vector3(-0.25 * side, 0.45, -1.0), side)
+	return place_of(hand) + pose_of(hand) * rest_hand * GRIP
+
+
 ## A hand that is not on a stick: reaches for a point with the palm facing a given way.
 func open_hand(i: int, chest: Transform3D, at: Vector3, palm: Vector3) -> void:
 	var side: float = -1.0 if i == 0 else 1.0

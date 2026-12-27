@@ -19,6 +19,19 @@
 - **New player model, idle animation, and every other screen (Ben's picks from the mockups): built, waiting for Ben to play it.** Version 0.11.0, protocol 12. See "Version 0.11.0" below.
 - **Order from here:** Ben's feedback, the two-house test for 5, then created players, and the Sim and Arcade presets with sliders (rest of 6, and 9). After that, Be a Pro.
 
+## Version 0.11.3: hands on the stick, glowing jerseys, friend watches the rules
+
+Protocol 13. Older copies cannot join. **Not built yet** (Ben asked to wait).
+
+- **Hands on the stick (Ben: he isn't holding it properly):** the stick was placed for the top hand only, so the lower hand slid up into it. Now both arms have to reach (`_both_can_reach()` in `game/skater_view.gd`) and the shoulders turn 0.35 rad towards the stick (`TURNED_IN`). In 150 s of play with both hands on it, frames with one glove in the other: 16,334 to about 30 of 23,486. Usual gap between the hands 12 to 42 cm. Stick through his own body: 578 to 753 of 54,000 frames, a little worse. `tools/check_animation.gd` counts all of this.
+- **Glowing white jerseys on Ben's brother's PC:** the crease lighting in `kit.gdshader` squared numbers so small that a graphics card with less precision gets 0, and divided by it. Rounding to 16 bits here breaks the old shader's cloth and not the new one's. **Not yet seen on his PC.**
+- **Settings arrows:** they were only drawn, and the whole line went forward. Now they are buttons, and stay in one place.
+- **Join a friend:** a real text box. Type, Ctrl+V, or the button (Paste when empty, Join when not). The host's side no longer looks like one.
+- **The friend watches the host set the rules** (`Page.RULES`, `teams_open` in `net/lobby_setup.gd`), and goes to team select when the host does.
+- **Teams and jerseys (Ben):** no more keeping jerseys apart, and both sides may be the same team. One side never changes the other.
+- Menu pictures with players are taken again. The old ones are in `screenshots/mockups/new/ph_old`, on Ben's PC only.
+- Checked: all tests, real clicks on the arrows and the box, versus and co-op with two copies on this PC. The sim did not change, so no new AI-vs-AI run.
+
 ## Version 0.11.1: idle men fixed, pause and controls under review
 
 - **Idle men (Ben: still buggy):** the "both hands on the stick" move put his arm through his chest. Gone, he now looks down and slides the blade instead. His stick arm was at full stretch, so the hand jumped along the stick: fastest hand in 5 minutes of standing 7.4 to 1.7 m/s. The shorts no longer come through the front of the sweater, in play too (`vertex()` in `kit.gdshader`).
@@ -38,7 +51,7 @@ Protocol 12. Older copies cannot join.
 
 - **Players:** new body, faces and bare fists in `tools/models/skater.py` and `faces.py`. Same 17 bones, so every animation still works. In team select and on the final score two live men stand and move by themselves (`game/menu_men.gd`, `game/idle_pose.gd`).
 - **Screens (Ben's picks):** Online 1 (`online_boxes.gd`), host and join with one paste box (`invite_page.gd`), Pause 1 (`pause_list.gd`), final score 2 (`result_page.gd`), Controls 1 and 3 together with tabs (`controls_page.gd`).
-- **Online lobby is separate screens (Ben):** the friend joins, then the host sets the match settings, then both pick teams. In versus each picks his own team and jersey and the other sees it at once. In co-op the host picks both teams. Changing a team does not cancel Ready, changing the rules does. Two players cannot have the same team, the one who has it keeps it.
+- **Online lobby is separate screens (Ben):** the friend joins, then the host sets the match settings, then both pick teams. In versus each picks his own team and jersey and the other sees it at once. In co-op the host picks both teams. Changing a team does not cancel Ready, changing the rules does.
 - The winners celebrate for 4 s before the final score. A click ends it after 1 s.
 - **Bug fixed:** the camera looked at empty boards when the star of the game was a lefty.
 - Menu pictures are new photographs with the new players. The check tools no longer change Ben's saved settings (`GameSettings.keep_file`).
@@ -56,7 +69,6 @@ Protocol 11. Older copies cannot join.
 - The arena is not drawn while a full-screen menu covers it.
 - **Teams:** Ironport Breakers, Redfall Stags, Cinder City Foxes, Blackpine Axemen, Port Vance Voltage, Hollowmere Owls, Cape Merrow Narwhals, Stonegate Anvils. Ten made-up men each. `League` in `game/league.gd` knows who plays whom, in whose building and in what.
 - **Jerseys (Ben):** Home (team colours), Away (white, made from the home one), Special. The special ones are drawn by `kit.gdshader` from `special` in the team file: Riptide (waves), Blackout (sash), Wildfire (flames), Lumberjack (checks), Overload (lightning), Midnight (stars), Iceberg (ice), Molten (glowing cracks).
-- If the two jerseys look too much alike, the side you did not just change puts on another one. A new team that clashes changes itself.
 - The Stags' home jersey is now red. Their white one is the away jersey.
 - The home team's crest, ribbon boards and fans are in the building. Online the host is always at home and picks both teams and jerseys.
 - **Menu look, what Ben likes:** real arena pictures, big clean lists. Hates boxes on a settings page, stiff players on gradients, generic panels. Mockups: `screenshots/mockups/final/index.html`, on his PC only.

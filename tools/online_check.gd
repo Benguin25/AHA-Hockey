@@ -72,6 +72,13 @@ func _run() -> void:
 		await _shot("lobby_friend")
 		_main.menu.open_shared()
 		await _shot("rules")
+		await get_tree().create_timer(1.0).timeout
+		# Two clicks on the back arrow beside Periods.
+		_main.menu._shared_list._go_to(2)
+		for i: int in 2:
+			_main.menu._shared_list._arrow_buttons[0].pressed.emit()
+		await get_tree().create_timer(1.5).timeout
+		await _shot("rules_changed")
 		_main.menu.open_lobby()
 		# He changes his own team, and the friend changes his.
 		_main.menu._teams.cycle(0, -1)
@@ -95,6 +102,14 @@ func _run() -> void:
 			_main.menu.invite_pasted.emit(FileAccess.get_file_as_string(ticket))
 		await _shot("joining")
 		await _until(func() -> bool: return _main.online.setup() != null and _main.online.friend_name() == "HOSTY")
+		await get_tree().create_timer(0.4).timeout
+		await _shot("rules")
+		var first: int = _main.online.setup().minutes
+		await _until(func() -> bool: return _main.online.setup().minutes != first)
+		await get_tree().create_timer(0.8).timeout
+		print("friend: watches the rules %s, on line %d" % [_main.menu._page == Menu.Page.RULES, _main.menu._rules_list.line])
+		await _shot("rules_changed")
+		await _until(func() -> bool: return _main.menu._page == Menu.Page.TEAMS)
 		await get_tree().create_timer(0.5).timeout
 		await _shot("lobby")
 		if _args[1] == "versus":
