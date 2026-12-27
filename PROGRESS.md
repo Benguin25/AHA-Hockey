@@ -21,7 +21,7 @@
 
 ## Version 0.11.3: hands on the stick, glowing jerseys, friend watches the rules
 
-Protocol 13. Older copies cannot join. **Not built yet** (Ben asked to wait).
+Protocol 13. Older copies cannot join. Built on 2026-12-26: `build\AHAHockey.exe` starts in fullscreen on Windows with no errors.
 
 - **Hands on the stick (Ben: he isn't holding it properly):** the stick was placed for the top hand only, so the lower hand slid up into it. Now both arms have to reach (`_both_can_reach()` in `game/skater_view.gd`) and the shoulders turn 0.35 rad towards the stick (`TURNED_IN`). In 150 s of play with both hands on it, frames with one glove in the other: 16,334 to about 30 of 23,486. Usual gap between the hands 12 to 42 cm. Stick through his own body: 578 to 753 of 54,000 frames, a little worse. `tools/check_animation.gd` counts all of this.
 - **Glowing white jerseys on Ben's brother's PC:** the crease lighting in `kit.gdshader` squared numbers so small that a graphics card with less precision gets 0, and divided by it. Rounding to 16 bits here breaks the old shader's cloth and not the new one's. **Not yet seen on his PC.**
