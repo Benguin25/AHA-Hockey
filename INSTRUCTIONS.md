@@ -137,6 +137,16 @@ Every one has to work online and obey the sliders. Physics for show can look dif
 - 32 made-up teams with rosters.
 - Player creator, usable online.
 
+## 10. Be a Pro, full rosters and the opening (Ben's asks)
+
+See `SPEC.md`, sections 11 and 12.
+
+- 20 men on every team, and the name AHA Hockey 26.
+- Be a Pro: a whole career can be played or simmed, from the tryout through the draft and several seasons.
+- An opening of under 5 seconds that any key skips.
+
+**Pass:** Ben plays a tryout and a few career games, and the shifts feel right.
+
 ## Later
 
-5-on-5, controller, Be a Pro, franchise, ranked, commentary, Steam or Epic release. Before any release: check every licence in `ASSETS.md` and the store's current fees.
+5-on-5, controller, franchise, ranked, commentary, Steam or Epic release. Before any release: check every licence in `ASSETS.md` and the store's current fees.

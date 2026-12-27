@@ -1,4 +1,4 @@
-# SPEC: AHA Hockey
+# SPEC: AHA Hockey 26
 
 What the game is. Build order is in `INSTRUCTIONS.md`. Working rules are in `CLAUDE.md`.
 
@@ -79,6 +79,9 @@ Keyboard and mouse, all rebindable. Layout is **[default]**.
 | F | Protect the puck | Accept a fight when you are asked |
 | Holding left click as a pass arrives | One-timer | |
 | Right click while your goalie holds the puck | He passes it. After 3 seconds he covers it | |
+| Be a Pro only: right click | Pass, as always | Call for the puck |
+| Be a Pro only: R | | Go to the bench for a change |
+| Be a Pro only: Space on the bench | | Skip to your next shift |
 | 1, 2, 3, 4 after your team scores | Fist pump, air guitar, dance, flip. Nothing pressed: a random one | |
 
 **Shooting:** aim with the cursor and click. In the attacking zone the cursor picks a spot on the net. A pull-back-and-flick option like NHL's skill stick can be added later as a setting.
@@ -167,7 +170,7 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 
 ## 11. Teams and players
 
-- A set of made-up teams with their own names, colours and rosters. 32 of them, jokes on every real team and player, with skills worked out from the real 2025-26 season (Ben's call).
+- A set of made-up teams with their own names, colours and rosters. 32 of them, jokes on every real team and player, with skills worked out from the real 2025-26 season (Ben's call). Every team has a full 20: four lines, three defence pairs and two goalies. The game is **AHA Hockey 26**, so the rosters stay as they were that season and need no updates (Ben's call).
 - Create your own player: name, number, look, and a skill build.
 - Created players can be used in local and online games.
 
@@ -180,7 +183,17 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 
 4. Season (Ben's call): 10, 20, 41 or 82 games with one team, then playoffs for the top 16, best of 3. Play each game or let the computer work it out, one at a time, several, or up to a date.
 
-**Later:** Be a Pro, franchise, ranked, unlocks, controller support, commentary.
+5. Be a Pro (Ben's calls):
+   - Make one player and play only him, 3-on-3 or 5-on-5, picked at the start. No switching. Right click without the puck calls for a pass.
+   - Real shifts. The coach calls you when you are tired and you skate to the bench. You can go early. Staying out tires you and costs grade. On the bench you watch, or skip to your next shift.
+   - A tryout game decides the draft: a better grade is a higher pick, and a joke team takes you.
+   - You start well below average. Every game gives a grade and points for six skills. The coach sets goals each game.
+   - Play badly for a while and you drop down the lines. Keep it up and you are traded or cut.
+   - Contracts, joke story moments, and career stats season after season. No awards or records.
+
+**Opening:** every start of the game plays a slow-motion hit that ends in the logo, under 5 seconds. Any key or click skips it.
+
+**Later:** franchise, ranked, unlocks, controller support, commentary.
 
 ## 13. Online
 
@@ -225,10 +238,10 @@ Ben shared an NHL 25 screenshot as roughly how the camera, graphics and on-ice p
 
 ## 15. Not in the MVP
 
-5-on-5, fights, injuries, glass breaking, players over the boards, penalties, player creator, full replays, controller support, commentary, Be a Pro, ranked, franchise, Steam or Epic release.
+5-on-5, fights, injuries, glass breaking, players over the boards, penalties, player creator, full replays, controller support, commentary, ranked, franchise, Steam or Epic release.
 
 ## 16. Still undecided
 
 - Whether 3-on-3 or 5-on-5 is the main mode long term. Decide after playing 3-on-3.
 - Whether to add the flick-style shot.
-- Line changes: none in the MVP. The bench only matters once injuries exist.
+- Whether normal games get line changes too. Only Be a Pro has them now.

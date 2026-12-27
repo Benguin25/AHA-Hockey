@@ -25,7 +25,46 @@
 - **Both put together:** version 0.17.0, protocol 19.
 - **All 32 joke teams, 5-on-5 goalies (Ben's overnight list):** version 0.18.0, protocol 20. See below. Waiting for Ben to play it.
 - **Season mode (Ben's overnight list):** version 0.19.0, protocol 20. See below. Waiting for Ben to play it.
-- **Order from here:** Ben's feedback, the two-house test for 5. After that, Be a Pro.
+- **AHA Hockey 26: Be a Pro, full rosters and the opening (milestone 10, Ben's asks):** version 0.20.0, protocol 21. See below. Waiting for Ben to play it.
+- **Order from here:** Ben's feedback, the two-house test for 5.
+
+## Version 0.20.0: AHA Hockey 26
+
+Protocol 21. Older copies cannot join.
+
+**The name (Ben):** AHA Hockey 26, on the logo, the ice and the window. Settings, created players and seasons are kept: `project.godot` points at the old folder on purpose, so never remove `custom_user_dir_name`. The exe is still called `AHAHockey.exe`.
+
+**Full rosters (Ben: four lines)**
+- Every team has 12 forwards, 6 on defense and 2 goalies: 640 joke names, none used twice. The new 11 of each team are in `tools/rosters.txt` with their 2025-26 numbers, and `tools/fill_rosters.py` turns those into skills.
+- A new man is never better than the three starters. Chicago's page had no plus/minus, so it counts as 0 there.
+- Normal games still play the same starters. The backup goalie never plays yet.
+
+**Be a Pro (Ben's answers are in `SPEC.md`, section 12)**
+- `game/pro_career.gd` is the career, `pro_night.gd` counts and grades one game, `pro_lines.gd` puts you on a line, `pro_seat.gd` is your keys, `pro_hud.gd` the panels, `pro_page.gd` and `pro_creator.gd` the screens, `data/pro_stories.gd` the stories. Every number is in `tuning/pro.tres`.
+- Line changes live in the sim (`sim/shifts.gd`), for both teams, and only when a game asks for them (`set_lines`). Players skate to the bench and climb over. Normal games do not use them.
+- Calling for a pass goes through the same inputs as everything else.
+- The camera leans more on your player here: `pro_puck_share` 0.58, against 0.88 in normal games. Otherwise he was often out of the picture.
+- One career at a time, kept after every game. A game you leave halfway does not count.
+
+**The opening (Ben: under 5 seconds)**
+- `game/opening.gd`: 4.7 seconds. A man carries the puck up the boards, is hit in slow motion through the glass, and the logo lands on it. It is the real game playing, not a film. Every start, and any key or click skips it.
+
+**Fixed on the way:** a created player could stay on a team's roster after the game, because teams shared their lists.
+
+| Pro vs Pro, average teams, 40 games each | Wins | Goals per team | Saves | Passes |
+|---|---|---|---|---|
+| 3-on-3, normal | 12 to 28 | 3.42 | 78.4% | 68.6% |
+| 3-on-3, with line changes | 25 to 15 | 3.35 | 78.1% | 70.7% |
+| 5-on-5, normal | 16 to 24 | 2.29 | 80.6% | 70.5% |
+| 5-on-5, with line changes | 24 to 16 | 2.14 | 82.8% | 73.6% |
+
+No bad numbers, puck never still over 1.63 s. The lopsided wins go both ways between equal teams, so they look like luck. Normal 5-on-5 gave 2.84 goals in 0.18.0 and gives 2.29 here, but nothing in it changed: two games played by the old version and by this one with the old bench length came out exactly the same. So the 0.18.0 number was lucky, this one is unlucky, or both: 2.6 over the 80 games.
+
+New tuning: the Shifts group in `sim.tres`, `call_worth` 0.18 in both AI files, `pro_puck_share` 0.58 in `camera.tres`, and `tuning/pro.tres`. No old value changed.
+
+Checked: all tests. `tools/pro_check.tscn` plays from the tryout to the second season with fake keys. Pictures of every Be a Pro screen, a game, the rosters and the opening were looked at. Two copies online on one machine: a goal, its replay and the faceoff. Not checked: Windows, sound, All-Star v Rookie, and nobody has played a career by hand.
+
+**Known:** 5-on-5 scores a bit low (`goalie_help` or `shot_threshold` in `ai_5.tres` would raise it). Stories come up often when many career games are simmed (`story_chance` 0.4).
 
 ## Version 0.19.0: season mode
 
@@ -409,6 +448,10 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 | Make the sounds again (needs Python with numpy) | `python tools\make_sounds.py` |
 | Two real copies playing each other on this PC, with fake ping. Pictures in `screenshots\online` | `powershell -ExecutionPolicy Bypass -File tools\online_check.ps1 -Mode versus -Ping 120 -Leaver friend` (or `coop`, and `host` or `crash`) |
 | Play the whole tutorial with fake keys and mouse (about a minute). Pictures in `screenshots` | `godot --path . --windowed --resolution 1920x1080 res://tools/tutorial_check.tscn` |
+| Play a whole career in the real game with fake keys and check it (Linux, no window, 40 seconds) | `godot --headless --fixed-fps 60 --path . res://tools/pro_check.tscn` |
+| Pictures of Be a Pro, and a film strip of the opening (Linux) | `FIXED=1 tools/draw.sh res://tools/pro_look.tscn menus` (or `game`, `pages`), `FIXED=1 tools/draw.sh res://tools/opening_look.tscn` |
+| Work out the lower half of every roster again from `tools/rosters.txt` | `python tools/fill_rosters.py` |
+| Only the logo and the ice adverts again | `python tools/make_textures.py mark` |
 | On Linux (cloud): tests, AI games, a scene with pictures | `tools/test.sh`, `tools/ai_games.sh 40 pro pro [five] [seed]`, `tools/draw.sh res://tools/SCENE.tscn [args]` |
 | Film strips of big hits, replays and fights (Linux) | `tools/draw.sh` with `smash_look`, `replay_look` or `fight_look` |
 | Time replays in two real copies online, no window (Linux) | `tools/stops_check.sh online none` (or `one`, `both` for who skips) |
@@ -433,6 +476,8 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 
 ## Waiting on Ben
 
+- **Play the Be a Pro tryout and three career games.** Say whether the shifts are too long or short, whether the grades feel fair, and which stories are not funny.
+- **Decide:** should normal games get line changes too?
 - **Try the Avalunch, then the Coconuts,** and say whether the gap feels right. Say which of the new names, logos and jerseys are not funny.
 - **Play a short season** (10 games) and say what is missing.
 - **Play 5-on-5** and say whether the goalies are good enough now.
@@ -444,7 +489,7 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 - **Play 3-on-3 and 5-on-5** and say whether the loose pucks, the penalties (how many, how fair) and the big rink feel right.
 - **Play the tutorial** and say which lessons are confusing or too easy.
 - **Play it** and say what looks or sounds wrong. The sound most of all: nobody on this side can hear.
-- **The name** is AHA Hockey. No game called exactly that turned up on Steam. The closest is "Amanaha Hockey". A US college conference also uses the letters AHA (from memory, not checked). Look into both before selling anything.
+- **The name** is AHA Hockey 26. No game called exactly that turned up on Steam. The closest is "Amanaha Hockey". A US college conference also uses the letters AHA (from memory, not checked). Look into both before selling anything.
 
 ## Decisions
 
@@ -655,6 +700,9 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 
 ## Later (ideas, not built)
 
+- The backup goalie starts some games, or comes in when the starter lets in too many.
+- Picking your own lines, and seeing them on the roster page.
+- Be a Pro as a goalie. Awards and records (Ben: not now).
 - The joke players' stat lines (goals, assists) on the Players page. Offered to Ben, not picked.
 - Season extras: player stats, trades, more than one season in a row, conferences.
 - Real photographs of every team's own rink for the menus. Needs a PC with a graphics card (`tools/menu_photos.tscn`, which has to load each team's own arena).

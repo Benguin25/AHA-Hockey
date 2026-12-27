@@ -1,4 +1,4 @@
-# AHA Hockey
+# AHA Hockey 26
 
 Arcade hockey for Windows, made in Godot 4.8.
 
