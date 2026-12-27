@@ -19,6 +19,8 @@ static func step(s: SkaterState, input: SkaterInput, puck: PuckState, t: SimTuni
 	_update_stamina(s, input.sprint and not input.backward and wish.length() > 0.1, t, dt)
 
 	var top: float = (t.sprint_speed if s.sprinting else t.cruise_speed) * quickness(s, t)
+	if s.energy < 1.0:
+		top *= 1.0 - t.tired_slow * (1.0 - s.energy)
 	if has_puck:
 		top *= t.carry_speed_factor
 	if s.windup > t.slap_hold_time:
@@ -63,6 +65,8 @@ static func _update_stamina(s: SkaterState, wants_sprint: bool, t: SimTuning, dt
 		s.stamina = minf(s.stamina + dt / t.stamina_refill_seconds, 1.0)
 		if s.stamina >= t.stamina_recover_level:
 			s.winded = false
+	if s.energy < 1.0:
+		s.stamina = minf(s.stamina, lerpf(t.tired_stamina, 1.0, s.energy))
 
 
 ## His legs take a moment to get going, whether he pushes off or digs in.

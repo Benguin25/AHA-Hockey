@@ -115,7 +115,7 @@ func build() -> void:
 
 ## Our goalie has the puck: what to press, and how long until he covers it.
 func _show_hold(sim: MatchSim) -> void:
-	_hold.visible = sim.held_by == 0 and sim.phase == MatchSim.Phase.PLAY
+	_hold.visible = sim.held_by == 0 and sim.shifts == null and sim.phase == MatchSim.Phase.PLAY
 	if _hold.visible:
 		_hold.position = Vector2(_middle(), _bottom() - 200.0)
 		_hold_time.size.x = maxf(HOLD_WIDE * clampf(1.0 - sim.goalies[0].hold_clock / sim.tuning.goalie_hold_time, 0.0, 1.0), 1.0)
@@ -177,10 +177,10 @@ func new_match(practice: bool) -> void:
 
 
 ## Only the score bug and banners stay up while another camera is showing.
-func set_playing(on: bool) -> void:
+func set_playing(on: bool, keep_bug: bool = false) -> void:
 	_plate.visible = on
 	_marker.visible = on
-	_bug.visible = on and not _practice
+	_bug.visible = (on or keep_bug) and not _practice
 	_tries.visible = on
 
 
@@ -194,6 +194,13 @@ func show_replay(on: bool, words: String = "CLICK TO SKIP") -> void:
 		_break.visible = false
 		_banner_left = 0.0
 		_call_left = 0.0
+
+
+## Time jumps ahead: nothing from before is news any more.
+func forget_news() -> void:
+	_break.visible = false
+	_banner_left = 0.0
+	_call_left = 0.0
 
 
 func name_foul(foul: String, id: int, sim: MatchSim) -> void:
@@ -443,7 +450,7 @@ func show_fight(me: int, sim: MatchSim, second_right: bool) -> void:
 	var wanted: String = ""
 	if f != null and f.stage == Fight.Stage.FIGHT:
 		wanted = "fight %d" % mine
-	elif f != null and f.stage == Fight.Stage.OFFER:
+	elif f != null and f.stage == Fight.Stage.OFFER and (sim.shifts == null or mine >= 0):
 		mine = 0 if sim.skaters[f.men[0].id].team == 0 else 1
 		wanted = "offer"
 	if wanted != _fight_shown:

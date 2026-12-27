@@ -263,9 +263,7 @@ func line_up(sim: MatchSim) -> void:
 		for p: Penalty in running(sim, team):
 			boxed.append(p.skater)
 		var out: int = 0
-		for s: SkaterState in sim.skaters:
-			if s.team != team:
-				continue
+		for s: SkaterState in _in_order(sim, team):
 			if s.id in boxed:
 				s.place = SkaterState.Place.BOX
 				s.stand_ready(PI)
@@ -278,6 +276,20 @@ func line_up(sim: MatchSim) -> void:
 				s.stand_ready(0.0)
 				s.pos = Vector2(-sim.rink.half_width() - sim.rink.box_outside, box_spot(sim, team).y)
 	sim.count_players()
+
+
+## The team's men, the ones who stay on longest first.
+static func _in_order(sim: MatchSim, team: int) -> Array[SkaterState]:
+	var men: Array[SkaterState] = []
+	for s: SkaterState in sim.skaters:
+		if s.team == team:
+			men.append(s)
+	if sim.config.short_order.size() != men.size():
+		return men
+	var sorted: Array[SkaterState] = []
+	for spot: int in sim.config.short_order:
+		sorted.append(men[spot])
+	return sorted
 
 
 ## The seat in the box, across from the team's own bench.

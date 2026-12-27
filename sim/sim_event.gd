@@ -59,6 +59,11 @@ const GOALIE_DOWN := &"goalie_down"
 ## He is out of the game, and later somebody from the bench has his spot.
 const INJURY := &"injury"
 const SUBSTITUTE := &"substitute"
+## Somebody came on in this spot, during play or at a "stop". Other is who went off, as
+## a place on the roster, not a skater.
+const LINE_CHANGE := &"line_change"
+## He shouts for the puck.
+const CALL := &"call"
 ## Two men are asked if they want to fight, they start, and one of them won.
 ## Skater is who started the trouble, later the winner. Power of the last is
 ## the seconds both sit.

@@ -3,7 +3,7 @@ extends Camera3D
 ## Every view that is not the play camera: behind the menu, the walk-up to the
 ## first faceoff, the goal, and the end of the game.
 
-enum Show { NONE, MENU, INTRO, GOAL, FINAL, REPLAY, FIGHT, REPAIR }
+enum Show { NONE, MENU, INTRO, GOAL, FINAL, REPLAY, FIGHT, REPAIR, BENCH }
 
 ## Seconds after the puck crosses the line before the picture cuts.
 const GOAL_DELAY: float = 0.45
@@ -17,6 +17,9 @@ const REPLAY_REACH: float = 4.6
 const REPLAY_HEIGHT: float = 0.85
 const FIGHT_REACH: float = 3.5
 const FIGHT_TURN: float = 0.35
+## Over the shoulders of the men on your bench: outside the boards, up, and along them.
+const BENCH_SEAT := Vector3(2.0, 2.15, 1.0)
+const BENCH_LENS: float = 58.0
 const BEHIND_NET := Vector3(2.3, 1.75, 2.35)
 
 
@@ -191,6 +194,14 @@ func advance(dt: float, subject: Vector3) -> bool:
 		return false
 	_clock += dt
 	if showing == Show.REPAIR:
+		return true
+	if showing == Show.BENCH:
+		_seen = _seen.lerp(subject, 1.0 - exp(-3.0 * dt))
+		fov = BENCH_LENS
+		# Room for the coach's panel on the right.
+		h_offset = 0.6
+		var middle: float = (_rink.half_length() - _rink.corner_radius) / 6.0
+		look_at_from_position(Vector3(-_rink.half_width() - BENCH_SEAT.x, BENCH_SEAT.y, middle + BENCH_SEAT.z), _seen + Vector3(0, 0.4, 0))
 		return true
 	if showing == Show.REPLAY:
 		_seen = _seen.lerp(subject, 1.0 - exp(-9.0 * dt))

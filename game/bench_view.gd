@@ -21,12 +21,16 @@ class Sitter:
 	var phase: float
 	## 0 sitting, 1 on his feet.
 	var up: float = 0.0
+	var kit: TeamData
+	var man: int
 
 
 var _sitters: Array[Sitter] = []
 var _joy: Array[float] = [0.0, 0.0]
 var _clock: float = 0.0
 var _until_pose: float = 0.0
+## Whose line changes the benches follow, if there are any.
+var _sim: MatchSim
 
 
 ## First is the first name on the roster who is not on the ice.
@@ -58,6 +62,8 @@ func build(rink: RinkSpec, teams: Array[TeamData], first: int) -> void:
 			var man := Sitter.new()
 			man.rig = PlayerRig.new(holder, "res://assets/models/skater.glb", kit, first + i, i * 5 + team * 2)
 			man.team = team
+			man.kit = kit
+			man.man = first + i
 			man.phase = i * 1.9 + team
 			_sitters.append(man)
 			_pose(man)
@@ -81,6 +87,39 @@ func cheer(team: int) -> void:
 	_joy[team] = 5.0
 
 
+## With line changes, whoever is resting sits here. He keeps his seat until he goes on.
+func follow(sim: MatchSim) -> void:
+	_sim = sim
+	_reseat()
+
+
+func _reseat() -> void:
+	for team: int in 2:
+		var resting: Array[int] = []
+		for man: int in _sim.config.dressed:
+			if not Shifts.is_out(_sim, team, man) and Shifts.skater_of(_sim, team, man) < 0:
+				resting.append(man)
+		for s: Sitter in _sitters:
+			if s.team == team:
+				resting.erase(s.man)
+		for s: Sitter in _sitters:
+			if s.team == team and Shifts.skater_of(_sim, team, s.man) >= 0 and not resting.is_empty():
+				# Whoever came off last sits down first.
+				var came: int = resting.pop_at(_last_off(team, resting))
+				s.man = came
+				s.rig.paint.set_shader_parameter("back_print", null)
+				s.rig.be(s.kit.face_of(came, came * 5 + 2))
+				KitPrint.put_on(s.rig.paint, self, s.kit, came)
+
+
+func _last_off(team: int, resting: Array[int]) -> int:
+	var best: int = 0
+	for i: int in resting.size():
+		if _sim.shifts.benches[team].energy[resting[i]] < _sim.shifts.benches[team].energy[resting[best]]:
+			best = i
+	return best
+
+
 func calm() -> void:
 	_joy = [0.0, 0.0]
 
@@ -94,6 +133,8 @@ func _process(delta: float) -> void:
 	if _until_pose > 0.0:
 		return
 	_until_pose = 1.0 / 30.0
+	if _sim != null:
+		_reseat()
 	for man: Sitter in _sitters:
 		man.up = move_toward(man.up, 1.0 if _joy[man.team] > 0.4 * sin(man.phase) + 0.5 else 0.0, 0.12)
 		_pose(man)

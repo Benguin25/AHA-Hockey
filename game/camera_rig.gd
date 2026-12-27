@@ -7,6 +7,8 @@ const SHAKE_FADE: float = 2.6
 const SHAKE_RATE: float = 34.0
 
 var tuning: CameraTuning
+## True in Be a Pro.
+var one_man: bool = false
 ## +1 when attacking -z. The other team sees the same view from its own end.
 var _behind: float = 1.0
 var _focus := Vector2.ZERO
@@ -30,7 +32,7 @@ func setup(p_tuning: CameraTuning, attack_dir: float, start: Vector2) -> void:
 ## to stay on screen when the puck gets well ahead of him.
 func follow(puck: Vector3, puck_vel: Vector3, skater: Vector2, dt: float) -> void:
 	var puck_flat := Vector2(puck.x + puck_vel.x * tuning.lead_time, puck.z + puck_vel.z * tuning.lead_time)
-	var target: Vector2 = puck_flat.lerp(skater, 1.0 - tuning.puck_share)
+	var target: Vector2 = puck_flat.lerp(skater, 1.0 - (tuning.pro_puck_share if one_man else tuning.puck_share))
 	# Bigger is closer to the camera from here on.
 	var near: float = maxf(target.y * _behind, skater.y * _behind - tuning.skater_margin)
 	target.y = minf(near, puck.z * _behind + tuning.puck_margin) * _behind

@@ -3,6 +3,8 @@ extends Resource
 ## A made-up team: names, colours and roster. How it plays comes from
 ## which side they shoot and how good each of them is.
 
+const CORE: int = 9
+
 @export var city: String
 @export var nickname: String
 ## Three letters for the score bug.
@@ -29,10 +31,14 @@ extends Resource
 @export var player_numbers: PackedInt32Array
 ## Places on the roster of those who shoot left. Everybody else shoots right.
 @export var lefties: PackedInt32Array
-## Six numbers for every skater in a row, as Skills.Skater orders them, and three for
-## the goalie, who is the last man. Worked out from a real season (tools/rate_league.py).
+## Places of the defenders. The other skaters are forwards.
+@export var backs: PackedInt32Array
+## Six numbers for every skater in a row, as Skills.Skater orders them. After the skaters
+## come the goalie and his backup, with three each. Worked out from a real season
+## (tools/rate_league.py).
 @export var skater_skills: PackedInt32Array
 @export var goalie_skills: PackedInt32Array
+@export var backup_skills: PackedInt32Array
 ## Faces of the created players on it, by place on the roster.
 var faces: Dictionary[int, int] = {}
 
@@ -53,7 +59,7 @@ func all_skills() -> Array[PackedInt32Array]:
 	return all
 
 
-## The team's ratings are the averages of its players.
+## The men who play the most come first, and the team's ratings are their averages.
 func offense() -> int:
 	return _average(Skills.OFFENSE)
 
@@ -68,13 +74,27 @@ func goalie() -> int:
 
 func _average(which: Array[int]) -> int:
 	var sum: float = 0.0
-	for man: int in skaters():
+	var count: int = mini(skaters(), CORE)
+	for man: int in count:
 		sum += Skills.sum_up(skills_of(man), which)
-	return roundi(sum / maxi(skaters(), 1))
+	return roundi(sum / maxi(count, 1))
 
 
 func face_of(man: int, usual: int) -> int:
 	return faces.get(man, usual)
+
+
+## A copy whose men can be changed. duplicate() alone would leave both with the same lists.
+func own_copy() -> TeamData:
+	var made: TeamData = duplicate() as TeamData
+	made.player_names = player_names.duplicate()
+	made.player_numbers = player_numbers.duplicate()
+	made.lefties = lefties.duplicate()
+	made.faces = faces.duplicate()
+	made.skater_skills = skater_skills.duplicate()
+	made.goalie_skills = goalie_skills.duplicate()
+	made.backup_skills = backup_skills.duplicate()
+	return made
 
 
 ## Puts a created player in this place. If a teammate wears his number, that one takes the

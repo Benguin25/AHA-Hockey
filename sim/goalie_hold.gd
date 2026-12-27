@@ -27,7 +27,7 @@ static func step(sim: MatchSim, inputs: Array[SkaterInput]) -> void:
 	var aim := Vector3.ZERO
 	var has_boss: bool = false
 	for s: SkaterState in sim.skaters:
-		if s.team != g.team or not sim.played[s.id]:
+		if s.team != g.team or not sim.played[s.id] or sim.shifts != null:
 			continue
 		has_boss = true
 		var input: SkaterInput = inputs[s.id]

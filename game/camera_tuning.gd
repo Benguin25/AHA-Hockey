@@ -16,6 +16,8 @@ extends Resource
 @export_range(0, 1, 0.01) var side_follow: float
 ## 1 watches only the puck, 0 only your skater.
 @export_range(0, 1, 0.01) var puck_share: float
+## The same in Be a Pro, where he can be far from the puck and still has to be seen.
+@export_range(0, 1, 0.01) var pro_puck_share: float
 ## The puck can get this far ahead of your skater before he starts holding the view back.
 @export_range(0, 20, 0.1) var skater_margin: float
 ## But the puck never gets further up the screen than this, even if you go out of view.

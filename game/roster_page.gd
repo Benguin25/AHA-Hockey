@@ -1,6 +1,6 @@
 class_name RosterPage
 extends Control
-## Every man on a team and how good he is, one line each, and what that makes the team.
+## Every man on a team and how good he is, one line each: forwards, defense, then goalies.
 
 signal clicked
 signal back_pressed
@@ -8,13 +8,14 @@ signal create_pressed
 
 const LEFT: float = 67.0
 const TOP: float = 262.0
-const ROW: float = 62.0
+const ROW: float = 31.0
 ## Where each column starts: offense, defense, then the six skills.
 const SUMS_AT: Array[float] = [640.0, 800.0]
 const SKILLS_AT: float = 985.0
 const SKILL_WIDE: float = 145.0
 const CELL: float = 140.0
-const GOALIE_TOP: float = 880.0
+const GOALIE_TOP: float = 878.0
+const JOB_AT: float = 545.0
 
 var which: int = 0
 var _photo: TextureRect
@@ -22,9 +23,9 @@ var _crest: TextureRect
 var _city: Label
 var _name: Label
 var _ratings: Array[Label] = []
-## Number, name, offense, defense and the six skills, for each skater.
+## Number, name, job, offense, defense and the six skills, for each skater.
 var _cells: Array[Array] = []
-var _goalie: Array[Label] = []
+var _goalies: Array[Array] = []
 
 
 func build() -> void:
@@ -51,7 +52,8 @@ func build() -> void:
 	for i: int in Skills.GOALIE_NAMES.size():
 		_heading(stage, Skills.GOALIE_NAMES[i], SKILLS_AT + i * SKILL_WIDE, GOALIE_TOP - 44)
 	UiKit.plate(stage, Rect2(LEFT, GOALIE_TOP, 1786, ROW), Color(1, 1, 1, 0.05), 0.0)
-	_goalie.assign(_line(stage, GOALIE_TOP, Skills.GOALIE_NAMES.size()))
+	for i: int in 2:
+		_goalies.append(_line(stage, GOALIE_TOP + i * ROW, Skills.GOALIE_NAMES.size()))
 	var back: Button = UiKit.pill(stage, "Back", 41, Rect2(LEFT, 975, 180, 67), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
 	back.pressed.connect(func() -> void: back_pressed.emit())
 	for way: int in [-1, 1]:
@@ -69,12 +71,13 @@ func _heading(stage: Control, words: String, x: float, y: float) -> void:
 
 func _line(stage: Control, y: float, skills: int) -> Array[Label]:
 	var made: Array[Label] = []
-	made.append(UiKit.placed(stage, "", 44, Rect2(LEFT + 10, y, 90, ROW), UiKit.SOFT, UiKit.HEAVY))
-	made.append(UiKit.placed(stage, "", 48, Rect2(LEFT + 120, y, 440, ROW), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT))
+	made.append(UiKit.placed(stage, "", 28, Rect2(LEFT + 10, y, 90, ROW), UiKit.SOFT, UiKit.HEAVY))
+	made.append(UiKit.placed(stage, "", 30, Rect2(LEFT + 120, y, 400, ROW), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT))
+	made.append(UiKit.placed(stage, "", 28, Rect2(JOB_AT, y, 60, ROW), UiKit.SOFT, UiKit.BOLD))
 	for x: float in SUMS_AT:
-		made.append(UiKit.placed(stage, "", 50, Rect2(x, y, CELL, ROW), Color.WHITE, UiKit.HEAVY))
+		made.append(UiKit.placed(stage, "", 31, Rect2(x, y, CELL, ROW), Color.WHITE, UiKit.HEAVY))
 	for i: int in skills:
-		made.append(UiKit.placed(stage, "", 44, Rect2(SKILLS_AT + i * SKILL_WIDE, y, CELL, ROW), Color.WHITE, UiKit.BOLD))
+		made.append(UiKit.placed(stage, "", 29, Rect2(SKILLS_AT + i * SKILL_WIDE, y, CELL, ROW), Color.WHITE, UiKit.BOLD))
 	return made
 
 
@@ -105,20 +108,29 @@ func refresh() -> void:
 	_name.text = kit.nickname
 	for i: int in 3:
 		_ratings[i].text = str([kit.offense(), kit.defense(), kit.goalie()][i])
-	for man: int in _cells.size():
+	var order: Array[int] = []
+	order.assign(range(kit.skaters()).filter(func(man: int) -> bool: return not kit.backs.has(man)))
+	order.append_array(Array(kit.backs))
+	for row: int in _cells.size():
+		var man: int = order[row]
+		var line: Array = _cells[row]
 		var skills: PackedInt32Array = kit.skills_of(man)
-		_cells[man][0].text = str(kit.player_numbers[man])
-		_cells[man][1].text = kit.player_names[man]
-		_put(_cells[man][2], Skills.offense(skills))
-		_put(_cells[man][3], Skills.defense(skills))
+		line[0].text = str(kit.player_numbers[man])
+		line[1].text = kit.player_names[man]
+		line[2].text = "D" if kit.backs.has(man) else "F"
+		_put(line[3], Skills.offense(skills))
+		_put(line[4], Skills.defense(skills))
 		for i: int in skills.size():
-			_put(_cells[man][4 + i], skills[i])
-	var last: int = kit.player_names.size() - 1
-	_goalie[0].text = str(kit.player_numbers[last])
-	_goalie[1].text = kit.player_names[last]
-	_put(_goalie[2], kit.goalie())
-	for i: int in kit.goalie_skills.size():
-		_put(_goalie[4 + i], kit.goalie_skills[i])
+			_put(line[5 + i], skills[i])
+	for i: int in _goalies.size():
+		var line: Array = _goalies[i]
+		var skills: PackedInt32Array = kit.goalie_skills if i == 0 else kit.backup_skills
+		line[0].text = str(kit.player_numbers[kit.skaters() + i])
+		line[1].text = kit.player_names[kit.skaters() + i]
+		line[2].text = "G"
+		_put(line[3], Skills.sum_up(skills, [Skills.Goalie.REFLEXES, Skills.Goalie.POSITION, Skills.Goalie.GLOVE]))
+		for k: int in skills.size():
+			_put(line[5 + k], skills[k])
 
 
 func cycle(way: int) -> void:

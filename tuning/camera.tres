@@ -12,6 +12,7 @@ faceoff_view = 27.0
 follow_speed = 5.0
 side_follow = 0.42
 puck_share = 0.88
+pro_puck_share = 0.58
 skater_margin = 5.0
 puck_margin = 18.0
 lead_time = 0.2

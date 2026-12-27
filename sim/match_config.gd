@@ -10,7 +10,7 @@ extends Resource
 @export var start_back: float
 @export var goalies: bool
 ## Skaters on each roster. The ones not on the ice wait in case somebody gets hurt.
-@export var dressed: int = 9
+@export var dressed: int = 18
 ## 0 periods is practice: no clock, no faceoffs.
 @export var periods: int
 @export var period_seconds: float
@@ -24,6 +24,9 @@ extends Resource
 ## The rink it is played on, and how the AI plays with this many players.
 @export_file("*.tres") var rink_file: String = "res://tuning/rink.tres"
 @export_file("*.tres") var ai_file: String = "res://tuning/ai.tres"
+
+## Which spots stay on the ice when there are fewer, best first. Empty: in order.
+@export var short_order: PackedInt32Array
 
 @export_group("Rules")
 @export var offside: bool

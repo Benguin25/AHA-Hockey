@@ -73,6 +73,16 @@ static func _play(seed_value: int, levels: Array[AiLevel]) -> Dictionary:
 				all.append(kit.all_skills())
 				keepers.append(kit.goalie_skills)
 			sim.set_skills(all, keepers)
+	if "lines" in OS.get_cmdline_user_args():
+		# As in Be a Pro: three lines each, average men unless there are teams.
+		ProLines.fit(config)
+		sim = MatchSim.new(sim.rink, tuning, config, seed_value, levels, ai)
+		var average: Array[PackedInt32Array] = []
+		for man: int in config.dressed:
+			average.append(PackedInt32Array([75, 75, 75, 75, 75, 75]))
+		sim.set_skills([average, average], [PackedInt32Array([75, 75, 75]), PackedInt32Array([75, 75, 75])])
+		var backs := PackedInt32Array([12, 13, 14, 15, 16, 17])
+		sim.set_lines([ProLines.draw_up(average, backs, config.skaters_team_0), ProLines.draw_up(average, backs, config.skaters_team_1)])
 	var stats := MatchStats.new()
 	var inputs: Array[SkaterInput] = []
 	inputs.resize(sim.skaters.size())

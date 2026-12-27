@@ -8,6 +8,9 @@ signal practice_chosen
 ## Play the next game of the season, and look at the season again after one.
 signal season_game_chosen
 signal season_opened
+## The same for the career.
+signal pro_game_chosen
+signal pro_opened
 signal tutorial_chosen
 signal resumed
 signal quit_to_menu
@@ -25,7 +28,7 @@ signal online_closed
 
 ## SHARED is the match settings of a game with a friend, and RULES is where the
 ## friend watches the host set them. TEAMS is for both.
-enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, HOST, JOIN, SHARED, RULES, SLIDERS, PLAYERS, CREATOR, SEASON, NEW_SEASON, SEASON_RULES }
+enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, HOST, JOIN, SHARED, RULES, SLIDERS, PLAYERS, CREATOR, SEASON, NEW_SEASON, SEASON_RULES, PRO, NEW_PRO, PRO_RULES }
 ## Playing alone, or which end of an online game this is.
 enum Role { ALONE, HOST, FRIEND }
 
@@ -41,6 +44,9 @@ var lineup := GameSettings.new()
 var season: Season
 ## The game being played counts for it.
 var season_game: bool = false
+## Null until you start one or open the page.
+var career: ProCareer
+var pro_game: bool = false
 ## The host is done with the rules, so his friend may pick a team.
 var teams_open: bool = false
 
@@ -70,6 +76,9 @@ var _men: MenuMen
 var _roster: RosterPage
 var _creator: CreatorPage
 var _season: SeasonPage
+var _pro: ProPage
+var _pro_creator: ProCreator
+var _pro_rules: MenuList
 var _new_season: MenuList
 var _season_rules: MenuList
 var _season_team: MenuList.Row
@@ -100,6 +109,7 @@ func build(p_settings: GameSettings) -> void:
 	_build_players()
 	_build_lists()
 	_build_season()
+	_build_pro()
 	_build_controls()
 	_build_pause()
 	_build_result()
@@ -115,7 +125,7 @@ func open_main() -> void:
 
 func open_pause(role: Role = Role.ALONE, sim: MatchSim = null) -> void:
 	_home = Page.PAUSE
-	_pause.set_game(sim, role == Role.ALONE and not season_game)
+	_pause.set_game(sim, role == Role.ALONE and not season_game and not pro_game)
 	if _online != null:
 		show_online(_online)
 	_show(Page.PAUSE)
@@ -124,7 +134,11 @@ func open_pause(role: Role = Role.ALONE, sim: MatchSim = null) -> void:
 ## The final score, with everything that was counted.
 func open_result(sim: MatchSim, stats: MatchStats, role: Role = Role.ALONE, line: String = "") -> void:
 	_show(Page.RESULT)
-	_result.open(sim, stats, "Season" if season_game else "Play again" if role == Role.ALONE else "Back to lobby", line)
+	if pro_game:
+		line = "Your grade: %s%s" % [ProNight.letter(career.last["grade"], career.tuning), ", %d skill points" % career.last["points"] if int(career.last["points"]) > 0 else ""]
+		if int(career.last["tasks"]) > 0:
+			line += "\n%d of the coach's %d goals" % [career.last["done"], career.last["tasks"]]
+	_result.open(sim, stats, "Career" if pro_game else "Season" if season_game else "Play again" if role == Role.ALONE else "Back to lobby", line)
 
 
 ## True if Escape did something here, such as leaving the controls page.
@@ -148,12 +162,19 @@ func go_back() -> bool:
 				_leave_lobby()
 			elif not _teams.go_back():
 				_show(Page.MAIN)
-		Page.ONLINE, Page.PLAYERS, Page.SEASON:
+		Page.ONLINE, Page.PLAYERS, Page.SEASON, Page.PRO:
 			_show(Page.MAIN)
 		Page.CREATOR:
 			_open_players()
 		Page.SEASON_RULES:
 			open_season()
+		Page.PRO_RULES:
+			open_pro()
+		Page.NEW_PRO:
+			if career != null:
+				open_pro()
+			else:
+				_show(Page.MAIN)
 		Page.NEW_SEASON:
 			if season != null:
 				open_season()
@@ -210,13 +231,17 @@ func _on_shown() -> void:
 		_creator.open()
 	elif _page == Page.SEASON:
 		_season.open(season)
+	elif _page == Page.PRO:
+		_pro.open(career)
+	elif _page == Page.NEW_PRO:
+		_open_new_pro()
 	elif _screens[_page] is MenuList:
 		var list: MenuList = _screens[_page]
 		list.open(list.line)
 
 
 func _drop_pictures() -> void:
-	if _page in [Page.TEAMS, Page.PAUSE, Page.RESULT, Page.PLAYERS, Page.CREATOR, Page.SEASON] or _screens[_page] is MenuList:
+	if _page in [Page.TEAMS, Page.PAUSE, Page.RESULT, Page.PLAYERS, Page.CREATOR, Page.SEASON, Page.PRO, Page.NEW_PRO] or _screens[_page] is MenuList:
 		_screens[_page].call(&"close")
 
 
@@ -282,6 +307,8 @@ func _open_box(which: MenuBoxes.Box) -> void:
 	match which:
 		MenuBoxes.Box.PLAY:
 			_open_teams()
+		MenuBoxes.Box.PRO:
+			open_pro()
 		MenuBoxes.Box.SEASON:
 			open_season()
 		MenuBoxes.Box.ONLINE:
@@ -391,6 +418,9 @@ func _build_lists() -> void:
 	_match_list.finished.connect(func() -> void: play_chosen.emit())
 	_season_rules = _list(Page.SEASON_RULES, "Match settings", rows, "Back")
 	_season_rules.finished.connect(func() -> void: go_back())
+	# A career keeps the number of players it started with.
+	_pro_rules = _list(Page.PRO_RULES, "Match settings", rows.slice(1), "Back")
+	_pro_rules.finished.connect(func() -> void: go_back())
 	rows = [
 		MenuList.Row.new("Sound", "sound", "How loud the whole game is.",
 			func() -> String: return loud.call(settings.volume), func(way: int) -> void:
@@ -540,6 +570,47 @@ func _open_new_season() -> void:
 	_new_season.open(0)
 
 
+# ---- the career ----
+
+func _build_pro() -> void:
+	_pro = ProPage.new()
+	_fill(Page.PRO, _pro)
+	_pro.build()
+	_pro.clicked.connect(func() -> void: clicked.emit())
+	_pro.play_pressed.connect(func() -> void: pro_game_chosen.emit())
+	_pro.moved_on.connect(func() -> void: career.write())
+	_pro.back_pressed.connect(go_back)
+	_pro.new_pressed.connect(_open_new_pro)
+	_pro.rules_pressed.connect(func() -> void:
+		_show(Page.PRO_RULES)
+		_pro_rules.open(0))
+	_pro_creator = ProCreator.new()
+	_fill(Page.NEW_PRO, _pro_creator)
+	_pro_creator.build(_men)
+	_pro_creator.clicked.connect(func() -> void: clicked.emit())
+	_pro_creator.back_pressed.connect(_click_back)
+	_pro_creator.made.connect(func(player: CreatedPlayer, position: int, size: int, length: int) -> void:
+		career = ProCareer.begin(player, position, size, length, int(Time.get_unix_time_from_system()))
+		career.write()
+		open_pro())
+
+
+## The career you are in, or the start of a new one.
+func open_pro() -> void:
+	if career == null:
+		career = ProCareer.read()
+	if career == null:
+		_open_new_pro()
+		return
+	_show(Page.PRO)
+	_pro.open(career)
+
+
+func _open_new_pro() -> void:
+	_show(Page.NEW_PRO)
+	_pro_creator.open(settings.team, settings.star(), career != null)
+
+
 func _build_controls() -> void:
 	_controls = ControlsPage.new()
 	_fill(Page.CONTROLS, _controls)
@@ -592,6 +663,8 @@ func _build_result() -> void:
 			lobby_opened.emit()
 		elif season_game:
 			season_opened.emit()
+		elif pro_game:
+			pro_opened.emit()
 		else:
 			play_chosen.emit())
 
@@ -878,5 +951,5 @@ func refresh() -> void:
 
 
 func _refresh() -> void:
-	for list: MenuList in [_match_list, _season_rules, _shared_list, _rules_list, _settings_list, _slider_list]:
+	for list: MenuList in [_match_list, _season_rules, _pro_rules, _shared_list, _rules_list, _settings_list, _slider_list]:
 		list.refresh()

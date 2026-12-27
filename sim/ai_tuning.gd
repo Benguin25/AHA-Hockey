@@ -135,3 +135,7 @@ extends Resource
 ## How often he says yes, and seconds between decisions in one.
 @export_range(0, 1, 0.05) var fight_will: float
 @export_range(0.05, 2, 0.05) var fight_think: float
+
+@export_group("Calling for the puck")
+## How much better a pass looks when the man it goes to shouts for it.
+@export_range(0, 1, 0.01) var call_worth: float

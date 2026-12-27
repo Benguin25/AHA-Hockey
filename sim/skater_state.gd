@@ -22,6 +22,16 @@ var stick_angle: float = 0.0
 var left: bool = false
 var stamina: float = 1.0
 var winded: bool = false
+## What is left in him for this shift, 0 to 1. Only runs down when there are lines (Shifts).
+var energy: float = 1.0
+## The coach wants him off, for how many seconds already, or he is going by himself.
+var called: bool = false
+var called_for: float = 0.0
+var wants_off: bool = false
+var change_was_down: bool = false
+## Seconds his shout for the puck still counts.
+var wants_puck: float = 0.0
+var call_was_down: bool = false
 var sprinting: bool = false
 var stopping: bool = false
 ## How fast his path is bending and his body turning, in radians a second.
@@ -148,6 +158,13 @@ func copy_from(other: SkaterState) -> void:
 	stick_angle = other.stick_angle
 	stamina = other.stamina
 	winded = other.winded
+	energy = other.energy
+	called = other.called
+	called_for = other.called_for
+	wants_off = other.wants_off
+	change_was_down = other.change_was_down
+	wants_puck = other.wants_puck
+	call_was_down = other.call_was_down
 	sprinting = other.sprinting
 	stopping = other.stopping
 	turn_speed = other.turn_speed

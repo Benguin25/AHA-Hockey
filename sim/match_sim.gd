@@ -42,6 +42,8 @@ var ref := Referee.new()
 ## Someone is alone against the goalie. Null the rest of the time.
 var solo: Solo = null
 var shootout: Shootout = null
+## Who is on which line. Null when nobody changes.
+var shifts: Shifts = null
 ## Seconds until the whistle for broken glass, and whether a pane is out.
 var trouble_left: float = 0.0
 var glass_out: bool = false
@@ -217,6 +219,8 @@ func tick(given: Array[SkaterInput]) -> void:
 			elif phase == Phase.PLAY:
 				ref.step(self)
 				_run_clock()
+				if phase == Phase.PLAY and shifts != null:
+					shifts.step(self, inputs)
 				if phase == Phase.PLAY:
 					Fight.in_play(self, inputs)
 		Phase.DEAD:
@@ -259,6 +263,7 @@ func _move_skater(s: SkaterState, input: SkaterInput) -> void:
 	s.deke_left = maxf(s.deke_left - DT, 0.0) if has_puck else 0.0
 	_remember_early_press(s, input)
 	s.one_timer_ready = (input.shoot or s.early_shot > 0.0) and pass_coming_to(s) and s.stun_left == 0.0
+	_hear_call(s, input)
 	s.defending = phase == Phase.PLAY and team_in_control() == 1 - s.team
 	Contact.start_moves(self, s, input)
 	s.protecting = has_puck and input.protect and s.windup == 0.0
@@ -283,6 +288,15 @@ func _move_skater(s: SkaterState, input: SkaterInput) -> void:
 		emit(SimEvent.BUMP, on_ice(s.pos), s.id, impact)
 		if impact > tuning.bump_lose_speed and has_puck and puck.carrier == s.id:
 			lose_puck(s)
+
+
+## His teammates hear him, for a moment.
+func _hear_call(s: SkaterState, input: SkaterInput) -> void:
+	s.wants_puck = maxf(s.wants_puck - DT, 0.0)
+	if input.want_puck and not s.call_was_down and team_with_puck() == s.team and puck.carrier != s.id:
+		s.wants_puck = tuning.call_time
+		emit(SimEvent.CALL, on_ice(s.pos), s.id, 0.0, "", s.team)
+	s.call_was_down = input.want_puck
 
 
 ## Pressing a moment before a pass arrives is remembered, so good timing is never
@@ -407,6 +421,8 @@ func _wait_for_restart(inputs: Array[SkaterInput]) -> void:
 			period += 1
 			clock = config.period_seconds * (config.overtime_factor if is_overtime() else 1.0)
 			faceoff_spot = Vector2.ZERO
+			if shifts != null:
+				shifts.rest_all(self)
 			emit(SimEvent.PERIOD_START, puck.pos, -1, float(period))
 		_set_faceoff(faceoff_spot)
 
@@ -571,6 +587,8 @@ func _set_faceoff(spot: Vector2) -> void:
 	glass_out = false
 	ice_clear = false
 	Smash.send_in(self)
+	if shifts != null:
+		shifts.at_stop(self)
 	ref.line_up(self)
 	var homes: PackedVector2Array = _faceoff_homes()
 	for s: SkaterState in active:
@@ -1135,6 +1153,11 @@ func set_skills(both: Array[Array], keepers: Array[PackedInt32Array]) -> void:
 	_ready_goalies(keepers)
 	for s: SkaterState in skaters:
 		put_man(s, s.man)
+
+
+## The lines of both teams, by spot: see Shifts. Call it after the skills are in.
+func set_lines(both: Array[Array]) -> void:
+	shifts = Shifts.new(self, both)
 
 
 func _ready_goalies(keepers: Array[PackedInt32Array]) -> void:

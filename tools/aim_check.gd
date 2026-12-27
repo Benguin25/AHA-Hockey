@@ -48,7 +48,7 @@ func _play() -> void:
 				await _shot("aim_pressed")
 			_click(false)
 			var asked_at: Vector2 = screen * Vector2(spot[1], spot[2])
-			if _main._input.cursor.distance_to(asked_at) > 2.0:
+			if _main._keys.cursor.distance_to(asked_at) > 2.0:
 				said += "  SOMEBODY MOVED THE MOUSE"
 				wrong += 1
 				continue

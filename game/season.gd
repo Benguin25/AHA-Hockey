@@ -71,6 +71,8 @@ var tuning: SeasonTuning
 var club: int = 0
 ## Games each team plays before the playoffs.
 var length: int = 0
+## Seasons since the first one, for the date.
+var year: int = 0
 var games: Array[Game] = []
 ## Round by round, in the order they meet again.
 var series: Array[Series] = []
@@ -156,7 +158,7 @@ func _add_game(day: int, clubs: Vector2i, which: int = -1) -> void:
 
 
 func date_of(day: int) -> Dictionary:
-	var first: int = Time.get_unix_time_from_datetime_dict({"year": tuning.first_year, "month": tuning.first_month, "day": tuning.first_day})
+	var first: int = Time.get_unix_time_from_datetime_dict({"year": tuning.first_year + year, "month": tuning.first_month, "day": tuning.first_day})
 	return Time.get_date_dict_from_unix_time(first + day * DAY_SECONDS)
 
 
@@ -434,12 +436,13 @@ static func place_of(which: int, lines: Array[Line]) -> int:
 # ---- keeping it ----
 
 func write(file: String = FILE) -> void:
-	if GameSettings.keep_file and file == FILE:
+	if GameSettings.keep_file and file in [FILE, ProCareer.SEASON_FILE]:
 		return
 	var kept := ConfigFile.new()
 	kept.set_value("season", "clubs", League.CLUBS)
 	kept.set_value("season", "club", club)
 	kept.set_value("season", "length", length)
+	kept.set_value("season", "year", year)
 	# As text: a config file rounds nothing, but this is safe whatever its size.
 	kept.set_value("season", "state", str(_rng.state))
 	var flat: PackedInt32Array = []
@@ -466,6 +469,7 @@ static func read(file: String = FILE) -> Season:
 	var made := Season.new()
 	made.club = clampi(int(kept.get_value("season", "club", 0)), 0, League.size() - 1)
 	made.length = int(kept.get_value("season", "length", 0))
+	made.year = int(kept.get_value("season", "year", 0))
 	made._rng.state = str(kept.get_value("season", "state", "0")).to_int()
 	for i: int in range(0, fights.size(), 7):
 		var fight := Series.new()

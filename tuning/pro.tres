@@ -1,0 +1,73 @@
+[gd_resource type="Resource" script_class="ProTuning" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/pro_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+start_points = 384
+top_pick_points = 18
+draft_picks = 224
+top_pick_trust = 6.0
+prospect_skill = 64
+prospect_spread = 8
+game_points = 6.0
+grade_points = 0.14
+sim_share = 0.5
+par_season = 20.0
+season_power = 0.6
+price_from = PackedInt32Array(0, 75, 85, 93)
+price = PackedInt32Array(1, 2, 4, 7)
+middle = 62.0
+letters = PackedInt32Array(95, 89, 83, 77, 71, 66, 61, 56, 51, 45, 38, 30)
+par_ice = 200.0
+least_ice = 90.0
+worth = Dictionary[String, Vector2]({
+"assist": Vector2(0, 13),
+"bad_pass": Vector2(2, -1.6),
+"block": Vector2(1, 6),
+"draw_lost": Vector2(1, -0.8),
+"draw_won": Vector2(1, 1.5),
+"fight_lost": Vector2(2, 1),
+"fight_won": Vector2(2, 9),
+"giveaway": Vector2(2, -2.5),
+"goal": Vector2(0, 19),
+"goal_against": Vector2(1, -8),
+"goal_for": Vector2(2, 4),
+"hit": Vector2(1, 2.5),
+"late": Vector2(2, -4),
+"offside": Vector2(2, -4),
+"pass": Vector2(2, 0.9),
+"penalty": Vector2(2, -9),
+"shift": Vector2(1, 1),
+"shot": Vector2(0, 2.6),
+"steal": Vector2(1, 4)
+})
+late_after = 9.0
+start_trust = 30.0
+trust_step = 0.32
+line_trust = PackedInt32Array(76, 56, 38)
+pair_trust = PackedInt32Array(70, 44)
+line_slack = 6
+start_mates = 50.0
+mates_step = 0.15
+start_fans = 10.0
+goal_worth = 2.0
+slump_grade = 52.0
+slump_games = 5
+trade_chance = 0.3
+cut_trust = 4.0
+new_team_trust = 32.0
+rookie_years = 2
+most_years = 4
+offers = 3
+least_pay = 750.0
+pay_growth = 0.115
+pay_fans = 0.004
+sim_goals = PackedFloat32Array(0.3, 0.36, 0.12)
+sim_assists = PackedFloat32Array(0.42, 0.34, 0.32)
+line_worth = PackedFloat32Array(1.35, 1.05, 0.8, 0.6)
+skill_worth = 0.022
+sim_grade_spread = 10.0
+sim_grade_skill = 0.45
+story_chance = 0.4
+task_count = 3

@@ -29,7 +29,7 @@ func update(sim: MatchSim) -> void:
 	_wait -= MatchSim.DT
 	var mine: Array[SkaterState] = []
 	for s: SkaterState in sim.active:
-		if s.team == team:
+		if s.team == team and (sim.shifts == null or not sim.shifts.is_leaving(s.id)):
 			mine.append(s)
 	if mine.is_empty():
 		return
@@ -45,7 +45,7 @@ func update(sim: MatchSim) -> void:
 		_notice = 0.0
 	var foe_has_it: bool = sim.team_in_control() == 1 - team
 	# The one on the puck reacts at once. The rest re-think now and then.
-	if _wait <= 0.0 or (sim.held_by != team and not _is_on_puck(lead.id)):
+	if _wait <= 0.0 or (sim.held_by != team and not is_on_puck(lead.id)):
 		_wait = sim.ai.spot_interval
 		mine.erase(lead)
 		if _attacking or not _has_opponents(sim):
@@ -70,7 +70,7 @@ func rethink() -> void:
 	_wait = 0.0
 
 
-func _is_on_puck(id: int) -> bool:
+func is_on_puck(id: int) -> bool:
 	return jobs.get(id, Job.NONE) in [Job.CARRY, Job.RECEIVE, Job.CHASE, Job.PRESSURE]
 
 

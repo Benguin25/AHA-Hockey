@@ -12,7 +12,7 @@ const WITHOUT: Array[Array] = [
 const ALWAYS: Array[Array] = [
 	["W A S D", "Skate"], ["Shift", "Sprint"], ["Ctrl", "Skate backwards"], ["Mouse", "Aim"], ["1 2 3 4", "Celly after a goal"],
 	["R", "New practice puck"], ["Esc", "Pause"]]
-const NOTES: String = "Pass coming to you: hold left click for a one-timer, right click for a one-touch pass.\nFaceoff: click right after the puck drops.   Your goalie has it: right click to pass, or he covers it."
+const NOTES: String = "Pass coming to you: hold left click for a one-timer, right click for a one-touch pass.\nFaceoff: click right after the puck drops.   Your goalie has it: right click to pass, or he covers it.\nBe a Pro: right click without the puck calls for a pass, R sends you to the bench, Space skips to your next shift."
 const TOP: float = 310.0
 const ROW: float = 82.0
 const CAP: float = 58.0
@@ -31,7 +31,7 @@ func build() -> void:
 	_list(stage, "With the puck", WITH, 67, 222)
 	_list(stage, "Without it", WITHOUT, 757, 222)
 	_list(stage, "Always", ALWAYS, 1262, 288)
-	var notes: Label = UiKit.placed(stage, NOTES, 38, Rect2(67, 915, 1786, 110), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
+	var notes: Label = UiKit.placed(stage, NOTES, 38, Rect2(67, 890, 1786, 150), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
 	notes.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 
 

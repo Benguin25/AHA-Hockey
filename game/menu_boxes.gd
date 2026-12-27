@@ -5,7 +5,7 @@ extends Control
 
 signal chosen(which: Box)
 
-enum Box { PLAY, SEASON, ONLINE, PLAYERS, PRACTICE, TUTORIAL, SETTINGS, QUIT }
+enum Box { PLAY, PRO, SEASON, ONLINE, PLAYERS, PRACTICE, TUTORIAL, SETTINGS, QUIT }
 
 const BACK := Color8(16, 19, 25)
 
@@ -19,8 +19,9 @@ func build() -> void:
 	var stage: Control = UiKit.stage(self)
 	UiKit.picture(stage, load("res://assets/textures/league.png") as Texture2D, Rect2(67, 38, 160, 101))
 	_add(stage, "PLAY", "play", Rect2(67, 180, 967, 833), 221)
-	_add(stage, "Season", "style", Rect2(1075, 180, 381, 404), 90)
-	_add(stage, "Online", "online", Rect2(1472, 180, 381, 404), 90)
+	_add(stage, "Be a Pro", "pro", Rect2(1075, 180, 249, 404), 64)
+	_add(stage, "Season", "style", Rect2(1340, 180, 248, 404), 64)
+	_add(stage, "Online", "online_tall", Rect2(1604, 180, 249, 404), 64)
 	var small: Array[String] = ["Players", "Practice", "Tutorial", "Settings"]
 	for i: int in small.size():
 		_add(stage, small[i], small[i].to_lower(), Rect2(1075 + i * 198.5, 608, 182.5, 405), 41)
@@ -54,16 +55,18 @@ func steer(way: Vector2i) -> void:
 	var to: Box = _at
 	match _at:
 		Box.PLAY:
-			to = Box.SEASON if way.x > 0 else Box.QUIT if way.y < 0 else _at
+			to = Box.PRO if way.x > 0 else Box.QUIT if way.y < 0 else _at
+		Box.PRO:
+			to = Box.PLAY if way.x < 0 else Box.SEASON if way.x > 0 else Box.PLAYERS if way.y > 0 else Box.QUIT
 		Box.SEASON:
-			to = Box.PLAY if way.x < 0 else Box.ONLINE if way.x > 0 else Box.PLAYERS if way.y > 0 else Box.QUIT
+			to = Box.PRO if way.x < 0 else Box.ONLINE if way.x > 0 else Box.PRACTICE if way.y > 0 else Box.QUIT
 		Box.ONLINE:
 			to = Box.SEASON if way.x < 0 else Box.TUTORIAL if way.y > 0 else Box.QUIT if way.y < 0 else _at
 		Box.QUIT:
 			to = Box.ONLINE if way.y > 0 else Box.PLAY if way.x < 0 else _at
 		_:
 			if way.y < 0:
-				to = Box.SEASON if _at < Box.TUTORIAL else Box.ONLINE
+				to = Box.PRO if _at == Box.PLAYERS else Box.SEASON if _at < Box.SETTINGS else Box.ONLINE
 			elif way.x != 0:
 				to = clampi(_at + way.x, Box.PLAYERS, Box.SETTINGS) as Box
 				if _at == Box.PLAYERS and way.x < 0:

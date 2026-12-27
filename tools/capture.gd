@@ -48,7 +48,7 @@ func _physics_process(_delta: float) -> void:
 			var at: Vector3 = rink.crossing(_main.sim.puck.pos, _main.sim.puck.vel, -1.0, _main.sim.tuning.gravity)
 			var net: Vector2 = _main.camera.unproject_position(Vector3(0, 0, -rink.goal_line_z()))
 			print("one-timer: cursor %+.0f px from the middle of the net, aimed at %s, crosses the line at %s, on net %s" % [
-				_main._input.cursor.x - net.x, _main._net_point(), at, rink.in_net_mouth(at)])
+				_main._keys.cursor.x - net.x, _main._net_point(), at, rink.in_net_mouth(at)])
 
 
 func _play() -> void:

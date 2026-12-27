@@ -24,7 +24,7 @@ func test_everybody_has_stats_and_the_league_is_average() -> void:
 	var sums := Vector3.ZERO
 	for which: int in League.size():
 		var kit: TeamData = League.club(which)
-		check(kit.skaters() == kit.player_names.size() - 1, "%s: %d skaters have stats" % [kit.nickname, kit.skaters()])
+		check(kit.skaters() == kit.player_names.size() - 2, "%s: %d skaters have stats" % [kit.nickname, kit.skaters()])
 		for man: int in kit.skaters():
 			check(Skills.good(kit.skills_of(man), Skills.NAMES.size()), "%s has a strange man" % kit.nickname)
 		check(Skills.good(kit.goalie_skills, Skills.GOALIE_NAMES.size()), "%s has a strange goalie" % kit.nickname)
@@ -120,7 +120,7 @@ func test_he_takes_the_first_place_on_one_side_only() -> void:
 	var numbers: Dictionary[int, bool] = {}
 	for number: int in ours.player_numbers:
 		numbers[number] = true
-	check(numbers.size() == 10, "two men wear the same number")
+	check(numbers.size() == 20, "two men wear the same number")
 	check(not made.same(League.Matchup.new(0, 0)), "the arena would not be dressed again for him")
 
 
@@ -160,6 +160,17 @@ func test_the_best_three_start_and_the_star_is_third() -> void:
 			worth.append(sum)
 		check(worth[2] == worth.max(), "%s's best man would lose his place" % kit.nickname)
 		check(mini(worth[0], worth[1]) >= (worth.slice(3).max() as int), "%s leaves a better man on the bench" % kit.nickname)
+
+
+## He was once left behind on every team he had played for.
+func test_a_created_player_leaves_no_trace() -> void:
+	var him := CreatedPlayer.new()
+	him.name = "TESTY"
+	var game := League.Matchup.new(0, 1)
+	game.guests[0] = [him]
+	check("TESTY" in game.squad(0).player_names, "he is not on the team")
+	check("TESTY" not in League.dressed(0, League.Wear.HOME).player_names and "TESTY" not in League.club(0).player_names
+		and "TESTY" not in League.Matchup.new(0, 1).squad(0).player_names, "he is still there in the next game")
 
 
 ## 5 on 5 helps its goalies a little. 3 on 3 leaves them exactly as their level says.

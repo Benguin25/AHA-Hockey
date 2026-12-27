@@ -26,6 +26,10 @@ var spin: bool = false
 var backward: bool = false
 ## With the puck: keep it away from the nearest opponent.
 var protect: bool = false
+## With line changes: go off early, or never mind. Shout for the puck.
+## Neither is sent online, where nobody changes lines.
+var change: bool = false
+var want_puck: bool = false
 ## After a goal: which celebration, 1 to 4, or 0.
 var celly: int = 0
 ## Practice helper: drop a fresh puck on this skater's stick.

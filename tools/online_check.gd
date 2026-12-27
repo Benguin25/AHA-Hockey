@@ -52,7 +52,7 @@ func _ready() -> void:
 	_main.settings.starring = 0
 	_main.online.star = star
 	_main.add_child(bot)
-	_main._input = bot
+	_main._keys = bot
 	_main._net_tuning.fake_ping = 0.0 if _args[0] == "host" else float(_args[2])
 	_main._net_tuning.fake_jitter = 0.0 if _args[0] == "host" else float(_args[2]) / 8.0
 	_main._net_tuning.fake_loss = 0.0 if _args[0] == "host" else 2.0

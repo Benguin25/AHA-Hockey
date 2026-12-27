@@ -50,6 +50,28 @@ extends Resource
 ## After running dry, sprint comes back at this share of full.
 @export_range(0, 1, 0.01) var stamina_recover_level: float
 
+@export_group("Shifts")
+## How long a line stays out, how much longer it waits for a good moment, and how
+## soon a whistle sends it off.
+@export_range(10, 90, 1) var shift_seconds: float
+@export_range(0, 40, 1) var shift_wait: float
+@export_range(0, 60, 1) var shift_least: float
+## Computer players of one team on their way off at the same time.
+@export_range(1, 5, 1) var shift_at_once: float
+## How close to the boards he has to be to climb over.
+@export_range(0.5, 4, 0.1) var gate_reach: float
+## Share of the ice time for each line, the best one first.
+@export var shift_shares: PackedFloat32Array
+## Skating until he has nothing left, how much faster a sprint burns it, and time to rest.
+@export_range(10, 180, 1) var energy_seconds: float
+@export_range(1, 4, 0.1) var energy_sprint: float
+@export_range(10, 180, 1) var energy_refill_seconds: float
+## With nothing left he is this much slower, and this is all the sprint he gets.
+@export_range(0, 0.5, 0.01) var tired_slow: float
+@export_range(0, 1, 0.01) var tired_stamina: float
+## Seconds a shout for the puck counts.
+@export_range(0.2, 4, 0.1) var call_time: float
+
 @export_group("Stick and carrying")
 @export_range(0.5, 2, 0.05) var stick_reach: float
 @export_range(-1, 1, 0.05) var stick_side: float

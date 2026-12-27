@@ -27,6 +27,8 @@ class Matchup:
 	var wear := Vector2i(Wear.HOME, Wear.AWAY)
 	## Created players on each side. They take the first places on the roster.
 	var guests: Array[Array] = [[], []]
+	## Changes a side's roster before anybody sees it: (its team, which side). For Be a Pro.
+	var casting := Callable()
 	var _squads: Array[TeamData] = [null, null]
 
 	func _init(yours: int = 0, theirs: int = 1, p_home: int = 0, p_wear := Vector2i(Wear.HOME, Wear.AWAY)) -> void:
@@ -35,6 +37,8 @@ class Matchup:
 		wear = p_wear
 
 	func same(other: Matchup) -> bool:
+		if casting.is_valid() or other != null and other.casting.is_valid():
+			return self == other
 		if other == null or clubs != other.clubs or home != other.home or wear != other.wear:
 			return false
 		for side: int in 2:
@@ -52,12 +56,14 @@ class Matchup:
 
 	## A side in its jersey, with its created players.
 	func squad(side: int) -> TeamData:
-		if guests[side].is_empty():
+		if guests[side].is_empty() and not casting.is_valid():
 			return League.dressed(clubs[side], wear[side] as Wear)
 		if _squads[side] == null:
-			_squads[side] = League.dressed(clubs[side], wear[side] as Wear).duplicate() as TeamData
+			_squads[side] = League.dressed(clubs[side], wear[side] as Wear).own_copy()
 			for man: int in guests[side].size():
 				_squads[side].sign_up(man, guests[side][man] as CreatedPlayer)
+			if casting.is_valid():
+				casting.call(_squads[side], side)
 		return _squads[side]
 
 

@@ -172,8 +172,12 @@ static func rule_count() -> int:
 	return PLAIN_RULES + sliders().all.size()
 
 
-func config() -> MatchConfig:
-	return config_for(minutes, rules())
+## players is 0 for the size that was picked, or else how many skaters a side.
+func config(players: int = 0) -> MatchConfig:
+	var all: Array[int] = rules()
+	if players > 0:
+		all[0] = PLAYERS.find(players)
+	return config_for(minutes, all)
 
 
 static func good_rules(all: Array[int]) -> bool:

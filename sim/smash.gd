@@ -159,6 +159,10 @@ static func send_in(sim: MatchSim) -> void:
 		s.hurt = false
 		s.stun_left = 0.0
 		s.down = false
+		if sim.shifts != null:
+			# The next whistle change finds somebody for his spot.
+			sim.unfit.append(Vector2i(s.team, s.man))
+			continue
 		var fresh: int = next_man(sim, s.team)
 		if fresh >= 0:
 			sim.unfit.append(Vector2i(s.team, s.man))

@@ -27,6 +27,11 @@ var shots: CameraShots
 var online: Online
 ## Null unless the tutorial is running.
 var lessons: Tutorial
+## Null unless you are playing Be a Pro. Then your seat is a ProSeat.
+var night: ProNight
+## Null once the first few seconds are over.
+var opening: Opening
+var pro_hud: ProHud
 
 var _sim_tuning: SimTuning
 ## The same with the sliders on top. This is what the matches here are played with.
@@ -38,7 +43,7 @@ var _net_tuning: NetTuning
 var _matchup := League.Matchup.new()
 ## The co-op or versus friend's seat, on the host only.
 var _friend_seat: HumanSeat
-var _input: LocalInput
+var _keys: LocalInput
 ## Holds everything that belongs to one match, so a new one can replace it.
 var _players: Node3D
 var _skater_views: Array[SkaterView] = []
@@ -78,6 +83,12 @@ var _crew: GlassCrew
 ## Where the puck was let go for a faceoff, and seconds since then.
 var _drop_from := Vector3.ZERO
 var _drop_time: float = 10.0
+## Be a Pro: running ahead to your next shift.
+var _skipping: bool = false
+## How long each tick may spend on that, in milliseconds.
+const SKIP_WORK: int = 13
+## The first frames after loading are slow. The opening waits for them instead of jumping.
+const LONGEST_FRAME: float = 0.05
 
 
 func _ready() -> void:
@@ -97,11 +108,14 @@ func _ready() -> void:
 	add_child(camera)
 	shots = CameraShots.new()
 	add_child(shots)
-	_input = LocalInput.new()
-	add_child(_input)
+	_keys = LocalInput.new()
+	add_child(_keys)
 	hud = Hud.new()
 	add_child(hud)
 	hud.build()
+	pro_hud = ProHud.new()
+	add_child(pro_hud)
+	pro_hud.build()
 	panel = TuningPanel.new()
 	add_child(panel)
 	var files: Dictionary[String, Resource] = {SIM_FILE: _sim_tuning, CAMERA_FILE: _camera_tuning, NET_FILE: _net_tuning}
@@ -114,6 +128,11 @@ func _ready() -> void:
 	menu.build(settings)
 	menu.play_chosen.connect(func() -> void: start(false, true))
 	menu.season_game_chosen.connect(start_season_game)
+	menu.pro_game_chosen.connect(start_pro_game)
+	menu.pro_opened.connect(func() -> void:
+		_start_demo()
+		menu.open_pro()
+		_update_mouse())
 	menu.season_opened.connect(func() -> void:
 		_start_demo()
 		menu.open_season()
@@ -150,6 +169,9 @@ func _ready() -> void:
 	_use_settings()
 	Input.set_default_cursor_shape(Input.CURSOR_CROSS)
 	_open_main_menu()
+	# Tools and tests put this scene inside their own, and nobody watches a headless one.
+	if get_tree().current_scene == self and DisplayServer.get_name() != "headless":
+		play_opening()
 
 
 func _listen_to_host() -> void:
@@ -200,6 +222,52 @@ func _open_main_menu() -> void:
 	_start_demo()
 	menu.open_main()
 	_update_mouse()
+
+
+## A hit in slow motion and the name of the game, before the menu. Any key ends it.
+func play_opening() -> void:
+	menu.visible = false
+	opening = Opening.new()
+	add_child(opening)
+	opening.build(sim)
+	opening.finished.connect(_end_opening)
+	# He would stand right in the picture.
+	officials.visible = false
+	_put_on_stage(sim)
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+
+
+func _end_opening() -> void:
+	opening.queue_free()
+	opening = null
+	effects.set_speed(1.0)
+	_open_main_menu()
+
+
+## One drawn frame of it.
+func _show_opening(delta: float) -> void:
+	var nobody: Array[SkaterInput] = []
+	for s: SkaterState in sim.skaters:
+		nobody.append(SkaterInput.new())
+	for i: int in opening.ticks(delta):
+		_remember()
+		sim.tick(nobody)
+		opening.direct(sim)
+		for s: SkaterState in sim.skaters:
+			effects.spray_from(_before_skaters[s.id], s)
+		for e: SimEvent in sim.events:
+			SkaterView.act(e, sim, _skater_views)
+			sounds.on_replay(e)
+			if e.type == SimEvent.GLASS_BREAK:
+				arena.break_glass(e.pos, e.power)
+			if e.flattened():
+				effects.burst(e.pos, 0.5)
+	effects.set_speed(opening.speed)
+	arena.follow_play(sim, delta * opening.speed)
+	_draw_play(sim, opening.blend(), delta * opening.speed)
+	if opening.show_state(delta):
+		sounds.play("hit_big", 1.0, 0.0, Vector3.INF, 0.8)
+		sounds.play("ooh", 0.6)
 
 
 ## The friend sees every change the host makes to the next game.
@@ -264,12 +332,17 @@ func _cut_to(show: CameraShots.Show) -> void:
 			others.append(g.pos)
 		shots.begin(show, Vector3(man.pos.x, 0, man.pos.y) if near else sim.puck.pos, man.facing_dir(), others)
 	roof.show_board(not playing)
-	hud.set_playing(playing)
+	hud.set_playing(playing, show == CameraShots.Show.BENCH)
 	hud.visible = show != CameraShots.Show.MENU and show != CameraShots.Show.FINAL
 	hud.show_title(show == CameraShots.Show.INTRO, _title())
 	_preview.visible = playing
 	_puck_view.show_mark(playing)
 	effects.show_trail(playing)
+
+
+## What to go back to after any other camera: the play, or your seat on the bench.
+func _play_view() -> CameraShots.Show:
+	return CameraShots.Show.BENCH if night != null and not (seat as ProSeat).out else CameraShots.Show.NONE
 
 
 ## Any click or key ends a camera shot. After a goal it also jumps ahead to the faceoff.
@@ -289,8 +362,8 @@ func _skip_shot() -> void:
 			if shots.showing == CameraShots.Show.REPAIR:
 				online.link().set_hurry()
 				return
-			_cut_to(CameraShots.Show.NONE)
-			_input.forget()
+			_cut_to(_play_view())
+			_keys.forget()
 			return
 		var none: Array[SkaterInput] = []
 		none.resize(sim.skaters.size())
@@ -299,8 +372,8 @@ func _skip_shot() -> void:
 				break
 			_step(none)
 	if shots.showing != CameraShots.Show.FINAL:
-		_cut_to(CameraShots.Show.NONE)
-	_input.forget()
+		_cut_to(_play_view())
+	_keys.forget()
 
 
 ## Starts a new match with the menu's settings, or a practice. The level is the
@@ -339,6 +412,26 @@ func _keep_season_game() -> void:
 	menu.season.write()
 
 
+## The next game of your career, or the tryout that decides the draft.
+func start_pro_game() -> void:
+	online.close()
+	var career: ProCareer = menu.career
+	_matchup = career.matchup()
+	_use_sliders(settings.picks.duplicate())
+	var config: MatchConfig = ProLines.fit(settings.config(career.size))
+	var made: MatchSim = _new_sim(config, [_level(1), _level(settings.level)], _played)
+	var man: int = career.place_on(_matchup.squad(HUMAN_TEAM))
+	made.set_lines(career.lines_for(_matchup))
+	made.shifts.trusted[Vector2i(HUMAN_TEAM, man)] = career.pull()
+	_open_match(made, false, true)
+	night = ProNight.new(career.tuning, man, career.position, int(Time.get_unix_time_from_system()), HUMAN_TEAM)
+	seat = ProSeat.new(HUMAN_TEAM, man, sim)
+	benches.follow(sim)
+	pro_hud.begin()
+	camera.one_man = true
+	menu.pro_game = true
+
+
 ## Playable lessons, one move at a time.
 func start_tutorial() -> void:
 	online.close()
@@ -363,7 +456,7 @@ func _on_lesson_placed() -> void:
 		_goalie_views[i].feel(0.0)
 		_goalie_views[i].recover()
 	camera.setup(_camera_tuning, _attack_dir(), sim.puck.flat_pos())
-	_input.forget()
+	_keys.forget()
 
 
 ## The real game runs here, and the friend gets told about it.
@@ -435,6 +528,11 @@ func _role() -> Menu.Role:
 func _open_match(p_sim: MatchSim, practice: bool, intro: bool) -> void:
 	_demo = false
 	menu.season_game = false
+	menu.pro_game = false
+	night = null
+	camera.one_man = false
+	_skipping = false
+	pro_hud.visible = false
 	lessons = null
 	_until_goal_shot = 0.0
 	_until_result = 0.0
@@ -489,7 +587,7 @@ func _on_friend_left(why: String) -> void:
 
 
 func _on_friend_paused(on: bool) -> void:
-	_input.forget()
+	_keys.forget()
 	if not on:
 		_update_mouse()
 
@@ -498,7 +596,7 @@ func _resume() -> void:
 	if online.connected():
 		online.link().set_paused(false)
 	menu.visible = false
-	_input.forget()
+	_keys.forget()
 	_update_mouse()
 
 
@@ -548,6 +646,8 @@ func _build_players() -> void:
 
 func _physics_process(_delta: float) -> void:
 	online.poll()
+	if opening != null:
+		return
 	if online.connected() and not _demo:
 		if _is_held_up():
 			if not _replay.showing:
@@ -560,6 +660,9 @@ func _physics_process(_delta: float) -> void:
 				_stand_still()
 			return
 	elif (menu.visible and menu.can_pause_play(_demo)) or shots.showing == CameraShots.Show.INTRO or _replay.showing:
+		return
+	if _skipping:
+		_skip_on()
 		return
 	if online.join == null and _is_replay_due():
 		if online.host != null:
@@ -582,12 +685,17 @@ func _physics_process(_delta: float) -> void:
 			inputs[i] = SkaterInput.new()
 		_step(inputs)
 		return
-	if _input.take_switch():
+	if _keys.take_switch():
 		seat.switch_player(sim)
 	if order != null and order.switched:
 		_friend_seat.switch_player(sim)
+	if night != null and not (seat as ProSeat).out:
+		_step(inputs)
+		return
 	inputs[seat.skater] = _read_input()
 	seat.assist(inputs[seat.skater], sim)
+	if night != null:
+		inputs[seat.skater].want_puck = (seat as ProSeat).take_call()
 	if order != null:
 		inputs[_friend_seat.skater] = order.input()
 		_friend_seat.assist(inputs[_friend_seat.skater], sim)
@@ -627,10 +735,12 @@ func _stand_still() -> void:
 
 
 func _read_input() -> SkaterInput:
-	var input: SkaterInput = _input.read(_aim_point(), _attack_dir())
+	var input: SkaterInput = _keys.read(_aim_point(), _attack_dir())
 	if _is_one_timer(input.shoot) or _is_shooting(input.shoot):
 		input.aim = _net_point()
 		input.assist = true
+	if night != null:
+		input.change = input.call_puck
 	if sim.config.periods > 0:
 		input.call_puck = false
 	return input
@@ -638,7 +748,7 @@ func _read_input() -> SkaterInput:
 
 ## The friend's side of a tick: the host runs the game, this shows it.
 func _follow_host() -> void:
-	var switched: bool = _input.take_switch()
+	var switched: bool = _keys.take_switch()
 	var input: SkaterInput = _read_input()
 	if sim.phase == MatchSim.Phase.OVER:
 		input = SkaterInput.new()
@@ -656,7 +766,50 @@ func _step(inputs: Array[SkaterInput]) -> void:
 	if _friend_seat != null:
 		_friend_seat.follow_play(sim)
 		online.host.after_tick(sim, [seat.skater, _friend_seat.skater])
+	if night != null:
+		night.update(sim)
 	_tell_everyone(sim.events)
+	if shots.showing in [CameraShots.Show.NONE, CameraShots.Show.BENCH] and shots.showing != _play_view():
+		_cut_to(_play_view())
+		_keys.forget()
+
+
+## Runs the game on without showing it, a bit every tick, until you are back on the ice.
+func _skip_on() -> void:
+	var nobody: Array[SkaterInput] = []
+	nobody.resize(sim.skaters.size())
+	var stop: int = Time.get_ticks_msec() + SKIP_WORK
+	while Time.get_ticks_msec() < stop:
+		sim.tick(nobody)
+		stats.update(sim)
+		night.update(sim)
+		seat.follow_play(sim)
+		box_men.step(sim)
+		for e: SimEvent in sim.events:
+			if e.type == SimEvent.GOAL and e.detail != "shootout":
+				benches.cheer(e.team)
+		if (seat as ProSeat).out or sim.phase == MatchSim.Phase.OVER:
+			_end_skip()
+			return
+	_remember()
+
+
+func _end_skip() -> void:
+	_skipping = false
+	_until_goal_shot = 0.0
+	arena.mend_glass()
+	_crew.stop()
+	benches.calm()
+	_replay = Replay.new(sim)
+	_put_on_stage(sim)
+	_clear_views()
+	officials.place(sim)
+	camera.setup(_camera_tuning, _attack_dir(), sim.skaters[seat.skater].pos)
+	_keys.forget()
+	if sim.phase == MatchSim.Phase.OVER:
+		_end_game()
+	else:
+		_cut_to(_play_view())
 
 
 ## The stop is nearly over, and something in the last stretch is worth seeing again.
@@ -672,7 +825,7 @@ func _mend(delta: float) -> void:
 	if _crew.busy and sim.phase != MatchSim.Phase.DEAD:
 		_crew.stop()
 		if shots.showing == CameraShots.Show.REPAIR:
-			_cut_to(CameraShots.Show.NONE)
+			_cut_to(_play_view())
 	elif not _crew.busy and sim.phase == MatchSim.Phase.DEAD and sim.fight == null and sim.config.periods > 0 and sim.dead_timer <= sim.tuning.glass_fix_time:
 		var hole: Array[Vector3] = arena.hole()
 		if hole.is_empty() or (not _demo and _replay.ready()):
@@ -735,8 +888,8 @@ func _end_replay() -> void:
 	officials.place(sim)
 	effects.set_speed(1.0)
 	hud.show_replay(false)
-	_cut_to(CameraShots.Show.NONE)
-	_input.forget()
+	_cut_to(_play_view())
+	_keys.forget()
 	sounds.play("sweep", 0.4)
 	if online.connected():
 		online.link().set_seen()
@@ -823,7 +976,7 @@ func _tell_everyone(events: Array[SimEvent]) -> void:
 			# Players are placed, not skated, to the dot.
 			_remember()
 			officials.place(sim)
-		if e.type == SimEvent.PENALTY_OVER:
+		if e.type == SimEvent.PENALTY_OVER or e.type == SimEvent.LINE_CHANGE:
 			_before_skaters[e.skater].copy_from(sim.skaters[e.skater])
 		if e.type == SimEvent.PUCK_RESET:
 			# Do not draw the puck sliding across the rink to its new spot.
@@ -879,7 +1032,7 @@ func _show_event(e: SimEvent) -> void:
 			if not _demo and sim.config.periods > 0 and e.detail != "shootout":
 				_until_goal_shot = CameraShots.GOAL_DELAY
 			benches.cheer(e.team)
-			if not _demo and sim.star >= 0 and e.team == HUMAN_TEAM:
+			if not _demo and sim.star >= 0 and e.team == HUMAN_TEAM and (night == null or sim.star == seat.skater and (seat as ProSeat).out):
 				hud.ask_celly(true)
 			for i: int in _goalie_views.size():
 				_goalie_views[i].feel(1.0 if sim.goalies[i].team == e.team else -1.0)
@@ -900,7 +1053,7 @@ func _show_event(e: SimEvent) -> void:
 		SimEvent.FACEOFF_SET, SimEvent.PUCK_RESET:
 			_until_goal_shot = 0.0
 			if shots.showing in [CameraShots.Show.GOAL, CameraShots.Show.FIGHT, CameraShots.Show.REPAIR]:
-				_cut_to(CameraShots.Show.NONE)
+				_cut_to(_play_view())
 			for view: GoalieView in _goalie_views:
 				view.feel(0.0)
 				view.recover()
@@ -917,6 +1070,9 @@ func _watch_fight(e: SimEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if opening != null:
+		_show_opening(minf(delta, LONGEST_FRAME))
+		return
 	sounds.follow_play(sim, null if _demo or shots.showing == CameraShots.Show.INTRO else sim.skaters[seat.skater], delta)
 	arena.follow_play(sim, delta * (_replay.speed if _replay.showing else 1.0))
 	roof.show_score(sim, Hud.clock_text(sim), Hud.period_name(sim))
@@ -950,13 +1106,16 @@ func _process(delta: float) -> void:
 		var star: Vector3 = _skater_views[_star].global_position
 		var near: bool = shots.showing == CameraShots.Show.GOAL or shots.showing == CameraShots.Show.FINAL
 		if not shots.advance(delta, star if near else _fight_spot if shots.showing == CameraShots.Show.FIGHT else puck_at):
-			_cut_to(CameraShots.Show.NONE)
+			_cut_to(_play_view())
 		elif shots.showing == CameraShots.Show.GOAL:
 			# His teammates skate past the camera on their way to him.
 			for i: int in _skater_views.size():
 				if i != _star and _skater_views[i].global_position.distance_to(shots.position) < SkaterView.TOO_CLOSE:
 					_skater_views[i].visible = false
-	hud.show_fight(me.id, sim, shots.second_on_right())
+	hud.show_fight(me.id if night == null or (seat as ProSeat).out else -1, sim, shots.second_on_right())
+	if night != null:
+		var gate := Vector3(-sim.rink.half_width(), 1.0, sim.bench_spot(me).y)
+		pro_hud.show_state(night, seat as ProSeat, sim, shots.showing, camera.unproject_position(gate), _skipping, delta)
 	hud.show_state(me, sim, stats, camera.unproject_position(_skater_views[seat.skater].global_position + Vector3(0, 2.15, 0)), delta)
 	if hud.taught() and not settings.taught:
 		settings.taught = true
@@ -1023,6 +1182,9 @@ func _end_game() -> void:
 		return
 	if menu.season_game:
 		_keep_season_game()
+	if menu.pro_game:
+		menu.career.finish_game(night, Vector2i(sim.score[0], sim.score[1]), sim.is_overtime() or sim.shootout != null)
+		menu.career.write()
 	var won: int = 0 if sim.score[0] >= sim.score[1] else 1
 	for s: SkaterState in sim.skaters:
 		if s.team == won:
@@ -1045,7 +1207,7 @@ func _mark_skaters() -> void:
 	var target: SkaterState = null
 	if sim.puck.carrier == seat.skater:
 		target = Passing.pick_receiver(sim, sim.skaters[seat.skater], _aim_point())
-	elif sim.held_by == HUMAN_TEAM and sim.phase == MatchSim.Phase.PLAY:
+	elif sim.held_by == HUMAN_TEAM and night == null and sim.phase == MatchSim.Phase.PLAY:
 		var at: Vector3 = _aim_point()
 		target = Passing.pick(sim, sim.goalies[HUMAN_TEAM].pos, HUMAN_TEAM, PuckState.NOBODY, at)
 	# In co-op, your friend has a ring too.
@@ -1054,6 +1216,15 @@ func _mark_skaters() -> void:
 		var playing: bool = shots.showing == CameraShots.Show.NONE and sim.skaters[i].place == SkaterState.Place.ICE
 		_skater_views[i].show_marks(playing and i == seat.skater, playing and target != null and target.id == i,
 			playing and friend == i)
+
+
+## Any key or click skips the opening, before anything on the screen can take it.
+func _input(event: InputEvent) -> void:
+	if opening == null:
+		return
+	if event.is_pressed() and (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton):
+		_end_opening()
+		get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1065,6 +1236,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if any and not menu.visible and shots.showing in [CameraShots.Show.INTRO, CameraShots.Show.GOAL, CameraShots.Show.REPLAY, CameraShots.Show.REPAIR]:
 		_skip_shot()
+		return
+	if shots.showing == CameraShots.Show.BENCH and not menu.visible and not _skipping and sim.phase != MatchSim.Phase.OVER \
+			and (event.is_action_pressed(&"stick_move") or event.is_action_pressed(&"ui_accept")):
+		_skipping = true
+		hud.forget_news()
 		return
 	if lessons != null and not menu.visible and event.is_action_pressed(&"skip_lesson"):
 		lessons.skip()
@@ -1098,7 +1274,7 @@ func _attack_dir() -> float:
 
 
 func _aim_point() -> Vector3:
-	return Aiming.ice_point(camera, _input.cursor, sim.rink)
+	return Aiming.ice_point(camera, _keys.cursor, sim.rink)
 
 
 ## A mark on the net for a shot, and a line on the ice for a pass. While he does
@@ -1133,7 +1309,7 @@ func _is_shooting(shooting: bool) -> bool:
 
 
 func _net_point() -> Vector3:
-	return Aiming.net_point(_input.cursor, get_viewport().get_visible_rect().size, _attack_dir(), sim.rink, _camera_tuning)
+	return Aiming.net_point(_keys.cursor, get_viewport().get_visible_rect().size, _attack_dir(), sim.rink, _camera_tuning)
 
 
 func _remember() -> void:

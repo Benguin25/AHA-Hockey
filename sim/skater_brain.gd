@@ -53,6 +53,11 @@ func think(sim: MatchSim, s: SkaterState) -> SkaterInput:
 		_carry(input, sim, s)
 		return input
 	_had_puck = false
+	if sim.shifts != null and sim.shifts.is_leaving(s.id):
+		var gate: Vector2 = sim.bench_spot(s)
+		_go(input, sim, s, gate)
+		input.sprint = s.pos.distance_to(gate) > sim.ai.sprint_distance * 0.5
+		return input
 	if _block_shot(input, sim, s, plan):
 		return input
 	match plan.jobs.get(s.id, TeamPlan.Job.NONE):
@@ -153,6 +158,8 @@ func _decide(sim: MatchSim, s: SkaterState) -> void:
 			if sim.config.offside and Referee.is_over_line(sim, mate) and not Referee.puck_is_in(sim, s.team):
 				continue
 			var value: float = _pass_value(sim, s, mate) + sim.rng.randfn(0.0, level.judgement_error)
+			if mate.wants_puck > 0.0:
+				value += ai.call_worth * (sim.shifts.trusted.get(Vector2i(mate.team, mate.man), 1.0) if sim.shifts != null else 1.0)
 			if value > best:
 				best = value
 				choice = Act.PASS

@@ -14,6 +14,8 @@ var number: int = 10
 var left: bool = false
 ## Which of PlayerRig.TONES.
 var face: int = 0
+## All he may have. Only a pro with a career gets more.
+var budget: int = POINTS
 ## As Skills.Skater numbers them.
 var skills := PackedInt32Array([START, START, START, START, START, START])
 
@@ -22,7 +24,7 @@ func points_left() -> int:
 	var spent: int = 0
 	for value: int in skills:
 		spent += value
-	return POINTS - spent
+	return budget - spent
 
 
 ## One skill up or down, as far as the points and the limits allow.

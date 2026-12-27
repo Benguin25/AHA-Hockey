@@ -152,6 +152,10 @@ def ribbons():
         ribbon(team, *words)
 
 
+# The season the rosters are from: AHA Hockey 26 is 2025-26.
+YEAR = "26"
+
+
 def league_mark(size=1024):
     """AHA in heavy slanted letters over a blade of ice. White, for any background."""
     big = Image.new("RGBA", (size * 2, size), (0, 0, 0, 0))
@@ -165,10 +169,11 @@ def league_mark(size=1024):
     big = big.transform(big.size, Image.AFFINE, (1, 0.17, -size * 0.07, 0, 1, 0), Image.BICUBIC)
     g = font("BarlowCondensed-ExtraBold", int(size * 0.17))
     d = ImageDraw.Draw(big)
-    x = size - (d.textlength("HOCKEY", font=g) + 5 * size * 0.10) / 2
-    for letter in "HOCKEY":
-        d.text((x, size * 0.90), letter, font=g, fill=(70, 185, 245, 255), anchor="lm")
-        x += d.textlength(letter, font=g) + size * 0.10
+    words, gap = "HOCKEY " + YEAR, size * 0.055
+    x = size - (d.textlength(words, font=g) + (len(words) - 1) * gap) / 2
+    for i, letter in enumerate(words):
+        d.text((x, size * 0.90), letter, font=g, fill=(70, 185, 245, 255) if i < 6 else (255, 190, 60, 255), anchor="lm")
+        x += d.textlength(letter, font=g) + gap
     box = big.getbbox()
     return big.crop(box)
 
@@ -199,6 +204,10 @@ def ice_ads():
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
+    if sys.argv[1:] == ["mark"]:
+        ice_ads()
+        league_mark().save(os.path.join(OUT, "league.png"))
+        sys.exit()
     if sys.argv[1:] == ["ribbons"]:
         ribbons()
         sys.exit()

@@ -14,14 +14,14 @@ func test_every_team_is_whole() -> void:
 			check(word != "" and not names.has(word), "%s is used twice or empty" % word)
 			names[word] = true
 		check(kit.short_name.length() == 3, "%s is not three letters" % kit.short_name)
-		check(kit.player_names.size() == 10 and kit.player_numbers.size() == 10, "%s does not have 10 men" % file)
+		check(kit.player_names.size() == 20 and kit.player_numbers.size() == 20 and kit.skaters() == 18 and kit.backs.size() == 6, "%s does not have 18 men and two goalies" % file)
 		for person: String in kit.player_names:
 			check(not people.has(person) and person.length() <= 12, "%s is there twice or too long" % person)
 			people[person] = true
 		var numbers: Dictionary[int, bool] = {}
 		for number: int in kit.player_numbers:
 			numbers[number] = true
-		check(numbers.size() == 10, "%s has a number twice" % file)
+		check(numbers.size() == 20, "%s has a number twice" % file)
 		for path: String in ["res://assets/textures/ribbon_%s.png", "res://assets/menu/rink_%s.jpg"]:
 			check(ResourceLoader.exists(path % file), "missing " + path % file)
 

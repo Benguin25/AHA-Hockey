@@ -207,7 +207,7 @@ func refresh() -> void:
 		View.CALENDAR:
 			_draw_calendar()
 		View.TABLE:
-			_draw_table(lines)
+			_draw_table()
 		View.PLAYOFFS:
 			_draw_playoffs()
 	_ring.refresh(_first())
@@ -350,25 +350,30 @@ func _draw_calendar() -> void:
 				Rect2(box.position + Vector2(0, box.size.y - 32), Vector2(box.size.x, 30)), UiKit.GREEN if won else UiKit.RED, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_CENTER)
 
 
+func _draw_table() -> void:
+	draw_table(_sheet, season, Rect2(RIGHT, TOP, WIDE, 0))
+
+
 ## All 32: the ones in the playoffs on the left, the rest on the right.
-func _draw_table(lines: Array[Season.Line]) -> void:
-	var half: float = (WIDE - 30.0) * 0.5
-	var rows: int = season.tuning.playoff_teams
+static func draw_table(sheet: Control, of: Season, box: Rect2) -> void:
+	var lines: Array[Season.Line] = of.table()
+	var half: float = (box.size.x - 30.0) * 0.5
+	var rows: int = of.tuning.playoff_teams
 	for i: int in lines.size():
-		var x: float = RIGHT + (i / rows) * (half + 30.0)
-		var y: float = TOP + (i % rows) * LINE
-		var mine: bool = lines[i].club == season.club
+		var x: float = box.position.x + (i / rows) * (half + 30.0)
+		var y: float = box.position.y + (i % rows) * LINE
+		var mine: bool = lines[i].club == of.club
 		if mine:
-			UiKit.plate(_sheet, Rect2(x, y, half, LINE), Color(UiKit.ICE, 0.35), 0.0)
+			UiKit.plate(sheet, Rect2(x, y, half, LINE), Color(UiKit.ICE, 0.35), 0.0)
 		elif i % rows % 2 == 0:
-			UiKit.plate(_sheet, Rect2(x, y, half, LINE), FAINT, 0.0)
+			UiKit.plate(sheet, Rect2(x, y, half, LINE), FAINT, 0.0)
 		var kit: TeamData = League.club(lines[i].club)
-		_say(str(i + 1), 28, Rect2(x + 4, y, 40, LINE), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-		UiKit.picture(_sheet, kit.crest, Rect2(x + 54, y + 2, LINE - 4, LINE - 4))
-		_say(kit.nickname, 32, Rect2(x + 104, y, 190, LINE), Color.WHITE, UiKit.HEAVY)
-		_say(lines[i].record(), 30, Rect2(x + 290, y, 130, LINE), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_CENTER)
-		_say(str(lines[i].points), 34, Rect2(x + 425, y, 76, LINE), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_CENTER)
-	_say("The top %d make the playoffs. Wins, losses, overtime losses, points." % rows, 32, Rect2(RIGHT, 966, WIDE, 60), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+		UiKit.placed(sheet, str(i + 1), 28, Rect2(x + 4, y, 40, LINE), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+		UiKit.picture(sheet, kit.crest, Rect2(x + 54, y + 2, LINE - 4, LINE - 4))
+		UiKit.placed(sheet, kit.nickname, 32, Rect2(x + 104, y, 190, LINE), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
+		UiKit.placed(sheet, lines[i].record(), 30, Rect2(x + 290, y, 130, LINE), UiKit.SOFT)
+		UiKit.placed(sheet, str(lines[i].points), 34, Rect2(x + 425, y, 76, LINE), Color.WHITE, UiKit.HEAVY)
+	UiKit.placed(sheet, "The top %d make the playoffs. Wins, losses, overtime losses, points." % rows, 32, Rect2(box.position.x, 966, box.size.x, 60), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _draw_playoffs() -> void:
