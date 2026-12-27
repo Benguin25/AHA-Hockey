@@ -10,6 +10,9 @@ const SEAT_TOP: float = 0.62
 const SEAT_AT: float = 1.25
 const COACH_AT: float = 2.25
 const RUBBER := Color(0.05, 0.05, 0.055)
+## Men this near to somebody who lands at the bench get up and step back and aside.
+const ROOM: float = 1.15
+const ASIDE := Vector2(0.80, 0.35)
 const TABLE_HALF: float = 1.7
 
 
@@ -21,6 +24,11 @@ class Sitter:
 	var phase: float
 	## 0 sitting, 1 on his feet.
 	var up: float = 0.0
+	## 1 when he is up and out of the way of a man who came over the boards.
+	var dodge: float = 0.0
+	var side: float = 1.0
+	var holder: Node3D
+	var seat := Vector3.ZERO
 	var kit: TeamData
 	var man: int
 
@@ -29,6 +37,8 @@ var _sitters: Array[Sitter] = []
 var _joy: Array[float] = [0.0, 0.0]
 var _clock: float = 0.0
 var _until_pose: float = 0.0
+## Where men are lying behind the boards, by skater.
+var _landed: Dictionary[int, Vector3] = {}
 ## Whose line changes the benches follow, if there are any.
 var _sim: MatchSim
 
@@ -61,6 +71,8 @@ func build(rink: RinkSpec, teams: Array[TeamData], first: int) -> void:
 			add_child(holder)
 			var man := Sitter.new()
 			man.rig = PlayerRig.new(holder, "res://assets/models/skater.glb", kit, first + i, i * 5 + team * 2)
+			man.holder = holder
+			man.seat = holder.position
 			man.team = team
 			man.kit = kit
 			man.man = first + i
@@ -120,7 +132,17 @@ func _last_off(team: int, resting: Array[int]) -> int:
 	return best
 
 
+## Somebody came over the boards: whoever sits there gets out of the way until he is gone.
+func make_room(id: int, at: Vector3) -> void:
+	_landed[id] = at
+
+
+func sit_down(id: int) -> void:
+	_landed.erase(id)
+
+
 func calm() -> void:
+	_landed.clear()
 	_joy = [0.0, 0.0]
 
 
@@ -137,17 +159,25 @@ func _process(delta: float) -> void:
 		_reseat()
 	for man: Sitter in _sitters:
 		man.up = move_toward(man.up, 1.0 if _joy[man.team] > 0.4 * sin(man.phase) + 0.5 else 0.0, 0.12)
+		var close: bool = false
+		for at: Vector3 in _landed.values():
+			if at.x < 0.0 and absf(at.z - man.seat.z) < ROOM:
+				close = true
+				man.side = 1.0 if man.seat.z > at.z else -1.0
+		man.dodge = move_toward(man.dodge, 1.0 if close else 0.0, 0.11 if close else 0.05)
+		var gone: float = smoothstep(0.0, 1.0, man.dodge)
+		man.holder.position = man.seat + Vector3(-ASIDE.x, 0.0, man.side * ASIDE.y) * gone
 		_pose(man)
 
 
 func _pose(man: Sitter) -> void:
-	pose_seated(man.rig, _clock, man.phase, man.up)
+	pose_seated(man.rig, _clock, man.phase, maxf(man.up, man.dodge), man.dodge * (1.0 - man.up))
 
 
 ## Sitting on a bench, or on his feet as up goes to 1.
-static func pose_seated(rig: PlayerRig, clock: float, phase: float, stood: float) -> void:
+static func pose_seated(rig: PlayerRig, clock: float, phase: float, stood: float, wary: float = 0.0) -> void:
 	var beat: float = clock * 0.8 + phase
-	var hop: float = absf(sin(clock * 8.0 + phase)) * 0.10 * stood
+	var hop: float = absf(sin(clock * 8.0 + phase)) * 0.10 * stood * (1.0 - wary)
 	var up: float = smoothstep(0.0, 1.0, stood)
 	var hip := Vector3(0, lerpf(SEAT_TOP + 0.13, FLOOR + 0.98, up) + hop, lerpf(0.0, -0.30, up))
 	var lean: float = lerpf(0.48 + 0.07 * sin(beat), 0.05, up)
@@ -174,6 +204,8 @@ static func pose_seated(rig: PlayerRig, clock: float, phase: float, stood: float
 		# Forearms on his knees, or both arms in the air.
 		var rest := Vector3(side * 0.13, hip.y + 0.14, -0.50)
 		var high: Vector3 = chest.origin + Vector3(side * 0.34, 0.58 + 0.05 * sin(clock * 9.0 + phase), -0.12)
+		# Hands up in front of him when somebody lands at his feet.
+		high = high.lerp(chest.origin + Vector3(side * 0.24, 0.0, -0.40), wary)
 		rig.pose_arm(i, chest, Transform3D(Basis.IDENTITY, rest.lerp(high, up)), 1.0)
 
 

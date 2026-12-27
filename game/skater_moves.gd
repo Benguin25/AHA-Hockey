@@ -66,7 +66,7 @@ class Move:
 
 ## How high he is off the ice on his way over the boards, by how far he is behind them.
 static func at_height(past: float) -> float:
-	const WAY: Array[Vector2] = [Vector2(0.50, 0.20), Vector2(0.34, 0.24), Vector2(0.18, 0.62), Vector2(0.02, 0.80), Vector2(-0.10, 0.66), Vector2(-0.22, 0.32), Vector2(-0.34, 0.0)]
+	const WAY: Array[Vector2] = [Vector2(0.50, 0.20), Vector2(0.34, 0.24), Vector2(0.18, 0.56), Vector2(0.02, 0.70), Vector2(-0.10, 0.62), Vector2(-0.22, 0.32), Vector2(-0.34, 0.0)]
 	if past >= WAY[0].x:
 		return WAY[0].y
 	for i: int in WAY.size() - 1:
@@ -211,7 +211,7 @@ static func _make() -> void:
 	# Back over the boards. Not in seconds but in shares of the way: at 0 he stands
 	# behind them, at about 0.56 he is on top, at 1 on the ice. at_height lifts him.
 	_made[&"climb"] = Move.new(9.0, 0.0, 0.1, 0.0, {
-		&"hip": [[0.0, Vector3(0, 0.84, 0.10)], [0.16, Vector3(0, 0.72, 0.10)], [0.34, Vector3(0.0, 0.86, -0.04)], [0.56, Vector3(0.0, 0.58, 0.0)], [0.78, Vector3(0, 0.80, 0.06)], [1.0, Vector3(0, 0.70, 0.12)]],
+		&"hip": [[0.0, Vector3(0, 0.84, 0.10)], [0.16, Vector3(0, 0.76, 0.26)], [0.34, Vector3(0.0, 0.88, 0.10)], [0.56, Vector3(0.0, 0.58, 0.0)], [0.78, Vector3(0, 0.80, 0.06)], [1.0, Vector3(0, 0.70, 0.12)]],
 		&"pelvis": [[0.0, Vector3(0.35, 0, 0)], [0.34, Vector3(0.55, 0.15, 0)], [0.56, Vector3(0.30, 0.40, 0.10)], [0.78, Vector3(0.20, 0.15, 0)], [1.0, Vector3(0.45, 0, 0)]],
 		&"chest": [[0.0, Vector3(0.65, 0, 0)], [0.16, Vector3(0.90, 0.05, 0)], [0.34, Vector3(0.95, 0.10, 0)], [0.56, Vector3(0.70, 0.30, 0.08)], [0.78, Vector3(0.45, 0.10, 0)], [1.0, Vector3(0.90, 0, 0)]],
 		&"head": [[0.0, Vector3(0, 0, 0)], [0.56, Vector3(0.10, 0, 0)], [1.0, Vector3(0, 0, 0)]],

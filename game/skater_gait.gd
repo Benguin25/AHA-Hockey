@@ -14,6 +14,12 @@ const CARRY_ON: float = 0.8
 ## No skate moves faster than this against the rest of him, in m/s.
 const FASTEST: float = 10.0
 
+## How far a skate turns out or in from his hips.
+const TOE_OUT: float = 1.15
+## Sliding sideways faster than this he takes a quick step instead, this high.
+const SKID := Vector2(0.8, 2.2)
+const STEP_ROUND: float = 0.06
+
 var foot: Array[Vector3] = [Vector3(-0.17, 0, 0), Vector3(0.17, 0, 0)]
 ## Toe down, turn left, tip left.
 var skate: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
@@ -31,6 +37,8 @@ var _planted_yaw: Array[float] = [0.0, 0.0]
 var _step_from: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _step: Array[float] = [0.0, 0.0]
 var _stop_yaw: float = -0.3
+## How fast each skate is dragged sideways.
+var _skid: Array[float] = [0.0, 0.0]
 var _started: bool = false
 ## Which way he faced last time.
 var _was := Basis.IDENTITY
@@ -49,7 +57,7 @@ func move(here: Transform3D, travel: Vector2, effort: float, cross: float, stop:
 	# In a stop both skates go across the way he is moving.
 	_stop_yaw = _nearest_line(course + PI * 0.5, clampf(_stop_yaw, -1.2, 1.2)) if stop > 0.05 else -0.3
 	wanted_yaw = lerpf(wanted_yaw, _stop_yaw * 0.8, stop)
-	hips_yaw = lerp_angle(hips_yaw, wanted_yaw, 1.0 - exp(-12.0 * dt))
+	hips_yaw = lerp_angle(hips_yaw, wanted_yaw, 1.0 - exp(-16.0 * dt))
 
 	var beat: float = lerpf(1.95, 1.05, smoothstep(1.0, 7.0, speed)) + 0.35 * smoothstep(8.5, 11.0, speed)
 	if backwards:
@@ -79,6 +87,10 @@ func move(here: Transform3D, travel: Vector2, effort: float, cross: float, stop:
 			var curve: float = sin(p * PI)
 			spot = spot.lerp(Vector3(side * (0.13 + 0.34 * curve * curve), 0.0, 0.02 + 0.20 * cos(p * TAU)), effort)
 		spot = turn * spot
+		# A skate that would be dragged sideways round a quick turn is picked up instead,
+		# one at a time.
+		if _skid[i] > _skid[1 - i]:
+			spot.y = maxf(spot.y, STEP_ROUND * smoothstep(SKID.x, SKID.y, _skid[i]) * (1.0 - stop))
 		var stopped: Vector3 = Basis(Vector3.UP, _stop_yaw) * Vector3(side * 0.10, 0, side * 0.24)
 		spot = spot.lerp(stopped, stop)
 		if speed < STANDING and stop < 0.3:
@@ -90,10 +102,11 @@ func move(here: Transform3D, travel: Vector2, effort: float, cross: float, stop:
 		var drift: Vector3 = (foot[i] - old) / maxf(dt, 0.001) * 1.2
 		var way := Vector2(travel.x + drift.x, travel.y + drift.z)
 		var yaw: float = _nearest_line(atan2(-way.x, -way.y), hips_yaw) if way.length() > 0.8 else hips_yaw
-		yaw = clampf(yaw, hips_yaw - 1.0, hips_yaw + 1.0)
+		yaw = clampf(yaw, hips_yaw - TOE_OUT, hips_yaw + TOE_OUT)
 		yaw = lerpf(yaw, _stop_yaw, stop)
 		yaw = lerpf(yaw, hips_yaw - side * 0.12, lifted[i] * 0.7)
 		skate[i] = Vector3(toe, lerp_angle(skate[i].y, yaw, 1.0 - exp(-45.0 * dt)), 0.0)
+		_skid[i] = lerpf(_skid[i], absf(way.dot(Vector2(cos(skate[i].y), -sin(skate[i].y)))), 1.0 - exp(-20.0 * dt))
 		_planted[i] = here * foot[i]
 		_planted_yaw[i] = here.basis.get_euler().y + skate[i].y
 	_started = true

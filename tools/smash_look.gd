@@ -51,6 +51,9 @@ func _list() -> Array[Dictionary]:
 		{"name": "glass", "at": Vector2(wide - 1.6, -9), "vel": Vector2(0, -2), "way": Vector2(1, -0.1), "force": 13.0, "eye": Vector3(-5.5, 2.6, 3.0), "gap": 13, "count": 16, "over": true},
 		{"name": "glass_end", "at": Vector2(5, -far + 1.8), "vel": Vector2(1, 0), "way": Vector2(0.1, -1), "force": 13.0, "eye": Vector3(-3, 2.6, 5.5), "gap": 9, "count": 16, "over": false},
 		{"name": "goalie", "shot": true, "eye": Vector3(2.6, 1.8, 5.0), "gap": 7, "count": 16},
+		{"name": "save_glove", "shot": true, "puck": Vector3(0.75, 5.0, -30.0) , "from": Vector2(-2.0, 9.0), "eye": Vector3(2.2, 1.4, 4.2), "gap": 3, "count": 12},
+		{"name": "save_blocker", "shot": true, "puck": Vector3(-0.75, 5.0, -30.0), "from": Vector2(2.0, 9.0), "eye": Vector3(-2.2, 1.4, 4.2), "gap": 3, "count": 12},
+		{"name": "save_low", "shot": true, "puck": Vector3(0.80, 0.0, -30.0), "from": Vector2(0.0, 9.0), "eye": Vector3(1.0, 1.4, 4.6), "gap": 3, "count": 12},
 	]
 
 
@@ -61,6 +64,7 @@ func _tick() -> void:
 	_main._remember()
 	_main._step(_idle)
 	_main._process(MatchSim.DT)
+	_main.benches._process(MatchSim.DT)
 	for particles: Node in _main.find_children("*", "GPUParticles3D", true, false):
 		(particles as GPUParticles3D).speed_scale = 1.0
 
@@ -102,6 +106,13 @@ func _set_up(shot: Dictionary) -> Vector3:
 	else:
 		sim.puck.pos = Vector3(0.1, 0.1, -sim.rink.goal_line_z() + 7.0)
 		sim.puck.vel = Vector3(0.0, 1.6, -39.0)
+		if shot.has("puck"):
+			# At a spot in the net, slow enough for him to get there. x is across, y the speed up.
+			t.goalie_knock_chance = 0.0
+			var from: Vector2 = shot["from"]
+			var way: Vector3 = shot["puck"]
+			sim.puck.pos = Vector3(from.x, 0.1, -sim.rink.goal_line_z() + from.y)
+			sim.puck.vel = Vector3((way.x - from.x) / from.y * -way.z, way.y, way.z)
 		sim._shot_live = true
 		sim.puck.last_touch = 0
 		_main._remember()

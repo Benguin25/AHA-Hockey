@@ -13,12 +13,16 @@ const STEP: float = 1.0 / 120.0
 const GRAVITY: float = 9.8
 const PASSES: int = 10
 const DRAG: float = 0.998
+## Netting takes the speed out of him.
+const NET_DRAG: float = 0.975
 ## Share of its slide a joint loses each step it touches the ice.
 const RUB: float = 0.03
 ## How quickly the body is drawn to where the sim says he is.
 const PULL: float = 5.0
-## The stick follows him when it is further away than this.
-const STICK_NEAR: float = 1.3
+## The stick follows him when it is further away than this, and slides back to him
+## this fast, so that he can reach it when he gets up.
+const STICK_NEAR: float = 0.75
+const STICK_BACK: float = 1.1
 ## Parts of him the stick bounces off: joint, joint, how thick.
 const SOLID: Array[Array] = [
 	[Joint.HIPS, Joint.CHEST, 0.18], [Joint.CHEST, Joint.HEAD, 0.14], [Joint.LEG_L, Joint.KNEE_L, 0.11], [Joint.LEG_R, Joint.KNEE_R, 0.11],
@@ -29,6 +33,24 @@ const HIPS_CLEAR: float = 0.34
 const KEEP_TUMBLE: float = 0.6
 ## The floor beside the rink.
 const FLOOR: float = 0.20
+## The stick slides further on the ice than he does.
+const STICK_RUB: float = 0.008
+## How hard his muscles still pull each limb to where it hangs by itself, a step.
+const TONE: float = 0.022
+## Limits of his joints, in metres behind him: a hand, an elbow and a knee, and
+## how far his head goes back and forward from his neck.
+const HAND_BEHIND: float = 0.06
+const ELBOW_BEHIND: float = 0.20
+const KNEE_BEHIND: float = 0.10
+const HEAD_BACK: float = 0.09
+const HEAD_AHEAD: float = 0.17
+## Where a limp limb hangs: joint, the joint it hangs from, and the way (out, up his body, behind him).
+const HANGS: Array[Array] = [
+	[Joint.ELBOW_L, Joint.ARM_L, Vector3(0.20, -0.17, -0.04)], [Joint.ELBOW_R, Joint.ARM_R, Vector3(0.20, -0.17, -0.04)],
+	[Joint.HAND_L, Joint.ELBOW_L, Vector3(0.06, -0.10, -0.22)], [Joint.HAND_R, Joint.ELBOW_R, Vector3(0.06, -0.10, -0.22)],
+	[Joint.KNEE_L, Joint.LEG_L, Vector3(0.10, -0.36, -0.20)], [Joint.KNEE_R, Joint.LEG_R, Vector3(0.14, -0.40, -0.10)],
+	[Joint.FOOT_L, Joint.KNEE_L, Vector3(0.05, -0.38, 0.16)], [Joint.FOOT_R, Joint.KNEE_R, Vector3(0.05, -0.41, 0.06)]]
+
 ## How fast an arm or leg may twist round itself, radians a second.
 const TWIST: float = 14.0
 
@@ -86,9 +108,9 @@ func _init(rig: PlayerRig, body: Transform3D, shaft: Transform3D, blade: Transfo
 	var spin: float = clampf(force * 0.24, 1.5, 4.5)
 	for i: int in _at.size():
 		var high: float = clampf(_at[i].y / 1.6, 0.0, 1.0)
-		var go: Vector3 = speed * 0.8 + way * spin * (high * 1.7 - 0.7) + Vector3.UP * (spin * lerpf(0.60, 0.04, high) * lerpf(0.8, 1.5, clampf((force - 12.0) / 6.0, 0.0, 1.0)))
+		var go: Vector3 = speed * 0.8 + way * spin * (high * 1.7 - 0.7) + Vector3.UP * (spin * lerpf(0.74, 0.30, high) * lerpf(0.8, 1.35, clampf((force - 12.0) / 6.0, 0.0, 1.0)))
 		if i >= Joint.BUTT:
-			go = speed * 0.5 + Vector3.UP * (3.2 if i == Joint.BUTT else 4.6) + way.rotated(Vector3.UP, 0.9) * 2.2
+			go = speed * 0.6 + Vector3.UP * (1.5 if i == Joint.BUTT else 2.3) + way.rotated(Vector3.UP, 0.9) * (0.9 if i == Joint.BUTT else 1.8)
 		elif i in [Joint.HAND_L, Joint.HAND_R, Joint.FOOT_L]:
 			go += way.rotated(Vector3.UP, 1.4 if i == Joint.HAND_L else -1.2) * spin * 0.5
 		_was.append(_at[i] - go * STEP)
@@ -136,7 +158,7 @@ func _advance(goal: Vector2, rink: RinkSpec, over: bool) -> void:
 	var off := Vector2(goal.x - _at[Joint.HIPS].x, goal.y - _at[Joint.HIPS].z)
 	var pull: Vector2 = off * PULL * STEP
 	for i: int in _at.size():
-		var go: Vector3 = (_at[i] - _was[i]) * DRAG
+		var go: Vector3 = (_at[i] - _was[i]) * (DRAG if _net == 0.0 else NET_DRAG)
 		_was[i] = _at[i]
 		_at[i] += go + Vector3.DOWN * GRAVITY * STEP * STEP
 		if i < Joint.BUTT:
@@ -147,6 +169,12 @@ func _advance(goal: Vector2, rink: RinkSpec, over: bool) -> void:
 			# It slides along with him, so that he has not far to go for it.
 			_at[i] += Vector3(pull.x, 0.0, pull.y)
 			_was[i] += Vector3(pull.x, 0.0, pull.y)
+			if _at[Joint.HEEL].y < 0.3 and _at[Joint.BUTT].y < 0.3:
+				var back: Vector3 = _at[Joint.HIPS] - (_at[Joint.HEEL] + _at[Joint.BUTT]) * 0.5
+				back = Vector3(back.x, 0.0, back.z).normalized() * STICK_BACK * STEP
+				_at[i] += back
+				_was[i] += back
+	_hang()
 	for pass_number: int in PASSES:
 		for i: int in LINKS.size():
 			_hold(LINKS[i][0], LINKS[i][1], _long[i], LINKS[i][2])
@@ -157,6 +185,7 @@ func _advance(goal: Vector2, rink: RinkSpec, over: bool) -> void:
 			if _at[pair[0]].distance_to(_at[pair[1]]) > float(pair[2]):
 				_hold(pair[0], pair[1], pair[2], 0.6)
 		_unbend()
+		_stay_human()
 		_part_from_stick()
 	for i: int in _at.size():
 		_touch(i, rink, over and i < Joint.BUTT)
@@ -200,6 +229,48 @@ func _unbend() -> void:
 			_at[Joint.FOOT_L + i] += body.z * wrong * 0.25
 
 
+## He is limp, not made of rope: arms and legs drift to where they hang by themselves.
+func _hang() -> void:
+	var body: Basis = _frame(_at[Joint.ARM_R] - _at[Joint.ARM_L], _at[Joint.CHEST] - _at[Joint.HIPS])
+	for hang: Array in HANGS:
+		var way: Vector3 = hang[2]
+		if int(hang[0]) % 2 == Joint.ARM_L % 2:
+			way.x = -way.x
+		var fix: Vector3 = (_at[hang[1]] + body * way - _at[hang[0]]) * TONE
+		# What pulls the limb one way pulls his body the other way, or he could fly.
+		_at[hang[0]] += fix * 0.6
+		_was[hang[0]] += fix * 0.5
+		_at[hang[1]] -= fix * 0.4
+		_was[hang[1]] -= fix * 0.35
+
+
+## No arm goes through his back, no leg up behind him, and his neck only gives a little.
+func _stay_human() -> void:
+	var ribs: Basis = _frame(_at[Joint.ARM_R] - _at[Joint.ARM_L], _at[Joint.CHEST] - _at[Joint.HIPS])
+	var pelvis: Basis = _frame(_at[Joint.LEG_R] - _at[Joint.LEG_L], _at[Joint.CHEST] - _at[Joint.HIPS])
+	for i: int in 2:
+		_not_past(Joint.HAND_L + i, Joint.ARM_L + i, ribs.z, HAND_BEHIND)
+		_not_past(Joint.ELBOW_L + i, Joint.ARM_L + i, ribs.z, ELBOW_BEHIND)
+		_not_past(Joint.KNEE_L + i, Joint.LEG_L + i, pelvis.z, KNEE_BEHIND)
+		# An elbow points back or out, never forward past his hand.
+		var elbow: Vector3 = _at[Joint.ELBOW_L + i]
+		var wrong: float = ((_at[Joint.ARM_L + i] + _at[Joint.HAND_L + i]) * 0.5 - elbow).dot(ribs.z)
+		if wrong > 0.0:
+			_at[Joint.ELBOW_L + i] += ribs.z * wrong * 0.4
+			_at[Joint.HAND_L + i] -= ribs.z * wrong * 0.4
+	_not_past(Joint.HEAD, Joint.CHEST, ribs.z, HEAD_BACK)
+	_not_past(Joint.HEAD, Joint.CHEST, -ribs.z, HEAD_AHEAD)
+
+
+func _not_past(joint: int, from: int, way: Vector3, most: float) -> void:
+	var past: float = (_at[joint] - _at[from]).dot(way) - most
+	if past > 0.0:
+		_at[joint] -= way * past * 0.25
+		_was[joint] -= way * past * 0.2
+		_at[from] += way * past * 0.25
+		_was[from] += way * past * 0.2
+
+
 func _touch(i: int, rink: RinkSpec, over: bool) -> void:
 	var p: Vector3 = _at[i]
 	var flat := Vector2(p.x, p.z)
@@ -221,8 +292,9 @@ func _touch(i: int, rink: RinkSpec, over: bool) -> void:
 	if p.y < ground:
 		p.y = ground
 		_was[i].y = minf(_was[i].y, p.y + (p.y - _was[i].y) * 0.15) if _was[i].y > p.y else p.y
-		_was[i].x = lerpf(_was[i].x, p.x, RUB)
-		_was[i].z = lerpf(_was[i].z, p.z, RUB)
+		var rub: float = STICK_RUB if i >= Joint.BUTT else RUB
+		_was[i].x = lerpf(_was[i].x, p.x, rub)
+		_was[i].z = lerpf(_was[i].z, p.z, rub)
 	_at[i] = p
 
 

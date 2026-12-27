@@ -44,12 +44,14 @@ func _run() -> void:
 	var on_ice: int = 0
 	var slid: int = 0
 	var slide_total: float = 0.0
+	var slides: Dictionary[String, int] = {}
 	var under: int = 0
 	var frames: int = 0
 	var inside: int = 0
 	var when_inside: Dictionary[String, int] = {}
 	## Frames where his stick goes through him, and how deep, by what he was doing.
 	var poked: Dictionary[String, int] = {}
+	var where: Dictionary[StringName, int] = {}
 	var deepest: Dictionary[String, float] = {}
 	## Frames with both hands on the stick, those with the gloves in each other, and
 	## those with a glove beside the shaft. The last two by what he was doing.
@@ -61,6 +63,12 @@ func _run() -> void:
 	var bent: Dictionary[String, int] = {}
 	var worst_bend: float = 0.0
 	var worst_low_bend: float = 0.0
+	## Raised sticks whose toe points at the ice, arms in his own belly, sticks in
+	## another man and sticks through the boards or the glass.
+	var hanging: Dictionary[String, int] = {}
+	var arms_in: Dictionary[String, int] = {}
+	var stabbed: Dictionary[String, int] = {}
+	var walled: Dictionary[String, int] = {}
 	var puck_off: float = 0.0
 	var carried: int = 0
 	var jumps: Dictionary[String, int] = {}
@@ -94,6 +102,7 @@ func _run() -> void:
 			var deep: float = StickRoom.depth(view._rig, view._shaft.transform) if view._shaft.visible else 0.0
 			if deep > 0.02:
 				var move: String = view.doing().get_slice(" at ", 0) + (" limp" if view._doll != null else " down" if s.down else "")
+				where[StickRoom.worst_part] = where.get(StickRoom.worst_part, 0) + 1
 				poked[move] = poked.get(move, 0) + 1
 				deepest[move] = maxf(deepest.get(move, 0.0), snappedf(deep, 0.01))
 			var off: Vector2 = view.blade_off()
@@ -103,6 +112,24 @@ func _run() -> void:
 			if view._shaft.visible and (off.x > deg_to_rad(30.0) or off.y > 0.02):
 				var how: String = view.doing().get_slice(" at ", 0) + (" clip" if view._clips.playing() else "") + (" low" if view._blade.position.y < 0.05 else " high")
 				bent[how] = bent.get(how, 0) + 1
+			if s.place == SkaterState.Place.ICE and view._shaft.visible:
+				var act: String = view.doing().get_slice(" at ", 0) + (" limp" if view._doll != null else "")
+				var up: Vector3 = view._shaft.transform.basis.y.normalized()
+				var toe: Vector3 = -view._blade.transform.basis.z.normalized()
+				# How the toe turns away from the line of the shaft, up or down.
+				if view._doll == null and view._dropped.is_empty() and view._lying.is_empty() and view._blade.position.y > 0.5 and (toe - up * toe.dot(up)).y < -0.15:
+					hanging[act] = hanging.get(act, 0) + 1
+				if StickRoom.arm_depth(view._rig) > 0.03:
+					arms_in[act] = arms_in.get(act, 0) + 1
+				var low_end: Vector3 = view.global_transform * view._shaft.position
+				var high_end: Vector3 = view.global_transform * (view._shaft.transform * Vector3.UP)
+				var blade_end: Vector3 = view.global_transform * (view._blade.transform * Vector3(0, 0, -0.28))
+				if maxf(sim.rink.boards_distance(Vector2(blade_end.x, blade_end.z)), sim.rink.boards_distance(Vector2(low_end.x, low_end.z))) > 0.02:
+					walled[act] = walled.get(act, 0) + 1
+				for k: int in views.size():
+					if k != i and sim.skaters[k].place == SkaterState.Place.ICE and sim.skaters[k].pos.distance_to(s.pos) < 2.4 \
+							and StickRoom.depth_in(views[k]._rig, views[k].global_transform, low_end, high_end) > 0.04:
+						stabbed[act] = stabbed.get(act, 0) + 1
 			if view.both_hands():
 				var doing: String = view.doing().get_slice(" at ", 0)
 				var top: Vector2 = view.hand_on_shaft(0)
@@ -130,6 +157,10 @@ func _run() -> void:
 						on_ice += 1
 						var across: float = absf(gone.dot(skate.basis.x.normalized()))
 						slide_total += across
+						if across > 2.0:
+							var turning: float = absf(rad_to_deg(angle_difference(before[i].facing, s.facing)))
+							var kind: String = "%s%s%s%s" % [view.doing().get_slice(" at ", 0), " back" if s.backskating else "", " slow" if s.vel.length() < 4.0 else " mid" if s.vel.length() < 8.0 else " fast", " turning" if turning > 2.0 else ""]
+							slides[kind] = slides.get(kind, 0) + 1
 						slid += int(across > 2.0)
 				for joint: String in now:
 					var a: Vector3 = (now[joint] as Transform3D).origin - view.global_position
@@ -154,9 +185,11 @@ func _run() -> void:
 			puck_off += Vector2(blade.x - drawn.x, blade.z - drawn.z).length()
 	print("%d frames. Sideways slide of a skate on the ice: %.2f m/s average, over 2 m/s in %.1f%% of frames" % [
 		frames, slide_total / on_ice, 100.0 * slid / on_ice])
+	print("where they slide: ", slides)
 	print("skate under the ice: %d. Jumps in one frame: %s" % [under, jumps])
-	print("stick through his own body: ", poked, " deepest ", deepest)
+	print("stick through his own body: ", poked, " deepest ", deepest, " at ", where)
 	print("blade bent off the shaft: ", bent, ", worst %.0f degrees, %.0f with the blade on the ice" % [rad_to_deg(worst_bend), rad_to_deg(worst_low_bend)])
+	print("toe hangs down in the air: ", hanging, "\n  arm in his belly: ", arms_in, "\n  stick in another man: ", stabbed, "\n  stick through the boards: ", walled)
 	apart.sort()
 	print("both hands on the stick: ", held, "\n  gloves in each other: ", bunched, "\n  a glove beside the shaft: ", missed)
 	print("  between the hands: %.2f m in the worst 1%%, %.2f m in the worst 10%%, %.2f m usually" % [apart[apart.size() / 100], apart[apart.size() / 10], apart[apart.size() / 2]])

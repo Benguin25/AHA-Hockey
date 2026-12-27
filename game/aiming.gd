@@ -15,12 +15,26 @@ static func near_net(from: Vector2, attack_dir: float, rink: RinkSpec) -> bool:
 	return up_ice >= rink.blue_line_z() and up_ice <= rink.goal_line_z() - 0.3
 
 
-## Where a shot goes: the whole screen is the net. Cursor in the top right of the
-## screen, puck to the top right corner, always inside the posts and the bar.
-static func net_point(cursor: Vector2, screen: Vector2, attack_dir: float, rink: RinkSpec, t: CameraTuning) -> Vector3:
-	# -1 to 1 across and 0 to 1 up, full a little before the edge of the screen.
-	var across: float = clampf((cursor.x / screen.x * 2.0 - 1.0) / t.shot_screen, -1.0, 1.0)
-	var up: float = clampf((1.0 - cursor.y / screen.y * 2.0) / t.shot_screen, -1.0, 1.0) * 0.5 + 0.5
+## Where the net they attack is on the screen. When the camera leaves it at the very
+## top or above it, it counts as a little lower, so there is room to point over it.
+static func net_on_screen(camera: Camera3D, screen: Vector2, attack_dir: float, rink: RinkSpec, t: CameraTuning) -> Rect2:
+	var line: float = rink.goal_line_z() * attack_dir
+	var half: float = rink.net_width * 0.5
+	var low: Vector2 = camera.unproject_position(Vector3(attack_dir * half, 0.0, line))
+	var high: Vector2 = camera.unproject_position(Vector3(-attack_dir * half, rink.net_height, line))
+	var frame := Rect2(Vector2(minf(low.x, high.x), high.y), Vector2(absf(high.x - low.x), absf(low.y - high.y)))
+	frame.position.y = maxf(frame.position.y, screen.y * t.shot_headroom)
+	return frame
+
+
+## Where a shot goes: to the part of the net the cursor points at. Point at a corner,
+## or anywhere past it, and the puck goes to that corner, always inside the posts and
+## the bar. Net is where it is on the screen.
+static func net_point(cursor: Vector2, net: Rect2, attack_dir: float, rink: RinkSpec, t: CameraTuning) -> Vector3:
+	# -1 to 1 from the middle of the net. Corners are what people aim for, so they take up most of it.
+	var off: Vector2 = (cursor - net.get_center()) / (net.size * 0.5 * t.shot_reach).max(Vector2.ONE)
+	var across: float = signf(off.x) * pow(minf(absf(off.x), 1.0), t.shot_corners)
+	var up: float = -signf(off.y) * pow(minf(absf(off.y), 1.0), t.shot_corners) * 0.5 + 0.5
 	return Vector3(-attack_dir * across * (rink.net_width * 0.5 - t.shot_inset), up * (rink.net_height - t.shot_inset),
 		rink.goal_line_z() * attack_dir)
 

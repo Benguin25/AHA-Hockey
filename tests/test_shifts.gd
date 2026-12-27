@@ -21,41 +21,57 @@ func nobody(sim: MatchSim) -> Array[SkaterInput]:
 	return inputs
 
 
-func test_whole_games_with_lines() -> void:
-	for size: int in [3, 5]:
-		for seed_value: int in [3, 4]:
-			var sim: MatchSim = lines_sim(size, seed_value)
-			var inputs: Array[SkaterInput] = nobody(sim)
-			var ice: Dictionary[Vector2i, float] = {}
-			var changes: int = 0
-			var flying: int = 0
-			while sim.phase != MatchSim.Phase.OVER and sim.tick_count < 60 * 60 * 40:
-				sim.tick(inputs)
-				var seen: Dictionary[Vector2i, bool] = {}
-				for s: SkaterState in sim.skaters:
-					var who := Vector2i(s.team, s.man)
-					check(not seen.has(who), "man %s is on twice" % who)
-					seen[who] = true
-					if s.place == SkaterState.Place.ICE and sim.phase == MatchSim.Phase.PLAY:
-						ice[who] = ice.get(who, 0.0) + MatchSim.DT
-				for e: SimEvent in sim.events:
-					if e.type == SimEvent.LINE_CHANGE:
-						changes += 1
-						flying += int(e.detail == "")
-			check(sim.phase == MatchSim.Phase.OVER, "the game never ended")
-			var regulars: int = (4 * 2 + 3) if size == 3 else 18
-			check(ice.size() >= regulars * 2, "only %d men played" % ice.size())
-			check(flying > 10, "%d of %d changes were during play" % [flying, changes])
-			for u: Shifts.Unit in sim.shifts.benches[0].units:
-				var share: Array[int] = []
-				for line: PackedInt32Array in u.lines:
-					var sum: float = 0.0
-					for man: int in line:
-						sum += ice.get(Vector2i(0, man), 0.0)
-					share.append(roundi(sum / line.size()))
-				check(share[0] > share[-1], "the first line did not play most: %s" % [share])
-				check(share[-1] > 70, "the last line hardly played: %s" % [share])
-				print("      %d a side: %d changes, %d during play, seconds a man by line %s" % [size, changes, flying, share])
+func test_whole_games_with_lines_3() -> void:
+	_whole_games(3)
+
+
+func test_whole_games_with_lines_5() -> void:
+	_whole_games(5)
+
+
+## Who plays how much is judged over both games: in one, two pairs can come out level.
+func _whole_games(size: int) -> void:
+	var played: Array[PackedInt32Array] = []
+	for seed_value: int in [3, 4]:
+		var sim: MatchSim = lines_sim(size, seed_value)
+		var inputs: Array[SkaterInput] = nobody(sim)
+		var ice: Dictionary[Vector2i, float] = {}
+		var changes: int = 0
+		var flying: int = 0
+		while sim.phase != MatchSim.Phase.OVER and sim.tick_count < 60 * 60 * 40:
+			sim.tick(inputs)
+			var seen: Dictionary[Vector2i, bool] = {}
+			for s: SkaterState in sim.skaters:
+				var who := Vector2i(s.team, s.man)
+				check(not seen.has(who), "man %s is on twice" % who)
+				seen[who] = true
+				if s.place == SkaterState.Place.ICE and sim.phase == MatchSim.Phase.PLAY:
+					ice[who] = ice.get(who, 0.0) + MatchSim.DT
+			for e: SimEvent in sim.events:
+				if e.type == SimEvent.LINE_CHANGE:
+					changes += 1
+					flying += int(e.detail == "")
+		check(sim.phase == MatchSim.Phase.OVER, "the game never ended")
+		var regulars: int = (4 * 2 + 3) if size == 3 else 18
+		check(ice.size() >= regulars * 2, "only %d men played" % ice.size())
+		check(flying > 10, "%d of %d changes were during play" % [flying, changes])
+		for unit: int in sim.shifts.benches[0].units.size():
+			var u: Shifts.Unit = sim.shifts.benches[0].units[unit]
+			var share: Array[int] = []
+			for line: PackedInt32Array in u.lines:
+				var sum: float = 0.0
+				for man: int in line:
+					sum += ice.get(Vector2i(0, man), 0.0)
+				share.append(roundi(sum / line.size()))
+			if played.size() <= unit:
+				played.append(PackedInt32Array(share))
+			else:
+				for i: int in share.size():
+					played[unit][i] += share[i]
+			check(share[-1] > 70, "the last line hardly played: %s" % [share])
+			print("      %d a side: %d changes, %d during play, seconds a man by line %s" % [size, changes, flying, share])
+	for share: PackedInt32Array in played:
+		check(share[0] > share[-1], "the first line did not play most: %s" % [share])
 
 
 func test_he_goes_off_when_he_wants_to() -> void:

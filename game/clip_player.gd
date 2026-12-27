@@ -152,6 +152,11 @@ static func _like_a_guitar(rig: PlayerRig, shaft: Node3D, blade: Node3D) -> void
 
 static func _place(shaft: Node3D, blade: Node3D, start: Vector3, up: Vector3, beside: Vector3) -> void:
 	var side: Vector3 = (beside - up * beside.dot(up)).normalized()
+	# Off the ice the toe is up, like when he holds it with both hands.
+	var raised: float = maxf(smoothstep(0.08, 0.45, start.y), smoothstep(0.15, 0.55, absf(up.y)))
+	if raised > 0.0:
+		var wanted: Vector3 = SkaterView.toe_across(up, side.cross(up)).cross(-up)
+		side = side.rotated(up, side.signed_angle_to(wanted, up) * raised).normalized()
 	shaft.transform = Transform3D(Basis(side, up, side.cross(up)).scaled_local(Vector3(1, SHAFT, 1)), start)
 	# The blade sits on the end of it, the way SkaterView._bend_arms joins them.
 	var toe: Vector3 = (side.cross(up) - up).normalized()

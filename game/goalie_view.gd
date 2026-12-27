@@ -5,6 +5,8 @@ extends Node3D
 const PARTS: int = 4
 
 const LEAN: float = 0.62
+## A raised hand stays this far out to the side of his shoulder and in front of it.
+const ARM_OUT := Vector2(0.16, 0.34)
 
 var _rig: PlayerRig
 var _stick: MeshInstance3D
@@ -196,12 +198,24 @@ func show_state(blend: float, puck: Vector3, dt: float) -> void:
 	# The blade lies flat across the ice in front of him. The shaft leans up to
 	# the blocker at the angle the stick is made with, so that decides the spot.
 	var grip: Vector3 = at[7] + Vector3(0, 0.25, 0) * proud
+	grip = _in_front(1, chest, grip)
 	var lean: float = clampf((grip.z + 0.52) / maxf(grip.y, 0.2), 0.0, 0.9)
 	var up: Vector3 = Vector3(0.60, 0.80 * cos(lean), 0.80 * sin(lean))
 	var heel: Vector3 = grip - up * (grip.y / up.y)
 	_stick.transform = Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, lean), heel)
 	_rig.hold(1, chest, grip, -up)
 	_go_limp(dt)
+
+
+## A hand right by his own shoulder would fold his arm back into his mask. It goes
+## out in front and to the side of it instead.
+func _in_front(i: int, chest: Transform3D, hand: Vector3) -> Vector3:
+	var side: float = -1.0 if i == 0 else 1.0
+	var shoulder: Vector3 = chest * _rig.offset(&"chest", &"upper_arm_L" if i == 0 else &"upper_arm_R")
+	var off: Vector3 = hand - shoulder
+	var high: float = smoothstep(-0.30, 0.0, off.y)
+	var clear := Vector3(side * maxf(off.x * side, ARM_OUT.x), off.y, minf(off.z, -ARM_OUT.y))
+	return shoulder + off.lerp(clear, high)
 
 
 ## Off his feet and into the netting, then up again.

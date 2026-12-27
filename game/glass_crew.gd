@@ -14,6 +14,19 @@ const ASIDE: float = 4.2
 const BACK: float = 0.9
 const NEAR: float = 0.42
 
+## How high the pane is carried, how far over the boards it is lifted, and how far
+## it drops into the frame.
+const CARRIED: float = 0.74
+const OVER: float = 0.10
+const DROP: float = 0.14
+## Each man's place: past the end of the pane, and this far in from it.
+const PAST: float = 0.10
+const OFF: float = 0.40
+## Where his hands go: one under the bottom edge this far in from the end, one on
+## the end itself this far above that.
+const UNDER: float = 0.14
+const UPPER: float = 0.62
+
 signal pane_in
 
 var busy: bool = false
@@ -45,6 +58,15 @@ func build(rink: RinkSpec) -> void:
 	glass.metallic_specular = 0.9
 	_pane = Materials.add(self, Materials.box(Vector3(ArenaView.PANE - 0.03, rink.glass_height, 0.02)), glass)
 	_pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Polished edges, so that it is seen to be a sheet of glass.
+	var rim: StandardMaterial3D = Materials.flat(Color(0.72, 0.95, 0.90, 0.85), 0.1)
+	rim.emission_enabled = true
+	rim.emission = Color(0.22, 0.34, 0.32)
+	for side: float in [-1.0, 1.0]:
+		var end: MeshInstance3D = Materials.add(_pane, Materials.box(Vector3(0.018, rink.glass_height, 0.026)), rim)
+		end.position.x = side * (ArenaView.PANE * 0.5 - 0.02)
+		var edge: MeshInstance3D = Materials.add(_pane, Materials.box(Vector3(ArenaView.PANE - 0.03, 0.018, 0.026)), rim)
+		edge.position.y = side * rink.glass_height * 0.5
 	visible = false
 
 
@@ -74,8 +96,8 @@ func work(part: float, tuning: SimTuning, dt: float, scene: SkaterView.Scene) ->
 	var lift: float = smoothstep(THERE - 0.04, LIFTED, part)
 	var down: float = smoothstep(LIFTED, IN, part)
 	var half: float = _rink.glass_height * 0.5
-	var away: float = lerpf(lerpf(FROM, NEAR, walk), 0.0, smoothstep(0.55, 1.0, lift))
-	var high: float = lerpf(half + 0.22, _rink.board_height + half + 0.34, lift) - 0.34 * down
+	var away: float = lerpf(lerpf(FROM, NEAR, walk), 0.0, smoothstep(0.62, 1.0, lift))
+	var high: float = lerpf(CARRIED, _rink.board_height + OVER + DROP, lift) - DROP * down + half
 	_pane.global_transform = Transform3D(Basis(_into.cross(Vector3.UP), Vector3.UP, -_into).orthonormalized(), _hole + _into * away + _aside * (1.0 - walk) + Vector3.UP * high)
 	if part >= IN and not _done:
 		_done = true
@@ -84,21 +106,27 @@ func work(part: float, tuning: SimTuning, dt: float, scene: SkaterView.Scene) ->
 	var along: Vector3 = _into.cross(Vector3.UP).normalized()
 	for i: int in 2:
 		_before[i].copy_from(_now[i])
-		_place(i, walk, back)
+		_place(i, part, walk, back)
 		if _warm:
 			_before[i].copy_from(_now[i])
 		elif dt > 0.0:
 			_now[i].vel = (_now[i].pos - _before[i].pos) / dt
 		var side: float = -1.0 if i == 0 else 1.0
-		var edge: Vector3 = _pane.global_position + along * side * (ArenaView.PANE * 0.5 + 0.02)
-		# Once it is in they give it a slap with both hands.
-		var slap: float = smoothstep(IN, IN + 0.05, part) * (0.5 + 0.5 * cos((part - IN) * 75.0))
+		var bottom: Vector3 = _pane.global_position + Vector3.DOWN * half
+		var end: Vector3 = along * side * ArenaView.PANE * 0.5
+		var let_go: float = 1.0 - smoothstep(IN + 0.10, IN + 0.15, part)
+		# Facing the boards, the first man has the pane on his left. Once it is in, both
+		# lean on it to seat it.
+		var seated: float = smoothstep(IN - 0.02, IN + 0.03, part)
+		var under: int = i
+		_men[i].hands[under] = (bottom + end - along * side * UNDER + Vector3.DOWN * 0.03).lerp(bottom + end - along * side * 0.30 + _into * 0.05 + Vector3.UP * 0.22, seated)
+		_men[i].palms[under] = Vector3.UP.lerp(-_into, seated)
+		_men[i].hands[1 - under] = (bottom + end + along * side * 0.03 + Vector3.UP * UPPER).lerp(bottom + end + along * side * 0.05 + _into * 0.05 + Vector3.UP * 0.46, seated)
+		_men[i].palms[1 - under] = (-along * side).lerp(-_into, seated)
 		for h: int in 2:
-			var at: Vector3 = edge
-			at.y = clampf(_pane.global_position.y - half * 0.45 + 0.42 * h, 0.85 + 0.42 * h, 1.45 + 0.35 * h)
-			at += _into * (0.05 + (0.20 * slap if part > IN else 0.0))
-			_men[i].hands[h] = at
-			_men[i].held[h] = 1.0 - smoothstep(IN + 0.03, IN + 0.09, part)
+			_men[i].held[h] = let_go
+		_men[i].carries = 1.0 - 0.6 * back
+		_men[i].lifts = lift * (1.0 - 0.5 * down)
 		_men[i].show_state(_now[i], _now[i], 1.0, tuning, dt, scene)
 		if _warm:
 			for k: int in 30:
@@ -107,9 +135,11 @@ func work(part: float, tuning: SimTuning, dt: float, scene: SkaterView.Scene) ->
 
 
 ## Each has his own end of the pane, and faces the boards.
-func _place(i: int, walk: float, back: float) -> void:
+func _place(i: int, part: float, walk: float, back: float) -> void:
 	var along: Vector3 = _into.cross(Vector3.UP).normalized()
-	var at: Vector3 = _hole + _into * (lerpf(FROM, NEAR, walk) + 0.32 + BACK * back) + _aside * (1.0 - walk) + along * (-1.0 if i == 0 else 1.0) * (ArenaView.PANE * 0.5 + 0.26)
+	var at: Vector3 = _hole + _into * (lerpf(FROM, NEAR, walk) + OFF + BACK * back - (NEAR - 0.02) * smoothstep(THERE - 0.06, THERE + 0.10, part) * (1.0 - back)) + _aside * (1.0 - walk) + along * (-1.0 if i == 0 else 1.0) * (ArenaView.PANE * 0.5 + PAST)
 	_now[i].id = -1
 	_now[i].pos = Vector2(at.x, at.z)
-	_now[i].facing = Vector2(-_into.x, -_into.z).angle()
+	# Half turned to where he is going until he is there.
+	var way: Vector3 = -_into - _aside.normalized() * 0.7 * (1.0 - smoothstep(0.75, 1.0, walk))
+	_now[i].facing = Vector2(way.x, way.z).angle()

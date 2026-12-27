@@ -30,7 +30,7 @@ func _play() -> void:
 		_main._tell_everyone(sim.events.duplicate())
 		_main._replay.best = null
 		sim.blow(0.6, Vector2.ZERO, "glass")
-		await _film("glass_crew", 16, 14, Vector3.INF, Vector3.ZERO)
+		await _film("glass_crew", 16, 24, Vector3.INF, Vector3.ZERO)
 	if only.is_empty() or "fight" in only:
 		sim._set_faceoff(Vector2.ZERO)
 		sim.phase = MatchSim.Phase.PLAY

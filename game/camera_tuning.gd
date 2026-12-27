@@ -32,5 +32,9 @@ extends Resource
 @export_range(0, 1, 0.01) var shake_size: float
 ## Shots aim at least this far inside the posts and bar. Bigger is safer but easier to save.
 @export_range(0, 0.6, 0.01) var shot_inset: float
-## Share of the way from the middle to the edge of the screen that already means a corner.
-@export_range(0.2, 1, 0.01) var shot_screen: float
+## How far from the middle of the net the cursor has to be for a corner. 1 is on the post.
+@export_range(0.5, 6, 0.05) var shot_reach: float
+## 1 is even. Smaller gives the corners more room and the middle less.
+@export_range(0.2, 1, 0.01) var shot_corners: float
+## The net counts as at least this far below the top of the screen, as a share of it.
+@export_range(0, 0.3, 0.01) var shot_headroom: float

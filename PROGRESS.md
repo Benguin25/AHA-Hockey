@@ -26,7 +26,47 @@
 - **All 32 joke teams, 5-on-5 goalies (Ben's overnight list):** version 0.18.0, protocol 20. See below. Waiting for Ben to play it.
 - **Season mode (Ben's overnight list):** version 0.19.0, protocol 20. See below. Waiting for Ben to play it.
 - **AHA Hockey 26: Be a Pro, full rosters and the opening (milestone 10, Ben's asks):** version 0.20.0, protocol 21. See below. Waiting for Ben to play it.
+- **Aim, sticks, bodies, falls, glass (Ben's list after 0.20.0):** version 0.21.0, protocol 21. See below. Waiting for Ben to play it.
 - **Order from here:** Ben's feedback, the two-house test for 5.
+
+## Version 0.21.0: aim, sticks and bodies
+
+Protocol 21. Nothing in `sim/` changed, so scoring, goalies, the puck and hit strength are exactly as in 0.20.0.
+
+- **Aim (Ben):** measured from the net on the screen, not from the screen. Point at a corner of the net or anywhere past it. `Aiming.net_on_screen` finds the net through the camera. One-timers too.
+- **Stick:** the toe points up when the stick is raised (it hung down, also in the PLAY picture). The old check only measured how far the blade was bent. The blade never moves faster than 24 m/s, goes round him in a big swing, gives way to other men and stays inside the boards.
+- **Slap shot:** side-on, weight on the back leg, blade down past the back skate and through the puck.
+- **Skates:** in a quick turn he steps round instead of sliding.
+- **Falls (`ragdoll.gd`):** joints have limits, limbs hang naturally, and big hits throw him. His stick lands near him and he picks it up. Loose helmets settle.
+- **Over the boards:** both hands on top on the way back. Men on the bench get up and out of the way.
+- **Glass:** crumbs and clumps that drop like a curtain, jagged edges left in the frame.
+- **Repair:** two men in yellow carry the pane with one hand under it and one on its end, lift it over, drop it in and lean on it.
+- **Goalies:** checked up close for the first time with the new body. A high blocker no longer folds into his mask.
+
+| Tuning, `camera.tres` | From | To |
+|---|---|---|
+| `shot_screen` (corner = this share of the screen) | 0.5 | gone |
+| `shot_reach` (1 = on the post) | | 1.6 |
+| `shot_corners` (smaller = less middle) | | 0.7 |
+| `shot_headroom` | | 0.08 |
+
+| `check_animation.gd`, 3-on-3, 54,000 frames | Before | After |
+|---|---|---|
+| Toe hangs down on a raised stick | 1,073 | 4 |
+| Stick through the boards | 458 | 62 |
+| Stick through his own body | 686 | 466 |
+| Arm in his own belly | 1,521 | 613 |
+| Skate sliding over 2 m/s | 7.0% | 5.8% (over a third of it is hard stops) |
+
+`tools/pose_look.gd` is new: every move up close from two sides.
+
+**Fixed on the way:** `test_whole_games_with_lines` already failed in 0.20.0 (two defense pairs 2 seconds apart in one game). It now judges both games together.
+
+Checked: all tests. Six games played by 0.20.0 and by this version came out exactly the same. 40 games Pro v Pro: 22 to 18, 3.67 goals per team, 77.7% saves (just under the target), 69.0% passes, puck never still over 1.63 s, no bad numbers. `tools/aim_check.tscn`: 21 of 21 shots went where they were pointed.
+
+**Known:** the stick still brushes his body in about 1 frame in 100, and jumps in some captured celebrations, mostly 5-on-5. Nobody has played this by hand.
+
+**Later (ideas for look and feel, not built):** a short freeze on big hits, snow spray that builds up on the glass and boards, breath and sweat in close shots, jerseys that move, ice reflections of the lamps and boards, a puck trail that grows with shot speed.
 
 ## Version 0.20.0: AHA Hockey 26
 

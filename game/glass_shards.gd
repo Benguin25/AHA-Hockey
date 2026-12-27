@@ -1,9 +1,19 @@
 class_name GlassShards
 extends MultiMeshInstance3D
-## Pieces of a broken pane: they fly, bounce, slide and lie there until the glass
-## is mended. For show only.
+## Pieces of a broken pane. Rink glass goes to crumbs, with some clumps that hold
+## together: most of it drops like a curtain, and only what was hit flies. The
+## pieces lie there until the glass is mended. For show only.
 
-const PER_PANE: int = 170
+const PER_PANE: int = 420
+## Share of the pieces that are clumps, and how big crumbs and clumps are.
+const CLUMPS: float = 0.13
+const CRUMB := Vector2(0.018, 0.05)
+const CLUMP := Vector2(0.09, 0.26)
+const THICK: float = 0.012
+## Further than this from the blow it just falls.
+const BLOW: float = 0.75
+## The whole pane does not let go at once.
+const SLOWEST: float = 0.22
 const PANES: int = 3
 const GRAVITY: float = 9.8
 
@@ -12,6 +22,8 @@ var _go := PackedVector3Array()
 var _turn: Array[Basis] = []
 var _spin := PackedVector3Array()
 var _moving := PackedByteArray()
+## How long each piece still hangs in the frame.
+var _wait := PackedFloat32Array()
 var _next: int = 0
 var _rink: RinkSpec
 var _awake: bool = false
@@ -35,17 +47,28 @@ func build(rink: RinkSpec) -> void:
 	_go.resize(count)
 	_spin.resize(count)
 	_moving.resize(count)
+	_wait.resize(count)
 	_turn.resize(count)
 	custom_aabb = AABB(Vector3(-20, -1, -35), Vector3(40, 12, 70))
 	clear()
 
 
+## An uneven lump with five corners and a real edge, so that it catches the light.
 static func _piece() -> Mesh:
+	var rim: Array[Vector2] = [Vector2(-0.5, -0.30), Vector2(0.05, -0.5), Vector2(0.5, -0.12), Vector2(0.28, 0.42), Vector2(-0.30, 0.5)]
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for p: Vector2 in [Vector2(-0.5, -0.35), Vector2(0.5, -0.45), Vector2(0.1, 0.6)]:
-		tool.set_normal(Vector3.BACK)
-		tool.add_vertex(Vector3(p.x, p.y, 0))
+	for face: float in [0.5, -0.5]:
+		tool.set_normal(Vector3(0, 0, face * 2.0))
+		for i: int in range(1, rim.size() - 1):
+			for p: Vector2 in [rim[0], rim[i], rim[i + 1]]:
+				tool.add_vertex(Vector3(p.x, p.y, face))
+	for i: int in rim.size():
+		var a: Vector2 = rim[i]
+		var b: Vector2 = rim[(i + 1) % rim.size()]
+		tool.set_normal(Vector3((b - a).y, -(b - a).x, 0).normalized())
+		for p: Vector3 in [Vector3(a.x, a.y, 0.5), Vector3(b.x, b.y, 0.5), Vector3(b.x, b.y, -0.5), Vector3(a.x, a.y, 0.5), Vector3(b.x, b.y, -0.5), Vector3(a.x, a.y, -0.5)]:
+			tool.add_vertex(p)
 	return tool.commit()
 
 
@@ -62,12 +85,19 @@ func burst(at: Vector3, wide: float, speed: float) -> void:
 		var up: float = randf() * _rink.glass_height
 		_at[k] = Vector3(at.x, _rink.board_height + up, at.z) + side * u + away * 0.09
 		var from_middle := Vector3(_at[k].x - at.x, _at[k].y - at.y, _at[k].z - at.z)
-		# Most of it goes out with him, and enough comes back onto the ice to see.
-		var way: float = 1.0 if randf() < 0.55 else -0.6
-		_go[k] = away * way * randf_range(0.2, 1.0) * push + from_middle * randf_range(0.5, 2.2) + Vector3.UP * randf_range(-0.5, 1.6)
-		_spin[k] = Vector3(randf_range(-14, 14), randf_range(-14, 14), randf_range(-14, 14))
-		var size: float = randf_range(0.03, 0.10) if randf() < 0.75 else randf_range(0.10, 0.22)
-		_turn[k] = Basis(Quaternion.from_euler(Vector3(randf() * TAU, randf() * TAU, randf() * TAU))).scaled(Vector3.ONE * size)
+		var hard: float = exp(-pow(from_middle.length() / BLOW, 2.0))
+		# What he went through goes out with him. The rest crumbles down on both sides.
+		var way: float = 1.0 if randf() < 0.45 + 0.4 * hard else -0.7
+		_go[k] = away * way * (randf_range(0.1, 0.5) + randf_range(0.3, 1.0) * push * hard) \
+				+ from_middle * randf_range(0.6, 2.6) * hard + side * randf_range(-0.25, 0.25) + Vector3.UP * randf_range(0.0, 1.8) * hard
+		_wait[k] = randf() * SLOWEST * (1.0 - hard)
+		var clump: bool = randf() < CLUMPS
+		var size: float = randf_range(CLUMP.x, CLUMP.y) if clump else randf_range(CRUMB.x, CRUMB.y)
+		var turn: float = (3.5 if clump else 14.0) * (0.3 + 0.7 * hard)
+		_spin[k] = Vector3(randf_range(-turn, turn), randf_range(-turn, turn), randf_range(-turn, turn))
+		# Every piece a different shape. It starts in the plane of the pane.
+		var flat: Basis = Basis(side, Vector3.UP, -away) * Basis(Vector3.BACK, randf() * TAU)
+		_turn[k] = flat * Basis.from_scale(Vector3(size, size * randf_range(0.45, 1.0), THICK))
 		_moving[k] = 1
 	_awake = true
 
@@ -87,6 +117,10 @@ func advance(dt: float) -> void:
 		if _moving[i] == 0:
 			continue
 		_awake = true
+		_wait[i] -= dt
+		if _wait[i] > 0.0:
+			multimesh.set_instance_transform(i, Transform3D(_turn[i], _at[i]))
+			continue
 		_go[i].y -= GRAVITY * dt
 		_at[i] += _go[i] * dt
 		var past: float = _rink.boards_distance(Vector2(_at[i].x, _at[i].z))
@@ -98,8 +132,8 @@ func advance(dt: float) -> void:
 			if _go[i].length() < 0.35:
 				# Flat on the ice.
 				_moving[i] = 0
-				var size: float = _turn[i].x.length()
-				_turn[i] = Basis(Quaternion(Vector3.UP, randf() * TAU) * Quaternion(Vector3.RIGHT, -PI * 0.5)).scaled(Vector3.ONE * size)
+				var size: Vector3 = _turn[i].get_scale()
+				_turn[i] = Basis(Quaternion(Vector3.UP, randf() * TAU) * Quaternion(Vector3.RIGHT, -PI * 0.5)) * Basis.from_scale(size)
 		else:
 			_turn[i] = Basis.from_euler(_spin[i] * dt) * _turn[i]
 		multimesh.set_instance_transform(i, Transform3D(_turn[i], _at[i]))

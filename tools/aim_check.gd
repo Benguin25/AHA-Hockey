@@ -1,10 +1,11 @@
 extends "res://tools/capture.gd"
-## Real clicks in the real game: the mouse goes to a part of the screen, a shot is
+## Real clicks in the real game: the mouse goes to a part of the net, a shot is
 ## taken, and this says where it crossed the goal line. The goalie is out of it.
 ## Run: godot --path . --windowed --resolution 960x540 res://tools/aim_check.tscn
 
-const SPOTS: Array[Array] = [["left", 0.2, 0.5], ["right", 0.8, 0.5], ["middle", 0.5, 0.5],
-	["top left", 0.2, 0.2], ["top right", 0.8, 0.2], ["low left", 0.2, 0.8], ["low right", 0.8, 0.8]]
+## Where the mouse is, seen from the middle of the net: 1 is a post, the bar or the ice.
+const SPOTS: Array[Array] = [["left", -1.3, 0.0], ["right", 1.3, 0.0], ["middle", 0.0, 0.0],
+	["top left", -1.3, -1.3], ["top right", 1.3, -1.3], ["low left", -1.3, 1.3], ["low right", 1.3, 1.3]]
 ## Where he shoots from and how he is skating.
 const FROM: Array[Array] = [[Vector2(0, -16), Vector2(0, -5)], [Vector2(-6, -19), Vector2(7, 0)], [Vector2(6, -14), Vector2(0, 8)]]
 
@@ -37,8 +38,11 @@ func _play() -> void:
 			me.vel = from[1]
 			me.facing = me.vel.angle()
 			sim._give_puck(me)
-			_point(screen * Vector2(spot[1], spot[2]))
 			await _wait(0.25)
+			var net: Rect2 = Aiming.net_on_screen(_main.camera, screen, -1.0, sim.rink, _main._camera_tuning)
+			var asked_at: Vector2 = net.get_center() + net.size * 0.5 * Vector2(spot[1], spot[2])
+			_point(asked_at)
+			await get_tree().process_frame
 			if spot[0] in ["top right", "low left"] and from == FROM[0]:
 				await _shot("aim_%s" % (spot[0] as String).replace(" ", "_"))
 			_click(true)
@@ -47,7 +51,6 @@ func _play() -> void:
 			if spot[0] == "top right" and from == FROM[0]:
 				await _shot("aim_pressed")
 			_click(false)
-			var asked_at: Vector2 = screen * Vector2(spot[1], spot[2])
 			if _main._keys.cursor.distance_to(asked_at) > 2.0:
 				said += "  SOMEBODY MOVED THE MOUSE"
 				wrong += 1
@@ -67,11 +70,11 @@ func _play() -> void:
 			var middle: Vector2 = _main.camera.unproject_position(Vector3(0, at.y, at.z))
 			var side: float = _main.camera.unproject_position(at).x - middle.x
 			var hit: bool = sim.rink.in_net_mouth(at)
-			var asked: float = float(spot[1]) - 0.5
+			var asked: float = float(spot[1])
 			var ok: bool = asked == 0.0 and absf(at.x) < 0.5 or asked != 0.0 and signf(side) == signf(asked)
-			if float(spot[2]) < 0.4:
+			if float(spot[2]) < 0.0:
 				ok = ok and at.y > 0.6
-			elif float(spot[2]) > 0.6:
+			elif float(spot[2]) > 0.0:
 				ok = ok and at.y < 0.4
 			shots += 1
 			on_net += int(hit)

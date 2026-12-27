@@ -299,4 +299,7 @@ func _aim_at_net(spot: Vector2) -> void:
 	var rink: RinkSpec = _main.sim.rink
 	var screen: Vector2 = get_viewport().get_visible_rect().size
 	var part := Vector2(spot.x / (rink.net_width * 0.5 - t.shot_inset), 1.0 - 2.0 * spot.y / (rink.net_height - t.shot_inset))
-	_point(screen * 0.5 * (Vector2.ONE + part.clampf(-1.0, 1.0) * t.shot_screen))
+	part = part.clampf(-1.0, 1.0)
+	part = Vector2(signf(part.x) * pow(absf(part.x), 1.0 / t.shot_corners), signf(part.y) * pow(absf(part.y), 1.0 / t.shot_corners))
+	var net: Rect2 = Aiming.net_on_screen(_main.camera, screen, -1.0, rink, t)
+	_point(net.get_center() + part * net.size * 0.5 * t.shot_reach)

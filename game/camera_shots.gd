@@ -144,7 +144,7 @@ func begin_repair(hole: Vector3, into: Vector3) -> void:
 	if along.dot(hole) > 0.0:
 		along = -along
 	current = true
-	look_at_from_position(hole + into * 5.6 + along * 3.0 + Vector3.UP * 2.1, hole + into * 0.6 + Vector3.UP * 1.45)
+	look_at_from_position(hole + into * 4.7 + along * 2.6 + Vector3.UP * 1.9, hole + into * 0.6 + Vector3.UP * 1.45)
 
 
 ## Picks where to watch a moment from. others are in the way.

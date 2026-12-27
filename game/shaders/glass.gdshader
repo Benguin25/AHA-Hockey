@@ -35,13 +35,18 @@ void fragment() {
 			// Teeth of glass still stand in the frame.
 			float side = abs(x - pane * 0.5);
 			float along = side < UV.y ? UV.y : UV.x;
-			float tooth = abs(fract(along * 5.3 + sin(along * 9.0) * 0.4) - 0.5) * 2.0;
-			tooth *= 0.05 + 0.20 * abs(sin(along * 7.7 + broken[i]));
+			// Straight breaks between points at uneven depths.
+			float spot = along * 9.0 + broken[i] * 3.7;
+			float before = fract(sin(floor(spot) * 91.7) * 437.5);
+			float after = fract(sin((floor(spot) + 1.0) * 91.7) * 437.5);
+			float tooth = 0.015 + 0.17 * pow(mix(before, after, fract(spot)), 2.5);
+			// Little is left standing up high.
+			tooth *= mix(1.0, 0.35, smoothstep(0.3, height, UV.y));
 			float gap = min(side, UV.y) - tooth;
 			if (gap > 0.0) {
 				discard;
 			}
-			cut = 1.0 - smoothstep(0.0, 0.02, -gap);
+			cut = 0.35 + 0.65 * (1.0 - smoothstep(0.0, 0.015, -gap));
 		}
 	}
 	float joint = line(x - pane * 0.5, 0.020);

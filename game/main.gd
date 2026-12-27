@@ -1005,6 +1005,8 @@ func _show_event(e: SimEvent) -> void:
 			camera.shake(1.3 if e.detail == "smash" else 0.85 if big else 0.5)
 		SimEvent.BUMP:
 			effects.burst(e.pos, 0.3)
+		SimEvent.BACK_ON:
+			benches.sit_down(e.skater)
 		SimEvent.PUNCH:
 			camera.shake(0.3)
 		SimEvent.FIGHT_START:
@@ -1016,6 +1018,7 @@ func _show_event(e: SimEvent) -> void:
 				box_men.sit(sim.skaters[id], _skater_views[id].face(), e.power)
 		SimEvent.GLASS_BREAK, SimEvent.OVER_BOARDS:
 			if e.type == SimEvent.OVER_BOARDS:
+				benches.make_room(e.skater, e.pos)
 				effects.burst(e.pos, 1.0)
 			camera.shake(1.0)
 		SimEvent.GOALIE_DOWN:
@@ -1309,7 +1312,8 @@ func _is_shooting(shooting: bool) -> bool:
 
 
 func _net_point() -> Vector3:
-	return Aiming.net_point(_keys.cursor, get_viewport().get_visible_rect().size, _attack_dir(), sim.rink, _camera_tuning)
+	var net: Rect2 = Aiming.net_on_screen(camera, get_viewport().get_visible_rect().size, _attack_dir(), sim.rink, _camera_tuning)
+	return Aiming.net_point(_keys.cursor, net, _attack_dir(), sim.rink, _camera_tuning)
 
 
 func _remember() -> void:

@@ -1,5 +1,5 @@
 extends TestCase
-## Shots go on net wherever the cursor is, to the corner it is in on the screen.
+## Shots go on net wherever the cursor is, to the corner of the net it points at.
 
 
 func _camera() -> CameraTuning:
@@ -7,20 +7,34 @@ func _camera() -> CameraTuning:
 
 
 const SCREEN := Vector2(1920, 1080)
+## Where the net is on the screen: small, near the top and not in the middle.
+const NET := Rect2(750, 160, 95, 58)
 
 
-func test_the_screen_is_the_net() -> void:
+## A spot on the screen, seen from the middle of the net. 1 is a post, the bar or the ice.
+func _by(x: float, y: float) -> Vector2:
+	return NET.get_center() + NET.size * 0.5 * Vector2(x, y)
+
+
+func test_a_shot_goes_where_the_net_is_pointed_at() -> void:
 	var r: RinkSpec = rink()
+	var t: CameraTuning = _camera()
 	for dir: float in [-1.0, 1.0]:
-		for x: float in [0.0, 0.1, 0.5, 0.9, 1.0]:
+		for x: float in [0.0, 0.1, 0.35, 0.41, 0.45, 0.9, 1.0]:
 			for y: float in [0.0, 0.5, 1.0]:
-				var spot: Vector3 = Aiming.net_point(SCREEN * Vector2(x, y), SCREEN, dir, r, _camera())
+				var cursor: Vector2 = SCREEN * Vector2(x, y)
+				var spot: Vector3 = Aiming.net_point(cursor, NET, dir, r, t)
 				check(r.in_net_mouth(spot) and spot.y >= 0.0, "screen %.1f, %.1f aims at %s" % [x, y, spot])
 				# Attacking the other way the camera looks the other way too.
-				check(signf(spot.x * -dir) == signf(x - 0.5), "screen %.1f picked %.2f" % [x, spot.x])
-		var top: Vector3 = Aiming.net_point(SCREEN * Vector2(0.95, 0.05), SCREEN, dir, r, _camera())
-		check(top.y > r.net_height * 0.7 and absf(top.x) > r.net_width * 0.3, "the top corner is at %s" % top)
-		check(Aiming.net_point(SCREEN * Vector2(0.5, 0.95), SCREEN, dir, r, _camera()).y < 0.05, "low is not low")
+				check(signf(spot.x * -dir) == signf(cursor.x - NET.get_center().x), "screen %.2f picked %.2f" % [x, spot.x])
+		var widest: float = r.net_width * 0.5 - t.shot_inset
+		var top: Vector3 = Aiming.net_point(_by(t.shot_reach, -t.shot_reach), NET, dir, r, t)
+		check(is_equal_approx(absf(top.x), widest) and top.y > r.net_height * 0.7, "the top corner is at %s" % top)
+		check(top.is_equal_approx(Aiming.net_point(Vector2(1900, 5), NET, dir, r, t)), "further out is another corner")
+		var post: Vector3 = Aiming.net_point(_by(1.0, -1.0), NET, dir, r, t)
+		check(absf(post.x) > widest * 0.65 and post.y > r.net_height * 0.55, "the corner itself gives only %s" % post)
+		check(absf(Aiming.net_point(_by(0.0, 0.0), NET, dir, r, t).x) < 0.01, "the middle is not the middle")
+		check(Aiming.net_point(_by(0.0, 2.0), NET, dir, r, t).y < 0.05, "low is not low")
 
 
 ## Real shots, with their usual error, from all over the zone.
@@ -38,7 +52,7 @@ func test_shots_hit_the_net() -> void:
 			skater.vel = Vector2.from_angle(random.randf() * TAU) * 5.0
 			var from := Vector3(skater.pos.x, t.puck_half_height, skater.pos.y)
 			var cursor: Vector2 = SCREEN * Vector2(0.02 if i % 2 == 0 else 0.98, 0.02 if i % 4 < 2 else 0.98)
-			var aim: Vector3 = Aiming.net_point(cursor, SCREEN, -1.0, rink(), _camera())
+			var aim: Vector3 = Aiming.net_point(cursor, NET, -1.0, rink(), _camera())
 			var vel: Vector3 = Shooting.release(skater, from, aim, kind, 0.0, t, random)
 			on_net += int(rink().in_net_mouth(rink().crossing(from, vel, -1.0, t.gravity)))
 		var share: float = on_net / 600.0
@@ -65,7 +79,7 @@ func test_help_keeps_hard_shots_on_net() -> void:
 				skater.vel = skater.facing_dir() * 9.0
 				skater.windup = 0.6
 				var from := Vector3(skater.pos.x, t.puck_half_height, skater.pos.y)
-				var aim: Vector3 = Aiming.net_point(SCREEN * Vector2(0.05 if i % 8 < 4 else 0.95, 0.1 if i % 3 == 0 else 0.9), SCREEN, -1.0, net, camera)
+				var aim: Vector3 = Aiming.net_point(SCREEN * Vector2(0.05 if i % 8 < 4 else 0.95, 0.1 if i % 3 == 0 else 0.9), NET, -1.0, net, camera)
 				var vel: Vector3 = Shooting.release(skater, from, aim, kind, how[2], t, random, i % 2 == 1)
 				on_net[i % 2] += int(net.in_net_mouth(net.crossing(from, vel, -1.0, t.gravity)))
 			print("      %s, %s: on net %.2f, was %.2f without help" % [kind, how[0], on_net[1] / 600.0, on_net[0] / 600.0])
@@ -84,7 +98,7 @@ func test_a_friends_right_is_his_right_at_the_other_net() -> void:
 	random.seed = 4
 	for across: float in [0.2, 0.8]:
 		var input := SkaterInput.new()
-		input.aim = Aiming.net_point(SCREEN * Vector2(across, 0.5), SCREEN, -1.0, rink(), _camera())
+		input.aim = Aiming.net_point(SCREEN * Vector2(across, 0.5), NET, -1.0, rink(), _camera())
 		input.assist = true
 		var out := Packet.new()
 		InputFrame.take(input, false, InputFrame.new()).write(out, side)
@@ -96,4 +110,4 @@ func test_a_friends_right_is_his_right_at_the_other_net() -> void:
 		var from := Vector3(2, t.puck_half_height, 14)
 		var vel: Vector3 = Shooting.release(skater, from, there.aim, "wrist", 0.0, t, random, there.assist)
 		var seen: Vector3 = side.place(rink().crossing(from, vel, 1.0, t.gravity))
-		check(rink().in_net_mouth(seen) and signf(seen.x) == signf(across - 0.5), "aimed at %.1f of the screen, crossed at %s" % [across, seen])
+		check(rink().in_net_mouth(seen) and signf(seen.x) == signf(SCREEN.x * across - NET.get_center().x), "aimed at %.1f of the screen, crossed at %s" % [across, seen])

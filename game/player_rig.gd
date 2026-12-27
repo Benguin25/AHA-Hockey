@@ -22,6 +22,8 @@ var paint: ShaderMaterial
 ## Which of the men he is.
 var face: int = 0
 var body: MeshInstance3D
+## How far each elbow is swung out to the side, 0 to 1.
+var elbow_out := Vector2.ZERO
 var _heads: Array[MeshInstance3D] = []
 var _bone: Dictionary[StringName, int] = {}
 
@@ -152,7 +154,7 @@ func grip(i: int, chest: Transform3D, at: Vector3, to_blade: Vector3) -> Transfo
 	var hand := StringName("hand" + word)
 	var shoulder: Vector3 = chest * (rest[upper] - rest[&"chest"])
 	var rest_hand: Basis = hand_frame(rest[hand] - rest[fore], Vector3(-0.25 * side, 0.45, -1.0), side)
-	var pole: Vector3 = chest.basis * Vector3(side * 0.9, -0.45, 0.75)
+	var pole: Vector3 = chest.basis * Vector3(side * 0.9, -0.45, 0.75).lerp(Vector3(side * 1.25, 0.25, 0.05), elbow_out[i])
 	var fingers: Vector3 = at - shoulder
 	var turn := Basis.IDENTITY
 	var wrist: Vector3 = at
@@ -178,7 +180,7 @@ func pose_arm(i: int, chest: Transform3D, wrist: Transform3D, loose: float = 0.0
 	# Never further than the arm is long, or the hand would come off.
 	var longest: float = rest[upper].distance_to(rest[fore]) + rest[fore].distance_to(rest[StringName("hand" + word)]) - 0.005
 	var at: Vector3 = shoulder + (wrist.origin - shoulder).limit_length(longest)
-	var pole: Vector3 = chest.basis * Vector3(side * 0.9, -0.45, 0.75)
+	var pole: Vector3 = chest.basis * Vector3(side * 0.9, -0.45, 0.75).lerp(Vector3(side * 1.25, 0.25, 0.05), elbow_out[i])
 	pose_limb(upper, fore, StringName("hand" + word), shoulder, at, pole, Vector3(side * 0.9, -0.45, 0.75))
 	var turn: Basis = wrist.basis.orthonormalized()
 	if loose > 0.0:
@@ -202,7 +204,7 @@ func held_point(i: int) -> Vector3:
 
 
 ## A hand that is not on a stick: reaches for a point with the palm facing a given way.
-func open_hand(i: int, chest: Transform3D, at: Vector3, palm: Vector3) -> void:
+func open_hand(i: int, chest: Transform3D, at: Vector3, palm: Vector3, point := Vector3.ZERO) -> void:
 	var side: float = -1.0 if i == 0 else 1.0
 	var word: String = "_L" if i == 0 else "_R"
 	var upper := StringName("upper_arm" + word)
@@ -211,9 +213,10 @@ func open_hand(i: int, chest: Transform3D, at: Vector3, palm: Vector3) -> void:
 	var shoulder: Vector3 = chest * (rest[upper] - rest[&"chest"])
 	var pole := Vector3(side * 0.8, -0.7, 0.3)
 	var way: Vector3 = (at - shoulder).normalized()
-	var wrist: Vector3 = at - way * 0.10
+	var longest: float = rest[upper].distance_to(rest[fore]) + rest[fore].distance_to(rest[hand]) - 0.005
+	var wrist: Vector3 = shoulder + (at - way * 0.10 - shoulder).limit_length(longest)
 	pose_limb(upper, fore, hand, shoulder, wrist, pole, Vector3(side * 0.9, -0.45, 0.75))
-	var fingers: Vector3 = (Vector3(side * 0.55, 0.75, -0.25)).normalized()
+	var fingers: Vector3 = (Vector3(side * 0.55, 0.75, -0.25) if point == Vector3.ZERO else point).normalized()
 	# A wrist only folds so far, or his sleeve comes through the glove.
 	var along: Vector3 = (wrist - place_of(fore)).normalized()
 	var fold: float = along.angle_to(fingers)

@@ -11,6 +11,12 @@ var _stooped: float = 0.0
 ## Where each hand is in the world, and how much it is really there.
 var hands: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var held: Array[float] = [0.0, 0.0]
+## Which way each palm faces when it holds something, in the world.
+var palms: Array[Vector3] = [Vector3.UP, Vector3.UP]
+## 1 is standing up straight with something heavy in his hands.
+var carries: float = 0.0
+## And how high he reaches with it, 0 to 1.
+var lifts: float = 0.0
 ## The call he is showing, and for how long he has been.
 var signal_for: String = ""
 var _signal_time: float = 0.0
@@ -41,6 +47,12 @@ func _lay_moves(now: SkaterState, t: SimTuning, dt: float) -> void:
 	super._lay_moves(now, t, dt)
 	_pose_signal(dt)
 	_stooped = _ease(_stooped, stoop, 7.0, dt)
+	if carries > 0.01:
+		# Straight back and long legs. He leans away from the weight, then drives it up.
+		_pose.pull(&"hip", Vector3(0.0, lerpf(0.93, 0.97, lifts), lerpf(0.07, -0.02, lifts)), carries)
+		_pose.pull(&"pelvis", Vector3(0.06, 0.0, 0.0), carries)
+		_pose.pull(&"chest", Vector3(lerpf(0.10, 0.02, lifts), 0.0, 0.0), carries)
+		_pose.pull(&"head", Vector3(-0.12 * lifts, 0.0, 0.0), carries)
 	if _stooped > 0.01:
 		_pose.pull(&"hip", Vector3(0.0, 0.80, 0.20), _stooped)
 		_pose.pull(&"pelvis", Vector3(0.55, 0.0, 0.0), _stooped)
@@ -118,6 +130,8 @@ func _bend_arms() -> void:
 		if _signalling > 0.01:
 			hand = hand.lerp(sign_of(_last_signal, _signal_time)[i], _signalling)
 		var at: Vector3 = _chest.origin + hand.rotated(Vector3.UP, _pose.chest.y * 0.6)
-		if held[i] > 0.0:
-			at = at.lerp(global_transform.affine_inverse() * hands[i], held[i])
 		_rig.pose_arm(i, _chest, Transform3D(Basis.IDENTITY, at), 1.0)
+		if held[i] > 0.0:
+			# An open hand on it, from wherever his arm was swinging.
+			var there: Vector3 = global_transform.affine_inverse() * hands[i]
+			_rig.open_hand(i, _chest, at.lerp(there, held[i]), (global_basis.inverse() * palms[i]).normalized(), Vector3(0.0, 0.25, -1.0))

@@ -8,8 +8,10 @@ const STRAP: int = 9
 const GRAVITY: float = 9.8
 ## Its middle is this far above the ice when it lies there.
 const RADIUS: float = 0.12
-const BOUNCE: float = 0.42
-const SLIDE: float = 2.2
+const BOUNCE: float = 0.30
+const SLIDE: float = 2.8
+## Speed along the ice it keeps in each bounce.
+const SCRAPE: float = 0.72
 
 static var _shapes: Dictionary[Mesh, ArrayMesh] = {}
 static var _middles: Dictionary[Mesh, Vector3] = {}
@@ -88,14 +90,15 @@ func step(dt: float, rink: RinkSpec) -> void:
 		basis = Basis(_spin.normalized(), _spin.length() * dt) * basis
 	if position.y < RADIUS:
 		position.y = RADIUS
-		if absf(_speed.y) > 0.8:
-			_speed.y = absf(_speed.y) * BOUNCE
-			_spin *= 0.6
+		if absf(_speed.y) > 1.0:
+			_speed = Vector3(_speed.x * SCRAPE, absf(_speed.y) * BOUNCE, _speed.z * SCRAPE)
+			# It rolls the way it goes from here on.
+			_spin = _spin.lerp(Vector3(_speed.z, _spin.y * 0.3, -_speed.x) / RADIUS * 0.5, 0.6)
 		else:
 			# Sliding on the ice until it stops.
 			_speed.y = 0.0
 			_speed = _speed.move_toward(Vector3.ZERO, SLIDE * dt)
-			_spin = Vector3(0.0, _spin.y, 0.0).move_toward(Vector3.ZERO, 3.0 * dt)
+			_spin = Vector3(0.0, _spin.y, 0.0).move_toward(Vector3.ZERO, 14.0 * dt)
 			basis = Basis(basis.get_rotation_quaternion().slerp(Quaternion(Vector3.UP, basis.get_euler().y), 1.0 - exp(-9.0 * dt)))
 	var spot := Vector2(position.x, position.z)
 	var over: float = rink.boards_distance(spot) + RADIUS
