@@ -1,5 +1,6 @@
 """Makes every sound in assets/audio from maths alone, so there is no licence to
 worry about. Needs Python with numpy. Run: python tools/make_sounds.py
+Then run tools/cut_sounds.py, which puts the real recordings in their place again.
 """
 import pathlib
 import wave
@@ -285,26 +286,6 @@ def main():
     blast = np.concatenate([horn(1.9, chord, 3.0), np.zeros(int(0.16 * RATE)), horn(0.75, chord, 3.0), np.zeros(int(0.12 * RATE)), horn(1.5, chord, 3.0)])
     save("horn", hall(np.stack([blast, np.roll(blast, 90)], axis=1), 0.7, seconds=2.4), 0.9, 0.3)
     save("buzzer", arena(horn(1.3, [146.8, 155.6], 4.0), 0.4, 1.6), 0.65, 0.1)
-
-    # An organ for the breaks in play. A tune of our own.
-    def pipe(f, long):
-        y = t(long)
-        shake = 1 + 0.004 * np.sin(2 * np.pi * 6.4 * y)
-        out = sum(a * np.sin(2 * np.pi * f * m * np.cumsum(shake) / RATE) for m, a in ((0.5, 0.4), (1, 1), (2, 0.7), (3, 0.35), (4, 0.3), (8, 0.12)))
-        return out * np.clip(y / 0.012, 0, 1) * np.clip((long - y) / 0.05, 0, 1)
-
-    beat = 0.19
-    for take, tune in enumerate([
-        [(0, 2, 60), (2, 1, 64), (3, 1, 67), (4, 2, 72), (6, 1, 71), (7, 1, 67), (8, 2, 69), (10, 2, 72), (12, 4, 74)],
-        [(0, 1, 67), (1, 1, 67), (2, 2, 64), (4, 1, 69), (5, 1, 69), (6, 2, 65), (8, 1, 71), (9, 1, 67), (10, 1, 71), (11, 1, 74), (12, 4, 72)],
-    ]):
-        song = np.zeros(int((16 * beat + 0.6) * RATE))
-        for at, long, note in tune:
-            for step, loud in ((0, 1.0), (-12, 0.5), (-5, 0.35)):
-                one = pipe(440 * 2 ** ((note + step - 69) / 12), long * beat * 0.92) * loud
-                i = int(at * beat * RATE)
-                song[i:i + len(one)] += one
-        save(f"organ_{take + 1}", hall(np.stack([song, song], axis=1), 0.55), 0.55, 0.2)
 
     # The crowd, one voice at a time.
     seconds = 12.0

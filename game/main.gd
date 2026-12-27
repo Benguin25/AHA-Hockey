@@ -17,6 +17,8 @@ var stats: MatchStats
 var menu: Menu
 var settings := GameSettings.new()
 var sounds: SoundBoard
+var music: Jukebox
+var song_card: SongCard
 var effects: Effects
 var arena: ArenaView
 var rink_view: RinkView
@@ -127,6 +129,14 @@ func _ready() -> void:
 	panel.changed.connect(_use_sliders)
 	sounds = SoundBoard.new()
 	add_child(sounds)
+	music = Jukebox.new()
+	add_child(music)
+	song_card = SongCard.new()
+	add_child(song_card)
+	music.song_changed.connect(song_card.show_song)
+	song_card.skipped.connect(func() -> void:
+		if menu.visible:
+			music.skip())
 	menu = Menu.new()
 	add_child(menu)
 	menu.build(settings)
@@ -145,7 +155,8 @@ func _ready() -> void:
 	menu.tutorial_chosen.connect(start_tutorial)
 	menu.resumed.connect(_resume)
 	menu.heard.connect(func(sound: String, loudness: float) -> void: sounds.play(sound, loudness))
-	menu.clicked.connect(func() -> void: sounds.play("click", 0.6))
+	menu.clicked.connect(func() -> void: sounds.play("click", 1.0))
+	UiKit.on_move = func() -> void: sounds.play("move", 1.0)
 	menu.quit_to_menu.connect(_open_main_menu)
 	menu.settings_changed.connect(_use_settings)
 	online.changed.connect(func() -> void: menu.show_online(online))
@@ -210,6 +221,7 @@ func _use_settings() -> void:
 	_propose()
 	SoundBoard.set_volume(settings.volume / 10.0)
 	sounds.crowd_level = settings.crowd / 10.0
+	music.level = settings.music / 10.0
 	light.set_quality(settings.graphics)
 	# On a Mac, changing the window draws a frame at once, so wait until everything is built.
 	_use_window.call_deferred()
@@ -562,6 +574,10 @@ func _open_match(p_sim: MatchSim, practice: bool, intro: bool) -> void:
 	_replay = Replay.new(sim)
 	arena.mend_glass()
 	_cut_to(CameraShots.Show.INTRO if intro else CameraShots.Show.NONE)
+	if intro:
+		music.open_match()
+	else:
+		music.silence()
 	_resume()
 
 
@@ -976,6 +992,7 @@ func _tell_everyone(events: Array[SimEvent]) -> void:
 		hud.on_event(e, sim, stats)
 		if not _demo:
 			sounds.on_event(e, HUMAN_TEAM)
+			music.on_event(e, HUMAN_TEAM)
 		_show_event(e)
 		if e.type == SimEvent.GAME_END:
 			_end_game()
@@ -1096,7 +1113,15 @@ func _watch_fight(e: SimEvent) -> void:
 	_fight_spot = Vector3(e.pos.x, 0.0, e.pos.z)
 
 
+## Behind the menus, and when play stops. dt is in real seconds.
+func _play_music(dt: float) -> void:
+	var in_menu: bool = menu.visible and opening == null
+	music.follow(null if _demo or sim.config.periods == 0 else sim, in_menu, dt)
+	song_card.follow(in_menu, menu.keeps_song(), menu.hides_song(), dt)
+
+
 func _process(delta: float) -> void:
+	_play_music(delta / Engine.time_scale)
 	if opening != null:
 		_show_opening(minf(delta, LONGEST_FRAME))
 		return
@@ -1107,7 +1132,7 @@ func _process(delta: float) -> void:
 			return
 		_thaw_at = 0
 		Engine.time_scale = 1.0
-	sounds.follow_play(sim, null if _demo or shots.showing == CameraShots.Show.INTRO else sim.skaters[seat.skater], delta)
+	sounds.follow_play(sim, null if _demo or shots.showing == CameraShots.Show.INTRO else sim.skaters[seat.skater], menu.visible, delta)
 	arena.follow_play(sim, delta * (_replay.speed if _replay.showing else 1.0))
 	roof.show_score(sim, Hud.clock_text(sim), Hud.period_name(sim))
 	if menu.visible and menu.can_pause_play(_demo):
@@ -1288,7 +1313,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			if online.connected():
 				online.link().set_paused(true)
 			_update_mouse()
-		elif not menu.go_back() and menu.can_resume():
+		elif menu.go_back():
+			sounds.play("back", Menu.BACK_LOUD)
+		elif menu.can_resume():
 			_resume()
 	elif event.is_action_pressed(&"fullscreen"):
 		settings.fullscreen = not settings.fullscreen

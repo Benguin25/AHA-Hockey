@@ -20,6 +20,9 @@ const NIGHT := Color(0.015, 0.03, 0.067)
 const INK := Color8(10, 13, 20)
 const SLANT: float = 0.16
 
+## Called whenever the arrow keys or the mouse move to something else, or a value turns.
+static var on_move: Callable
+
 
 static func panel(colour: Color, slant: float = 0.0, margin: float = 0.0) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
@@ -93,6 +96,11 @@ static func backdrop(parent: Control) -> TextureRect:
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(node)
 	return node
+
+
+static func tick() -> void:
+	if on_move.is_valid():
+		on_move.call()
 
 
 ## 1920 x 1080 in the middle of the screen, for things placed by hand.

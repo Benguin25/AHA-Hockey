@@ -76,6 +76,7 @@ func _press(which: Spot) -> void:
 func _point_at(which: Spot) -> void:
 	if which != _at:
 		_at = which
+		UiKit.tick()
 		_show()
 
 

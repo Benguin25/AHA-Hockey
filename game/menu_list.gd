@@ -160,6 +160,7 @@ func _go_to(to: int) -> void:
 	if to == line:
 		return
 	line = to
+	UiKit.tick()
 	refresh()
 	if line >= _rows.size():
 		return
@@ -176,14 +177,18 @@ func steer(way: Vector2i) -> void:
 	if way.y != 0:
 		_go_to(posmod(line + way.y, _rows.size() + 1))
 	elif line < _rows.size() and _values[line].text != "":
-		clicked.emit()
+		UiKit.tick()
 		_rows[line].turn.call(way.x)
 
 
 func accept() -> void:
 	if watching:
 		return
-	clicked.emit()
+	# A line with a value only turns it. The others open something.
+	if line < _rows.size() and _values[line].text != "":
+		UiKit.tick()
+	else:
+		clicked.emit()
 	if line < _rows.size():
 		_rows[line].turn.call(1)
 	else:

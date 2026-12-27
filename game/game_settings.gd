@@ -38,6 +38,7 @@ var icing: Array[bool] = [false, true]
 ## 0 to 10.
 var volume: int = 7
 var crowd: int = 7
+var music: int = 7
 var graphics: int = 2
 var fullscreen: bool = true
 ## Your team and the other one, as League.CLUBS numbers them.
@@ -244,6 +245,7 @@ func read() -> void:
 		icing[i] = bool(file.get_value("rules", "icing_%d" % PLAYERS[i], icing[i]))
 	volume = clampi(int(file.get_value("sound", "volume", volume)), 0, 10)
 	crowd = clampi(int(file.get_value("sound", "crowd", crowd)), 0, 10)
+	music = clampi(int(file.get_value("sound", "music", music)), 0, 10)
 	graphics = clampi(int(file.get_value("picture", "graphics", graphics)), 0, GRAPHICS.size() - 1)
 	fullscreen = bool(file.get_value("picture", "fullscreen", fullscreen))
 
@@ -277,6 +279,7 @@ func write() -> void:
 		file.set_value("rules", "icing_%d" % PLAYERS[i], icing[i])
 	file.set_value("sound", "volume", volume)
 	file.set_value("sound", "crowd", crowd)
+	file.set_value("sound", "music", music)
 	file.set_value("picture", "graphics", graphics)
 	file.set_value("picture", "fullscreen", fullscreen)
 	file.save(FILE)

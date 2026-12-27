@@ -30,12 +30,13 @@ signal online_closed
 
 ## SHARED is the match settings of a game with a friend, and RULES is where the
 ## friend watches the host set them. TEAMS is for both.
-enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, HOST, JOIN, SHARED, RULES, SLIDERS, PLAYERS, CREATOR, SEASON, NEW_SEASON, SEASON_RULES, PRO, NEW_PRO, PRO_RULES }
+enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, HOST, JOIN, SHARED, RULES, SLIDERS, PLAYERS, CREATOR, SEASON, NEW_SEASON, SEASON_RULES, PRO, NEW_PRO, PRO_RULES, CREDITS }
 ## Playing alone, or which end of an online game this is.
 enum Role { ALONE, HOST, FRIEND }
 
 ## Room for the longest team name in a list.
 const NAME_WIDE: float = 380.0
+const BACK_LOUD: float = 0.8
 
 var settings: GameSettings
 ## Versus or co-op, for the next online game you host.
@@ -153,6 +154,8 @@ func go_back() -> bool:
 				_show(_before_controls)
 		Page.SETTINGS:
 			_show(_home)
+		Page.CREDITS:
+			_open_settings(_settings_list.line)
 		Page.SLIDERS:
 			_show(_before_sliders)
 			var list: MenuList = _screens[_before_sliders]
@@ -193,6 +196,15 @@ func go_back() -> bool:
 		_:
 			return false
 	return true
+
+
+## Whether the name of the song may stay on this screen, and whether it has no room at all.
+func keeps_song() -> bool:
+	return _page == Page.MAIN
+
+
+func hides_song() -> bool:
+	return not (_page in [Page.MAIN, Page.PAUSE, Page.CONTROLS, Page.CREDITS] or _screens[_page] is MenuList)
 
 
 ## The game stops behind these screens. Behind the others something is showing.
@@ -431,6 +443,10 @@ func _build_lists() -> void:
 			func() -> String: return loud.call(settings.volume), func(way: int) -> void:
 				settings.volume = posmod(settings.volume + way, 11)
 				_changed()),
+		MenuList.Row.new("Music", "style", "Behind the menus, and in the arena when play stops.",
+			func() -> String: return loud.call(settings.music), func(way: int) -> void:
+				settings.music = posmod(settings.music + way, 11)
+				_changed()),
 		MenuList.Row.new("Crowd", "crowd", "How loud the fans are.",
 			func() -> String: return loud.call(settings.crowd), func(way: int) -> void:
 				settings.crowd = posmod(settings.crowd + way, 11)
@@ -444,7 +460,9 @@ func _build_lists() -> void:
 				settings.fullscreen = not settings.fullscreen
 				_changed()),
 		MenuList.Row.new("Controls", "controls", "Every key and what it does.",
-			func() -> String: return "", func(_way: int) -> void: _open_controls())]
+			func() -> String: return "", func(_way: int) -> void: _open_controls()),
+		MenuList.Row.new("Credits", "versus", "Who made the songs and the sounds.",
+			func() -> String: return "", func(_way: int) -> void: _show(Page.CREDITS))]
 	_settings_list = _list(Page.SETTINGS, "Settings", rows, "Back")
 	_settings_list.finished.connect(func() -> void: go_back())
 
@@ -622,6 +640,10 @@ func _build_controls() -> void:
 	_fill(Page.CONTROLS, _controls)
 	_controls.build()
 	_controls.back_pressed.connect(_click_back)
+	var credits := CreditsPage.new()
+	_fill(Page.CREDITS, credits)
+	credits.build()
+	credits.back_pressed.connect(_click_back)
 
 
 func _open_controls() -> void:
@@ -630,7 +652,7 @@ func _open_controls() -> void:
 
 
 func _click_back() -> void:
-	clicked.emit()
+	heard.emit("back", BACK_LOUD)
 	go_back()
 
 

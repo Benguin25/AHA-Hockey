@@ -23,7 +23,8 @@ func add(button: Button, corner: int = 0) -> void:
 	button.set_meta(&"corner", corner)
 	button.mouse_entered.connect(func() -> void:
 		# A mouse that was already lying there when the screen opened picks nothing.
-		if Time.get_ticks_msec() - _opened_at > UiKit.SETTLE_MSEC and not button.disabled:
+		if Time.get_ticks_msec() - _opened_at > UiKit.SETTLE_MSEC and not button.disabled and button != at:
+			UiKit.tick()
 			go_to(button))
 	_all.append(button)
 
@@ -69,6 +70,7 @@ func steer(way: Vector2i) -> void:
 			near = far
 			best = button
 	if best != null:
+		UiKit.tick()
 		go_to(best)
 
 

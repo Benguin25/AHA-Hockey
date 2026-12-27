@@ -1,15 +1,15 @@
 class_name SoundBoard
 extends Node
-## Turns sim events into sound. Everything in assets/audio is made by
-## tools/make_sounds.py. Things on the ice are heard from where they happen.
+## Turns sim events into sound. Everything in assets/audio comes from real recordings
+## (tools/cut_sounds.py) or is made (tools/make_sounds.py). Things on the ice are heard from where they happen.
 
 const FOLDER := "res://assets/audio/"
 ## Sounds with three takes each.
 const TAKES: Array[String] = ["pass", "catch", "shot", "slap", "stick", "boards", "glass", "hit", "hit_big", "stop", "stride", "punch"]
 const SINGLE: Array[String] = ["post", "net", "pad", "glove", "whistle", "drop", "horn", "buzzer", "cheer", "ooh", "groan",
-	"claps", "organ_1", "organ_2", "click", "shatter", "clatter", "sweep"]
+	"claps", "click", "back", "move", "shatter", "clatter", "sweep"]
 ## These come from the stands and follow the crowd slider.
-const STANDS: Array[String] = ["cheer", "ooh", "groan", "claps", "organ_1", "organ_2"]
+const STANDS: Array[String] = ["cheer", "ooh", "groan", "claps"]
 const VOICES: int = 24
 ## The same sound again sooner than this is skipped, so a puck scraping along
 ## the boards does not machine-gun.
@@ -19,8 +19,8 @@ const CROWD_LOUD: float = -11.0
 const ROAR_LOUD: float = -9.0
 const SILENT: float = -60.0
 const GLIDE_LOUD: float = -21.0
-## Seconds between organ tunes or clapping, at least.
-const MUSIC_GAP: float = 14.0
+## Seconds until the stands are quiet behind a menu, or loud again.
+const HUSH_TIME: float = 0.6
 
 var _sounds: Dictionary[String, Array] = {}
 var _voices: Array[AudioStreamPlayer] = []
@@ -35,8 +35,8 @@ var _glide: AudioStreamPlayer
 ## 0 calm to 1 on their feet.
 var _excitement: float = 0.0
 var _hold: float = 0.0
-var _until_music: float = 6.0
-var _music: int = 0
+## 1 in the arena, 0 behind a menu.
+var _near: float = 1.0
 ## How loud the player wants the crowd, 0 to 1.
 var crowd_level: float = 0.7:
 	set(value):
@@ -96,20 +96,22 @@ static func set_volume(level: float) -> void:
 
 
 ## The crowd builds as the puck gets close to a net, and your blades are heard as you skate.
-func follow_play(sim: MatchSim, you: SkaterState, dt: float) -> void:
+## Nobody hears the crowd behind a menu.
+func follow_play(sim: MatchSim, you: SkaterState, in_menu: bool, dt: float) -> void:
 	var playing: bool = sim.phase == MatchSim.Phase.PLAY
 	var depth: float = absf(sim.puck.pos.z) / sim.rink.goal_line_z()
 	var target: float = smoothstep(0.5, 1.0, depth) * 0.6 if playing else 0.12
 	_hold = maxf(_hold - dt, 0.0)
 	if _hold == 0.0:
 		_excitement = lerpf(_excitement, target, 1.0 - exp(-(1.8 if target > _excitement else 0.7) * dt))
-	_crowd.volume_db = lerpf(CROWD_QUIET, CROWD_LOUD, clampf(_excitement, 0.0, 1.0))
-	_roar.volume_db = linear_to_db(maxf(smoothstep(0.25, 1.0, _excitement) * db_to_linear(ROAR_LOUD), db_to_linear(SILENT)))
+	_near = move_toward(_near, 0.0 if in_menu else 1.0, dt / HUSH_TIME)
+	var near: float = linear_to_db(maxf(_near, 0.001))
+	_crowd.volume_db = lerpf(CROWD_QUIET, CROWD_LOUD, clampf(_excitement, 0.0, 1.0)) + near
+	_roar.volume_db = near + linear_to_db(maxf(smoothstep(0.25, 1.0, _excitement) * db_to_linear(ROAR_LOUD), db_to_linear(SILENT)))
 	var speed: float = clampf(you.vel.length() / 11.0, 0.0, 1.0) if you != null else 0.0
 	var edge: float = clampf(absf(angle_difference(you.vel.angle(), you.facing)) * 1.4, 0.0, 1.0) if speed > 0.1 else 0.0
 	_glide.volume_db = linear_to_db(maxf(speed * (0.55 + 0.75 * edge) * db_to_linear(GLIDE_LOUD), db_to_linear(SILENT)))
 	_glide.pitch_scale = 0.75 + 0.5 * speed
-	_until_music -= dt
 
 
 ## No blades and no play. For when the game stops behind a menu.
@@ -226,7 +228,6 @@ func on_event(e: SimEvent, our_team: int) -> void:
 			play("stop", _by_power(e.power, 2.0, 10.0) * 0.45, 0.06, e.pos)
 		SimEvent.FREEZE, SimEvent.WHISTLE:
 			play("whistle", 0.6, 0.01)
-			_play_music()
 		SimEvent.FACEOFF_DROP:
 			play("drop", 0.8, 0.05, e.pos)
 		SimEvent.FACEOFF_WON:
@@ -241,22 +242,12 @@ func on_event(e: SimEvent, our_team: int) -> void:
 				_excitement = 0.1
 				play("buzzer", 0.4, 0.0)
 				play("groan", 0.9)
-			_until_music = MUSIC_GAP * 0.5
 		SimEvent.PERIOD_END:
 			play("buzzer", 0.8, 0.0)
 			play("cheer", 0.35)
 		SimEvent.GAME_END:
 			play("horn", 0.6, 0.0)
 			play("cheer", 0.8)
-
-
-## The organ and the rhythmic clapping take turns when play stops.
-func _play_music() -> void:
-	if _until_music > 0.0:
-		return
-	_until_music = MUSIC_GAP
-	play(["organ_1", "claps", "organ_2", "claps"][_music % 4], 0.5, 0.0)
-	_music += 1
 
 
 func _react(sound: String, loudness: float) -> void:

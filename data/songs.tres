@@ -1,0 +1,128 @@
+[gd_resource type="Resource" script_class="SongBook" format=3]
+
+[ext_resource type="Script" path="res://game/song_book.gd" id="1"]
+[ext_resource type="Script" path="res://game/song.gd" id="2"]
+
+[sub_resource type="Resource" id="exhilarate"]
+script = ExtResource("2")
+file = "res://assets/music/exhilarate.ogg"
+title = "Exhilarate"
+artist = "Kevin MacLeod"
+licence = "CC BY 4.0"
+
+[sub_resource type="Resource" id="neolith"]
+script = ExtResource("2")
+file = "res://assets/music/neolith.ogg"
+title = "Neolith"
+artist = "Kevin MacLeod"
+licence = "CC BY 4.0"
+
+[sub_resource type="Resource" id="hotrock"]
+script = ExtResource("2")
+file = "res://assets/music/hotrock.ogg"
+title = "Hot Rock"
+artist = "Kevin MacLeod"
+licence = "CC BY 4.0"
+
+[sub_resource type="Resource" id="raving_energy_faster"]
+script = ExtResource("2")
+file = "res://assets/music/raving_energy_faster.ogg"
+title = "Raving Energy (faster)"
+artist = "Kevin MacLeod"
+licence = "CC BY 4.0"
+
+[sub_resource type="Resource" id="voltaic"]
+script = ExtResource("2")
+file = "res://assets/music/voltaic.ogg"
+title = "Voltaic"
+artist = "Kevin MacLeod"
+licence = "CC BY 4.0"
+
+[sub_resource type="Resource" id="furious_freak"]
+script = ExtResource("2")
+file = "res://assets/music/furious_freak.ogg"
+title = "Furious Freak"
+artist = "Kevin MacLeod"
+licence = "CC BY 4.0"
+
+[sub_resource type="Resource" id="airplane_mode"]
+script = ExtResource("2")
+file = "res://assets/music/airplane_mode.ogg"
+title = "Airplane Mode"
+artist = "Josh Woodward"
+licence = "CC BY 4.0"
+
+[sub_resource type="Resource" id="omaha"]
+script = ExtResource("2")
+file = "res://assets/music/omaha.ogg"
+title = "Omaha"
+artist = "Josh Woodward"
+licence = "CC BY 3.0 US"
+
+[sub_resource type="Resource" id="swansong"]
+script = ExtResource("2")
+file = "res://assets/music/swansong.ogg"
+title = "Swansong"
+artist = "Josh Woodward"
+licence = "CC BY 3.0"
+
+[sub_resource type="Resource" id="nincompoop"]
+script = ExtResource("2")
+file = "res://assets/music/nincompoop.ogg"
+title = "Nincompoop"
+artist = "Josh Woodward"
+licence = "CC BY 3.0 US"
+
+[sub_resource type="Resource" id="metalmania"]
+script = ExtResource("2")
+file = "res://assets/music/metalmania.ogg"
+title = "Metalmania"
+artist = "Kevin MacLeod"
+licence = "CC BY 4.0"
+starts = PackedFloat32Array(0.6, 16.0, 32.0, 67.2, 105.6)
+
+[sub_resource type="Resource" id="pump"]
+script = ExtResource("2")
+file = "res://assets/music/pump.ogg"
+title = "Pump"
+artist = "Kevin MacLeod"
+licence = "CC BY 4.0"
+starts = PackedFloat32Array(1.2, 16.4)
+
+[sub_resource type="Resource" id="rock_hybrid"]
+script = ExtResource("2")
+file = "res://assets/music/rock_hybrid.ogg"
+title = "Rock Hybrid"
+artist = "Kevin MacLeod"
+licence = "CC BY 4.0"
+starts = PackedFloat32Array(33.0, 66.1, 82.6)
+
+[sub_resource type="Resource" id="blown_away"]
+script = ExtResource("2")
+file = "res://assets/music/blown_away.ogg"
+title = "Blown Away"
+artist = "Kevin MacLeod"
+licence = "CC BY 4.0"
+starts = PackedFloat32Array(0.6, 36.0, 52.1, 97.3)
+
+[sub_resource type="Resource" id="cool_rock"]
+script = ExtResource("2")
+file = "res://assets/music/cool_rock.ogg"
+title = "Cool Rock"
+artist = "Kevin MacLeod"
+licence = "CC BY 4.0"
+starts = PackedFloat32Array(3.6, 35.0, 92.9, 167.3)
+
+[sub_resource type="Resource" id="kick_shock"]
+script = ExtResource("2")
+file = "res://assets/music/kick_shock.ogg"
+title = "Kick Shock"
+artist = "Kevin MacLeod"
+licence = "CC BY 4.0"
+starts = PackedFloat32Array(0.8)
+
+[resource]
+script = ExtResource("1")
+menu = Array[ExtResource("2")]([SubResource("exhilarate"), SubResource("neolith"), SubResource("hotrock"), SubResource("raving_energy_faster"), SubResource("voltaic"), SubResource("furious_freak"), SubResource("airplane_mode"), SubResource("omaha"), SubResource("swansong"), SubResource("nincompoop")])
+stoppage = Array[ExtResource("2")]([SubResource("metalmania"), SubResource("pump"), SubResource("rock_hybrid"), SubResource("blown_away"), SubResource("cool_rock")])
+goal = SubResource("kick_shock")

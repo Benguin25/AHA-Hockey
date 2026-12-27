@@ -135,7 +135,7 @@ func refresh() -> void:
 
 func cycle(way: int) -> void:
 	which = League.next(which, way)
-	clicked.emit()
+	UiKit.tick()
 	refresh()
 
 

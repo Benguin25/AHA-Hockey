@@ -31,7 +31,8 @@ func build(men: MenuMen) -> void:
 	for i: int in WORDS.size():
 		var button: Button = UiKit.pill(stage, WORDS[i], 86, Rect2(600, 0, 720, ROW), Color.WHITE, UiKit.INK, 0)
 		button.mouse_entered.connect(func() -> void:
-			if Time.get_ticks_msec() - _opened_at > UiKit.SETTLE_MSEC:
+			if Time.get_ticks_msec() - _opened_at > UiKit.SETTLE_MSEC and i != _at:
+				UiKit.tick()
 				_go_to(i))
 		button.pressed.connect(func() -> void: chosen.emit(i as Item))
 		_buttons.append(button)
@@ -83,6 +84,7 @@ func steer(way: Vector2i) -> void:
 		to = posmod(to + way.y, WORDS.size())
 		if _buttons[to].visible:
 			break
+	UiKit.tick()
 	_go_to(to)
 
 

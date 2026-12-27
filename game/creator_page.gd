@@ -217,6 +217,7 @@ func _look_at(to: int) -> void:
 func _go_to(to: int) -> void:
 	if to != line:
 		line = to
+		UiKit.tick()
 		refresh()
 
 
@@ -238,7 +239,7 @@ func _turn(way: int) -> void:
 				him.face = posmod(him.face + way, PlayerRig.TONES.size())
 			_:
 				him.turn_skill(line - Line.SKILLS, way)
-	clicked.emit()
+	UiKit.tick()
 	_tell()
 
 

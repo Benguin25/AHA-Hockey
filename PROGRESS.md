@@ -28,7 +28,24 @@
 - **AHA Hockey 26: Be a Pro, full rosters and the opening (milestone 10, Ben's asks):** version 0.20.0, protocol 21. See below. Waiting for Ben to play it.
 - **Aim, sticks, bodies, falls, glass (Ben's list after 0.20.0):** version 0.21.0, protocol 21. See below. Waiting for Ben to play it.
 - **Five visual ideas (Ben picked all of them):** version 0.22.0, protocol 21. See below. Waiting for Ben to play it.
+- **Sound and music, Be a Pro fixes, skipped games play out (Ben's list):** version 0.23.0, protocol 21. See below. Waiting for Ben to play it.
 - **Order from here:** Ben's feedback, the two-house test for 5.
+
+## Version 0.23.0: sound, music, Be a Pro fixes
+
+Protocol 21. Nothing in `sim/` changed.
+
+- **Sounds:** real recordings for skating, sticks, shots, boards, hits, punches, horn, whistle, post, glass and the crowd, some with our old made sound underneath. The rest is still made from maths. `tools/cut_sounds.py` says where each one was cut.
+- **Menus:** no crowd. Ten songs in a new order every time (rock and electronic, four with singing). The song's name stays on the main screen with a skip button, and pops up for 6 s on settings, pause and credits. N skips on every menu screen. The pause plays it too.
+- **Arena:** a song at every whistle, faceoff and break, cut when the puck drops. After our goal the horn, the crowd and the goal song (Kick Shock). After theirs the buzzer and a groan. The organ is gone. None in practice or the tutorial.
+- **Buttons:** soft tick to move or change a value, a puck on the boards to choose, a stick tap to go back.
+- **Settings:** Music has its own volume. Credits is a new page, which the songs' licences ask for.
+- **Be a Pro:** Back, Start and the lines work after typing a name. He stands looser.
+- **Season:** a skipped game plays out in about 9 s, and several take about 1 s each. Any key goes to the end. Be a Pro's own Sim is still instant.
+
+Which song plays where is in `data/songs.tres`. How loud each part is stands at the top of `jukebox.gd` and `sound_board.gd`.
+
+Checked: all tests, with new ones for the playlist and the stoppage music. `tools/sound_check.tscn` plays the real game and checks the crowd, the song and the skip key. **Nobody has listened to it yet: every sound was picked and levelled by measuring.** Online was not tried with sound.
 
 ## Version 0.22.0: hits, puck, jerseys, snow, ice
 
@@ -502,7 +519,8 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 | Pictures of refs, penalties, the box, the shootout and 5-on-5 | `godot --path . --windowed --resolution 1920x1080 res://tools/rules_look.tscn` |
 | Film strips of the deke, toe drag, spin and backwards | the same with `res://tools/moves_look.tscn` |
 | Screenshots (real game, fake keys and mouse) | `powershell -ExecutionPolicy Bypass -File tools\screenshots.ps1` |
-| Make the sounds again (needs Python with numpy) | `python tools\make_sounds.py` |
+| Make the sounds again (needs Python with numpy, ffmpeg, and the downloads in `ASSETS.md` put in `.tools\audio_src`) | `python tools\make_sounds.py`, then `python tools\cut_sounds.py` |
+| Check the sound in the real game | `godot --path . --windowed --resolution 1920x1080 res://tools/sound_check.tscn` |
 | Two real copies playing each other on this PC, with fake ping. Pictures in `screenshots\online` | `powershell -ExecutionPolicy Bypass -File tools\online_check.ps1 -Mode versus -Ping 120 -Leaver friend` (or `coop`, and `host` or `crash`) |
 | Play the whole tutorial with fake keys and mouse (about a minute). Pictures in `screenshots` | `godot --path . --windowed --resolution 1920x1080 res://tools/tutorial_check.tscn` |
 | Play a whole career in the real game with fake keys and check it (Linux, no window, 40 seconds) | `godot --headless --fixed-fps 60 --path . res://tools/pro_check.tscn` |

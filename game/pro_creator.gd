@@ -154,6 +154,7 @@ func _go_to(to: int) -> void:
 		_name.release_focus()
 	if to != line:
 		line = to
+		UiKit.tick()
 		refresh()
 
 
@@ -173,7 +174,7 @@ func _turn(way: int) -> void:
 			_him.left = not _him.left
 		Line.FACE:
 			_him.face = posmod(_him.face + way, PlayerRig.TONES.size())
-	clicked.emit()
+	UiKit.tick()
 	refresh()
 
 

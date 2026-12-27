@@ -339,7 +339,7 @@ func _put_on(side: int, jersey: int) -> void:
 
 
 func _tell() -> void:
-	clicked.emit()
+	UiKit.tick()
 	changed.emit()
 	refresh()
 
@@ -348,6 +348,7 @@ func _look_at(side: int) -> void:
 	# A mouse that was already lying there when the screen opened picks nothing.
 	if side != who and _may(side) and Time.get_ticks_msec() - _opened_at > UiKit.SETTLE_MSEC:
 		who = side
+		UiKit.tick()
 		refresh()
 
 
