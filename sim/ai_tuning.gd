@@ -112,6 +112,11 @@ extends Resource
 ## He stands this far from the shooter, so he covers as much net as he can.
 @export_range(0.5, 6, 0.1) var block_gap: float
 
+@export_group("Goalies")
+## How much quicker and better placed both goalies are than their level says. With more
+## men on the ice they face more traffic and more passes across.
+@export_range(0, 0.6, 0.01) var goalie_help: float
+
 @export_group("Penalties")
 ## Facing this much the same way as the hitter (1 is exactly) is a hit he should
 ## not make, and how often he makes it anyway.

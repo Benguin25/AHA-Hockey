@@ -65,6 +65,7 @@ stuck_speed = 1.0
 block_zone = 14.0
 block_reach = 2.0
 block_gap = 2.2
+goalie_help = 0.0
 dirty_hit_angle = 0.6
 dirty_hit_share = 0.15
 line_gap = 1.0

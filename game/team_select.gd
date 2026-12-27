@@ -9,6 +9,8 @@ signal finished
 ## The button at the bottom left, online.
 signal left_pressed
 
+const NAME_LETTERS: int = 125
+const NAME_ROOM: float = 556.0
 const PICTURES := "res://assets/menu/"
 const SLIDE: float = 76.0
 const SLIDE_TIME: float = 0.19
@@ -128,7 +130,7 @@ func _build_half(stage: Control, i: int) -> void:
 	var half: Half = _halves[i]
 	half.tag = UiKit.placed(stage, "", 38, Rect2(67, TAG_TOP, 0, 55), Color.WHITE)
 	half.city = UiKit.placed(stage, "", 52, Rect2(67, 734, 786, 60), Color.WHITE, UiKit.BOLD, _align(i))
-	half.name = UiKit.placed(stage, "", 125, Rect2(67, 776, 786, 130), Color.WHITE, UiKit.HEAVY, _align(i))
+	half.name = UiKit.placed(stage, "", NAME_LETTERS, Rect2(67, 776, 786, 130), Color.WHITE, UiKit.HEAVY, _align(i))
 	for label: Label in [half.city, half.name]:
 		label.position.x = 67.0 if i == 0 else 1067.0
 	# It has to read on a white jersey and across its stripes.
@@ -249,6 +251,9 @@ func refresh() -> void:
 		_men.dress(i, _team(side), settings.wear[side] as League.Wear)
 		half.city.text = kit.city
 		half.name.text = kit.nickname
+		# The longest ones would run into the ratings.
+		var wide: float = half.name.get_theme_font(&"font").get_string_size(kit.nickname, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_LETTERS).x
+		half.name.add_theme_font_size_override("font_size", floori(NAME_LETTERS * minf(1.0, NAME_ROOM / wide)))
 		if side == 0 and _star != null:
 			kit = kit.duplicate() as TeamData
 			kit.sign_up(0, _star)

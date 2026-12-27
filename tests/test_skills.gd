@@ -160,3 +160,17 @@ func test_the_best_three_start_and_the_star_is_third() -> void:
 			worth.append(sum)
 		check(worth[2] == worth.max(), "%s's best man would lose his place" % kit.nickname)
 		check(mini(worth[0], worth[1]) >= (worth.slice(3).max() as int), "%s leaves a better man on the bench" % kit.nickname)
+
+
+## 5 on 5 helps its goalies a little. 3 on 3 leaves them exactly as their level says.
+func test_goalie_help_only_in_5_on_5() -> void:
+	var pro: AiLevel = load("res://tuning/ai_pro.tres") as AiLevel
+	var levels: Array[AiLevel] = [pro, pro]
+	var three: MatchSim = match_sim()
+	check(three._keepers.is_empty() and three.ai.goalie_help == 0.0, "3 on 3 goalies were changed")
+	var config: MatchConfig = load("res://tuning/match_5.tres") as MatchConfig
+	var five := MatchSim.new(load(config.rink_file) as RinkSpec, tuning(), config, 1, levels, load(config.ai_file) as AiTuning)
+	check(five._keepers.size() == 2 and five._keepers[0].goalie_speed > pro.goalie_speed
+		and five._keepers[0].goalie_reaction < pro.goalie_reaction, "5 on 5 goalies got no help")
+	five.set_skills([[], []] as Array[Array], [PackedInt32Array([75, 75, 75]), PackedInt32Array([75, 75, 75])] as Array[PackedInt32Array])
+	check(five._keepers[1].goalie_speed > pro.goalie_speed, "the help was lost with the skills")

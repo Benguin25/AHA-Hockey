@@ -109,6 +109,9 @@ func _init(p_rink: RinkSpec, p_tuning: SimTuning, p_config: MatchConfig, seed_va
 			g.team = team
 			g.end = -attack_dir(team)
 			goalies.append(g)
+	if ai != null and ai.goalie_help > 0.0:
+		var nobody: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array()]
+		_ready_goalies(nobody)
 	_reset_puck()
 	for g: GoalieState in goalies:
 		GoalieBrain.reset(g, self)
@@ -1129,11 +1132,15 @@ func set_lefties(both: Array[PackedInt32Array]) -> void:
 ## on its roster, and the goalies come separately.
 func set_skills(both: Array[Array], keepers: Array[PackedInt32Array]) -> void:
 	skills = both
-	_keepers.clear()
-	for g: GoalieState in goalies:
-		_keepers.append(Skills.goalie_level(levels[g.team], keepers[g.team], tuning))
+	_ready_goalies(keepers)
 	for s: SkaterState in skaters:
 		put_man(s, s.man)
+
+
+func _ready_goalies(keepers: Array[PackedInt32Array]) -> void:
+	_keepers.clear()
+	for g: GoalieState in goalies:
+		_keepers.append(Skills.goalie_level(levels[g.team], keepers[g.team], tuning, ai.goalie_help if ai != null else 0.0))
 
 
 func skills_of(team: int, man: int) -> PackedInt32Array:
