@@ -11,6 +11,7 @@ static func step(s: SkaterState, input: SkaterInput, puck: PuckState, t: SimTuni
 		s.vel = s.vel.move_toward(Vector2.ZERO, t.stun_friction * dt)
 		s.stopping = false
 		s.sprinting = false
+		_let_go(s)
 		s.pos += s.vel * dt
 		return
 	var has_puck: bool = puck.carrier == s.id
@@ -32,9 +33,13 @@ static func step(s: SkaterState, input: SkaterInput, puck: PuckState, t: SimTuni
 	var speed: float = s.vel.length()
 	if wish.length() < 0.1:
 		s.vel = s.vel.move_toward(Vector2.ZERO, t.glide_friction * dt)
+		_let_go(s)
 	elif speed > STANDING_SPEED and absf(s.vel.angle_to(wish)) > deg_to_rad(t.hard_stop_angle):
 		s.stopping = true
-		s.vel = s.vel.move_toward(Vector2.ZERO, t.stop_deceleration * dt)
+		s.turn_speed = 0.0
+		# The edges bite harder and harder as he leans into it.
+		_dig_in(s, t, dt)
+		s.vel = s.vel.move_toward(Vector2.ZERO, t.stop_deceleration * lerpf(t.stop_bite, 1.0, s.push) * dt)
 	else:
 		_push(s, wish, top, t, dt)
 
@@ -60,16 +65,32 @@ static func _update_stamina(s: SkaterState, wants_sprint: bool, t: SimTuning, dt
 			s.winded = false
 
 
+## His legs take a moment to get going, whether he pushes off or digs in.
+static func _dig_in(s: SkaterState, t: SimTuning, dt: float) -> void:
+	s.push = lerpf(s.push, 1.0, 1.0 - exp(-t.push_build * dt))
+
+
+static func _let_go(s: SkaterState) -> void:
+	s.push = 0.0
+	s.turn_speed = 0.0
+
+
 static func _push(s: SkaterState, wish: Vector2, top: float, t: SimTuning, dt: float) -> void:
 	var accel: float = t.acceleration * (t.sprint_accel_factor if s.sprinting else 1.0) * quickness(s, t)
+	_dig_in(s, t, dt)
+	accel *= s.push
 	var speed: float = s.vel.length()
 	if speed <= STANDING_SPEED:
 		s.vel += wish * accel * dt
+		s.turn_speed = 0.0
 		return
-	# Swing the travel direction round. The faster you go, the wider the arc.
+	# Swing the travel direction round. The faster you go, the wider the arc. He
+	# rolls onto his edges and off them again, so a turn starts and ends softly.
 	var pace: float = clampf(speed / t.sprint_speed, 0.0, 1.0)
-	var max_turn: float = deg_to_rad(lerpf(t.turn_rate_slow, t.turn_rate_fast, pace)) * dt
-	var turn: float = clampf(s.vel.angle_to(wish), -max_turn, max_turn)
+	var max_turn: float = deg_to_rad(lerpf(t.turn_rate_slow, t.turn_rate_fast, pace)) * (t.backskate_turn_factor if s.backskating else 1.0)
+	var wanted: float = clampf(s.vel.angle_to(wish) * t.turn_settle, -max_turn, max_turn)
+	s.turn_speed = lerpf(s.turn_speed, wanted, 1.0 - exp(-t.turn_build * dt))
+	var turn: float = s.turn_speed * dt
 	speed *= maxf(1.0 - t.turn_speed_loss * absf(turn) / (PI * 0.5), 0.0)
 	var target: float = top * wish.length()
 	if speed < target:
@@ -97,19 +118,33 @@ static func _update_backskating(s: SkaterState, input: SkaterInput, puck: PuckSt
 static func _turn_body(s: SkaterState, wish: Vector2, input: SkaterInput, puck: PuckState, t: SimTuning, dt: float) -> void:
 	if Dekes.spinning(s):
 		s.facing = wrapf(s.facing + s.deke_side * TAU / t.spin_time * dt, -PI, PI)
+		s.body_spin = 0.0
 		return
 	var look: Vector2 = wish
+	var quick: float = t.body_spring
 	if s.windup > 0.0 or s.one_timer_ready:
 		look = Vector2(input.aim.x, input.aim.z) - s.pos
+		quick = t.aim_spring
 	elif input.backward:
 		look = _backwards_look(s, wish, puck)
+		quick = t.pivot_spring
 	elif s.backskating or (s.defending and wish.length() < 0.1):
 		look = puck.flat_pos() - s.pos
+		quick = t.pivot_spring
 	elif s.vel.length() > STANDING_SPEED and not s.stopping:
 		look = s.vel
+	elif s.stopping and s.vel.length() > t.stop_square_speed:
+		# Sideways to stop, turning the way he wants to go next.
+		var side: float = 1.0 if angle_difference(s.facing, wish.angle()) >= 0.0 else -1.0
+		look = s.vel.rotated(side * PI * 0.5)
 	if look.length() < 0.1:
+		s.body_spin = 0.0
 		return
-	s.facing = rotate_toward(s.facing, look.angle(), deg_to_rad(t.body_turn_rate) * dt)
+	# A spring that never swings past: his body has weight, but it gets there.
+	var most: float = deg_to_rad(t.body_turn_rate)
+	s.body_spin += (angle_difference(s.facing, look.angle()) * quick * quick - 2.0 * quick * s.body_spin) * dt
+	s.body_spin = clampf(s.body_spin, -most, most)
+	s.facing = wrapf(s.facing + s.body_spin * dt, -PI, PI)
 
 
 ## Skating backwards on purpose he looks where he came from, or at the puck when

@@ -93,8 +93,51 @@ func test_puck_slides_far_then_stops() -> void:
 	p.vel = Vector3(0, 0, -10)
 	for i: int in 60 * 30:
 		physics.move(p, MatchSim.DT, i)
-	check(p.pos.z < -5.0, "a 10 m/s puck only reached z %f" % p.pos.z)
+	check(p.pos.z < 8.0, "a 10 m/s puck only reached z %f" % p.pos.z)
 	check(p.vel.length() == 0.0, "still moving after 30 s")
+
+
+## Share of its speed a puck keeps when it hits the side boards this squarely.
+func _kept(degrees: float) -> float:
+	var t: SimTuning = tuning()
+	var physics := PuckPhysics.new(rink(), t)
+	var p := PuckState.new()
+	p.pos = Vector3(rink().half_width() - 0.3, t.puck_half_height, 0)
+	p.vel = Vector3(sin(deg_to_rad(degrees)), 0, -cos(deg_to_rad(degrees))) * 20.0
+	for i: int in 60:
+		var before: float = p.vel.length()
+		physics.move(p, MatchSim.DT, i)
+		if not physics.hits.is_empty():
+			return p.vel.length() / before
+	return -1.0
+
+
+func test_boards_take_half_the_speed() -> void:
+	for degrees: float in [90.0, 65.0, 45.0]:
+		var kept: float = _kept(degrees)
+		print("      hits at %.0f degrees, keeps %.2f" % [degrees, kept])
+		check(kept > 0.38 and kept < 0.6, "kept %.2f at %.0f degrees" % [kept, degrees])
+	var brush: float = _kept(10.0)
+	print("      brushes them at 10 degrees, keeps %.2f" % brush)
+	check(brush > 0.85, "a rim died on the boards: %.2f" % brush)
+
+
+func test_a_loose_puck_dies_out() -> void:
+	var t: SimTuning = tuning()
+	var physics := PuckPhysics.new(rink(), t)
+	for speed: float in [6.0, 12.0]:
+		var p := PuckState.new()
+		p.pos = Vector3(0, t.puck_half_height, 26)
+		p.vel = Vector3(0, 0, -speed)
+		var ticks: int = 0
+		while p.vel.length() > 0.0 and ticks < 1200:
+			physics.move(p, MatchSim.DT, ticks)
+			ticks += 1
+		var went: float = 26.0 - p.pos.z
+		print("      %.0f m/s stops in %.1f s after %.1f m" % [speed, ticks / 60.0, went])
+		check(ticks < 400, "%.0f m/s still going after %.1f s" % [speed, ticks / 60.0])
+		var told: float = PuckPhysics.slide_distance(speed, 60.0, t)
+		check(absf(told - went) < 0.5, "computer players expect %.1f m, it went %.1f" % [told, went])
 
 
 func test_board_bounce_mirrors_the_angle() -> void:
@@ -105,7 +148,7 @@ func test_board_bounce_mirrors_the_angle() -> void:
 	p.vel = Vector3(15, 0, -15)
 	for i: int in 30:
 		physics.move(p, MatchSim.DT, i)
-	check(p.vel.x < -5.0 and p.vel.z < -8.0, "bounced to %s" % p.vel)
+	check(p.vel.x < -5.0 and p.vel.z < -5.0, "bounced to %s" % p.vel)
 
 
 func test_a_body_cannot_squeeze_the_puck_through_the_netting() -> void:

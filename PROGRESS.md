@@ -19,7 +19,42 @@
 - **New player model, idle animation, and every other screen (Ben's picks from the mockups): built, waiting for Ben to play it.** Version 0.11.0, protocol 12. See "Version 0.11.0" below.
 - **Milestone 6 (rules and refs): built, waiting for Ben to play it.** The sliders and the Sim and Arcade presets were the last part. Version 0.12.0, protocol 14. See below.
 - **Known problems, player stats and created players (part of 9): built, waiting for Ben to play it.** Version 0.13.0, protocol 15. See below.
+- **Carve skating, switching and shooting fixes (Ben played the skating and approved it):** version 0.14.0, protocol 16. See below. The switching and shooting fixes are waiting for Ben to play them.
 - **Order from here:** Ben's feedback, the two-house test for 5. After that, Be a Pro.
+
+## Version 0.14.0: Carve skating, switching, shooting
+
+Protocol 16. Older copies cannot join.
+
+- **Skating (Ben: boxy and snapping):** turns, pushes and stops build up and ease off (`turn_speed`, `push` and `body_spin` in `SkaterState`, all sent online). In a hard stop he goes sideways, digs in, then turns and pushes off.
+- **Hustle (Shift):** a harder kick off the mark and a higher top speed.
+- **Backwards (Ctrl; Ben wants NHL 22's):** nearly as fast as forwards, a quick pivot that keeps his speed, tighter side to side. No real NHL 22 numbers were found, so this is a guess for Ben to judge.
+- **Switching (Ben: right click did nothing in a chase):** a pass that missed left you marked as its target until somebody touched the puck, and that blocked the button. Now it only blocks while the pass is still coming (`_pass_is_coming()` in `game/human_seat.gd`).
+- **Shooting (Ben):** in the attacking zone the whole screen is the net: cursor top right, puck top right (`Aiming.net_point`). One-timers too. The marker jumps to that spot while the button is held. From further out shots still go to the cursor, and passes always do. Corner shots with nobody near, on net: wrist 95%, one-timer 92%.
+
+| Tuning | From | To |
+|---|---|---|
+| `sprint_speed` | 11.0 | 11.8 |
+| `acceleration` / `sprint_accel_factor` | 16 / 1.3 | 14 / 1.8 |
+| `turn_rate_slow` / `turn_rate_fast` | 520 / 150 | 620 / 210 |
+| `turn_speed_loss` | 0.16 | 0.2 |
+| `body_turn_rate` | 540 | 600 |
+| `backskate_speed_factor` | 0.88 | 0.95 |
+| New: `turn_build` 28, `turn_settle` 9, `push_build` 12, `stop_bite` 0.35, `stop_square_speed` 2.6, `body_spring` 18, `aim_spring` 24, `pivot_spring` 20, `backskate_turn_factor` 1.25 | | |
+| `tuning/camera.tres`: `one_timer_inset` is now `shot_inset`, new `shot_screen` 0.75 | | |
+
+- **Puck (Ben: too bouncy, too fast to catch):** hits on the boards take about half its speed, more or less by how squarely it hits (50% kept straight on, 52% at 45 degrees, 91% when it only brushes them, so rims still work). A loose puck at 12 m/s stops in 5 s instead of about 11. Computer players work out where it will be from the same tuning.
+
+| Puck tuning | From | To |
+|---|---|---|
+| `board_bounce` | 0.6 | 0.5 |
+| `board_grip` | new | 0.45 |
+| `ice_friction` | 0.7 | 1.6 |
+| `ice_drag` | 0.08 | 0.15 |
+
+Checked: 40 games Pro v Pro: 3.56 goals a team, saves 78.9%, passes 69.0%, puck still at most 1.63 s, no bad numbers. Full test suite. Not run: 5-on-5 games, All-Star v Rookie, two real copies online.
+
+**Next, agreed with Ben:** hits over the boards (keep the hit's real spin, a real climb back, the hitter follows through; mostly believable with the odd wild flip), then one-timers and the other animations. NHL 26 is the feel he wants. Strides, stops and crossovers are still drawn by the old code.
 
 ## Version 0.13.0: stats, created players, known problems
 

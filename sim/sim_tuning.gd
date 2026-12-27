@@ -15,6 +15,12 @@ extends Resource
 @export_range(0.05, 1, 0.01) var top_end_accel: float
 @export_range(0, 6, 0.05) var glide_friction: float
 @export_range(1, 40, 0.5) var stop_deceleration: float
+## Share of that he has the moment he starts to stop, and how quickly his legs get
+## into a push or a stop, per second.
+@export_range(0, 1, 0.01) var stop_bite: float
+@export_range(1, 60, 0.5) var push_build: float
+## Slower than this he turns out of the stop to push off. Until then he is sideways.
+@export_range(0, 10, 0.1) var stop_square_speed: float
 
 @export_group("Turning")
 ## Degrees per second the travel direction can change.
@@ -24,10 +30,19 @@ extends Resource
 @export_range(0, 0.8, 0.01) var turn_speed_loss: float
 ## Steering further than this away from travel is a hard stop.
 @export_range(90, 180, 1) var hard_stop_angle: float
+## How quickly a turn builds up, and how early it eases off again.
+@export_range(2, 60, 0.5) var turn_build: float
+@export_range(1, 30, 0.5) var turn_settle: float
 @export_range(90, 1440, 10) var body_turn_rate: float
+## How quickly his body follows where he goes, and where he aims.
+@export_range(4, 30, 0.5) var body_spring: float
+@export_range(4, 30, 0.5) var aim_spring: float
 ## Retreating at more than this angle from the puck, a defender skates backwards.
 @export_range(60, 180, 1) var backskate_angle: float
 @export_range(0.5, 1, 0.01) var backskate_speed_factor: float
+## Backwards he shifts from side to side this much quicker, and how quickly he pivots.
+@export_range(0.5, 2, 0.05) var backskate_turn_factor: float
+@export_range(4, 30, 0.5) var pivot_spring: float
 
 @export_group("Stamina")
 @export_range(0.5, 15, 0.1) var stamina_seconds: float
@@ -62,7 +77,9 @@ extends Resource
 @export_range(1, 30, 0.1) var gravity: float
 @export_range(0, 1, 0.01) var ice_bounce: float
 @export_range(0, 1, 0.01) var board_bounce: float
-## Share of along-the-boards speed kept after a bounce.
+## How hard the boards grab a loose puck, for how squarely it hits them.
+@export_range(0, 1, 0.01) var board_grip: float
+## Share of along-the-boards speed kept by a puck on a stick.
 @export_range(0, 1, 0.01) var board_slide: float
 @export_range(0, 1, 0.01) var post_bounce: float
 @export_range(0, 1, 0.01) var net_bounce: float

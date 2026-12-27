@@ -3,6 +3,11 @@ extends RefCounted
 ## Which skater a human is playing, and when that changes. The sim never knows:
 ## the seat just decides which slot the human's input goes into.
 
+## A pass is still on its way to you while it moves at least this fast, in m/s,
+## and is going to come at least this close to you, in metres.
+const PASS_ALIVE: float = 3.0
+const PASS_WIDE: float = 3.0
+
 var team: int
 var skater: int
 ## Co-op: the other human on this team. He never gets your skater, or you his.
@@ -78,13 +83,28 @@ func _closest(sim: MatchSim, but: int) -> int:
 	return best
 
 
+## The sim remembers who a pass was for until somebody touches it. Once it has
+## gone by him or died it is a loose puck like any other.
+func _pass_is_coming(sim: MatchSim) -> bool:
+	if sim.puck.carrier != PuckState.NOBODY or sim.puck.pass_target != skater:
+		return false
+	var way := Vector2(sim.puck.vel.x, sim.puck.vel.z)
+	var me: SkaterState = sim.skaters[skater]
+	var gap: Vector2 = me.pos - sim.puck.flat_pos()
+	# Both of you are moving, so it is about how the puck moves next to you.
+	var closing: Vector2 = way - me.vel
+	if way.length() < PASS_ALIVE or gap.dot(closing) <= 0.0:
+		return false
+	return absf(gap.cross(closing.normalized())) < PASS_WIDE
+
+
 ## The switch button: whoever is closest to the puck, or the next closest if
 ## that is already you.
 func switch_player(sim: MatchSim) -> void:
 	# With a pass on its way to you, the button means a one-touch pass instead.
 	if sim.fight != null and sim.fight.stage != Fight.Stage.OFFER and sim.fight.side_of(skater) >= 0:
 		return
-	if sim.puck.carrier == skater or sim.puck.pass_target == skater:
+	if sim.puck.carrier == skater or _pass_is_coming(sim):
 		return
 	# With our goalie holding it, the button is his pass.
 	if sim.phase == MatchSim.Phase.PLAY and sim.held_by == team:

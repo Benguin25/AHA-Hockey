@@ -600,8 +600,8 @@ func _stand_still() -> void:
 
 func _read_input() -> SkaterInput:
 	var input: SkaterInput = _input.read(_aim_point(), _attack_dir())
-	if _is_one_timer(input.shoot):
-		input.aim = _one_timer_point()
+	if _is_one_timer(input.shoot) or _is_shooting(input.shoot):
+		input.aim = _net_point()
 	if sim.config.periods > 0:
 		input.call_puck = false
 	return input
@@ -932,7 +932,7 @@ func _process(delta: float) -> void:
 	if hud.taught() and not settings.taught:
 		settings.taught = true
 		settings.write()
-	_aim_marker.position = (_one_timer_point() if _is_one_timer(false) else _aim_point()) + Vector3(0, 0.03, 0)
+	_aim_marker.position = (_net_point() if _is_one_timer(false) or _is_shooting(false) else _aim_point()) + Vector3(0, 0.03, 0)
 
 
 ## Everyone and the puck, somewhere between the last tick and this one. Returns
@@ -1078,8 +1078,16 @@ func _is_one_timer(shooting: bool) -> bool:
 		and Aiming.near_net(me.pos, _attack_dir(), sim.rink))
 
 
-func _one_timer_point() -> Vector3:
-	return Aiming.one_timer_point(camera, _input.cursor, _attack_dir(), sim.rink, _camera_tuning)
+## Winding up or letting go of a shot of his own near their net. From further out
+## it goes where he points, to clear it or dump it in.
+func _is_shooting(shooting: bool) -> bool:
+	var me: SkaterState = sim.skaters[seat.skater]
+	return (sim.puck.carrier == me.id and (me.windup > 0.0 or shooting and not me.shoot_was_down)
+		and Aiming.near_net(me.pos, _attack_dir(), sim.rink))
+
+
+func _net_point() -> Vector3:
+	return Aiming.net_point(_input.cursor, get_viewport().get_visible_rect().size, _attack_dir(), sim.rink, _camera_tuning)
 
 
 func _remember() -> void:

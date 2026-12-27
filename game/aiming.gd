@@ -36,19 +36,14 @@ static func near_net(from: Vector2, attack_dir: float, rink: RinkSpec) -> bool:
 	return up_ice >= rink.blue_line_z() and up_ice <= rink.goal_line_z() - 0.3
 
 
-## Where a one-timer goes: always on net, on whichever side of it the cursor is
-## on screen. Point above the net to go high.
-static func one_timer_point(camera: Camera3D, cursor: Vector2, attack_dir: float,
-		rink: RinkSpec, t: CameraTuning) -> Vector3:
-	var line: float = rink.goal_line_z() * attack_dir
-	return one_timer_spot(_at_line(camera.project_ray_origin(cursor), camera.project_ray_normal(cursor), line), rink, t)
-
-
-## Brings a point level with the goal line inside the posts and under the bar.
-static func one_timer_spot(hit: Vector3, rink: RinkSpec, t: CameraTuning) -> Vector3:
-	var side: float = rink.net_width * 0.5 - t.one_timer_inset
-	return Vector3(clampf(hit.x, -side, side),
-		clampf(hit.y / t.net_aim_assist, 0.0, rink.net_height - t.one_timer_inset), hit.z)
+## Where a shot goes: the whole screen is the net. Cursor in the top right of the
+## screen, puck to the top right corner, always inside the posts and the bar.
+static func net_point(cursor: Vector2, screen: Vector2, attack_dir: float, rink: RinkSpec, t: CameraTuning) -> Vector3:
+	# -1 to 1 across and 0 to 1 up, full a little before the edge of the screen.
+	var across: float = clampf((cursor.x / screen.x * 2.0 - 1.0) / t.shot_screen, -1.0, 1.0)
+	var up: float = clampf((1.0 - cursor.y / screen.y * 2.0) / t.shot_screen, -1.0, 1.0) * 0.5 + 0.5
+	return Vector3(-attack_dir * across * (rink.net_width * 0.5 - t.shot_inset), up * (rink.net_height - t.shot_inset),
+		rink.goal_line_z() * attack_dir)
 
 
 static func _at_line(origin: Vector3, ray: Vector3, line: float) -> Vector3:

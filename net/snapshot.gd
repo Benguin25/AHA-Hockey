@@ -5,7 +5,8 @@ extends RefCounted
 const SKATER_TIMERS: Array[StringName] = [
 	&"windup", &"pickup_wait", &"pass_charge", &"early_shot", &"early_pass", &"deke_left", &"deke_wait",
 	&"check_left", &"check_wait", &"poke_left", &"poke_wait", &"lift_wait", &"lifted_left", &"stun_left",
-	&"steady_left", &"stamina", &"fumble_left", &"away_left", &"fired_left", &"flew"]
+	&"steady_left", &"stamina", &"fumble_left", &"away_left", &"fired_left", &"flew",
+	&"turn_speed", &"body_spin", &"push"]
 const FIGHT_TIMES: Array[StringName] = [&"health", &"breath", &"clock", &"length", &"power", &"held_left", &"hurt_left"]
 const SKATER_FLAGS: Array[StringName] = [
 	&"winded", &"sprinting", &"stopping", &"shoot_was_down", &"pass_was_down", &"defending", &"backskating",

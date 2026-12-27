@@ -58,7 +58,7 @@ func test_dumping_it_in_waits_for_them_to_come_out() -> void:
 		sim.puck.last_touch = 0
 		var inputs: Array[SkaterInput] = _blank(sim)
 		inputs[1].move = Vector2(0, 1) if leaves else Vector2.ZERO
-		check(_whistle(sim, inputs, 0.7) == "", "whistled a dump-in at once")
+		check(_whistle(sim, inputs, 0.9) == "", "whistled a dump-in at once")
 		check(sim.ref.offside[0] != leaves, "delayed offside is %s with him gone %s" % [sim.ref.offside[0], leaves])
 		inputs[1].move = Vector2.ZERO
 		inputs[0].call_puck = true

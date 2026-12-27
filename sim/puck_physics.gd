@@ -64,6 +64,17 @@ func move(p: PuckState, dt: float, tick: int, blockers: Array[SkaterState] = [],
 		in_net = end != 0
 
 
+## How far a puck slides along the ice in a time, with nothing in its way.
+static func slide_distance(speed: float, time: float, t: SimTuning) -> float:
+	if t.ice_drag < 0.001:
+		var going: float = minf(time, speed / maxf(t.ice_friction, 0.001))
+		return speed * going - 0.5 * t.ice_friction * going * going
+	var pull: float = t.ice_friction / t.ice_drag
+	if pull > 0.0:
+		time = minf(time, log(1.0 + speed / pull) / t.ice_drag)
+	return (speed + pull) * (1.0 - exp(-t.ice_drag * time)) / t.ice_drag - pull * time
+
+
 ## -1 or +1 when the whole puck is over that goal line and in the net, else 0.
 func _inside_net(pos: Vector3) -> int:
 	var past: float = absf(pos.z) - _rink.goal_line_z()
@@ -104,7 +115,15 @@ func _hit_boards(p: PuckState, tick: int) -> void:
 	p.pos.x -= out.x * gap
 	p.pos.z -= out.y * gap
 	var type: StringName = SimEvent.BOARDS if p.pos.y < _rink.board_height else SimEvent.GLASS
-	_bounce(p, Vector3(-out.x, 0.0, -out.y), _t.board_bounce, _t.board_slide, type, tick)
+	var slide: float = _t.board_slide
+	if p.carrier == PuckState.NOBODY:
+		# The harder it hits, the more the boards grab it. One that only brushes
+		# them keeps going, so it can still be sent round the corner.
+		var flat_vel := Vector2(p.vel.x, p.vel.z)
+		var into: float = maxf(flat_vel.dot(out), 0.0)
+		var along: float = (flat_vel - out * into).length()
+		slide = maxf(1.0 - _t.board_grip * into / along, 0.0) if along > 0.001 else 0.0
+	_bounce(p, Vector3(-out.x, 0.0, -out.y), _t.board_bounce, slide, type, tick)
 
 
 func _hit_bodies(p: PuckState, blockers: Array[SkaterState], tick: int) -> void:
