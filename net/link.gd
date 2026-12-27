@@ -12,7 +12,7 @@ signal replay_called
 ## A name, a status or what the host picked is different now.
 signal lobby_changed
 
-enum Say { HELLO, WELCOME, REFUSE, START, READY, INPUT, SNAPSHOT, PAUSE, BYE, SETUP, STAGE, REPLAY, SEEN, SKIP, KNOCK, PICK }
+enum Say { HELLO, WELCOME, REFUSE, START, READY, INPUT, SNAPSHOT, PAUSE, BYE, SETUP, STAGE, REPLAY, SEEN, SKIP, KNOCK, PICK, GUEST }
 ## Where somebody is. Loading and paused follow from the match itself.
 enum Stage { LOBBY, READY, PLAYING, RESULTS }
 enum Mode { VERSUS, COOP }
@@ -25,7 +25,7 @@ const FRIEND_PORT: int = 24817
 const HELLO_MSEC: float = 4000.0
 ## Change this whenever messages or rules change, so two different versions
 ## never try to play each other.
-const PROTOCOL: int = 14
+const PROTOCOL: int = 15
 const MAGIC: int = 0x41484121
 
 var net: Transport

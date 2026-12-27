@@ -15,6 +15,7 @@ check_rate = 0.75
 deke_rate = 0.8
 cover_gap = 1.1
 patience = 1.4
+block_share = 0.5
 read_time = 0.35
 faceoff_reaction = 0.26
 goalie_reaction = 0.158

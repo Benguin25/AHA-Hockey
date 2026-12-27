@@ -217,9 +217,11 @@ func _drag_first_slider() -> void:
 
 
 func _press(text: String, parent: Node = _main.panel) -> void:
+	var found: bool = false
 	for node: Node in parent.find_children("*", "Button", true, false):
 		var button := node as Button
-		if text in [button.text, button.accessibility_name] and button.is_visible_in_tree():
+		if text.to_lower() in [button.text.to_lower(), button.accessibility_name.to_lower()] and button.is_visible_in_tree():
+			found = true
 			_point(button.get_global_rect().get_center())
 			# A hand never moves and clicks in the same frame.
 			await _wait(0.05)
@@ -227,6 +229,8 @@ func _press(text: String, parent: Node = _main.panel) -> void:
 			await _wait(0.05)
 			_click(false)
 			await _wait(0.1)
+	if not found:
+		printerr("NO BUTTON CALLED " + text)
 
 
 func _until_past(z: float) -> void:

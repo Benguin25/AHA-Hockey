@@ -63,6 +63,13 @@ const BODY_EASE: float = 20.0
 const STICK_EASE: float = 26.0
 const TIP_EASE: float = 30.0
 const ROUND_EASE: float = 45.0
+## However far behind they are, they never swing faster than this, in radians per second.
+const BODY_FASTEST: float = 12.5
+const STICK_FASTEST: float = 19.0
+## And the blade never moves faster than this against the rest of him, in m/s.
+const BLADE_FASTEST: float = 22.0
+## Somebody this close in front of him and he stands up straighter, in metres.
+const CROWDED: float = 1.45
 ## Seconds to pick up a stick he lost.
 const PICK_UP: float = 0.3
 ## The same in the middle of a deke, so the puck never leaves the blade.
@@ -87,6 +94,13 @@ class Scene:
 	var faceoff: bool = false
 	var fight: Fight
 	var rink: RinkSpec
+	## Where everybody on the ice is, by skater.
+	var bodies := PackedVector2Array()
+
+	func see(skaters: Array[SkaterState]) -> void:
+		bodies.resize(skaters.size())
+		for i: int in skaters.size():
+			bodies[i] = skaters[i].pos if skaters[i].place == SkaterState.Place.ICE else Vector2(1000.0, 0.0)
 
 
 var _left: bool = false
@@ -154,6 +168,8 @@ var _hook: float = 0.0
 var _one_hand: float = 0.0
 var _carry: float = 0.0
 var _set: float = 0.0
+## 1 with somebody right in front of him, so their heads do not end up in one place.
+var _crowd: float = 0.0
 var _gaze := Vector2.ZERO
 ## 1 with his gloves off and his fists up, and where each fist is, from the chest.
 var _fists: float = 0.0
@@ -192,6 +208,11 @@ var _drawn_facing: float = 0.0
 var _drawn_stick: float = 0.0
 var _drawn_tip := Vector3.ZERO
 var _tip_settled: bool = false
+var _tip_basis := Basis.IDENTITY
+## How far his hips come down so that both skates reach the ice.
+var _dip: float = 0.0
+## 1 while he skates backwards.
+var _backwards: float = 0.0
 var _punch_land: float = 0.2
 var _grab_land: float = 0.24
 var _tuning: SimTuning
@@ -232,10 +253,10 @@ static func _turn_over(s: SkaterState, into: SkaterState) -> SkaterState:
 
 
 ## Spot is his place on the team's roster.
-func build(kit: TeamData, spot: int, id: int) -> void:
+func build(kit: TeamData, spot: int, who: int, id: int = who) -> void:
 	_kit = kit
 	_man = spot
-	_rig = PlayerRig.new(self, "res://assets/models/skater.glb", kit, spot, id)
+	_rig = PlayerRig.new(self, "res://assets/models/skater.glb", kit, spot, who)
 	_clock = id * 1.7
 	_gait.phase = id * 0.37
 
@@ -389,7 +410,7 @@ func face() -> int:
 func become(man: int) -> void:
 	_man = man
 	_rig.paint.set_shader_parameter("back_print", null)
-	_rig.be(man * 5 + 2)
+	_rig.be(_kit.face_of(man, man * 5 + 2))
 	KitPrint.put_on(_rig.paint, self, _kit, man)
 
 
@@ -558,6 +579,9 @@ func show_state(before: SkaterState, now: SkaterState, blend: float, t: SimTunin
 	_over_scene.faceoff = scene.faceoff
 	_over_scene.fight = scene.fight
 	_over_scene.rink = scene.rink
+	_over_scene.bodies = scene.bodies.duplicate()
+	for i: int in scene.bodies.size():
+		_over_scene.bodies[i].x = -scene.bodies[i].x
 	_draw(_turn_over(before, _over_before), _turn_over(now, _over_now), blend, t, dt, _over_scene)
 	puck_sway.x = -puck_sway.x
 
@@ -639,9 +663,14 @@ func _turn_round(facing: float, stick: float, at: Vector2, tight: float, dt: flo
 		_drawn_stick = facing + stick
 		_tip_settled = false
 	_drawn_at = at
-	_drawn_facing = lerp_angle(_drawn_facing, facing, 1.0 - exp(-lerpf(BODY_EASE, TIGHT_EASE, tight) * dt))
-	_drawn_stick = lerp_angle(_drawn_stick, facing + stick, 1.0 - exp(-lerpf(STICK_EASE, TIGHT_EASE, tight) * dt))
+	_drawn_facing = _swing(_drawn_facing, facing, lerpf(BODY_EASE, TIGHT_EASE, tight), BODY_FASTEST, dt)
+	_drawn_stick = _swing(_drawn_stick, facing + stick, lerpf(STICK_EASE, TIGHT_EASE, tight), STICK_FASTEST, dt)
 	rotation.y = -_drawn_facing - PI * 0.5
+
+
+static func _swing(from: float, to: float, ease: float, fastest: float, dt: float) -> float:
+	var step: float = angle_difference(from, to) * (1.0 - exp(-ease * dt))
+	return from + clampf(step, -fastest * dt, fastest * dt)
 
 
 ## His back and head give with a hit he stays up from. His stick goes along.
@@ -803,8 +832,9 @@ func _smooth(before: SkaterState, now: SkaterState, t: SimTuning, dt: float, sce
 	_stop = _ease(_stop, 1.0 if now.stopping else 0.0, 13.0, dt)
 	_lunge = _ease(_lunge, 1.0 if now.check_left > 0.0 else 0.0, 22.0, dt)
 	_deked = _ease(_deked, 1.0 if now.deke_left > 0.0 else 0.0, 16.0, dt)
-	_poke = _ease(_poke, 1.0 if now.poke_left > 0.0 else 0.0, 30.0 if now.poke_left > 0.0 else 9.0, dt)
+	_poke = _ease(_poke, 1.0 if now.poke_left > 0.0 else 0.0, 20.0 if now.poke_left > 0.0 else 9.0, dt)
 	_set = _ease(_set, 1.0 if scene.faceoff and now.vel.length() < 1.2 else 0.0, 7.0, dt)
+	_crowd = _ease(_crowd, _crowded(now, scene) if up else 0.0, 12.0, dt)
 	# The body leans towards whatever pushes it: into turns, forward off the
 	# mark, back against a stop.
 	var lean: Vector2 = (gain / 9.8 * TILT_PER_G).limit_length(MAX_TILT) if up else Vector2.ZERO
@@ -836,6 +866,17 @@ func _smooth(before: SkaterState, now: SkaterState, t: SimTuning, dt: float, sce
 	_gaze = _gaze.lerp(look, 1.0 - exp(-9.0 * dt))
 
 
+## How little room there is in front of him, 0 to 1.
+static func _crowded(now: SkaterState, scene: Scene) -> float:
+	var most: float = 0.0
+	for i: int in scene.bodies.size():
+		var away: Vector2 = scene.bodies[i] - now.pos
+		if i == now.id or away.length() > CROWDED:
+			continue
+		most = maxf(most, smoothstep(CROWDED, 1.0, away.length()) * smoothstep(0.1, 0.6, away.normalized().dot(now.facing_dir())))
+	return most
+
+
 ## Legs, hips and the lean of the back.
 func _skate(now: SkaterState, stick: float, t: SimTuning, dt: float) -> void:
 	var travel: Vector2 = now.vel.rotated(rotation.y)
@@ -848,11 +889,13 @@ func _skate(now: SkaterState, stick: float, t: SimTuning, dt: float) -> void:
 	var beat: float = _gait.phase * TAU
 	var bob: float = 0.018 * cos(beat * 2.0) * _effort
 	var breath: float = sin(_clock * 2.1) * 0.012 * (1.0 - _effort)
-	var back: float = 1.0 if now.backskating else 0.0
+	_backwards = _ease(_backwards, 1.0 if now.backskating else 0.0, 10.0, dt)
+	var back: float = _backwards
 	var height: float = 0.95 - 0.13 * _crouch - 0.06 * _stop - 0.08 * _lunge - 0.13 * _set
 	_pose.hip = Vector3(_gait.weight * 0.07, height + bob + breath, 0.13 + 0.07 * _crouch + 0.06 * _set - 0.06 * _stop)
 	var hunch: float = 0.62 + 0.30 * _crouch + 0.18 * _lunge + 0.22 * _set - 0.18 * _stop - 0.22 * back
 	hunch += 0.04 * sin(beat * 2.0 + 0.6) * _effort + breath
+	hunch *= 1.0 - 0.65 * _crowd * (1.0 - _set)
 	var roll: float = _gait.weight * -0.05
 	_pose.pelvis = Vector3(hunch * 0.45, _gait.hips_yaw + _gait.weight * 0.14, roll)
 	# Shoulders turn against the hips, and go with the stick.
@@ -879,7 +922,10 @@ func _work_stick(now: SkaterState, stick: float, t: SimTuning, scene: Scene, dt:
 		var near: Vector3 = transform.affine_inverse() * scene.puck
 		near = Vector3(near.x, tip.y, near.z)
 		tip = tip.lerp(near, smoothstep(0.4, 0.65, tip.distance_to(near)))
-	_drawn_tip = _drawn_tip.lerp(tip, 1.0 - exp(-TIP_EASE * dt)) if _tip_settled else tip
+	# When he turns, the blade stays where it was and then catches up.
+	var old_tip: Vector3 = basis.inverse() * (_tip_basis * _drawn_tip)
+	_drawn_tip = old_tip + ((tip - old_tip) * (1.0 - exp(-TIP_EASE * dt))).limit_length(BLADE_FASTEST * dt) if _tip_settled else tip
+	_tip_basis = basis
 	_tip_settled = true
 	# The puck stays with the blade that is drawn, not the one the sim has.
 	var real := Vector3(cos(now.facing + now.stick_angle), 0.0, sin(now.facing + now.stick_angle))
@@ -1108,6 +1154,7 @@ func _bend_body() -> void:
 ## Drops the hips just enough for a leg at full stretch to still reach the ice.
 func _keep_feet_on_ice() -> void:
 	var pelvis: Basis = SkaterPose.turned(_pose.pelvis)
+	var drop: float = 0.0
 	for i: int in 2:
 		var foot: Vector3 = _pose.foot_l if i == 0 else _pose.foot_r
 		var top: Vector3 = _pose.hip + pelvis * _rig.offset(&"hips", &"thigh_L" if i == 0 else &"thigh_R")
@@ -1115,7 +1162,9 @@ func _keep_feet_on_ice() -> void:
 		var highest: float = SKATE_HEIGHT + sqrt(maxf(LEG_REACH * LEG_REACH - flat * flat, 0.04))
 		# A skate on its way down asks for less, so the hips never drop all at once.
 		highest += foot.y * 5.0
-		_pose.hip.y -= maxf(top.y - highest, 0.0)
+		drop = maxf(drop, top.y - highest)
+	_dip = _ease(_dip, drop, 28.0, _dt)
+	_pose.hip.y -= _dip
 
 
 func _bend_legs() -> void:

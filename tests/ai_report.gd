@@ -14,7 +14,7 @@ static func print_report(files: PackedStringArray) -> bool:
 		games.append_array(JSON.parse_string(text) as Array)
 	var n: float = games.size()
 	var totals: Dictionary[String, float] = {}
-	for key: String in ["shots", "on_goal", "saves", "passes", "passes_done", "hits", "knock_downs", "steals"]:
+	for key: String in ["shots", "on_goal", "saves", "passes", "passes_done", "hits", "knock_downs", "steals", "blocks"]:
 		totals[key] = 0.0
 		for g: Dictionary in games:
 			totals[key] += float(g[key][0]) + float(g[key][1])
@@ -71,7 +71,7 @@ static func print_report(files: PackedStringArray) -> bool:
 		loose[0] += g["bobbles"]
 		loose[1] += g["deflections"]
 		loose[2] += g["body_hits"]
-	print("  per game: %.1f bobbled passes, %.1f deflections, %.1f off a body" % [loose[0] / n, loose[1] / n, loose[2] / n])
+	print("  per game: %.1f bobbled passes, %.1f deflections, %.1f off a body.  shots blocked per team: %.1f" % [loose[0] / n, loose[1] / n, loose[2] / n, totals["blocks"] / n / 2])
 	_calls(games)
 	_moments(games)
 	_flow(games)

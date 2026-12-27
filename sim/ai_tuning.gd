@@ -62,6 +62,10 @@ extends Resource
 @export_range(0, 6, 0.1) var shot_eagerness: float
 ## Share of the current position's value a shot keeps, through rebounds.
 @export_range(0, 1, 0.01) var shot_keeps: float
+## What is left of a chance with somebody standing in the way.
+@export_range(0, 1, 0.01) var blocked_worth: float
+## How hard he looks for a spot on the net that nobody stands in front of.
+@export_range(0, 3, 0.05) var aim_past: float
 @export_range(0, 20, 0.5) var slap_distance: float
 @export_range(0, 10, 0.1) var slap_room: float
 @export_range(0.1, 1.5, 0.01) var slap_hold: float
@@ -100,6 +104,13 @@ extends Resource
 @export_range(2, 30, 0.5) var guard_zone: float
 ## Slower than this, the man sent after the puck is stuck, and a closer one takes over.
 @export_range(0, 3, 0.1) var stuck_speed: float
+
+## He gets in the way of a shot when the shooter is this close to the net, and
+## the line of the shot is no further from him than this.
+@export_range(0, 25, 0.5) var block_zone: float
+@export_range(0, 6, 0.1) var block_reach: float
+## He stands this far from the shooter, so he covers as much net as he can.
+@export_range(0.5, 6, 0.1) var block_gap: float
 
 @export_group("Penalties")
 ## Facing this much the same way as the hitter (1 is exactly) is a hit he should

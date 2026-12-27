@@ -10,6 +10,8 @@ var place: Place = Place.ICE
 var team: int = 0
 ## Which name on his team's roster is playing this spot.
 var man: int = 0
+## How good he is, as Skills.Skater numbers them. Empty means average at everything.
+var skills := PackedInt32Array()
 var pos := Vector2.ZERO
 var vel := Vector2.ZERO
 ## Direction the body faces, in radians. 0 is +x, PI/2 is +z.
@@ -126,6 +128,7 @@ func copy_from(other: SkaterState) -> void:
 	id = other.id
 	team = other.team
 	man = other.man
+	skills = other.skills
 	left = other.left
 	place = other.place
 	pos = other.pos

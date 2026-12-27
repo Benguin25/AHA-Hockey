@@ -2,7 +2,10 @@
 
 Each mesh is one person in one pose, feet on y = 0, facing -z, hips over the origin.
 COLOR.r says what is what (0 skin, 0.25 top, 0.5 trousers, 0.75 shoes, 1 hair),
-g is how far up the body it moves when he fidgets, alpha is baked shading.
+g is how far up the body it moves when he fidgets, b is 1 for a woman, alpha is baked shading.
+UV and UV2 are where each spot was before he sat down: sideways and up from the
+eyes, then back from the eyes and up from the hips. The shader paints faces and
+clothes there, so they follow him into any pose.
 The crowd shader turns that into clothes.
 """
 import os
@@ -74,22 +77,31 @@ def person(base, shape, turns, woman, sitting):
         grow = grow + 0.022 * low
     v = v + normals_of(v, body) * grow[:, None]
     lift = smooth(v[:, 1], hip * 0.9, eye[1])
+    rest = np.stack([v[:, 0], v[:, 1] - eye[1], v[:, 2] - eye[2], v[:, 1] - hip], axis=1)
+    v0 = v
     v = base.pose(v, turns)
     hips = 0.5 * (base.head_of(v, "upperleg01.L") + base.head_of(v, "upperleg01.R"))
     v[:, [0, 2]] -= hips[[0, 2]]
-    colour = np.stack([kind, lift, np.zeros(len(v)), np.ones(len(v))], axis=1)
-    v, t, colour = compact(v, body, colour)
+    colour = np.stack([kind, lift, np.full(len(v), float(woman)), np.ones(len(v))], axis=1)
+    # Lips, lids and nostrils fold in on themselves and catch the light. A rounder
+    # head hides that, and the shader paints the features.
+    around = rest[:, :3] - np.array([0.0, 0.01, 0.085])
+    turned = base.pose(v0 + unit(around) * 0.01, turns) - base.pose(v0, turns)
+    v, t, colour, rest, turned = compact(v, body, colour, rest, turned)
     v[:, 1] -= v[:, 1].min()
     head = v[:, 1] > v[:, 1].max() - 0.27
-    v, t, colour = cluster(v, t, colour, cell=np.where(head, 0.016, 0.030))
+    v, t, colour, rest, turned = cluster(v, t, colour, rest, turned, cell=np.where(head, 0.013, np.where(colour[:, 0] == 0.0, 0.011, 0.028)))
     colour[:, 0] = np.round(colour[:, 0] * 4) / 4
-    v, t, colour = compact(v, t, colour)
+    v, t, colour, rest, turned = compact(v, t, colour, rest, turned)
     # Cheap shading: dark low down and where the body folds.
     ao = 0.55 + 0.45 * smooth(v[:, 1], 0.15, 1.0)
     if sitting:
         ao *= 1.0 - 0.35 * smooth(-np.abs(v[:, 1] - 0.55), -0.12, 0.0) * smooth(-np.abs(v[:, 2] + 0.12), -0.18, 0.0)
     colour[:, 3] = ao
-    return v, normals_of(v, t), t, colour
+    n = normals_of(v, t)
+    face = smooth(rest[:, 1], -0.15, -0.10)[:, None]
+    n = unit(n * (1.0 - 0.8 * face) + unit(turned) * 0.8 * face)
+    return v, n, t, colour, rest
 
 
 def both_sides(name, left, right):
@@ -143,9 +155,8 @@ def main():
     }
     glb = Glb()
     for name, (shape, turns, is_woman, sitting) in people.items():
-        v, n, t, c = person(base, shape, turns, is_woman, sitting)
-        zero = np.zeros((len(v), 2))
-        glb.mesh(name, [glb.surface("fan", v, n, t, zero, zero, c)])
+        v, n, t, c, rest = person(base, shape, turns, is_woman, sitting)
+        glb.mesh(name, [glb.surface("fan", v, n, t, rest[:, :2], rest[:, 2:], c)])
         print(name, len(v), len(t), v.min(0).round(2), v.max(0).round(2))
     glb.save(OUT)
 

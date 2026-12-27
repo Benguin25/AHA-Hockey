@@ -25,6 +25,8 @@ var one_timers: int = 0
 var bobbles: int = 0
 var deflections: int = 0
 var body_hits: int = 0
+## Shots that hit somebody on the other team, by the team that blocked.
+var blocks: Array[int] = [0, 0]
 ## The big moments: "smash", "glass_break", "over_boards", "goalie_down", "injury" and so on.
 var moments: Dictionary[String, int] = {}
 ## Times in the box, times a man up and goals scored that way.
@@ -141,6 +143,9 @@ func _count(e: SimEvent, sim: MatchSim) -> void:
 			deflections += int(e.detail == "deflect")
 		SimEvent.BODY:
 			body_hits += 1
+			if not _shot.is_empty() and _shot["team"] != e.team and not _shot.get("blocked", false):
+				blocks[e.team] += 1
+				_shot["blocked"] = true
 		SimEvent.WHISTLE:
 			offsides += int(e.detail == "offside")
 			icings += int(e.detail == "icing")

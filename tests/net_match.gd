@@ -39,7 +39,7 @@ var _rng := RandomNumberGenerator.new()
 
 
 func _init(ping: float, jitter: float, loss: float, mode: Link.Mode = Link.Mode.VERSUS, seed_value: int = 1,
-		p_rules: Array[int] = GameSettings.new().rules()) -> void:
+		p_rules: Array[int] = GameSettings.new().rules(), star: CreatedPlayer = null) -> void:
 	rules = p_rules
 	_rng.seed = seed_value
 	tuning = (load("res://tuning/net.tres") as NetTuning).duplicate() as NetTuning
@@ -54,6 +54,7 @@ func _init(ping: float, jitter: float, loss: float, mode: Link.Mode = Link.Mode.
 	friend.match_offered.connect(_build_friend)
 	host.code = 77
 	friend.code = 77
+	friend.star = star
 	for i: int in 120:
 		wait()
 	if not host.connected:

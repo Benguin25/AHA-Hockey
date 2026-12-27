@@ -42,6 +42,15 @@ func _ready() -> void:
 	_main.settings.refs = GameSettings.preset(GameSettings.NORMAL).refs
 	_main.settings.picks = GameSettings.preset(GameSettings.NORMAL).picks.duplicate()
 	_main.settings.custom.clear()
+	# Each of them brings a player he made.
+	var star := CreatedPlayer.new()
+	star.name = "HOSTSTAR" if _args[0] == "host" else "BUDSTAR"
+	star.number = 98 if _args[0] == "host" else 97
+	star.left = _args[0] == "host"
+	star.turn_skill(0, 20)
+	_main.settings.made = [star] as Array[CreatedPlayer]
+	_main.settings.starring = 0
+	_main.online.star = star
 	_main.add_child(bot)
 	_main._input = bot
 	_main._net_tuning.fake_ping = 0.0 if _args[0] == "host" else float(_args[2])
@@ -139,6 +148,9 @@ func _run() -> void:
 		await get_tree().process_frame
 	print("%s: %s style, huge hits from %.2f, %d ticks a second" % [_args[0], GameSettings.style_name(_main.online.setup().rules),
 		_main.sim.tuning.smash_force, Engine.physics_ticks_per_second])
+	for side: int in 2:
+		var kit: TeamData = League.team(side)
+		print("%s: side %d starts with %s #%d and %s, speed %s" % [_args[0], side, kit.player_names[0], kit.player_numbers[0], kit.player_names[1], _main.sim.skills_of(side, 0)[0]])
 	_frames.clear()
 	if _args[3] in ["crash", "none", "both", "one"]:
 		await _to_the_end(hosting)

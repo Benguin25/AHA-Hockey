@@ -10,7 +10,7 @@ signal finished
 signal left_pressed
 
 const PICTURES := "res://assets/menu/"
-const SLIDE: float = 108.0
+const SLIDE: float = 76.0
 const SLIDE_TIME: float = 0.19
 const WHEEL_GAP_MSEC: int = 110
 const PLATE := Color(0.03, 0.05, 0.08, 0.75)
@@ -25,6 +25,7 @@ class Half:
 	var tag: Label
 	var city: Label
 	var name: Label
+	var ratings: Array[Label] = []
 	var column: Control
 	var crests: Array[TextureRect] = []
 	var arrows: Array[Button] = []
@@ -66,6 +67,8 @@ var _next: Button
 var _ask: Label
 var _turned_at: int = 0
 var _opened_at: int = 0
+## Your created player, who counts towards your team's ratings. Null for none.
+var _star: CreatedPlayer
 ## Pictures stay in memory while this screen is open. Null while still loading.
 var _kept: Dictionary[String, Texture2D] = {}
 
@@ -78,10 +81,11 @@ func build(p_settings: GameSettings, men: MenuMen) -> void:
 	for left: bool in [false, true]:
 		var half := Half.new()
 		half.photo = UiKit.backdrop(self)
+		var far := ShaderMaterial.new()
+		far.shader = load("res://game/shaders/far_rink.gdshader") as Shader
+		far.set_shader_parameter("left", left)
+		half.photo.material = far
 		if left:
-			var fade := ShaderMaterial.new()
-			fade.shader = load("res://game/shaders/left_half.gdshader") as Shader
-			half.photo.material = fade
 			_halves.push_front(half)
 		else:
 			_halves.append(half)
@@ -90,7 +94,7 @@ func build(p_settings: GameSettings, men: MenuMen) -> void:
 	_slot.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_slot)
-	UiKit.fade(self, Rect2(), Vector2.DOWN, Vector2(0, 0.84), Color(0.012, 0.024, 0.055, 0.0), Color(0.012, 0.024, 0.055, 0.85))
+	UiKit.fade(self, Rect2(), Vector2.DOWN, Vector2(0, 0.66), Color(0.012, 0.024, 0.055, 0.0), Color(0.012, 0.024, 0.055, 0.95))
 	var stage: Control = UiKit.stage(self)
 	for i: int in 2:
 		var side: Button = UiKit.clear_button(stage, "Left team" if i == 0 else "Right team", Rect2(i * 960, 0, 960, 912))
@@ -99,13 +103,14 @@ func build(p_settings: GameSettings, men: MenuMen) -> void:
 	for i: int in 2:
 		_build_half(stage, i)
 	_ask = UiKit.placed(stage, "", 62, Rect2(660, 41, 600, 70), Color.WHITE, UiKit.HEAVY)
-	UiKit.placed(stage, "VS", 91, Rect2(860, 480, 200, 100), Color.WHITE, UiKit.HEAVY)
-	_rules = UiKit.placed(stage, "", 36, Rect2(790, 128, 340, 220), UiKit.SOFT)
-	_hint = UiKit.placed(stage, "", 38, Rect2(800, 720, 320, 220), Color.WHITE)
+	UiKit.placed(stage, "VS", 67, Rect2(860, 451, 200, 80), Color.WHITE, UiKit.HEAVY)
+	_rules = UiKit.placed(stage, "", 32, Rect2(500, 112, 920, 92), UiKit.SOFT)
+	_hint = UiKit.placed(stage, "", 34, Rect2(560, 896, 800, 52), Color.WHITE)
 	for label: Label in [_rules, _hint]:
 		label.add_theme_constant_override("outline_size", 12)
 		label.add_theme_color_override("font_outline_color", Color(UiKit.NIGHT, 0.6))
-	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for label: Label in [_rules, _hint]:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_state = UiKit.placed(stage, "", 38, Rect2(0, TAG_TOP, 0, 55), Color.WHITE)
 	_swap = UiKit.pill(stage, "Swap sides", 41, Rect2(67, 955, 270, 67), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
 	_swap.pressed.connect(func() -> void:
@@ -122,16 +127,16 @@ func build(p_settings: GameSettings, men: MenuMen) -> void:
 func _build_half(stage: Control, i: int) -> void:
 	var half: Half = _halves[i]
 	half.tag = UiKit.placed(stage, "", 38, Rect2(67, TAG_TOP, 0, 55), Color.WHITE)
-	half.city = UiKit.placed(stage, "", 43, Rect2(67, 105, 786, 52), UiKit.SOFT, UiKit.BOLD, _align(i))
-	half.name = UiKit.placed(stage, "", 125, Rect2(67, 146, 786, 130), Color.WHITE, UiKit.HEAVY, _align(i))
+	half.city = UiKit.placed(stage, "", 38, Rect2(67, 105, 786, 52), UiKit.SOFT, UiKit.BOLD, _align(i))
+	half.name = UiKit.placed(stage, "", 125, Rect2(67, 792, 786, 130), Color.WHITE, UiKit.HEAVY, _align(i))
 	for label: Label in [half.city, half.name]:
 		label.position.x = 67.0 if i == 0 else 1067.0
 	half.column = Control.new()
-	half.column.position = Vector2(528 if i == 0 else 1032, 134)
-	half.column.size = Vector2(360, 792)
+	half.column.position = Vector2(617 if i == 0 else 942, 214)
+	half.column.size = Vector2(360, 570)
 	half.column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(half.column)
-	var boxes: Array[Rect2] = [Rect2(117, 89, 126, 126), Rect2(7, 223, 346, 346), Rect2(117, 578, 126, 126)]
+	var boxes: Array[Rect2] = [Rect2(137, 66, 86, 86), Rect2(61, 166, 238, 238), Rect2(137, 420, 86, 86)]
 	for k: int in 3:
 		half.crests.append(UiKit.picture(half.column, null, boxes[k]))
 		if k != 1:
@@ -139,11 +144,11 @@ func _build_half(stage: Control, i: int) -> void:
 			hit.pressed.connect(func() -> void: cycle(_sider(i), k - 1))
 			hit.mouse_entered.connect(func() -> void: _look_at(_sider(i)))
 	for way: int in [-1, 1]:
-		var arrow: Button = UiKit.pill(half.column, "", 40, Rect2(96, 0 if way < 0 else 715, 168, 77), Color(0.03, 0.05, 0.09, 0.72), Color.WHITE)
+		var arrow: Button = UiKit.pill(half.column, "", 40, Rect2(120, 0 if way < 0 else 515, 120, 55), Color(0.03, 0.05, 0.09, 0.72), Color.WHITE)
 		arrow.accessibility_name = ("Left" if i == 0 else "Right") + (", team before" if way < 0 else ", next team")
 		var line := Line2D.new()
-		line.points = PackedVector2Array([Vector2(58, 38 - way * 11), Vector2(84, 38 + way * 11), Vector2(110, 38 - way * 11)])
-		line.width = 9.0
+		line.points = PackedVector2Array([Vector2(41, 27 - way * 8), Vector2(60, 27 + way * 8), Vector2(79, 27 - way * 8)])
+		line.width = 7.0
 		line.joint_mode = Line2D.LINE_JOINT_ROUND
 		line.begin_cap_mode = Line2D.LINE_CAP_ROUND
 		line.end_cap_mode = Line2D.LINE_CAP_ROUND
@@ -152,9 +157,13 @@ func _build_half(stage: Control, i: int) -> void:
 		arrow.pressed.connect(func() -> void: cycle(_sider(i), way))
 		arrow.mouse_entered.connect(func() -> void: _look_at(_sider(i)))
 		half.arrows.append(arrow)
+	for k: int in 3:
+		var x: float = half.column.position.x + 27.0 + k * 102.0
+		half.ratings.append(UiKit.placed(stage, "", 50, Rect2(x, 806, 102, 54), Color.WHITE, UiKit.HEAVY))
+		UiKit.placed(stage, ["Offense", "Defense", "Goalie"][k], 30, Rect2(x, 856, 102, 38), UiKit.SOFT)
 	for k: int in League.Wear.size():
 		var words: String = ["Home", "Away", "Special"][k]
-		var jersey: Button = UiKit.pill(stage, words, 38, Rect2(half.column.position.x + k * 122, 955, 116, 67), PLATE, Color.WHITE, 0)
+		var jersey: Button = UiKit.pill(stage, words, 38, Rect2((528 if i == 0 else 1032) + k * 122, 955, 116, 67), PLATE, Color.WHITE, 0)
 		jersey.accessibility_name = "%s jersey, %s" % [words, "left" if i == 0 else "right"]
 		jersey.pressed.connect(func() -> void: _put_on(_sider(i), k))
 		half.jerseys.append(jersey)
@@ -170,8 +179,9 @@ func _sider(i: int) -> int:
 
 
 ## Whose teams these are, and who may change what. No table for a game on your own.
-func use(p_settings: GameSettings, table: Table) -> void:
+func use(p_settings: GameSettings, table: Table, star: CreatedPlayer) -> void:
 	settings = p_settings
+	_star = star
 	_table = table
 
 
@@ -190,7 +200,7 @@ func open(p_who: int = 0) -> void:
 			ResourceLoader.load_threaded_request(file)
 	refresh()
 	_men.sit(_slot)
-	_men.open()
+	_men.open(true)
 
 
 func close() -> void:
@@ -236,6 +246,11 @@ func refresh() -> void:
 		_men.dress(i, _team(side), settings.wear[side] as League.Wear)
 		half.city.text = kit.city
 		half.name.text = kit.nickname
+		if side == 0 and _star != null:
+			kit = kit.duplicate() as TeamData
+			kit.sign_up(0, _star)
+		for k: int in 3:
+			half.ratings[k].text = str([kit.offense(), kit.defense(), kit.goalie()][k])
 		half.tag.text = (["You", "Computer"][side] if _table == null else _table.names[side]) + (", home" if i == 0 else ", away")
 		_put_tag(half.tag, i, 0.0, Color.WHITE if picked else PLATE, INK if picked else Color.WHITE)
 		if _table != null and side == _table.state_side:
@@ -268,8 +283,8 @@ func _show_table() -> void:
 	_next.disabled = online and not _table.can_go
 	_next.modulate.a = 0.35 if _next.disabled else 1.0
 	if online:
-		_rules.text = _table.rules
-		_hint.text = _table.hint
+		_rules.text = _table.rules.replace("\n", ".  ")
+		_hint.text = _table.hint.replace("\n", " ")
 		if not _table.hands[0]:
 			_ask.text = "Your friend picks"
 
@@ -295,7 +310,7 @@ func cycle(side: int, way: int) -> void:
 	if half.slide != null:
 		half.slide.kill()
 	half.slide = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	var home: Array[float] = [89.0, 223.0, 578.0]
+	var home: Array[float] = [66.0, 166.0, 420.0]
 	for k: int in 3:
 		half.crests[k].position.y = home[k] + way * SLIDE
 		half.slide.tween_property(half.crests[k], "position:y", home[k], SLIDE_TIME)

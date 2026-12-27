@@ -437,3 +437,21 @@ extends Resource
 @export_range(0.5, 6, 0.1) var fight_pause: float
 @export_range(0, 120, 1) var fight_boost_time: float
 @export_range(0, 1, 0.05) var fight_boost: float
+
+@export_group("Player stats")
+## The stat that changes nothing, and how far from it counts as one whole step.
+@export_range(40, 99, 1) var skill_middle: float
+@export_range(5, 60, 1) var skill_span: float
+## What one step does. Top speed and how quickly he gets there.
+@export_range(0, 0.3, 0.005) var skill_speed: float
+## Shooting: how much smaller the miss is, and how much harder the shot.
+@export_range(0, 0.9, 0.01) var skill_aim: float
+@export_range(0, 0.4, 0.01) var skill_power: float
+@export_range(0, 0.9, 0.01) var skill_pass: float
+## Hands: how much less often he loses the puck.
+@export_range(0, 0.9, 0.01) var skill_hands: float
+## Checking: how hard he hits, and how hard he is to knock over.
+@export_range(0, 0.6, 0.01) var skill_hit: float
+## Stealing: how much more often a poke or a stick lift works.
+@export_range(0, 0.9, 0.01) var skill_steal: float
+@export_range(0, 0.6, 0.01) var skill_goalie: float

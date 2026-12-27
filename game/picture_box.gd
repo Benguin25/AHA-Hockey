@@ -31,7 +31,7 @@ func build(words: String, picture: String, box: Rect2, letters: int, help: Strin
 	white.shadow_size = 44
 	white.shadow_offset = Vector2(0, 20)
 	_photo = UiKit.picture(self, load(PICTURES + picture + ".jpg") as Texture2D, whole)
-	_photo.stretch_mode = TextureRect.STRETCH_SCALE
+	_photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	UiKit.fade(self, whole, Vector2.DOWN, Vector2(0, 0.54), Color(0, 0.015, 0.055, 0.0), Color(0, 0.015, 0.055, 0.92))
 	var high: float = letters * 1.05
 	var below: float = 26.0 if help == "" else 88.0

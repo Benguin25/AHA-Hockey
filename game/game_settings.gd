@@ -6,6 +6,7 @@ const FILE := "user://settings.cfg"
 const LEVELS: Array[String] = ["rookie", "pro", "all_star"]
 const LEVEL_NAMES: Array[String] = ["Rookie", "Pro", "All-Star"]
 const NAME_LENGTH: int = 12
+const MOST_MADE: int = 8
 const MINUTES: Array[int] = [2, 3, 4, 5, 8, 10]
 const PLAYERS: Array[int] = [3, 5]
 const CONFIGS: Array[String] = ["res://tuning/match.tres", "res://tuning/match_5.tres"]
@@ -48,8 +49,16 @@ var away: bool = false
 var wear := Vector2i(League.Wear.HOME, League.Wear.AWAY)
 ## What friends see online. Never taken from the PC, so nobody's real name gets out by itself.
 var player_name: String = "PLAYER"
+## The players you made, and which of them plays for you in every game. -1 for none.
+var made: Array[CreatedPlayer] = []
+var starring: int = -1
 ## The first-game hints have been shown.
 var taught: bool = false
+
+
+## Your own created player, or null.
+func star() -> CreatedPlayer:
+	return made[starring] if starring >= 0 and starring < made.size() else null
 
 
 func matchup() -> League.Matchup:
@@ -205,6 +214,16 @@ func read() -> void:
 		wear[side] = clampi(int(file.get_value("game", "jersey_%d" % side, usual)), 0, League.Wear.size() - 1)
 	player_name = clean_name(str(file.get_value("game", "name", player_name)))
 	taught = bool(file.get_value("game", "taught", taught))
+	made.clear()
+	var asked: int = int(file.get_value("players", "starring", -1))
+	starring = -1
+	for i: int in MOST_MADE:
+		var kept: Variant = file.get_value("players", "player_%d" % i, {})
+		var player: CreatedPlayer = CreatedPlayer.from_save(kept as Dictionary) if kept is Dictionary and not (kept as Dictionary).is_empty() else null
+		if player != null:
+			if i == asked:
+				starring = made.size()
+			made.append(player)
 	players = clampi(int(file.get_value("rules", "players", players)), 0, PLAYERS.size() - 1)
 	refs = clampi(int(file.get_value("rules", "refs", refs)), 0, REFS.size() - 1)
 	var kept: Array[int] = [clampi(int(file.get_value("custom", "refs", -1)), -1, REFS.size() - 1)]
@@ -238,6 +257,9 @@ func write() -> void:
 		file.set_value("game", "jersey_%d" % side, wear[side])
 	file.set_value("game", "name", player_name)
 	file.set_value("game", "taught", taught)
+	file.set_value("players", "starring", starring)
+	for i: int in made.size():
+		file.set_value("players", "player_%d" % i, made[i].to_save())
 	file.set_value("rules", "players", players)
 	file.set_value("rules", "refs", refs)
 	for i: int in picks.size():

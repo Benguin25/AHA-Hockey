@@ -17,7 +17,7 @@ static func step(s: SkaterState, input: SkaterInput, puck: PuckState, t: SimTuni
 	var wish: Vector2 = input.move.limit_length(1.0)
 	_update_stamina(s, input.sprint and not input.backward and wish.length() > 0.1, t, dt)
 
-	var top: float = t.sprint_speed if s.sprinting else t.cruise_speed
+	var top: float = (t.sprint_speed if s.sprinting else t.cruise_speed) * quickness(s, t)
 	if has_puck:
 		top *= t.carry_speed_factor
 	if s.windup > t.slap_hold_time:
@@ -43,6 +43,11 @@ static func step(s: SkaterState, input: SkaterInput, puck: PuckState, t: SimTuni
 	s.pos += s.vel * dt
 
 
+## How fast he is next to an average skater, who is 1.
+static func quickness(s: SkaterState, t: SimTuning) -> float:
+	return 1.0 + Skills.edge(s.skills, Skills.Skater.SPEED, t) * t.skill_speed
+
+
 static func _update_stamina(s: SkaterState, wants_sprint: bool, t: SimTuning, dt: float) -> void:
 	s.sprinting = wants_sprint and not s.winded and s.stamina > 0.0
 	if s.sprinting:
@@ -56,7 +61,7 @@ static func _update_stamina(s: SkaterState, wants_sprint: bool, t: SimTuning, dt
 
 
 static func _push(s: SkaterState, wish: Vector2, top: float, t: SimTuning, dt: float) -> void:
-	var accel: float = t.acceleration * (t.sprint_accel_factor if s.sprinting else 1.0)
+	var accel: float = t.acceleration * (t.sprint_accel_factor if s.sprinting else 1.0) * quickness(s, t)
 	var speed: float = s.vel.length()
 	if speed <= STANDING_SPEED:
 		s.vel += wish * accel * dt

@@ -44,9 +44,9 @@ static func lead(from: Vector2, mate: SkaterState, speed: float, sim: MatchSim) 
 
 
 static func release(from: Vector3, target: Vector2, speed: float, saucer: bool, t: SimTuning,
-		rng: RandomNumberGenerator) -> Vector3:
+		rng: RandomNumberGenerator, edge: float = 0.0) -> Vector3:
 	var path: Vector2 = target - Vector2(from.x, from.z)
-	var level: Vector2 = path.normalized().rotated(deg_to_rad(rng.randfn(0.0, t.pass_error))) * speed
+	var level: Vector2 = path.normalized().rotated(deg_to_rad(rng.randfn(0.0, t.pass_error * (1.0 - edge * t.skill_pass)))) * speed
 	var up: float = 0.0
 	if saucer:
 		var air_time: float = path.length() * t.saucer_flight / speed

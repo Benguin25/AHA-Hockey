@@ -11,6 +11,15 @@ const WARM := Color(1.0, 0.93, 0.84)
 const EYE := Vector3(0, 1.25, 4.9)
 const AIM := Vector3(0, 1.25, 0)
 const WIDE: float = 34.0
+## Up close, for team select: from the helmet to the knees.
+const NEAR_HIGH: float = 1.264
+const NEAR_WIDE: float = 17.9
+const NEAR_APART: float = 0.905
+## The front lamp, from the far side and from close up: further round and dimmer, so cloth shows its folds.
+const KEY_AT := Vector3(-1.6, 4.4, 4.2)
+const KEY: float = 8.0
+const NEAR_KEY_AT := Vector3(-4.2, 3.6, 2.6)
+const NEAR_KEY: float = 4.6
 ## The light on each team, in the order of League.CLUBS.
 const GLOW: Array[Color] = [
 	Color(0.35, 0.62, 1.0), Color(1.0, 0.28, 0.25), Color(1.0, 0.50, 0.16), Color(0.30, 0.85, 0.50),
@@ -27,6 +36,9 @@ class Man:
 	var view: SkaterView
 	var idle: IdlePose
 	var holder: Node3D
+	## Him and his lamps, moved together.
+	var corner: Node3D
+	var key: SpotLight3D
 	var glow: SpotLight3D
 	var left: bool
 
@@ -35,6 +47,7 @@ var _men: Array[Man] = []
 ## What each of them wears: the team and the jersey.
 var _worn: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(-1, -1)]
 var _port: SubViewport
+var _eye: Camera3D
 
 
 func build() -> void:
@@ -52,11 +65,11 @@ func build() -> void:
 	visible = false
 	resized.connect(_fit)
 	_fit()
-	var eye := Camera3D.new()
-	_port.add_child(eye)
-	eye.look_at_from_position(EYE, AIM)
-	eye.fov = WIDE
-	eye.near = 0.05
+	_eye = Camera3D.new()
+	_port.add_child(_eye)
+	_eye.look_at_from_position(EYE, AIM)
+	_eye.fov = WIDE
+	_eye.near = 0.05
 	_build_air()
 	var ice := MeshInstance3D.new()
 	var sheet := PlaneMesh.new()
@@ -122,20 +135,22 @@ func _add_man(i: int) -> void:
 	man.holder.position = Vector3(side * APART, 0, 0.2)
 	# A man faces -z. You are at +z.
 	man.holder.rotation_degrees.y = 180.0 - side * TURNED
-	_port.add_child(man.holder)
+	man.corner = Node3D.new()
+	_port.add_child(man.corner)
+	man.corner.add_child(man.holder)
 	man.view = SkaterView.stand_in(man.holder)
 	man.view.build(League.club(i), SPOT[i], i)
 	_men.append(man)
 	var spot := Vector3(side * APART, 1.1, 0.2)
 	# A big soft lamp from the front, a small one opposite, and one behind for the edge.
-	_lamp(Vector3(side * -1.6, 4.4, 4.2), spot, 8.0, WARM, 24, 0.4)
-	_lamp(Vector3(side * 6.0, 2.2, 2.4), spot, 2.2, COLD, 24, 0.6)
-	man.glow = _lamp(Vector3(side * 4.4, 4.2, -4.0), spot, 9.0, COLD, 20, 0.25)
+	man.key = _lamp(man.corner, Vector3(side * KEY_AT.x, KEY_AT.y, KEY_AT.z), spot, KEY, WARM, 24, 0.4)
+	_lamp(man.corner, Vector3(side * 6.0, 2.2, 2.4), spot, 2.2, COLD, 24, 0.6)
+	man.glow = _lamp(man.corner, Vector3(side * 4.4, 4.2, -4.0), spot, 9.0, COLD, 20, 0.25)
 
 
-func _lamp(from: Vector3, at: Vector3, energy: float, colour: Color, wide: float, big: float) -> SpotLight3D:
+func _lamp(corner: Node3D, from: Vector3, at: Vector3, energy: float, colour: Color, wide: float, big: float) -> SpotLight3D:
 	var lamp := SpotLight3D.new()
-	_port.add_child(lamp)
+	corner.add_child(lamp)
 	lamp.look_at_from_position(from, at)
 	lamp.light_energy = energy
 	lamp.light_color = colour
@@ -154,6 +169,9 @@ func _lamp(from: Vector3, at: Vector3, energy: float, colour: Color, wide: float
 
 ## Side 0 is the left man.
 func dress(side: int, which: int, wear: League.Wear) -> void:
+	for man: Man in _men:
+		man.holder.visible = true
+	_men[1].left = true
 	if _worn[side] == Vector2i(which, wear):
 		return
 	_worn[side] = Vector2i(which, wear)
@@ -165,6 +183,19 @@ func dress(side: int, which: int, wear: League.Wear) -> void:
 	_men[side].glow.light_color = GLOW[which].lerp(COLD, 0.35)
 
 
+## Only the right man, as a created player. Nobody at all for null.
+func show_one(which: int, wear: League.Wear, player: CreatedPlayer) -> void:
+	_men[0].holder.visible = false
+	_men[1].holder.visible = player != null
+	if player == null:
+		return
+	# Dressed properly again when the two of them come back.
+	_worn[1] = Vector2i(-1, -1)
+	_men[1].left = player.left
+	_men[1].view.dress(League.dressed(which, wear), SPOT[1], player.face)
+	_men[1].glow.light_color = GLOW[which].lerp(COLD, 0.35)
+
+
 ## The screens take turns with the same two men.
 func sit(slot: Control) -> void:
 	if get_parent() != slot:
@@ -173,8 +204,17 @@ func sit(slot: Control) -> void:
 
 
 ## Live while a screen shows them, and nothing at all otherwise.
-func open() -> void:
+func open(near: bool = false) -> void:
 	visible = true
+	_eye.position.y = NEAR_HIGH if near else EYE.y
+	_eye.fov = NEAR_WIDE if near else WIDE
+	for i: int in _men.size():
+		var side: float = -1.0 if i == 0 else 1.0
+		_men[i].corner.position.x = (NEAR_APART - APART if near else 0.0) * side
+		var from: Vector3 = NEAR_KEY_AT if near else KEY_AT
+		var key: SpotLight3D = _men[i].key
+		key.light_energy = NEAR_KEY if near else KEY
+		key.transform = Transform3D(Basis(), Vector3(side * from.x, from.y, from.z)).looking_at(Vector3(side * APART, 1.1, 0.2))
 	_port.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	set_process(true)
 	_process(0.0)

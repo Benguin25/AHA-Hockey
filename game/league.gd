@@ -19,6 +19,9 @@ class Matchup:
 	var clubs := Vector2i(0, 1)
 	var home: int = 0
 	var wear := Vector2i(Wear.HOME, Wear.AWAY)
+	## Created players on each side. They take the first places on the roster.
+	var guests: Array[Array] = [[], []]
+	var _squads: Array[TeamData] = [null, null]
 
 	func _init(yours: int = 0, theirs: int = 1, p_home: int = 0, p_wear := Vector2i(Wear.HOME, Wear.AWAY)) -> void:
 		clubs = Vector2i(yours, theirs)
@@ -26,7 +29,30 @@ class Matchup:
 		wear = p_wear
 
 	func same(other: Matchup) -> bool:
-		return other != null and clubs == other.clubs and home == other.home and wear == other.wear
+		if other == null or clubs != other.clubs or home != other.home or wear != other.wear:
+			return false
+		for side: int in 2:
+			if guests[side].size() != other.guests[side].size():
+				return false
+			for i: int in guests[side].size():
+				if not (guests[side][i] as CreatedPlayer).same(other.guests[side][i] as CreatedPlayer):
+					return false
+		return true
+
+	func invite(side: int, player: CreatedPlayer) -> void:
+		if player != null:
+			guests[side].append(player)
+			_squads[side] = null
+
+	## A side in its jersey, with its created players.
+	func squad(side: int) -> TeamData:
+		if guests[side].is_empty():
+			return League.dressed(clubs[side], wear[side] as Wear)
+		if _squads[side] == null:
+			_squads[side] = League.dressed(clubs[side], wear[side] as Wear).duplicate() as TeamData
+			for man: int in guests[side].size():
+				_squads[side].sign_up(man, guests[side][man] as CreatedPlayer)
+		return _squads[side]
 
 
 static var now := Matchup.new()
@@ -43,7 +69,7 @@ static func club(which: int) -> TeamData:
 
 ## What a side of this match is called and wears.
 static func team(side: int) -> TeamData:
-	return dressed(now.clubs[side], now.wear[side] as Wear)
+	return now.squad(side)
 
 
 ## The team in one of its jerseys.

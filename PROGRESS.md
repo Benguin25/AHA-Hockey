@@ -18,7 +18,52 @@
 - **New menus, eight teams, three jerseys each (Ben picked the mockup and asked for the rest): built, waiting for Ben to play it.** Version 0.10.0, protocol 11. See "Version 0.10.0" below.
 - **New player model, idle animation, and every other screen (Ben's picks from the mockups): built, waiting for Ben to play it.** Version 0.11.0, protocol 12. See "Version 0.11.0" below.
 - **Milestone 6 (rules and refs): built, waiting for Ben to play it.** The sliders and the Sim and Arcade presets were the last part. Version 0.12.0, protocol 14. See below.
-- **Order from here:** Ben's feedback, the two-house test for 5, then created players (9). After that, Be a Pro.
+- **Known problems, player stats and created players (part of 9): built, waiting for Ben to play it.** Version 0.13.0, protocol 15. See below.
+- **Order from here:** Ben's feedback, the two-house test for 5. After that, Be a Pro.
+
+## Version 0.13.0: stats, created players, known problems
+
+Protocol 15. Older copies cannot join.
+
+**Stats**
+- Every skater has Speed, Shooting, Passing, Hands, Checking and Stealing. Goalies have Reflexes, Position and Glove. Drawn once at random into the team files (`tools/draw_stats.py`, `--again` draws new ones).
+- Team ratings are the averages of its players: Offense (speed, shooting, passing, hands), Defense (speed, checking, stealing), Goalie. Shown on team select and on the new **Players** page.
+- 75 is average, and an all-75 game is exactly the game without stats (a test checks it). How much 25 points matter: `skill_*` in `tuning/sim.tres` (speed 6%, aim and passing 35%, shot power 8%, hands and stealing 30%, hits 14%, goalies 15%).
+- `-Try "teams=foxes,stags"` on `tools/ai_games.ps1` plays with real stats. Without it everybody is average.
+
+**Created players**
+- Players > Create a player: name, number, side, one of six faces, 480 points over six skills (40 to 99; an average man has 450). Up to 8 are saved. The chosen one takes the first place on whichever team you pick, online too, in versus and co-op.
+- Not in the tutorial's lessons in any special way, and there are no created goalies.
+- Online each side's lobby counts only its own created player in the ratings.
+
+**Team select** looks like Ben's picture: two men up close, names at the bottom, the rink dark and out of focus (`far_rink.gdshader`).
+
+**Known problems**
+- Bodies in the same place, of 9,000 frames: 3-on-3 19 to 4, 5-on-5 6, with celebrations 7 to 11.
+- Snaps of legs and head about 215 to 15, of the blade 28 to 17.
+- Computer defenders step into shots (`block_share`: Rookie 0.2, Pro 0.5, All-Star 0.8).
+- Fans have new models. 101 fps in a match, High, 1080p (was 106).
+- Goalie saves up close look right. F11 works on Windows. `tools/capture.gd` no longer stops at the pause.
+
+| Tuning, 5-on-5 only (`tuning/ai_5.tres`) | From | To |
+|---|---|---|
+| `slot_distance` | 6.0 | 4.5 |
+| `slap_distance` | 9.0 | 12.0 |
+| `contain_near` | 2.2 | 3.2 |
+| `mark_near` | 3.3 | 4.5 |
+| `attack_time` | 1.2 | 0.8 |
+| `blocked_worth` / `aim_past` (new) | - | 0.2 / 1.2 |
+
+Also `celly_gap` 1.15 to 1.35 (`tuning/sim.tres`).
+
+| Pro vs Pro, 40 games each | Goals per team | Saves | Passes |
+|---|---|---|---|
+| 3-on-3 | 3.25 | 80.3% | 68.1% |
+| 5-on-5 | 2.76 (about 2.0 before) | 75.1% | 70.1% |
+| Foxes v Stags, real stats | 3.42 / 2.77, Foxes won 25 to 15 | 81.2% | 68.7% |
+| Breakers v Voltage, real stats | 2.98 / 3.80, Voltage won 24 to 16 | 79.7% | 67.9% |
+
+All-Star beat Rookie 37 to 3. No bad numbers. Versus and co-op ran with two copies on this PC, a created player on each side.
 
 ## Version 0.12.0: sliders and presets
 
@@ -419,17 +464,14 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 
 - Online between two houses, opening a router port, and Tailscale have never been tried. Only one PC was available.
 - Online, the friend may briefly see a pick-up, steal or shot that the host then takes back. More often with a higher ping.
-- Limbs can still snap for one frame on the sharpest turns and on pokes, because the sim turns players up to 9 degrees a tick.
-- Players can pass through each other in goal shots and scrums.
-- Fans in the front rows look plain up close.
+- Limbs still snap for one frame now and then on the sharpest turns, and bodies overlap for a frame in the tightest heaps. Both are rare now.
 - All-Star vs Rookie is lopsided (8.9 goals to 1.2, was 6.9 to 1.8).
-- 5-on-5 scores little: about 2.4 goals per team over 10 games. It came with the passing-room change, not the hits or fights. Not tuned, because Ben prefers 3-on-3.
+- 5-on-5 is still a little under target: 2.8 goals per team (3 wanted) and 75% saves (78 wanted). Eleven sets of AI values levelled off there. More would need easier goalies or more shots getting through.
 - In a fight the two fighters' replacements appear at the faceoff. Nobody is drawn in the box for the five minutes.
 - Going over the boards is now rare: about once in 14 games between computers.
 - Fighters keep their helmets on.
 - Referees never touch the puck or get in the way. Players skate through them.
 - The puck cannot leave the rink. High shots bounce off the air above the glass.
-- AI defenders never block shots on purpose.
 - Bindings are in one table (`game/local_input.gd`). The menu shows the controls but cannot change them yet.
 - Nobody on this side can hear: the sounds were only checked by loudness and by playing without errors. Ben's ears decide.
 
@@ -443,5 +485,6 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 - Changing the controls in the menu.
 - See-through shot cone from the look reference in `SPEC.md` section 14.
 - The same new look for Online, Rules, Controls, Pause and the final score.
-- A player select, a rink look and goal horn for each team, and a crowd that goes quiet when the visitors score.
+- Created goalies, and more than one created player on your team.
+- A rink look and goal horn for each team, and a crowd that goes quiet when the visitors score.
 - Arcade ideas for Ben to pick from: gloves that fly on the biggest hits too, a hit meter that shakes the glass and the crowd, slow motion on last-minute goals, the goalie joining the mob after an overtime win, chirping bubbles after a big hit, bench players banging their sticks.

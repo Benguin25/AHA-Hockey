@@ -5,7 +5,7 @@ extends Control
 
 signal chosen(which: Box)
 
-enum Box { PLAY, ONLINE, PRACTICE, TUTORIAL, SETTINGS, QUIT }
+enum Box { PLAY, ONLINE, PLAYERS, PRACTICE, TUTORIAL, SETTINGS, QUIT }
 
 const BACK := Color8(16, 19, 25)
 
@@ -20,9 +20,9 @@ func build() -> void:
 	UiKit.picture(stage, load("res://assets/textures/league.png") as Texture2D, Rect2(67, 38, 160, 101))
 	_add(stage, "PLAY", "play", Rect2(67, 180, 967, 833), 221)
 	_add(stage, "Online", "online", Rect2(1075, 180, 778, 404), 110)
-	_add(stage, "Practice", "practice", Rect2(1075, 608, 247, 405), 65)
-	_add(stage, "Tutorial", "tutorial", Rect2(1340, 608, 247, 405), 65)
-	_add(stage, "Settings", "settings", Rect2(1606, 608, 247, 405), 65)
+	var small: Array[String] = ["Players", "Practice", "Tutorial", "Settings"]
+	for i: int in small.size():
+		_add(stage, small[i], small[i].to_lower(), Rect2(1075 + i * 198.5, 608, 182.5, 405), 41)
 	_quit = UiKit.placed(stage, "Quit", 55, Rect2(1733, 50, 120, 70), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 	var button: Button = UiKit.clear_button(stage, "Quit", Rect2(1713, 40, 160, 90))
 	button.mouse_entered.connect(_point_at.bind(Box.QUIT))
@@ -55,15 +55,15 @@ func steer(way: Vector2i) -> void:
 		Box.PLAY:
 			to = Box.ONLINE if way.x > 0 else Box.QUIT if way.y < 0 else _at
 		Box.ONLINE:
-			to = Box.PLAY if way.x < 0 else Box.PRACTICE if way.y > 0 else Box.QUIT if way.y < 0 else _at
+			to = Box.PLAY if way.x < 0 else Box.PLAYERS if way.y > 0 else Box.QUIT if way.y < 0 else _at
 		Box.QUIT:
 			to = Box.ONLINE if way.y > 0 else Box.PLAY if way.x < 0 else _at
 		_:
 			if way.y < 0:
 				to = Box.ONLINE
 			elif way.x != 0:
-				to = clampi(_at + way.x, Box.PRACTICE, Box.SETTINGS) as Box
-				if _at == Box.PRACTICE and way.x < 0:
+				to = clampi(_at + way.x, Box.PLAYERS, Box.SETTINGS) as Box
+				if _at == Box.PLAYERS and way.x < 0:
 					to = Box.PLAY
 	_point_at(to)
 

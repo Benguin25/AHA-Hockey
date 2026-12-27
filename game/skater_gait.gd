@@ -9,6 +9,8 @@ const ON_ICE: float = 0.62
 ## Slower than this he stands on planted skates and takes small steps.
 const STANDING: float = 1.2
 const STEP_TIME: float = 0.2
+## No skate moves faster than this against the rest of him, in m/s.
+const FASTEST: float = 10.0
 
 var foot: Array[Vector3] = [Vector3(-0.17, 0, 0), Vector3(0.17, 0, 0)]
 ## Toe down, turn left, tip left.
@@ -28,6 +30,8 @@ var _step_from: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _step: Array[float] = [0.0, 0.0]
 var _stop_yaw: float = -0.3
 var _started: bool = false
+## Which way he faced last time.
+var _was := Basis.IDENTITY
 
 
 ## Travel is his velocity in his own space (right, back). Cross is how hard he
@@ -56,7 +60,8 @@ func move(here: Transform3D, travel: Vector2, effort: float, cross: float, stop:
 	var turn := Basis(Vector3.UP, hips_yaw)
 	for i: int in 2:
 		var side: float = -1.0 if i == 0 else 1.0
-		var old: Vector3 = foot[i]
+		# When he turns, his skates stay where they were and then catch up.
+		var old: Vector3 = here.basis.inverse() * (_was * foot[i]) if _started else foot[i]
 		var p: float = fposmod(phase + 0.5 * i, 1.0)
 		# At rest one skate glides a little ahead of the other.
 		var spot := Vector3(side * (0.15 + 0.12 * wide), 0.0, 0.06 * side - 0.02)
@@ -78,7 +83,7 @@ func move(here: Transform3D, travel: Vector2, effort: float, cross: float, stop:
 			_stand(i, here, spot, dt)
 			continue
 		_step[i] = 0.0
-		foot[i] = old.lerp(spot, 1.0 - exp(-38.0 * dt)) if _started else spot
+		foot[i] = old + ((spot - old) * (1.0 - exp(-38.0 * dt))).limit_length(FASTEST * dt) if _started else spot
 		lifted[i] = clampf(foot[i].y / 0.05, 0.0, 1.0)
 		var drift: Vector3 = (foot[i] - old) / maxf(dt, 0.001) * 1.2
 		var way := Vector2(travel.x + drift.x, travel.y + drift.z)
@@ -90,6 +95,7 @@ func move(here: Transform3D, travel: Vector2, effort: float, cross: float, stop:
 		_planted[i] = here * foot[i]
 		_planted_yaw[i] = here.basis.get_euler().y + skate[i].y
 	_started = true
+	_was = here.basis
 
 
 ## Glide on it, push it out and back, then bring it home low over the ice.

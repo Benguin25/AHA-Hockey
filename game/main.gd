@@ -172,6 +172,7 @@ func _run_at(speed: float) -> void:
 
 func _use_settings() -> void:
 	online.player_name = settings.player_name
+	online.star = settings.star()
 	_propose()
 	SoundBoard.set_volume(settings.volume / 10.0)
 	sounds.crowd_level = settings.crowd / 10.0
@@ -301,6 +302,7 @@ func _skip_shot() -> void:
 func start(practice: bool, intro: bool = false) -> void:
 	online.close()
 	_matchup = settings.matchup()
+	_matchup.invite(HUMAN_TEAM, settings.star())
 	if practice:
 		_matchup.home = HUMAN_TEAM
 	var levels: Array[AiLevel] = [_level(1), _level(1 if practice else settings.level)]
@@ -344,6 +346,8 @@ func _start_as_host() -> void:
 	# The host is always the home team.
 	_matchup = League.Matchup.new(menu.lineup.team, menu.lineup.foe, HUMAN_TEAM, menu.lineup.wear)
 	var versus: bool = menu.mode == Link.Mode.VERSUS
+	_matchup.invite(HUMAN_TEAM, settings.star())
+	_matchup.invite(1 if versus else HUMAN_TEAM, online.host.guest)
 	var levels: Array[AiLevel] = [_level(1), _level(1 if versus else settings.level)]
 	var config: MatchConfig = settings.config()
 	_use_sliders(settings.picks.duplicate())
@@ -358,6 +362,7 @@ func _start_as_host() -> void:
 func _start_as_friend(offer: JoinLink.Offer) -> void:
 	var versus: bool = offer.mode == Link.Mode.VERSUS
 	_matchup = League.Matchup.new(offer.team, offer.foe, 1 - HUMAN_TEAM if versus else HUMAN_TEAM, offer.wear)
+	_matchup.guests = offer.guests
 	var theirs: MatchConfig = GameSettings.config_for(offer.minutes, offer.rules)
 	online.join.side = Side.new(versus, [theirs.skaters_team_0, theirs.skaters_team_1])
 	var config: MatchConfig = online.join.side.config(theirs)
@@ -382,8 +387,9 @@ func _new_sim(config: MatchConfig, levels: Array[AiLevel], tuning: SimTuning) ->
 		load(config.ai_file) as AiTuning)
 	var both: Array[PackedInt32Array] = []
 	for team: int in 2:
-		both.append(League.club(_matchup.clubs[team]).lefties)
+		both.append(_matchup.squad(team).lefties)
 	made.set_lefties(both)
+	made.set_skills([_matchup.squad(0).all_skills(), _matchup.squad(1).all_skills()], [_matchup.squad(0).goalie_skills, _matchup.squad(1).goalie_skills])
 	return made
 
 
@@ -478,7 +484,7 @@ func _build_players() -> void:
 	_before_skaters.clear()
 	for s: SkaterState in sim.skaters:
 		var view: SkaterView = SkaterView.stand_in(_players)
-		view.build(League.team(s.team), sim.roster_spot(s.id), s.id)
+		view.build(League.team(s.team), sim.roster_spot(s.id), League.team(s.team).face_of(sim.roster_spot(s.id), s.id), s.id)
 		_skater_views.append(view)
 		_before_skaters.append(SkaterState.new())
 	officials = Officials.new()
@@ -939,6 +945,7 @@ func _draw_play(shown: MatchSim, blend: float, delta: float) -> Vector3:
 	_scene.faceoff = shown.phase == MatchSim.Phase.FACEOFF
 	_scene.rink = shown.rink
 	_scene.fight = shown.fight
+	_scene.see(shown.skaters)
 	for i: int in _skater_views.size():
 		_skater_views[i].show_state(_before_skaters[i], shown.skaters[i], blend, _sim_tuning, delta, _scene)
 		_skater_views[i].mark_ice(rink_view.marks)

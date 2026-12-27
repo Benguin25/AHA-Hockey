@@ -80,7 +80,7 @@ static func _hit(sim: MatchSim, hitter: SkaterState, victim: SkaterState, closin
 	if victim.steady_left > 0.0 or victim.stun_left > 0.0:
 		return
 	var way: Vector2 = (victim.pos - hitter.pos).normalized()
-	var force: float = closing
+	var force: float = closing * (1.0 + (Skills.edge(hitter.skills, Skills.Skater.CHECKING, t) - Skills.edge(victim.skills, Skills.Skater.CHECKING, t)) * 0.5 * t.skill_hit)
 	# He never saw it coming.
 	force *= 1.0 + t.blind_side_bonus * clampf(way.dot(victim.facing_dir()), 0.0, 1.0)
 	if victim.protecting:
@@ -124,7 +124,7 @@ static func _try_poke(sim: MatchSim, s: SkaterState) -> void:
 	if through_him and sim.config.ref_strictness > 0.0 and sim.rng.randf() < t.trip_chance:
 		_trip(sim, s, foe)
 		return
-	if through_him or sim.rng.randf() > t.poke_chance * _steal_factor(foe, t):
+	if through_him or sim.rng.randf() > t.poke_chance * _steal_factor(s, foe, t):
 		if sim.config.ref_strictness > 0.0 and sim.rng.randf() < t.slash_chance:
 			_slash(sim, s, foe)
 			return
@@ -167,7 +167,7 @@ static func _lift(sim: MatchSim, s: SkaterState) -> void:
 	s.lift_wait = t.lift_cooldown
 	if foe == null or foe.pos.distance_to(s.pos) > t.lift_range:
 		return
-	if sim.rng.randf() > t.lift_chance * _steal_factor(foe, t):
+	if sim.rng.randf() > t.lift_chance * _steal_factor(s, foe, t):
 		sim.emit(SimEvent.STICK_LIFT, sim.on_ice(foe.pos), s.id, 0.0, "missed", s.team, foe.id)
 		if sim.config.ref_strictness > 0.0 and sim.rng.randf() < t.hook_chance:
 			var behind: bool = (foe.pos - s.pos).dot(foe.facing_dir()) > 0.0
@@ -182,10 +182,12 @@ static func _lift(sim: MatchSim, s: SkaterState) -> void:
 	sim.emit(SimEvent.STICK_LIFT, sim.on_ice(foe.pos), s.id, 0.0, "won", s.team, foe.id)
 
 
-static func _steal_factor(foe: SkaterState, t: SimTuning) -> float:
+## The thief's stick against the other man's hands, and what the other man is doing.
+static func _steal_factor(s: SkaterState, foe: SkaterState, t: SimTuning) -> float:
+	var skill: float = (1.0 + Skills.edge(s.skills, Skills.Skater.STEALING, t) * t.skill_steal) * (1.0 - Skills.edge(foe.skills, Skills.Skater.HANDS, t) * t.skill_hands)
 	if foe.deke_left > 0.0:
-		return t.deke_steal_factor
-	return t.protect_steal_factor if foe.protecting else 1.0
+		return t.deke_steal_factor * skill
+	return (t.protect_steal_factor if foe.protecting else 1.0) * skill
 
 
 static func _body_in_the_way(from: Vector2, puck: Vector2, foe: SkaterState, t: SimTuning) -> bool:

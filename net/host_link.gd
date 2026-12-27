@@ -17,6 +17,8 @@ const AWAY: int = 45
 
 ## The host's own router stays shut, so he calls the friend instead of waiting for him.
 var calling: bool = false
+## The player the friend made, or null.
+var guest: CreatedPlayer
 ## Why the friend was turned away, if he was.
 var refused: String = ""
 var mail := EventMail.new()
@@ -120,6 +122,10 @@ func start_match(p_mode: Mode, teams: League.Matchup, minutes: int, level: int, 
 		p.put_u8(value)
 	for value: int in rules:
 		p.put_u8(value)
+	for team: Array in teams.guests:
+		p.put_u8(team.size())
+		for player: CreatedPlayer in team:
+			player.write(p)
 	var names: Array[StringName] = JoinLink.tuning_names(sim_tuning)
 	p.put_u16(names.size())
 	for name: StringName in names:
@@ -189,6 +195,8 @@ func _hear(what: int, p: Packet) -> void:
 		_take_inputs(p)
 	elif what == Say.PICK and connected:
 		_take_pick(p)
+	elif what == Say.GUEST and connected:
+		guest = CreatedPlayer.read(p)
 
 
 func _take_pick(p: Packet) -> void:
@@ -234,6 +242,7 @@ func _greet(p: Packet) -> void:
 	name_there = ""
 	stage_there = Stage.LOBBY
 	_pick = 0
+	guest = null
 	_send(Say.WELCOME)
 	_send_setup()
 	send_stage()

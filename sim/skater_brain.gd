@@ -26,6 +26,9 @@ var _draw_at: float = 0.0
 var _watching: int = PuckState.NOBODY
 var _watched: float = 0.0
 var _draw_ready: bool = false
+## Whose shot he made up his mind about, and what he decided.
+var _facing_shot: int = PuckState.NOBODY
+var _will_block: bool = false
 
 
 func think(sim: MatchSim, s: SkaterState) -> SkaterInput:
@@ -50,6 +53,8 @@ func think(sim: MatchSim, s: SkaterState) -> SkaterInput:
 		_carry(input, sim, s)
 		return input
 	_had_puck = false
+	if _block_shot(input, sim, s, plan):
+		return input
 	match plan.jobs.get(s.id, TeamPlan.Job.NONE):
 		TeamPlan.Job.CHASE:
 			_go_to_puck(input, sim, s)
@@ -242,6 +247,9 @@ func _pick_target(sim: MatchSim, s: SkaterState) -> Vector3:
 			room += Geometry2D.get_closest_point_to_segment(g.pos, from, target).distance_to(g.pos)
 			# Up high beats a goalie who is down.
 			room += 0.3 * g.drop * (spot.y - 0.3)
+		if sim.ai.aim_past > 0.0:
+			var at := Vector2(spot.x * sim.rink.net_width * 0.5, net.y)
+			room -= sim.ai.aim_past * (1.0 - minf(IceSense.body_room(sim, from, at, s.id) / sim.tuning.skater_radius, 1.0))
 		if room > best_room:
 			best_room = room
 			best = spot
@@ -338,6 +346,36 @@ func _pressure(input: SkaterInput, sim: MatchSim, s: SkaterState) -> void:
 		input.deke = sim.rng.randf() < level.poke_rate * MatchSim.DT
 	if gap < sim.tuning.lift_range and s.lift_wait == 0.0:
 		input.saucer = sim.rng.randf() < level.lift_rate * MatchSim.DT
+
+
+## Somebody is about to shoot and he is near the line of it: he gets in the way.
+## One man at a time, or the goalie would see nothing.
+func _block_shot(input: SkaterInput, sim: MatchSim, s: SkaterState, plan: TeamPlan) -> bool:
+	var ai: AiTuning = sim.ai
+	var job: TeamPlan.Job = plan.jobs.get(s.id, TeamPlan.Job.NONE)
+	var shooter: SkaterState = sim.skaters[sim.puck.carrier] if sim.puck.carrier >= 0 else null
+	if shooter == null or shooter.team == s.team or (job != TeamPlan.Job.MARK and job != TeamPlan.Job.GUARD):
+		_facing_shot = PuckState.NOBODY
+		return false
+	var net: Vector2 = _own_net(sim, s)
+	var puck: Vector2 = sim.puck.flat_pos()
+	var near: Vector2 = Geometry2D.get_closest_point_to_segment(s.pos, puck, net)
+	if puck.distance_to(net) > ai.block_zone or near.distance_to(s.pos) > ai.block_reach or IceSense.shot_view(sim, puck, 1 - s.team) <= 0.0 or near.distance_to(puck) < 0.5:
+		return false
+	if _facing_shot != shooter.id:
+		_facing_shot = shooter.id
+		_will_block = sim.rng.randf() < sim.levels[s.team].block_share
+	if not _will_block or not shooter.windup > 0.0:
+		return false
+	for mate: SkaterState in sim.active:
+		if mate.team == s.team and mate.id != s.id and mate.stun_left == 0.0:
+			var other: Vector2 = Geometry2D.get_closest_point_to_segment(mate.pos, puck, net)
+			if other.distance_to(mate.pos) < near.distance_to(s.pos) and other.distance_to(puck) > 0.5:
+				return false
+	var spot: Vector2 = puck.move_toward(net, clampf(near.distance_to(puck), ai.block_gap, maxf(puck.distance_to(net) - ai.block_gap, ai.block_gap)))
+	input.move = ((spot - s.pos) * 3.0 - s.vel * 0.3).limit_length(1.0)
+	input.aim = Vector3(puck.x, 0.0, puck.y)
+	return true
 
 
 ## Stays between his man and the net, shaded towards the puck.

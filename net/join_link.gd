@@ -33,9 +33,13 @@ class Offer:
 	var level: int
 	## Players, referee, offside and icing, as GameSettings numbers them.
 	var rules: Array[int] = []
+	## Created players on either team, first places first.
+	var guests: Array[Array] = [[], []]
 	var tuning: SimTuning
 
 
+## The player you made, who comes along. Null for none.
+var star: CreatedPlayer
 ## The host calls us, because his router stays shut and ours does not.
 var waiting: bool = false
 var playback: Playback
@@ -399,6 +403,11 @@ func _hear(what: int, p: Packet) -> void:
 			if waiting and not _said_hello:
 				return
 			connected = true
+			if star != null:
+				var hello := Packet.new()
+				hello.put_u8(Say.GUEST)
+				star.write(hello)
+				net.send(hello.bytes, true)
 			friend_joined.emit()
 		Say.REFUSE:
 			_over = true
@@ -463,6 +472,17 @@ func _read_offer(p: Packet) -> void:
 	offer.level = p.get_u8()
 	for i: int in GameSettings.rule_count():
 		offer.rules.append(p.get_u8())
+	for side_now: int in 2:
+		# One for each person at most.
+		var count: int = mini(p.get_u8(), 2)
+		for i: int in count:
+			var player: CreatedPlayer = CreatedPlayer.read(p)
+			if player == null:
+				p.bad = true
+				break
+			offer.guests[side_now].append(player)
+	if raw_mode == Mode.VERSUS:
+		offer.guests.reverse()
 	offer.tuning = (load("res://tuning/sim.tres") as SimTuning).duplicate() as SimTuning
 	var names: Array[StringName] = tuning_names(offer.tuning)
 	if p.get_u16() != names.size():

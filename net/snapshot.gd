@@ -336,6 +336,7 @@ func load_into(sim: MatchSim) -> void:
 	sim.meet_tick.fill(-1)
 	for i: int in skaters.size():
 		sim.skaters[i].copy_from(skaters[i])
+		sim.skaters[i].skills = sim.skills_of(sim.skaters[i].team, sim.skaters[i].man)
 	sim.count_players()
 	sim.ref.penalties = _copies(penalties)
 	sim.ref.delayed = _copies(delayed)

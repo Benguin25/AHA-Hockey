@@ -5,6 +5,7 @@ extends RefCounted
 
 const TICKS_PER_SECOND: int = 60
 const DT: float = 1.0 / TICKS_PER_SECOND
+const SEPARATE_ROUNDS: int = 4
 
 var rink: RinkSpec
 var tuning: SimTuning
@@ -62,6 +63,10 @@ var played: Array[bool] = []
 var sitting: Array[Fight.Sitting] = []
 var unfit: Array[Vector2i] = []
 var lefties: Array[PackedInt32Array] = []
+## Every skater's skills by team and place on the roster. Empty: everybody is average.
+var skills: Array[Array] = []
+## The level of each goalie, with his own skills worked in.
+var _keepers: Array[AiLevel] = []
 ## Who scored, until the next faceoff, or -1. Then what he does (Celly.Kind), and
 ## seconds since the goal.
 var star: int = -1
@@ -191,7 +196,7 @@ func tick(given: Array[SkaterInput]) -> void:
 		Celly.steer(self, inputs)
 
 	for g: GoalieState in goalies:
-		GoalieBrain.step(g, self, levels[g.team], rng)
+		GoalieBrain.step(g, self, levels[g.team] if _keepers.is_empty() else _keepers[g.team], rng)
 	if phase != Phase.FACEOFF:
 		for s: SkaterState in active:
 			if phase != Phase.FIGHT or fight.side_of(s.id) < 0:
@@ -290,14 +295,32 @@ func _remember_early_press(s: SkaterState, input: SkaterInput) -> void:
 		s.early_pass = tuning.early_press_time
 
 
+## In a crowd, pushing two men apart pushes one of them into a third, so it takes a
+## few rounds. Only the first one counts as running into somebody.
 func _separate_skaters() -> void:
-	for i: int in active.size():
-		for j: int in range(i + 1, active.size()):
-			var a: SkaterState = active[i]
-			var b: SkaterState = active[j]
-			var closing: float = Skating.collide_pair(a, b, tuning, fight != null and fight.side_of(a.id) >= 0 and fight.side_of(b.id) >= 0)
-			if closing > 0.0 and a.team != b.team and phase == Phase.PLAY:
-				Contact.collide(self, a, b, closing)
+	var moved: Array[SkaterState] = []
+	for turn: int in SEPARATE_ROUNDS:
+		var touching: bool = false
+		for i: int in active.size():
+			for j: int in range(i + 1, active.size()):
+				var a: SkaterState = active[i]
+				var b: SkaterState = active[j]
+				var spot: Vector2 = a.pos
+				var closing: float = Skating.collide_pair(a, b, tuning, fight != null and fight.side_of(a.id) >= 0 and fight.side_of(b.id) >= 0)
+				if a.pos != spot:
+					touching = true
+					for s: SkaterState in [a, b]:
+						if s not in moved:
+							moved.append(s)
+				if turn == 0 and closing > 0.0 and a.team != b.team and phase == Phase.PLAY:
+					Contact.collide(self, a, b, closing)
+		if not touching:
+			break
+		# Nobody is pushed through the boards, a net or a goalie either.
+		for s: SkaterState in moved:
+			Skating.collide(s, rink, tuning)
+			for g: GoalieState in goalies:
+				Skating.collide_goalie(s, g, tuning)
 
 
 func pass_coming_to(s: SkaterState) -> bool:
@@ -737,7 +760,7 @@ func _pass(s: SkaterState, aim: Vector3, speed: float, saucer: bool) -> void:
 		target = Passing.lead(puck.flat_pos(), mate, speed, self)
 	release_puck(s)
 	s.pass_charge = 0.0
-	puck.vel = Passing.release(puck.pos, target, speed, saucer, tuning, rng)
+	puck.vel = Passing.release(puck.pos, target, speed, saucer, tuning, rng, Skills.edge(s.skills, Skills.Skater.PASSING, tuning))
 	puck.pass_from = s.id
 	puck.pass_team = s.team
 	puck.pass_target = mate.id if mate != null else PuckState.NOBODY
@@ -888,11 +911,14 @@ func _try_pickup(before: Vector2, inputs: Array[SkaterInput]) -> void:
 ## How likely he is to keep a puck coming at him this fast.
 func _holds_on(s: SkaterState, coming: Vector2) -> float:
 	var speed: float = coming.length() * (1.0 + tuning.behind_penalty * maxf(coming.normalized().dot(s.facing_dir()), 0.0))
+	var holds: float
 	if puck.pass_target == s.id:
-		return lerpf(1.0, tuning.receive_hard_chance,
+		holds = lerpf(1.0, tuning.receive_hard_chance,
 			clampf(inverse_lerp(tuning.receive_easy_speed, tuning.receive_max_speed, speed), 0.0, 1.0))
-	return lerpf(1.0, tuning.intercept_chance,
-		clampf(inverse_lerp(tuning.intercept_speed, tuning.intercept_hard_speed, speed), 0.0, 1.0))
+	else:
+		holds = lerpf(1.0, tuning.intercept_chance,
+			clampf(inverse_lerp(tuning.intercept_speed, tuning.intercept_hard_speed, speed), 0.0, 1.0))
+	return 1.0 - (1.0 - holds) * (1.0 - Skills.edge(s.skills, Skills.Skater.HANDS, tuning) * tuning.skill_hands)
 
 
 ## It jumps off his stick, or gets past it. Either way he had his one try.
@@ -1092,10 +1118,26 @@ func set_lefties(both: Array[PackedInt32Array]) -> void:
 		put_man(s, s.man)
 
 
+## How good everybody is. Each team's list has one PackedInt32Array for every place
+## on its roster, and the goalies come separately.
+func set_skills(both: Array[Array], keepers: Array[PackedInt32Array]) -> void:
+	skills = both
+	_keepers.clear()
+	for g: GoalieState in goalies:
+		_keepers.append(Skills.goalie_level(levels[g.team], keepers[g.team], tuning))
+	for s: SkaterState in skaters:
+		put_man(s, s.man)
+
+
+func skills_of(team: int, man: int) -> PackedInt32Array:
+	return skills[team][man] if not skills.is_empty() and man < skills[team].size() else PackedInt32Array()
+
+
 ## This man from the roster plays as that skater from now on.
 func put_man(s: SkaterState, man: int) -> void:
 	s.man = man
 	s.left = not lefties.is_empty() and man in lefties[s.team]
+	s.skills = skills_of(s.team, man)
 
 
 func on_ice(p: Vector2) -> Vector3:

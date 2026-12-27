@@ -40,6 +40,9 @@ static func release(s: SkaterState, from: Vector3, aim: Vector3, kind: String, p
 		error = t.wrist_error
 	error += t.moving_error * pace + t.twisted_error * twist + t.pressure_error * pressure
 	speed *= 1.0 - t.twisted_power_loss * twist
+	var edge: float = Skills.edge(s.skills, Skills.Skater.SHOOTING, t)
+	error *= 1.0 - edge * t.skill_aim
+	speed *= 1.0 + edge * t.skill_power
 
 	var loft: float = loft_for(flat.length(), aim.y - from.y, speed, t)
 	var yaw: float = flat.angle() + deg_to_rad(rng.randfn(0.0, error))

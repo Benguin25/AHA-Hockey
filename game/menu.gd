@@ -22,7 +22,7 @@ signal online_closed
 
 ## SHARED is the match settings of a game with a friend, and RULES is where the
 ## friend watches the host set them. TEAMS is for both.
-enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, HOST, JOIN, SHARED, RULES, SLIDERS }
+enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, HOST, JOIN, SHARED, RULES, SLIDERS, PLAYERS, CREATOR }
 ## Playing alone, or which end of an online game this is.
 enum Role { ALONE, HOST, FRIEND }
 
@@ -57,6 +57,8 @@ var _online_boxes: OnlineBoxes
 var _host: InvitePage
 var _join: InvitePage
 var _men: MenuMen
+var _roster: RosterPage
+var _creator: CreatorPage
 ## The game with a friend, if there is one, and whether TEAMS is about it.
 var _online: Online
 var _shared: bool = false
@@ -78,6 +80,7 @@ func build(p_settings: GameSettings) -> void:
 	_men.build()
 	_build_main()
 	_build_teams()
+	_build_players()
 	_build_lists()
 	_build_controls()
 	_build_pause()
@@ -127,8 +130,10 @@ func go_back() -> bool:
 				_leave_lobby()
 			elif not _teams.go_back():
 				_show(Page.MAIN)
-		Page.ONLINE:
+		Page.ONLINE, Page.PLAYERS:
 			_show(Page.MAIN)
+		Page.CREATOR:
+			_open_players()
 		Page.SHARED:
 			_show(Page.HOST)
 		Page.HOST, Page.JOIN, Page.RULES:
@@ -174,13 +179,17 @@ func _on_shown() -> void:
 		_drop_pictures()
 	elif _page == Page.TEAMS:
 		_teams.open(_teams.who)
+	elif _page == Page.PLAYERS:
+		_roster.open(_roster.which)
+	elif _page == Page.CREATOR:
+		_creator.open()
 	elif _screens[_page] is MenuList:
 		var list: MenuList = _screens[_page]
 		list.open(list.line)
 
 
 func _drop_pictures() -> void:
-	if _page in [Page.TEAMS, Page.PAUSE, Page.RESULT] or _screens[_page] is MenuList:
+	if _page in [Page.TEAMS, Page.PAUSE, Page.RESULT, Page.PLAYERS, Page.CREATOR] or _screens[_page] is MenuList:
 		_screens[_page].call(&"close")
 
 
@@ -248,6 +257,8 @@ func _open_box(which: MenuBoxes.Box) -> void:
 			_open_teams()
 		MenuBoxes.Box.ONLINE:
 			_show(Page.ONLINE)
+		MenuBoxes.Box.PLAYERS:
+			_open_players()
 		MenuBoxes.Box.PRACTICE:
 			practice_chosen.emit()
 		MenuBoxes.Box.TUTORIAL:
@@ -256,6 +267,31 @@ func _open_box(which: MenuBoxes.Box) -> void:
 			_open_settings()
 		MenuBoxes.Box.QUIT:
 			get_tree().quit()
+
+
+## Every team's men, and the ones you make yourself.
+func _build_players() -> void:
+	_roster = RosterPage.new()
+	_fill(Page.PLAYERS, _roster)
+	_roster.build()
+	_roster.which = settings.team
+	_roster.clicked.connect(func() -> void: clicked.emit())
+	_roster.back_pressed.connect(_click_back)
+	_roster.create_pressed.connect(func() -> void:
+		clicked.emit()
+		_show(Page.CREATOR)
+		_creator.open())
+	_creator = CreatorPage.new()
+	_fill(Page.CREATOR, _creator)
+	_creator.build(settings, _men)
+	_creator.clicked.connect(func() -> void: clicked.emit())
+	_creator.changed.connect(_changed)
+	_creator.back_pressed.connect(_click_back)
+
+
+func _open_players() -> void:
+	_show(Page.PLAYERS)
+	_roster.open(_roster.which)
 
 
 func _build_teams() -> void:
@@ -285,7 +321,7 @@ func _build_teams() -> void:
 ## A game on your own.
 func _open_teams(who: int = 0) -> void:
 	_shared = false
-	_teams.use(settings, null)
+	_teams.use(settings, null, settings.star())
 	_show(Page.TEAMS)
 	_teams.open(who)
 
@@ -631,7 +667,7 @@ func _set_table() -> void:
 	table.left_words = "Match settings" if hosting else "Leave"
 	table.next_words = "Start" if hosting else "Cancel" if ready else "Ready"
 	table.can_go = not hosting or _online.can_start()
-	_teams.use(lineup, table)
+	_teams.use(lineup, table, settings.star())
 
 
 static func _plain(words: String) -> String:

@@ -30,7 +30,7 @@ static func chance(sim: MatchSim, from: Vector2, team: int) -> float:
 		worth += sim.ai.open_net_value * clampf(off_line - 0.2, 0.0, 1.0) * minf(view * 4.0, 1.0)
 	var room: float = lane_room(sim, from, net, sim.tuning.wrist_speed_max, team)
 	if room < sim.tuning.skater_radius:
-		worth *= 0.45
+		worth *= sim.ai.blocked_worth
 	return worth
 
 
@@ -65,6 +65,15 @@ static func lane_room(sim: MatchSim, from: Vector2, to: Vector2, speed: float, t
 	return room
 
 
+## How far the nearest body, of either team, is from the line of a shot.
+static func body_room(sim: MatchSim, from: Vector2, to: Vector2, but: int) -> float:
+	var room: float = INF
+	for s: SkaterState in sim.active:
+		if s.id != but:
+			room = minf(room, Geometry2D.get_closest_point_to_segment(s.pos, from, to).distance_to(s.pos))
+	return room
+
+
 ## Where a skater should head to meet a loose puck, and when he gets there.
 ## Worked out once per skater per tick, because everyone asks.
 static func meet_puck(sim: MatchSim, s: SkaterState) -> Vector3:
@@ -78,7 +87,7 @@ static func _find_meeting(sim: MatchSim, s: SkaterState) -> Vector3:
 	var p: Vector2 = sim.puck.flat_pos()
 	var v := Vector2(sim.puck.vel.x, sim.puck.vel.z)
 	var at: Vector2 = p
-	var pace: float = sim.tuning.cruise_speed
+	var pace: float = sim.tuning.cruise_speed * Skating.quickness(s, sim.tuning)
 	# No point checking times too short for the two to have met.
 	var time: float = clampf((s.pos.distance_to(p) - sim.tuning.stick_reach) / (pace * 1.5 + v.length()), 0.0, 2.4)
 	while time < 2.5:

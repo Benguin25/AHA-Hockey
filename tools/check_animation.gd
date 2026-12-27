@@ -2,7 +2,8 @@ extends SceneTree
 ## Plays AI hockey without drawing it and measures the animation: skates that
 ## slide sideways, blades off the ice, hands off the stick or on top of each other,
 ## and parts that jump.
-## Run: godot --headless --path . -s res://tools/check_animation.gd
+## Run: godot --headless --path . -s res://tools/check_animation.gd -- [five] [goals] [why]
+## "goals" lets one in every ten seconds, to see the celebrations.
 
 const SECONDS: int = 150
 ## Closer together than this on the stick, one glove is inside the other.
@@ -23,8 +24,8 @@ func _run() -> void:
 		# The bodies as they were before they took up more room.
 		t.lean_room = 0.0
 		t.down_room = 0.0
-	var sim := MatchSim.new(load("res://tuning/rink.tres") as RinkSpec, t, load("res://tuning/match.tres") as MatchConfig,
-		7, levels, load("res://tuning/ai.tres") as AiTuning)
+	var config: MatchConfig = load("res://tuning/match_5.tres" if OS.get_cmdline_user_args().has("five") else "res://tuning/match.tres") as MatchConfig
+	var sim := MatchSim.new(load(config.rink_file) as RinkSpec, t, config, 7, levels, load(config.ai_file) as AiTuning)
 	if not OS.get_cmdline_user_args().has("right"):
 		sim.set_lefties([PackedInt32Array([0, 2]), PackedInt32Array([1])] as Array[PackedInt32Array])
 	var holder := Node3D.new()
@@ -46,6 +47,7 @@ func _run() -> void:
 	var under: int = 0
 	var frames: int = 0
 	var inside: int = 0
+	var when_inside: Dictionary[String, int] = {}
 	## Frames where his stick goes through him, and how deep, by what he was doing.
 	var poked: Dictionary[String, int] = {}
 	var deepest: Dictionary[String, float] = {}
@@ -65,6 +67,9 @@ func _run() -> void:
 		for i: int in views.size():
 			before[i].copy_from(sim.skaters[i])
 		sim.tick(none)
+		if OS.get_cmdline_user_args().has("goals") and sim.phase == MatchSim.Phase.PLAY and tick % 600 == 599:
+			sim.puck.last_touch = tick / 600 % sim.skaters.size()
+			sim._score_goal(1 if sim.skaters[sim.puck.last_touch].team == 1 else -1)
 		for e: SimEvent in sim.events:
 			if e.type == SimEvent.FACEOFF_SET:
 				for i: int in views.size():
@@ -75,6 +80,7 @@ func _run() -> void:
 		scene.puck_vel = sim.puck.vel
 		scene.carrier = sim.puck.carrier
 		scene.fight = sim.fight
+		scene.see(sim.skaters)
 		scene.faceoff = sim.phase == MatchSim.Phase.FACEOFF
 		for i: int in views.size():
 			var view: SkaterView = views[i]
@@ -97,6 +103,9 @@ func _run() -> void:
 				if maxf(top.y, low.y) > LOOSE:
 					missed[doing] = missed.get(doing, 0) + 1
 			var now: Dictionary = view.joints()
+			if before[i].place != s.place or before[i].pos.distance_to(s.pos) > 1.0:
+				# Sent somewhere else altogether.
+				last[i] = {}
 			if not last[i].is_empty():
 				for k: int in 2:
 					var word: String = "foot_L" if k == 0 else "foot_R"
@@ -122,7 +131,11 @@ func _run() -> void:
 							print("why ", joint, " ", tick, " id ", i, " ", a.distance_to(b), " vel ", before[i].vel, s.vel, " turn ", rad_to_deg(angle_difference(before[i].facing, s.facing)), " stick ", rad_to_deg(s.stick_angle - before[i].stick_angle), " poke ", s.poke_left, " deke ", s.deke_left, " back ", s.backskating, " phase ", sim.phase)
 			now["body"] = view.global_transform
 			last[i] = now
-		inside += _overlaps(sim, last)
+		var pairs: int = _overlaps(sim, last)
+		inside += pairs
+		if pairs > 0:
+			var when: String = MatchSim.Phase.keys()[sim.phase]
+			when_inside[when] = when_inside.get(when, 0) + pairs
 		if sim.puck.carrier >= 0 and sim.phase == MatchSim.Phase.PLAY:
 			carried += 1
 			var blade: Vector3 = (last[sim.puck.carrier]["blade"] as Transform3D).origin
@@ -135,7 +148,7 @@ func _run() -> void:
 	apart.sort()
 	print("both hands on the stick: ", held, "\n  gloves in each other: ", bunched, "\n  a glove beside the shaft: ", missed)
 	print("  between the hands: %.2f m in the worst 1%%, %.2f m in the worst 10%%, %.2f m usually" % [apart[apart.size() / 100], apart[apart.size() / 10], apart[apart.size() / 2]])
-	print("two bodies in one place: %d frames of %d. The puck is drawn %.2f m from the heel of the blade" % [inside, SECONDS * 60, puck_off / maxi(carried, 1)])
+	print("two bodies in one place: %d frames of %d, %s. The puck is drawn %.2f m from the heel of the blade" % [inside, SECONDS * 60, when_inside, puck_off / maxi(carried, 1)])
 	quit()
 
 
@@ -144,7 +157,7 @@ func _overlaps(sim: MatchSim, now: Array[Dictionary]) -> int:
 	var count: int = 0
 	for a: SkaterState in sim.active:
 		for b: SkaterState in sim.active:
-			if b.id <= a.id or sim.phase != MatchSim.Phase.PLAY:
+			if b.id <= a.id or sim.phase == MatchSim.Phase.FIGHT or not now[a.id].has("head") or not now[b.id].has("head"):
 				continue
 			for one: String in ["head", "hips"]:
 				for other: String in ["head", "hips"]:

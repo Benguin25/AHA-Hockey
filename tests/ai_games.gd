@@ -32,6 +32,16 @@ static func _style() -> RulePreset:
 	return GameSettings.preset(GameSettings.NORMAL)
 
 
+## "ai.mark_near=4" or "sim.wrist_error=1" tries a value without touching the files.
+static func _try_out(ai: AiTuning, tuning: SimTuning) -> void:
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("ai.") or arg.begins_with("sim."):
+			var into: Resource = ai if arg.begins_with("ai.") else tuning
+			var key: String = arg.get_slice("=", 0).get_slice(".", 1)
+			assert(key in into, "No such value: " + key)
+			into.set(key, float(arg.get_slice("=", 1)))
+
+
 static func _level(name: String) -> AiLevel:
 	return load("res://tuning/ai_%s.tres" % name) as AiLevel
 
@@ -42,8 +52,9 @@ static func _play(seed_value: int, levels: Array[AiLevel]) -> Dictionary:
 	config.ref_strictness = GameSettings.STRICTNESS[style.refs]
 	var tuning := SimTuning.new()
 	GameSettings.sliders().apply(load("res://tuning/sim.tres") as SimTuning, style.picks, tuning)
-	var sim := MatchSim.new(load(config.rink_file) as RinkSpec, tuning,
-		config, seed_value, levels, load(config.ai_file) as AiTuning)
+	var ai: AiTuning = load(config.ai_file) as AiTuning
+	_try_out(ai, tuning)
+	var sim := MatchSim.new(load(config.rink_file) as RinkSpec, tuning, config, seed_value, levels, ai)
 	if hands != "right":
 		var both: Array[PackedInt32Array] = []
 		for name: String in ["breakers", "stags"]:
@@ -52,6 +63,16 @@ static func _play(seed_value: int, levels: Array[AiLevel]) -> Dictionary:
 			# Everybody on team 0 against nobody on team 1, to see whether it is fair.
 			both = [PackedInt32Array(range(20)), PackedInt32Array()]
 		sim.set_lefties(both)
+	# "teams=foxes,stags" plays with the players of those teams instead of average ones.
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("teams="):
+			var all: Array[Array] = []
+			var keepers: Array[PackedInt32Array] = []
+			for name: String in arg.trim_prefix("teams=").split(","):
+				var kit: TeamData = load("res://data/teams/%s.tres" % name) as TeamData
+				all.append(kit.all_skills())
+				keepers.append(kit.goalie_skills)
+			sim.set_skills(all, keepers)
 	var stats := MatchStats.new()
 	var inputs: Array[SkaterInput] = []
 	inputs.resize(sim.skaters.size())
@@ -67,7 +88,7 @@ static func _play(seed_value: int, levels: Array[AiLevel]) -> Dictionary:
 		"passes": stats.passes, "passes_done": stats.passes_done, "hits": stats.hits,
 		"knock_downs": stats.knock_downs, "steals": stats.steals, "faceoffs": stats.faceoffs,
 		"freezes": stats.freezes, "holds": stats.holds, "goalie_passes": stats.goalie_passes, "one_timers": stats.one_timers,
-		"bobbles": stats.bobbles, "deflections": stats.deflections, "body_hits": stats.body_hits, "still": stats.longest_still,
+		"bobbles": stats.bobbles, "deflections": stats.deflections, "body_hits": stats.body_hits, "blocks": stats.blocks, "still": stats.longest_still,
 		"offsides": stats.offsides, "icings": stats.icings, "penalties": stats.penalties, "power_play_goals": stats.power_play_goals, "short_goals": stats.short_goals,
 		"kinds": stats.penalty_kinds, "moments": stats.moments, "solo_tries": stats.solo_tries, "solo_goals": stats.solo_goals, "shootout": sim.shootout != null,
 		"carried": stats.carried_time, "loose": stats.loose_time, "possessions": stats.possessions,

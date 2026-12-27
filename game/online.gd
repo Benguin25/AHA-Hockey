@@ -18,6 +18,8 @@ var invited: bool = false
 ## He was in the lobby and went away again.
 var left: bool = false
 var player_name: String = "PLAYER"
+## The created player you bring along, or null.
+var star: CreatedPlayer
 var _opener: PortOpener
 ## The code in our own invite.
 var _code: int = 0
@@ -184,6 +186,7 @@ func open_door() -> void:
 func _new_join() -> JoinLink:
 	var made := JoinLink.new(BadNet.new(EnetTransport.new(), _tuning), _tuning)
 	made.name_here = player_name
+	made.star = star
 	made.lobby_changed.connect(_say_where_we_are)
 	made.friend_joined.connect(_say_where_we_are)
 	made.failed.connect(_fail)
