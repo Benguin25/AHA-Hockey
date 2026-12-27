@@ -18,6 +18,5 @@ lead_time = 0.2
 furthest_back = 37.5
 furthest_forward = -3.0
 shake_size = 0.35
-net_aim_assist = 2.2
 shot_inset = 0.3
-shot_screen = 0.75
+shot_screen = 0.5

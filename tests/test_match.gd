@@ -76,10 +76,12 @@ func _shoot(sim: MatchSim, hold_ticks: int, aim: Vector3) -> SimEvent:
 	for i: int in hold_ticks:
 		sim.tick(one(input))
 	input.shoot = false
-	sim.tick(one(input))
-	for e: SimEvent in sim.events:
-		if e.type == SimEvent.SHOT:
-			return e
+	# A slap shot leaves once the stick has come down.
+	for i: int in 2 + ceili(sim.tuning.slap_swing_time / MatchSim.DT):
+		sim.tick(one(input))
+		for e: SimEvent in sim.events:
+			if e.type == SimEvent.SHOT:
+				return e
 	return null
 
 
@@ -165,7 +167,10 @@ func _corner_rate(distance: float, hold_ticks: int) -> float:
 	for i: int in 200:
 		var sim: MatchSim = new_sim(i)
 		var s: SkaterState = sim.skaters[0]
-		s.pos = Vector2(-3, -sim.rink.goal_line_z() + distance)
+		# He skates in while he winds up, and lets go at the distance.
+		var slap: bool = hold_ticks * MatchSim.DT > sim.tuning.slap_hold_time
+		var run_up: float = hold_ticks * MatchSim.DT + (sim.tuning.slap_swing_time if slap else 0.0)
+		s.pos = Vector2(-3, -sim.rink.goal_line_z() + distance + run_up * sim.tuning.cruise_speed * (sim.tuning.windup_speed_factor if slap else 1.0))
 		s.vel = Vector2(0, -sim.tuning.cruise_speed)
 		var input := SkaterInput.new()
 		input.move = Vector2(0, -1)

@@ -28,7 +28,7 @@ func _ready() -> void:
 	_main.process_mode = Node.PROCESS_MODE_DISABLED
 	_main.hud.visible = false
 	_main._players.visible = false
-	_main._aim_marker.layers = 0
+	_main._preview.visible = false
 	_main.light.set_quality(2)
 	for node: Node in _main.find_children("*", "Node3D", true, false):
 		if node is Officials or node is GoalieView or node is PuckView or node is GPUParticles3D:

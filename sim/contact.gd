@@ -100,6 +100,8 @@ static func _hit(sim: MatchSim, hitter: SkaterState, victim: SkaterState, closin
 	victim.flew = 0.0
 	victim.stun_left = t.smash_time if huge else t.down_time if victim.down else t.stagger_time
 	victim.vel += way * force * (t.smash_push if huge else t.hit_push)
+	# It costs him something too. He drives through a small man, not through a wall.
+	hitter.vel -= way * minf(maxf(hitter.vel.dot(way), 0.0), closing) * t.hit_recoil
 	victim.check_left = 0.0
 	victim.poke_left = 0.0
 	sim.emit(SimEvent.HIT, sim.on_ice(victim.pos), hitter.id, force,

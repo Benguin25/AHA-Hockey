@@ -20,7 +20,37 @@
 - **Milestone 6 (rules and refs): built, waiting for Ben to play it.** The sliders and the Sim and Arcade presets were the last part. Version 0.12.0, protocol 14. See below.
 - **Known problems, player stats and created players (part of 9): built, waiting for Ben to play it.** Version 0.13.0, protocol 15. See below.
 - **Carve skating, switching and shooting fixes (Ben played the skating and approved it):** version 0.14.0, protocol 16. See below. The switching and shooting fixes are waiting for Ben to play them.
+- **Hits, one-timers, strides and shot help (Ben's list):** version 0.16.0, protocol 18. See below. Waiting for Ben to play it.
 - **Order from here:** Ben's feedback, the two-house test for 5. After that, Be a Pro.
+
+## Version 0.16.0: smooth hits and shots, shot help, two previews
+
+Protocol 18. Older copies cannot join.
+
+- **Moves run into each other** (`game/pose_glide.gd`): when one move cuts into another, every part carries on at its old speed and settles. Sudden one-frame jumps in the animation check: 214 before, 112 after; while skating 95 before, 20 after.
+- **Over the boards:** he keeps the spin of the hit and tips over shoulders first. `WILD` in `game/skater_view.gd` is the share of wild flips (18%). Then he gets up, plants his hands, swings his legs over, drops to the ice and picks up his stick.
+- **The hitter** drives through with a step and loses some of his own speed. A man hit in open ice has his legs swept instead of popping straight up.
+- **One-timers and slap shots:** full wind-up, swing and follow-through. The puck leaves when the stick gets to it, `slap_swing_time` after the button is let go. Wrist shots and passes load up first.
+- **Strides and crossovers:** the leg swings on after a push instead of stopping dead.
+- **Shot help (Ben: normal shots felt less helped than one-timers):** measured, he was right: with a man on you or skating across, a quarter to a half of shots at a corner missed the net. Your shots near the net now keep only `assist_error` of the usual miss. On net, before and after: man on him 76% to 100%, skating across 64% to 100%, skating away 50% to 96% (wrist). It is `SkaterInput.assist`, sent online. Computer players do not get it.
+- **Two previews (Ben: it looked like shooting off the map)** (`game/aim_preview.gd`): a red target on the net where the shot goes, and a blue dashed line on the ice to the man a pass goes to. While shooting only the red one shows, while passing only the blue one. Aiming off the ice stays on the ice.
+- `tools/aim_check.tscn` takes 21 shots with real clicks and says where each crossed the line. Two runs: 42 of 42 on net and on the side and height asked for.
+
+| Tuning | From | To |
+|---|---|---|
+| `climb_time` | 0.9 | 1.5 |
+| `slap_swing_time` | new | 0.1 |
+| `hit_recoil` | new | 0.3 |
+| `over_drag` | new | 2.2 |
+| `assist_error` | new | 0.15 |
+| `tuning/camera.tres` `shot_screen` | 0.75 | 0.5 |
+| `tuning/camera.tres` `net_aim_assist` | 2.2 | removed, nothing used it any more |
+
+Checked: all 194 tests. 40 games of 3-on-3, Pro v Pro: 3.58 goals a team, saves 78.1% (just inside), passes 69.4%, puck still at most 1.63 s, no bad numbers. All-Star beat Rookie 38 to 2. 5-on-5, 20 games: 3.1 goals a team, saves 71.1% (72.5% in 0.14.0), passes 71.0%. Film and photos of hits, climb, shots and previews looked at. Not run: two real copies online, and a human game with the shot help, so how many goals Ben now scores is not known.
+
+**Next:** put this together with the joke teams and new blades (the other 0.14.0 on Ben's PC). Only this file clashes. The combined version needs a protocol above 18.
+
+**Later:** 5-on-5 goalies stop only 71 to 72%.
 
 ## Version 0.14.0: Carve skating, switching, shooting
 
@@ -53,8 +83,6 @@ Protocol 16. Older copies cannot join.
 | `ice_drag` | 0.08 | 0.15 |
 
 Checked: 40 games Pro v Pro: 3.56 goals a team, saves 78.9%, passes 69.0%, puck still at most 1.63 s, no bad numbers. Full test suite. Not run: 5-on-5 games, All-Star v Rookie, two real copies online.
-
-**Next, agreed with Ben:** hits over the boards (keep the hit's real spin, a real climb back, the hitter follows through; mostly believable with the odd wild flip), then one-timers and the other animations. NHL 26 is the feel he wants. Strides, stops and crossovers are still drawn by the old code.
 
 ## Version 0.13.0: stats, created players, known problems
 

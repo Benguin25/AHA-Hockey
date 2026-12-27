@@ -17,7 +17,7 @@ static func kind_of(s: SkaterState, t: SimTuning) -> String:
 
 
 static func release(s: SkaterState, from: Vector3, aim: Vector3, kind: String, pressure: float, t: SimTuning,
-		rng: RandomNumberGenerator) -> Vector3:
+		rng: RandomNumberGenerator, assist: bool = false) -> Vector3:
 	var flat := Vector2(aim.x - from.x, aim.z - from.z)
 	if flat.length() < 0.5:
 		flat = s.facing_dir()
@@ -43,6 +43,8 @@ static func release(s: SkaterState, from: Vector3, aim: Vector3, kind: String, p
 	var edge: float = Skills.edge(s.skills, Skills.Skater.SHOOTING, t)
 	error *= 1.0 - edge * t.skill_aim
 	speed *= 1.0 + edge * t.skill_power
+	if assist:
+		error *= t.assist_error
 
 	var loft: float = loft_for(flat.length(), aim.y - from.y, speed, t)
 	var yaw: float = flat.angle() + deg_to_rad(rng.randfn(0.0, error))

@@ -44,7 +44,7 @@ var _players: Node3D
 var _skater_views: Array[SkaterView] = []
 var _goalie_views: Array[GoalieView] = []
 var _puck_view: PuckView
-var _aim_marker: MeshInstance3D
+var _preview: AimPreview
 var _before_skaters: Array[SkaterState] = []
 var _before_puck := PuckState.new()
 var _scene := SkaterView.Scene.new()
@@ -91,7 +91,8 @@ func _ready() -> void:
 	online = Online.new(_net_tuning)
 	light = ArenaLight.new()
 	add_child(light)
-	_build_aim_marker()
+	_preview = AimPreview.new()
+	add_child(_preview)
 	camera = CameraRig.new()
 	add_child(camera)
 	shots = CameraShots.new()
@@ -261,7 +262,7 @@ func _cut_to(show: CameraShots.Show) -> void:
 	hud.set_playing(playing)
 	hud.visible = show != CameraShots.Show.MENU and show != CameraShots.Show.FINAL
 	hud.show_title(show == CameraShots.Show.INTRO, _title())
-	_aim_marker.visible = playing
+	_preview.visible = playing
 	_puck_view.show_mark(playing)
 	effects.show_trail(playing)
 
@@ -602,6 +603,7 @@ func _read_input() -> SkaterInput:
 	var input: SkaterInput = _input.read(_aim_point(), _attack_dir())
 	if _is_one_timer(input.shoot) or _is_shooting(input.shoot):
 		input.aim = _net_point()
+		input.assist = true
 	if sim.config.periods > 0:
 		input.call_puck = false
 	return input
@@ -932,7 +934,7 @@ func _process(delta: float) -> void:
 	if hud.taught() and not settings.taught:
 		settings.taught = true
 		settings.write()
-	_aim_marker.position = (_net_point() if _is_one_timer(false) or _is_shooting(false) else _aim_point()) + Vector3(0, 0.03, 0)
+	_show_aim(me, puck_at)
 
 
 ## Everyone and the puck, somewhere between the last tick and this one. Returns
@@ -1067,8 +1069,23 @@ func _attack_dir() -> float:
 
 
 func _aim_point() -> Vector3:
-	return Aiming.world_point(camera, _input.cursor,
-		sim.skaters[seat.skater].pos, _attack_dir(), sim.rink, _camera_tuning)
+	return Aiming.ice_point(camera, _input.cursor, sim.rink)
+
+
+## A mark on the net for a shot, and a line on the ice for a pass. While he does
+## one of them, only that one shows.
+func _show_aim(me: SkaterState, puck_at: Vector3) -> void:
+	var has_puck: bool = sim.puck.carrier == me.id
+	var shoots: bool = _is_one_timer(false) or _is_shooting(false)
+	var passes: bool = has_puck and me.pass_charge > 0.0
+	var near: bool = has_puck and Aiming.near_net(me.pos, _attack_dir(), sim.rink)
+	_preview.show_shot(shoots or near and not passes, _net_point(), shoots)
+	var ice: Vector3 = _aim_point()
+	var mate: SkaterState = Passing.pick_receiver(sim, me, ice) if has_puck else null
+	# Near the net a line to nobody would look like a shot going wide.
+	_preview.show_pass(has_puck and not shoots and (mate != null or passes or not near), puck_at, ice if mate == null else Vector3(mate.pos.x, 0.0, mate.pos.y))
+	# Near the net the red mark follows the mouse, so this would only be in the way.
+	_preview.show_spot(not shoots and (not near or mate == null and passes), ice)
 
 
 ## Shoot is pressed, or was a moment ago, with a pass on its way to you near their net.
@@ -1120,15 +1137,6 @@ func _build_world(rink: RinkSpec, players: int) -> void:
 	_world.add_child(roof)
 	roof.build(rink, sides, home)
 	roof.show_board(false)
-
-
-func _build_aim_marker() -> void:
-	var paint := ShaderMaterial.new()
-	paint.shader = load("res://game/shaders/aim_mark.gdshader") as Shader
-	var face := QuadMesh.new()
-	face.size = Vector2(0.62, 0.62)
-	_aim_marker = Materials.add(self, face, paint)
-	_aim_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _notification(what: int) -> void:

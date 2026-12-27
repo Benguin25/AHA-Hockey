@@ -7,6 +7,8 @@ extends RefCounted
 var move := Vector2.ZERO
 ## World point being aimed at. A height above the ice asks for a lifted shot.
 var aim := Vector3.ZERO
+## Wants help keeping a shot on what it is aimed at.
+var assist: bool = false
 var sprint: bool = false
 ## With the puck: tap for a wrist shot, hold for a slap shot. Held while a pass
 ## arrives: one-timer. Without the puck: body check.

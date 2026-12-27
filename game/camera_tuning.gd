@@ -28,8 +28,6 @@ extends Resource
 @export_range(-20, 20, 0.5) var furthest_forward: float
 ## Metres the view jumps on the biggest hits. 0 turns shaking off.
 @export_range(0, 1, 0.01) var shake_size: float
-## How much bigger the net is to the cursor than it looks.
-@export_range(1, 5, 0.1) var net_aim_assist: float
 ## Shots aim at least this far inside the posts and bar. Bigger is safer but easier to save.
 @export_range(0, 0.6, 0.01) var shot_inset: float
 ## Share of the way from the middle to the edge of the screen that already means a corner.

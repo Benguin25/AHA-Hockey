@@ -98,9 +98,13 @@ extends Resource
 ## Holding the button longer than this makes it a slap shot.
 @export_range(0.05, 0.6, 0.01) var slap_hold_time: float
 @export_range(0.1, 2, 0.01) var slap_full_time: float
+## From letting go to the stick reaching the puck.
+@export_range(0, 0.3, 0.01) var slap_swing_time: float
 @export_range(0, 60, 1) var max_loft: float
 
 @export_group("Shot accuracy")
+## Share of the usual miss that is left when he is helped to hit what he aims at.
+@export_range(0, 1, 0.01) var assist_error: float
 ## Typical miss in degrees.
 @export_range(0, 8, 0.05) var wrist_error: float
 @export_range(0, 8, 0.05) var slap_error: float
@@ -212,6 +216,8 @@ extends Resource
 @export_range(0, 20, 0.5) var stun_friction: float
 ## Share of the hit's speed the victim is thrown with.
 @export_range(0, 1.5, 0.01) var hit_push: float
+## Share of the speed of a hit that the hitter loses himself.
+@export_range(0, 1, 0.01) var hit_recoil: float
 ## Colliding with an opponent this fast without a check still costs the puck.
 @export_range(1, 25, 0.1) var contact_lose_speed: float
 
@@ -254,6 +260,8 @@ extends Resource
 @export_range(1, 10, 0.1) var over_flight: float
 @export_range(0.5, 2.5, 0.05) var over_depth: float
 @export_range(0.2, 5, 0.05) var climb_time: float
+## How quickly he loses that speed out there.
+@export_range(0, 10, 0.1) var over_drag: float
 ## Hits this hard can put him out for the rest of the game.
 @export_range(5, 30, 0.1) var injury_force: float
 @export_range(0, 1, 0.01) var injury_chance: float
