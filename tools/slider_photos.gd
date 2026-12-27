@@ -15,6 +15,7 @@ func _play() -> void:
 	add_child(_eye)
 	_eye.fov = 34.0
 	_main.hud.visible = false
+	_main._aim_marker.layers = 0
 	for s: SkaterState in _main.sim.skaters:
 		_idle.append(SkaterInput.new())
 	var only: PackedStringArray = OS.get_cmdline_user_args()
@@ -34,6 +35,7 @@ func _list() -> Array[Dictionary]:
 		{"name": "glass", "at": Vector2(wide - 1.6, -9), "vel": Vector2(0, -2), "way": Vector2(1, -0.1), "force": 13.0, "eye": Vector3(-5.0, 1.8, 3.0), "at_tick": 18, "over": true},
 		{"name": "over", "at": Vector2(-wide + 1.6, 3.5), "vel": Vector2(0, 2), "way": Vector2(-1, 0.1), "force": 13.0, "eye": Vector3(5.0, 2.0, 3.0), "at_tick": 24, "over": true},
 		{"name": "injuries", "at": Vector2(0, -8), "vel": Vector2(0, -6), "way": Vector2(0.3, 1), "force": 14.0, "eye": Vector3(2.6, 1.3, 3.4), "at_tick": 54, "aim_low": 0.9},
+		{"name": "penalties", "at": Vector2(3.0, 8.0), "vel": Vector2(0, 5), "way": Vector2(1, 0.25), "force": 12.0, "eye": Vector3(-2.4, 0.5, 3.8), "at_tick": 14},
 		{"name": "goalie", "shot": true, "eye": Vector3(2.4, 1.1, 4.6), "at_tick": 30},
 	]
 

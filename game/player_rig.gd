@@ -7,6 +7,9 @@ extends RefCounted
 const GRIP := Vector3(0.0, -0.034, 0.078)
 ## As far as an open hand bends back from the arm.
 const WRIST_FOLD: float = 1.0
+## Holding the stick, a wrist bent more than this lets the shaft lie aslant in the hand, up to so far.
+const GRIP_FOLD: float = 0.35
+const GRIP_SLANT: float = 0.35
 ## How many different men there are, and the skin of each for bare hands (see tools/models/faces.py).
 const TONES: Array[Color] = [Color8(205, 156, 130), Color8(222, 172, 148), Color8(182, 130, 100), Color8(134, 92, 69), Color8(206, 160, 126), Color8(218, 164, 140)]
 
@@ -155,6 +158,9 @@ func grip(i: int, chest: Transform3D, at: Vector3, to_blade: Vector3) -> Transfo
 	var wrist: Vector3 = at
 	for pass_number: int in 3:
 		var frame: Basis = hand_frame(fingers, to_blade, side, true)
+		var fold: float = frame.z.angle_to(fingers)
+		if fold > GRIP_FOLD:
+			frame = hand_frame(frame.z.slerp(fingers.normalized(), minf(fold - GRIP_FOLD, GRIP_SLANT) / fold), to_blade, side)
 		turn = frame * rest_hand.transposed()
 		wrist = at - frame * GRIP
 		var elbow: Vector3 = joint(shoulder, wrist, rest[upper].distance_to(rest[fore]), rest[fore].distance_to(rest[hand]), pole)

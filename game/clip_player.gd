@@ -155,5 +155,6 @@ static func _place(shaft: Node3D, blade: Node3D, start: Vector3, up: Vector3, be
 	shaft.transform = Transform3D(Basis(side, up, side.cross(up)).scaled_local(Vector3(1, SHAFT, 1)), start)
 	# The blade sits on the end of it, the way SkaterView._bend_arms joins them.
 	var toe: Vector3 = (side.cross(up) - up).normalized()
-	var turn := Basis(side, side.cross(toe), -toe)
-	blade.transform = Transform3D(turn, start - turn * Vector3(0, 0.135, 0.09))
+	var face: Vector3 = toe.cross(up).normalized()
+	var turn := Basis(face, face.cross(toe), -toe)
+	blade.transform = Transform3D(turn, start - turn * SkaterView.BLADE_JOINT)

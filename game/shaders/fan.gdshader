@@ -130,8 +130,9 @@ void fragment() {
 				float mark = length((rest.xy - vec2(0.0, -0.40)) * vec2(1.0, 0.92));
 				c = mix(c, trim, (1.0 - smoothstep(0.082, 0.086, mark)) * near);
 				c = mix(c, main * 0.6, (1.0 - smoothstep(0.066, 0.070, mark)) * near);
-				vec2 bolt = rest.xy - vec2(0.0, -0.40);
-				c = mix(c, trim, step(abs(bolt.x + bolt.y * 0.35), 0.014 + 0.012 * step(0.0, bolt.y)) * step(abs(bolt.y), 0.048) * near);
+				// A puck in a ring.
+				float puck = length((rest.xy - vec2(0.0, -0.40)) * vec2(1.0, 1.7));
+				c = mix(c, trim, (1.0 - smoothstep(0.040, 0.044, puck)) * near);
 			}
 		} else {
 			vec3 plain = pick(fract(kind * 13.0), vec3(0.03, 0.03, 0.035), vec3(0.16, 0.17, 0.19), vec3(0.42, 0.41, 0.38), vec3(0.07, 0.10, 0.16));

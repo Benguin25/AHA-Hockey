@@ -93,14 +93,14 @@ def ads():
     strip.save(os.path.join(OUT, "board_ads.png"))
 
 
-def ribbon(team, city, back, accent):
+def ribbon(team, name, city, back, accent):
     """The message that runs round the LED boards, 26 x 0.9 m."""
     w, h = 4096, 144
     strip = Image.new("RGB", (w, h), back)
     d = ImageDraw.Draw(strip)
     crest = Image.open(os.path.join(OUT, f"crest_{team}.png")).resize((124, 124), Image.LANCZOS)
     x = 60
-    for text, ink in ((f"LET'S GO {team.upper()}", (240, 246, 255)), ("MAKE SOME NOISE", accent), (f"{city} HOCKEY", (240, 246, 255))):
+    for text, ink in ((f"LET'S GO {name}", (240, 246, 255)), ("MAKE SOME NOISE", accent), (f"{city} HOCKEY", (240, 246, 255))):
         strip.paste(crest, (int(x), 10), crest)
         f = font("BarlowCondensed-ExtraBold", 118)
         d.text((x + 170, h / 2 + 2), text, font=f, fill=ink, anchor="lm")
@@ -157,13 +157,13 @@ if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     ice_wear()
     ads()
-    ribbon("breakers", "IRONPORT", (4, 14, 44), (70, 180, 240))
-    ribbon("stags", "REDFALL", (52, 6, 10), (255, 190, 70))
-    ribbon("foxes", "CINDER CITY", (62, 20, 4), (255, 160, 60))
-    ribbon("axemen", "BLACKPINE", (4, 34, 20), (228, 180, 110))
-    ribbon("voltage", "PORT VANCE", (14, 14, 18), (255, 205, 40))
-    ribbon("owls", "HOLLOWMERE", (28, 10, 52), (196, 160, 245))
-    ribbon("narwhals", "CAPE MERROW", (2, 36, 42), (80, 225, 220))
-    ribbon("anvils", "STONEGATE", (24, 27, 33), (255, 110, 70))
+    ribbon("krackers", "KRACKERS", "SEADDLE", (4, 14, 44), (70, 180, 240))
+    ribbon("hotwings", "HOT WINGS", "DETOOT", (52, 6, 10), (255, 190, 70))
+    ribbon("fryers", "FRYERS", "FILLYDELPHIA", (62, 20, 4), (255, 160, 60))
+    ribbon("mild", "MILD", "MINNESNOWTA", (4, 34, 20), (228, 180, 110))
+    ribbon("brewins", "BREWINS", "BAWSTON", (14, 14, 18), (255, 205, 40))
+    ribbon("quacks", "QUACKS", "ANAHYPE", (28, 10, 52), (196, 160, 245))
+    ribbon("shakes", "SHAKES", "SAN NOSE", (2, 36, 42), (80, 225, 220))
+    ribbon("boilers", "BOILERS", "DEADMONTON", (24, 27, 33), (255, 110, 70))
     ice_ads()
     league_mark().save(os.path.join(OUT, "league.png"))

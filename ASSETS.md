@@ -21,6 +21,6 @@ Every outside asset goes here before it is used: source link, licence, date.
 | Jersey creases and weave (`cloth.png`, `knit.png`) | `tools/models/cloth.py` |
 | Crowd poses and clothes | `tools/models/fans.py` |
 | Ice wear, board and ice ads, ribbon messages and the AHA logo in `assets/textures/` | `tools/make_textures.py` |
-| Team crests | Drawn in code (`tools/make_crests.py` for the six newer ones). The teams and sponsors are made up |
+| Team crests | Drawn in code (`tools/make_crests.py`). The team and player names are jokes on real ones, the logos are our own cartoons and copy nothing from a real team. The sponsors are made up |
 | Special jerseys | Drawn in code by `game/shaders/kit.gdshader` |
-| Menu pictures in `assets/menu/` | Photographs of this game: `tools/menu_photos.tscn` and `tools/make_menu_pictures.py` |
+| Menu pictures in `assets/menu/` | Photographs of this game: `tools/menu_photos.tscn`, `tools/player_photos.tscn` and `tools/slider_photos.tscn` |

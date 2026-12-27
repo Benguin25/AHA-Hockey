@@ -128,7 +128,7 @@ func _build_half(stage: Control, i: int) -> void:
 	var half: Half = _halves[i]
 	half.tag = UiKit.placed(stage, "", 38, Rect2(67, TAG_TOP, 0, 55), Color.WHITE)
 	half.city = UiKit.placed(stage, "", 38, Rect2(67, 105, 786, 52), UiKit.SOFT, UiKit.BOLD, _align(i))
-	half.name = UiKit.placed(stage, "", 125, Rect2(67, 792, 786, 130), Color.WHITE, UiKit.HEAVY, _align(i))
+	half.name = UiKit.placed(stage, "", 125, Rect2(67, 776, 786, 130), Color.WHITE, UiKit.HEAVY, _align(i))
 	for label: Label in [half.city, half.name]:
 		label.position.x = 67.0 if i == 0 else 1067.0
 	half.column = Control.new()

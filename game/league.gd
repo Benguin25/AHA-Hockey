@@ -4,8 +4,8 @@ extends RefCounted
 ## player's own team, side 1 the other one. Either can be the home team.
 
 const CLUBS: Array[String] = [
-	"res://data/teams/breakers.tres", "res://data/teams/stags.tres", "res://data/teams/foxes.tres", "res://data/teams/axemen.tres",
-	"res://data/teams/voltage.tres", "res://data/teams/owls.tres", "res://data/teams/narwhals.tres", "res://data/teams/anvils.tres"]
+	"res://data/teams/krackers.tres", "res://data/teams/hotwings.tres", "res://data/teams/fryers.tres", "res://data/teams/mild.tres",
+	"res://data/teams/brewins.tres", "res://data/teams/quacks.tres", "res://data/teams/shakes.tres", "res://data/teams/boilers.tres"]
 const WHITE := Color(0.93, 0.93, 0.92)
 
 

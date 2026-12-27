@@ -57,13 +57,13 @@ static func _play(seed_value: int, levels: Array[AiLevel]) -> Dictionary:
 	var sim := MatchSim.new(load(config.rink_file) as RinkSpec, tuning, config, seed_value, levels, ai)
 	if hands != "right":
 		var both: Array[PackedInt32Array] = []
-		for name: String in ["breakers", "stags"]:
+		for name: String in ["krackers", "hotwings"]:
 			both.append((load("res://data/teams/%s.tres" % name) as TeamData).lefties)
 		if hands == "left":
 			# Everybody on team 0 against nobody on team 1, to see whether it is fair.
 			both = [PackedInt32Array(range(20)), PackedInt32Array()]
 		sim.set_lefties(both)
-	# "teams=foxes,stags" plays with the players of those teams instead of average ones.
+	# "teams=fryers,hotwings" plays with the players of those teams instead of average ones.
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("teams="):
 			var all: Array[Array] = []

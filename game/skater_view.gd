@@ -74,6 +74,11 @@ const CROWDED: float = 1.45
 const PICK_UP: float = 0.3
 ## The same in the middle of a deke, so the puck never leaves the blade.
 const TIGHT_EASE: float = 70.0
+## Where the shaft starts, seen from the blade, and which way the blade's neck points.
+const BLADE_JOINT := Vector3(0, 0.135, 0.09)
+const BLADE_NECK := Vector3(0, 0.7071, 0.7071)
+const BEND_ON_ICE: float = 0.50
+const BEND_IN_AIR: float = 0.10
 ## From the heel of the blade to the puck, in metres.
 const PUCK_ON_BLADE: float = 0.30
 ## How much of each bone goes along: the back, the neck and the head.
@@ -534,6 +539,28 @@ func both_hands() -> bool:
 		and _clip_in == 0.0 and _fists < 0.01 and _pose.free < 0.05
 
 
+## The blade is one piece with the shaft. On the ice it may lie a little flatter than
+## the shaft would have it, in the air it may not.
+func _fit_blade() -> void:
+	var up: Vector3 = _shaft.transform.basis.y.normalized()
+	var turn: Basis = _blade.transform.basis.orthonormalized()
+	var neck: Vector3 = turn * BLADE_NECK
+	var bent: float = neck.angle_to(up)
+	var most: float = lerpf(BEND_ON_ICE, BEND_IN_AIR, smoothstep(0.06, 0.30, _blade.position.y))
+	if bent > most:
+		var axis: Vector3 = neck.cross(up)
+		axis = axis.normalized() if axis.length() > 0.001 else turn.x
+		turn = Basis(axis, bent - most) * turn
+	_blade.transform = Transform3D(turn, _shaft.position - turn * BLADE_JOINT)
+
+
+## How far the blade is bent away from how it sits on the end of the shaft, in
+## radians, and how far off the end it is, in metres.
+func blade_off() -> Vector2:
+	var up: Vector3 = _shaft.transform.basis.y.normalized()
+	return Vector2((_blade.transform.basis * BLADE_NECK).normalized().angle_to(up), (_blade.transform * BLADE_JOINT).distance_to(_shaft.position))
+
+
 ## Where on the shaft a hand is, in metres from the blade, and how far the shaft
 ## is from the middle of that glove.
 func hand_on_shaft(i: int) -> Vector2:
@@ -625,6 +652,7 @@ func _draw(before: SkaterState, now: SkaterState, blend: float, t: SimTuning, dt
 	_lay_clip(now, dt)
 	_go_limp(now, t, dt, scene)
 	_leave_stick(now)
+	_fit_blade()
 	if scene.carrier == now.id and _deked > 0.01 and now.deke_kind != Dekes.Kind.TOE_DRAG:
 		# In a quick move it sits right on the blade.
 		var on_blade: Vector3 = transform * (_blade.transform * Vector3(0.0, 0.0, -PUCK_ON_BLADE)) - scene.puck
@@ -644,6 +672,7 @@ func stand_idle(idle: IdlePose, left: bool, dt: float) -> void:
 	_bend_body()
 	_bend_legs()
 	_bend_arms()
+	_fit_blade()
 
 
 ## Another team, jersey or man, without building him again.
@@ -1220,9 +1249,9 @@ func _bend_arms() -> void:
 	if air > 0.0:
 		var across: Vector3 = (flat - up * flat.dot(up)).normalized()
 		toe = flat.slerp((across - up).normalized(), air)
-	var blade_side: Vector3 = toe.cross(Vector3.UP.slerp(up, air * 0.5)).normalized()
+	var blade_side: Vector3 = toe.cross(Vector3.UP.slerp(up, air)).normalized()
 	_blade.transform = Transform3D(Basis(blade_side, blade_side.cross(toe), -toe), heel)
-	var start: Vector3 = _blade.transform * Vector3(0, 0.135, 0.09)
+	var start: Vector3 = _blade.transform * BLADE_JOINT
 	up = (top - start).normalized()
 	_shaft.transform = Transform3D(Basis(up.cross(blade_side.cross(up)), up * SHAFT_LENGTH, -blade_side.cross(up)).orthonormalized().scaled_local(Vector3(1, SHAFT_LENGTH, 1)), start)
 	var high: float = _reachable(0, start, up, minf(start.distance_to(top), SHAFT_LENGTH - 0.07))

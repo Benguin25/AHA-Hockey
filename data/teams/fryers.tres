@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="TeamData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://data/team.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/crest_fryers.png" id="2"]
+[ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+
+[sub_resource type="Resource" id="special"]
+script = ExtResource("3")
+title = "Burnt"
+design = 3
+main_colour = Color(0.035, 0.032, 0.036, 1)
+trim_colour = Color(0.94, 0.95, 0.96, 1)
+accent_colour = Color(0.9, 0.27, 0.03, 1)
+second_colour = Color(1, 0.7, 0.1, 1)
+pants_colour = Color(0.03, 0.03, 0.036, 1)
+helmet_colour = Color(0.86, 0.32, 0.05, 1)
+glove_colour = Color(0.03, 0.03, 0.036, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0.8, 0.22, 0.02, 1)
+
+[resource]
+script = ExtResource("1")
+city = "Fillydelphia"
+nickname = "Fryers"
+short_name = "FLY"
+main_colour = Color(0.86, 0.32, 0.05, 1)
+trim_colour = Color(0.94, 0.95, 0.96, 1)
+accent_colour = Color(0.05, 0.05, 0.06, 1)
+pants_colour = Color(0.05, 0.05, 0.06, 1)
+helmet_colour = Color(0.05, 0.05, 0.06, 1)
+glove_colour = Color(0.05, 0.05, 0.06, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0.05, 0.05, 0.06, 1)
+brand_colour = Color(0.78, 0.28, 0.04, 1)
+crest = ExtResource("2")
+special = SubResource("special")
+player_names = PackedStringArray("KOLESLAWNY", "COUPONIER", "MUNCHKOV", "LINDROPS", "TIPJET", "GRAVYROUX", "SANDHIME", "FARABEAN", "RISOTTO", "HEXTRALARGE")
+player_numbers = PackedInt32Array(11, 17, 8, 24, 91, 5, 62, 13, 77, 30)
+lefties = PackedInt32Array(0, 2, 3, 6, 7, 9)
+skater_skills = PackedInt32Array(82, 69, 73, 70, 99, 97, 78, 87, 74, 82, 82, 85, 84, 79, 81, 87, 79, 88, 81, 74, 83, 73, 82, 86, 87, 69, 62, 62, 99, 99, 80, 78, 79, 69, 87, 85, 77, 74, 70, 68, 90, 94, 74, 59, 66, 70, 90, 85, 76, 70, 71, 62, 77, 79)
+goalie_skills = PackedInt32Array(85, 90, 86)

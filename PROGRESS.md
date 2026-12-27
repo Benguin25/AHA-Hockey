@@ -19,7 +19,46 @@
 - **New player model, idle animation, and every other screen (Ben's picks from the mockups): built, waiting for Ben to play it.** Version 0.11.0, protocol 12. See "Version 0.11.0" below.
 - **Milestone 6 (rules and refs): built, waiting for Ben to play it.** The sliders and the Sim and Arcade presets were the last part. Version 0.12.0, protocol 14. See below.
 - **Known problems, player stats and created players (part of 9): built, waiting for Ben to play it.** Version 0.13.0, protocol 15. See below.
+- **Ben's list after 0.13.0 (uneven teams, joke teams, stick blade, glove): built, waiting for Ben to play it.** Version 0.14.0, protocol 16. See below.
 - **Order from here:** Ben's feedback, the two-house test for 5. After that, Be a Pro.
+
+## Version 0.14.0: joke teams, good and bad teams, the stick
+
+Protocol 16. Older copies cannot join.
+
+**Teams (Ben: parodies of real teams and players)**
+- Seaddle Krackers, Detoot Hot Wings, Fillydelphia Fryers, Minnesnowta Mild, Bawston Brewins, Anahype Quacks, San Nose Shakes, Deadmonton Boilers. Each kept the colours and the three jerseys of the team it replaced. Special jerseys have new names.
+- 80 pun names. The real names never appear, and the logos are our own cartoons. If the game is ever sold, have somebody check the parody names first.
+- Files are named after the teams (`krackers.tres`, `crest_krackers.png`, `ribbon_`, `rink_`).
+- Fans' shirts have a puck on them. The old mark looked like a real team's.
+- All menu pictures were taken again. The player ones now come from `tools/player_photos.tscn`.
+
+**Good and bad teams (Ben)**
+- New stats, spread much wider. Offense / defense / goalie: Boilers 89/88/82, Quacks 81/84/80, Fryers 75/85/87, Shakes 77/76/77, Krackers 76/74/74, Mild 73/66/70, Hot Wings 67/64/62, Brewins 64/62/68.
+- Every team's best three men start, because nobody changes lines. The star is third, so a created player does not take his place (a test checks it).
+
+| Tuning (`tuning/sim.tres`): what 25 points are worth | From | To |
+|---|---|---|
+| `skill_speed` | 0.06 | 0.08 |
+| `skill_aim` / `skill_pass` | 0.35 | 0.42 |
+| `skill_power` | 0.08 | 0.10 |
+| `skill_hands` / `skill_steal` | 0.30 | 0.40 |
+| `skill_hit` | 0.14 | 0.22 |
+| `skill_goalie` | 0.15 | 0.30 |
+
+| Real stats, Pro vs Pro, 40 games each | Wins | Goals | Saves | Passes |
+|---|---|---|---|---|
+| Boilers v Brewins (best v worst) | 38 to 2 | 5.78 / 1.98 | 78.4% | 68.7% |
+| Quacks v Mild | 30 to 10 | 4.25 / 2.48 | 79.2% | 67.9% |
+| Krackers v Shakes (even) | 17 to 23 | 3.13 / 3.33 | 79.7% | 67.5% |
+
+Higher values (0.11 speed, 0.55 aim, 0.4 goalie) were tried: the best team won 40 to 0 by 8.3 to 1.5. Average men play exactly as before, so no new neutral run.
+
+**Stick and glove (Ben's pictures)**
+- The blade could bend up to 163 degrees off the shaft when the stick was in the air. Now never over 29, in play and in celebrations (`tools/check_animation.gd` counts it, 0 bad frames of 54,000).
+- The hand on the stick bends less at the wrist, and the glove cuff is shorter and closes round the sleeve.
+
+Checked: 179 tests, versus and co-op with two copies on this PC, pictures of the menus, team select, celebrations and a game.
 
 ## Version 0.13.0: stats, created players, known problems
 
@@ -28,8 +67,8 @@ Protocol 15. Older copies cannot join.
 **Stats**
 - Every skater has Speed, Shooting, Passing, Hands, Checking and Stealing. Goalies have Reflexes, Position and Glove. Drawn once at random into the team files (`tools/draw_stats.py`, `--again` draws new ones).
 - Team ratings are the averages of its players: Offense (speed, shooting, passing, hands), Defense (speed, checking, stealing), Goalie. Shown on team select and on the new **Players** page.
-- 75 is average, and an all-75 game is exactly the game without stats (a test checks it). How much 25 points matter: `skill_*` in `tuning/sim.tres` (speed 6%, aim and passing 35%, shot power 8%, hands and stealing 30%, hits 14%, goalies 15%).
-- `-Try "teams=foxes,stags"` on `tools/ai_games.ps1` plays with real stats. Without it everybody is average.
+- 75 is average, and an all-75 game is exactly the game without stats (a test checks it). How much 25 points matter: `skill_*` in `tuning/sim.tres` (0.14.0 raised them, see above).
+- `-Try "teams=krackers,hotwings"` on `tools/ai_games.ps1` plays with real stats. Without it everybody is average.
 
 **Created players**
 - Players > Create a player: name, number, side, one of six faces, 480 points over six skills (40 to 99; an average man has 450). Up to 8 are saved. The chosen one takes the first place on whichever team you pick, online too, in versus and co-op.
@@ -150,7 +189,7 @@ Protocol 11. Older copies cannot join.
 - **Main screen:** picture boxes (`game/menu_boxes.gd`). **Team select:** face to face, each side cycles up and down (`game/team_select.gd`). **Match settings and Settings:** one list with a picture behind it (`game/menu_list.gd`). `game/menu.gd` ties them together. Controls is now inside Settings. The computer's level is only in Match settings.
 - Keys on team select: up and down for the team, left and right for the side, Q and E for the jersey, Enter for next, Esc for back. The mouse and its wheel work too.
 - The arena is not drawn while a full-screen menu covers it.
-- **Teams:** Ironport Breakers, Redfall Stags, Cinder City Foxes, Blackpine Axemen, Port Vance Voltage, Hollowmere Owls, Cape Merrow Narwhals, Stonegate Anvils. Ten made-up men each. `League` in `game/league.gd` knows who plays whom, in whose building and in what.
+- **Teams (replaced by the joke teams in 0.14.0):** Ironport Breakers, Redfall Stags, Cinder City Foxes, Blackpine Axemen, Port Vance Voltage, Hollowmere Owls, Cape Merrow Narwhals, Stonegate Anvils. Ten made-up men each. `League` in `game/league.gd` knows who plays whom, in whose building and in what.
 - **Jerseys (Ben):** Home (team colours), Away (white, made from the home one), Special. The special ones are drawn by `kit.gdshader` from `special` in the team file: Riptide (waves), Blackout (sash), Wildfire (flames), Lumberjack (checks), Overload (lightning), Midnight (stars), Iceberg (ice), Molten (glowing cracks).
 - The Stags' home jersey is now red. Their white one is the away jersey.
 - The home team's crest, ribbon boards and fans are in the building. Online the host is always at home and picks both teams and jerseys.
@@ -250,8 +289,8 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 | Rebuild the six faces, or the jersey creases | `python tools\models\faces.py`, `python tools\models\cloth.py` |
 | Pictures of the six men, their faces, backs and a goalie | `godot --path . --windowed --resolution 1920x1080 res://tools/people_look.tscn` |
 | Film strips of a faceoff, the glass crew, a fight offer, the goalie holding it and a penalty replay | the same with `res://tools/stops_look.tscn` (add `-- glass`, `hold` or `penalty` for one) |
-| Rebuild textures (needs numpy, Pillow) | `python tools\make_textures.py`, and `make_crests.py` for the six newer crests |
-| Photograph every team in its three jerseys for the menu (after changing a kit) | `godot --path . --windowed --resolution 640x360 res://tools/menu_photos.tscn`, then import |
+| Rebuild textures (needs numpy, Pillow) | `python tools\make_textures.py`, after `python tools\make_crests.py .tools\cr` for the crests |
+| Retake the menu pictures (after changing jerseys, crests, the player model or the arena) | `menu_photos.tscn` (rinks), `player_photos.tscn` and, at 1920x1080, `slider_photos.tscn` in `tools/`, run like `godot --path . --windowed --resolution 640x360 res://tools/player_photos.tscn`, then import |
 | Cut the other menu pictures (from the mockups on Ben's PC) | `python tools\make_menu_pictures.py` |
 
 ## To do
@@ -260,6 +299,7 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 
 ## Waiting on Ben
 
+- **Try the Boilers, then the Brewins,** and say whether the gap feels right. Say which names are not funny.
 - **Play a game on Sim and one on Arcade** and say whether they feel different enough, and whether 1.1x is too fast.
 - **Pick a mockup** for Online, Lobby, Join a friend, Pause, Controls and Final score.
 - **Try the new menus and jerseys** and say which special jerseys are not cool enough.
@@ -298,7 +338,7 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 - All sounds are made by our own script, so there are no licences to track.
 - Look (milestone 8): gear is sculpted by our own scripts as distance shapes, faces and fans come from the CC0 MakeHuman body. One source, so one style.
 - Skaters and goalies share one 17-bone skeleton (`game/player_rig.gd`). Kits are painted by a shader from team data (`data/teams/*.tres`), so a new team needs no new textures.
-- A new team is a file in `data/teams/`, a crest, a ribbon, three menu pictures and a line in `League.CLUBS`.
+- A new team is a file in `data/teams/`, a crest, a ribbon, a rink picture and a line in `League.CLUBS`.
 - Lamp and board reflections in the ice are worked out in the ice shader, not by screen-space reflections. Cheaper, and never flickers.
 - `tools/screenshots.ps1` reports a low fps now because each picture takes about 0.6 s to save. Trust `tools/look.tscn`.
 - Players are animated by code, no animation files. `skater_gait.gd` moves the feet, `skater_moves.gd` holds the authored moves (shots, passes, hits, falls, cheers), `skater_view.gd` puts them together and solves arms, legs and stick. Stickhandling only sways the drawn puck. The sim's puck does not move.

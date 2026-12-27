@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="TeamData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://data/team.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/crest_quacks.png" id="2"]
+[ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+
+[sub_resource type="Resource" id="special"]
+script = ExtResource("3")
+title = "Night Swim"
+design = 6
+main_colour = Color(0.045, 0.025, 0.14, 1)
+trim_colour = Color(0.95, 0.9, 1, 1)
+accent_colour = Color(0.45, 0.22, 0.75, 1)
+second_colour = Color(0.8, 0.2, 0.62, 1)
+pants_colour = Color(0.04, 0.025, 0.11, 1)
+helmet_colour = Color(0.04, 0.025, 0.11, 1)
+glove_colour = Color(0.04, 0.025, 0.11, 1)
+print_colour = Color(0.96, 0.9, 1, 1)
+print_edge = Color(0.42, 0.12, 0.5, 1)
+
+[resource]
+script = ExtResource("1")
+city = "Anahype"
+nickname = "Quacks"
+short_name = "ANQ"
+main_colour = Color(0.27, 0.11, 0.48, 1)
+trim_colour = Color(0.94, 0.95, 0.96, 1)
+accent_colour = Color(0.7, 0.54, 0.88, 1)
+pants_colour = Color(0.1, 0.06, 0.18, 1)
+helmet_colour = Color(0.1, 0.06, 0.18, 1)
+glove_colour = Color(0.1, 0.06, 0.18, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0.12, 0.06, 0.22, 1)
+brand_colour = Color(0.34, 0.16, 0.58, 1)
+crest = ExtResource("2")
+special = SubResource("special")
+player_names = PackedStringArray("SALAMINE", "GETSLAUGH", "CARLSPOON", "ZEBRAS", "TERRYBLE", "MCRADISH", "GOATIER", "PERRYWINKLE", "WATERFOWLER", "DUSTALL")
+player_numbers = PackedInt32Array(19, 36, 4, 52, 74, 26, 9, 65, 85, 37)
+lefties = PackedInt32Array(0, 3, 4, 5, 8, 9)
+skater_skills = PackedInt32Array(92, 81, 91, 80, 78, 96, 81, 81, 81, 88, 79, 95, 84, 88, 87, 73, 99, 93, 79, 72, 85, 82, 94, 86, 73, 73, 84, 81, 91, 96, 89, 76, 78, 83, 82, 84, 79, 82, 85, 75, 72, 88, 75, 86, 77, 79, 79, 73, 80, 72, 76, 78, 80, 71)
+goalie_skills = PackedInt32Array(80, 82, 77)

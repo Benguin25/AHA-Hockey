@@ -206,13 +206,13 @@ def glove_local(q):
 
 def hand_shape(q):
     # The cuff opens out over the sleeve, split up the sides, and is hollow.
-    cuff = tube(q, [np.array([0, 0.004, -0.080]), np.array([0, 0.004, 0.0])], [0.074, 0.054])
-    cuff = both(cuff, -0.074 - q[:, 2], 0.008)
-    cuff = cut(cuff, np.maximum(tube(q, [np.array([0, 0.004, -0.085]), np.array([0, 0.004, -0.02])], [0.067, 0.050]), q[:, 2] + 0.064), 0.004)
+    cuff = tube(q, [np.array([0, 0.004, -0.068]), np.array([0, 0.004, 0.0])], [0.069, 0.054])
+    cuff = both(cuff, -0.058 - q[:, 2], 0.010)
+    cuff = cut(cuff, np.maximum(tube(q, [np.array([0, 0.004, -0.073]), np.array([0, 0.004, -0.01])], [0.0575, 0.046]), q[:, 2] + 0.040), 0.005)
     back = box(q, np.array([0.0, 0.014, 0.050]), np.array([0.052, 0.032, 0.056]), 0.024)
     d = join(cuff, back, 0.018)
     # Fat padded rolls across the back of the hand and the cuff, each split in two.
-    for z, h, wide in ((-0.054, 0.062, 0.054), (-0.024, 0.054, 0.052), (0.006, 0.046, 0.050), (0.040, 0.043, 0.050), (0.072, 0.040, 0.049)):
+    for z, h, wide in ((-0.042, 0.060, 0.052), (-0.017, 0.053, 0.052), (0.006, 0.046, 0.050), (0.040, 0.043, 0.050), (0.072, 0.040, 0.049)):
         roll = box(q, np.array([0.0, h - 0.008, z]), np.array([wide, 0.019, 0.0172]), 0.0155)
         roll = np.maximum(roll, 0.0014 - np.abs(q[:, 0] + 0.006))
         d = join(d, roll, 0.003)
@@ -270,7 +270,7 @@ def glove_paint(p):
         q = (p[mine] - at) @ rows.T
         q = (q - GRIP) / GLOVE_SIZE + GRIP
         # The two rolls on the cuff are in trim, and the palm is dark leather.
-        out[mine, 0] = smooth(-q[:, 2], 0.0375, 0.0395) * smooth(-q[:, 2], -0.072, -0.069)
+        out[mine, 0] = smooth(-q[:, 2], 0.0270, 0.0300) * smooth(-q[:, 2], -0.072, -0.069)
         out[mine, 1] = smooth(-q[:, 1], 0.004, 0.012) * smooth(q[:, 2], 0.0, 0.02)
         out[mine, 1] = smooth(-q[:, 1], 0.010, 0.018) * smooth(q[:, 2], 0.0, 0.01)
     return out

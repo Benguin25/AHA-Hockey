@@ -57,6 +57,10 @@ func _run() -> void:
 	var bunched: Dictionary[String, int] = {}
 	var missed: Dictionary[String, int] = {}
 	var apart: Array[float] = []
+	## Frames where the blade is bent more than 30 degrees at its neck or off the shaft, by what he was doing.
+	var bent: Dictionary[String, int] = {}
+	var worst_bend: float = 0.0
+	var worst_low_bend: float = 0.0
 	var puck_off: float = 0.0
 	var carried: int = 0
 	var jumps: Dictionary[String, int] = {}
@@ -92,6 +96,13 @@ func _run() -> void:
 				var move: String = view.doing().get_slice(" at ", 0) + (" limp" if view._doll != null else " down" if s.down else "")
 				poked[move] = poked.get(move, 0) + 1
 				deepest[move] = maxf(deepest.get(move, 0.0), snappedf(deep, 0.01))
+			var off: Vector2 = view.blade_off()
+			worst_bend = maxf(worst_bend, off.x)
+			if view._blade.position.y < 0.05:
+				worst_low_bend = maxf(worst_low_bend, off.x)
+			if view._shaft.visible and (off.x > deg_to_rad(30.0) or off.y > 0.02):
+				var how: String = view.doing().get_slice(" at ", 0) + (" clip" if view._clips.playing() else "") + (" low" if view._blade.position.y < 0.05 else " high")
+				bent[how] = bent.get(how, 0) + 1
 			if view.both_hands():
 				var doing: String = view.doing().get_slice(" at ", 0)
 				var top: Vector2 = view.hand_on_shaft(0)
@@ -145,6 +156,7 @@ func _run() -> void:
 		frames, slide_total / on_ice, 100.0 * slid / on_ice])
 	print("skate under the ice: %d. Jumps in one frame: %s" % [under, jumps])
 	print("stick through his own body: ", poked, " deepest ", deepest)
+	print("blade bent off the shaft: ", bent, ", worst %.0f degrees, %.0f with the blade on the ice" % [rad_to_deg(worst_bend), rad_to_deg(worst_low_bend)])
 	apart.sort()
 	print("both hands on the stick: ", held, "\n  gloves in each other: ", bunched, "\n  a glove beside the shaft: ", missed)
 	print("  between the hands: %.2f m in the worst 1%%, %.2f m in the worst 10%%, %.2f m usually" % [apart[apart.size() / 100], apart[apart.size() / 10], apart[apart.size() / 2]])

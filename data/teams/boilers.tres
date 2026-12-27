@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="TeamData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://data/team.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/crest_boilers.png" id="2"]
+[ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+
+[sub_resource type="Resource" id="special"]
+script = ExtResource("3")
+title = "Full Boil"
+design = 8
+main_colour = Color(0.06, 0.058, 0.065, 1)
+trim_colour = Color(0.3, 0.31, 0.34, 1)
+accent_colour = Color(0.95, 0.2, 0.03, 1)
+second_colour = Color(1, 0.66, 0.1, 1)
+pants_colour = Color(0.05, 0.05, 0.056, 1)
+helmet_colour = Color(0.05, 0.05, 0.056, 1)
+glove_colour = Color(0.05, 0.05, 0.056, 1)
+print_colour = Color(1, 0.62, 0.12, 1)
+print_edge = Color(0.45, 0.07, 0.01, 1)
+
+[resource]
+script = ExtResource("1")
+city = "Deadmonton"
+nickname = "Boilers"
+short_name = "DED"
+main_colour = Color(0.33, 0.36, 0.41, 1)
+trim_colour = Color(0.94, 0.95, 0.96, 1)
+accent_colour = Color(0.92, 0.25, 0.12, 1)
+pants_colour = Color(0.09, 0.1, 0.12, 1)
+helmet_colour = Color(0.09, 0.1, 0.12, 1)
+glove_colour = Color(0.09, 0.1, 0.12, 1)
+print_colour = Color(0.94, 0.95, 0.96, 1)
+print_edge = Color(0.09, 0.1, 0.12, 1)
+brand_colour = Color(0.36, 0.4, 0.46, 1)
+crest = ExtResource("2")
+special = SubResource("special")
+player_names = PackedStringArray("DRYCYCLE", "REGRETZKY", "MCDIVOT", "MESSIEST", "BUTCHARD", "NUGGETHOPS", "HIGHMAN", "EGGHOLM", "NURSERY", "SKIMMER")
+player_numbers = PackedInt32Array(6, 14, 88, 23, 5, 17, 72, 49, 11, 31)
+lefties = PackedInt32Array(0, 1, 5, 6, 7, 9)
+skater_skills = PackedInt32Array(88, 99, 86, 95, 99, 83, 92, 91, 89, 95, 95, 83, 95, 92, 95, 86, 91, 95, 93, 99, 99, 83, 92, 79, 92, 90, 86, 85, 91, 93, 87, 87, 80, 89, 90, 99, 91, 81, 84, 87, 85, 84, 86, 85, 96, 80, 80, 85, 79, 89, 88, 96, 74, 82)
+goalie_skills = PackedInt32Array(83, 77, 87)

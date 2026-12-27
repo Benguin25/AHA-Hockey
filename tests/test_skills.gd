@@ -145,3 +145,18 @@ func test_he_plays_online_for_the_friend_too() -> void:
 			check(mine.size() == 1 and mine[0].name == "HOLT" and got[0].guests[1][0].name == "BEN", "they are on the wrong teams")
 		else:
 			check(mine.size() == 2 and mine[0].name == "BEN" and mine[1].name == "HOLT" and got[0].guests[1].is_empty(), "they should play together")
+
+
+## Nobody changes lines, so a 3-on-3 game only shows the first three. A created player takes
+## the first place, and a friend's the second.
+func test_the_best_three_start_and_the_star_is_third() -> void:
+	for which: int in League.size():
+		var kit: TeamData = League.club(which)
+		var worth: Array[int] = []
+		for man: int in kit.skaters():
+			var sum: int = 0
+			for skill: int in kit.skills_of(man):
+				sum += skill
+			worth.append(sum)
+		check(worth[2] == worth.max(), "%s's best man would lose his place" % kit.nickname)
+		check(mini(worth[0], worth[1]) >= (worth.slice(3).max() as int), "%s leaves a better man on the bench" % kit.nickname)
