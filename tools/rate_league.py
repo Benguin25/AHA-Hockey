@@ -16,7 +16,7 @@ WEB = "https://api-web.nhle.com/v1/"
 MIDDLE, LEAST, MOST = 75, 42, 99
 # How many points one standard deviation is worth: a man among men, his team's goals for
 # and against among teams, and a goalie among goalies.
-ONE, TEAM, KEEPER = 8.5, 5.0, 8.0
+ONE, TEAM, KEEPER = 8.0, 2.5, 5.5
 # Few games prove little: this many average games (or shots) are mixed into everybody's.
 GAMES, SHOTS = 15, 600
 SKILLS = ("speed", "shooting", "passing", "hands", "checking", "stealing")
