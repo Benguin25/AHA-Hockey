@@ -29,6 +29,8 @@
 - Pause and the final score share `game/face_to_face.gd`. The arena is not drawn behind the pause any more.
 - F11 (fullscreen) and F1 (tuning sliders) still work but are no longer listed on the controls page.
 - Frame rate with nothing else running: 106 fps in a match, High, 1080p, RTX 2060 Super.
+- **Bug fixed (Mac):** starting in fullscreen drew frames before the match existed and logged up to 20 errors. The switch now waits until everything is built (`_use_window()` in `game/main.gd`). Five clean starts on an M5 Mac, all tests pass. Not run on Windows.
+- Known: `tools/capture.gd` presses "NEW GAME", but the pause list says "New game", so it stops at the pause screen.
 
 ## Version 0.11.0: new players, the rest of the screens
 
@@ -154,6 +156,10 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 | Rebuild textures (needs numpy, Pillow) | `python tools\make_textures.py`, and `make_crests.py` for the six newer crests |
 | Photograph every team in its three jerseys for the menu (after changing a kit) | `godot --path . --windowed --resolution 640x360 res://tools/menu_photos.tscn`, then import |
 | Cut the other menu pictures (from the mockups on Ben's PC) | `python tools\make_menu_pictures.py` |
+
+## To do
+
+- [ ] Test that the game still runs on Windows after the Mac fullscreen fix: start it with `play.bat`, check it opens in fullscreen, switch fullscreen off and on (F11), then play part of a match.
 
 ## Waiting on Ben
 

@@ -158,6 +158,11 @@ func _use_settings() -> void:
 	SoundBoard.set_volume(settings.volume / 10.0)
 	sounds.crowd_level = settings.crowd / 10.0
 	light.set_quality(settings.graphics)
+	# On a Mac, changing the window draws a frame at once, so wait until everything is built.
+	_use_window.call_deferred()
+
+
+func _use_window() -> void:
 	var full: bool = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 	# Tools run in a window whatever the settings say.
 	if full != settings.fullscreen and "--windowed" not in OS.get_cmdline_args() and DisplayServer.get_name() != "headless":
