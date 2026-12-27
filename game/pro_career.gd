@@ -512,6 +512,19 @@ func sim_game() -> void:
 	_what_now(won)
 
 
+## The tryout never had a score, only a grade. This makes one up for whoever wants to see it.
+func tryout_game() -> Season.Game:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([tryout, player.name])
+	var made := Season.Game.new()
+	made.clubs = tryout
+	made.score = Vector2i(dice.randi_range(1, 5), dice.randi_range(1, 5))
+	if made.score.x == made.score.y:
+		made.late = true
+		made.score[dice.randi_range(0, 1)] += 1
+	return made
+
+
 ## This many, or until something needs him.
 func sim_games(count: int) -> void:
 	for i: int in count:

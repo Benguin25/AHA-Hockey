@@ -28,7 +28,7 @@
 - **AHA Hockey 26: Be a Pro, full rosters and the opening (milestone 10, Ben's asks):** version 0.20.0, protocol 21. See below. Waiting for Ben to play it.
 - **Aim, sticks, bodies, falls, glass (Ben's list after 0.20.0):** version 0.21.0, protocol 21. See below. Waiting for Ben to play it.
 - **Five visual ideas (Ben picked all of them):** version 0.22.0, protocol 21. See below. Waiting for Ben to play it.
-- **Sound and music, Be a Pro fixes, skipped games play out (Ben's list):** version 0.23.0, protocol 21. See below. Waiting for Ben to play it.
+- **Sound and music, Be a Pro fixes, skipped games play out (Ben's list):** version 0.23.1, protocol 21. See below. Waiting for Ben to play it.
 - **Order from here:** Ben's feedback, the two-house test for 5.
 
 ## Version 0.23.0: sound, music, Be a Pro fixes
@@ -41,7 +41,7 @@ Protocol 21. Nothing in `sim/` changed.
 - **Buttons:** soft tick to move or change a value, a puck on the boards to choose, a stick tap to go back.
 - **Settings:** Music has its own volume. Credits is a new page, which the songs' licences ask for.
 - **Be a Pro:** Back, Start and the lines work after typing a name. He stands looser.
-- **Season:** a skipped game plays out in about 9 s, and several take about 1 s each. Any key goes to the end. Be a Pro's own Sim is still instant.
+- **Season:** a skipped game plays out in about 9 s, and several take about 1 s each. Any key goes to the end. Be a Pro's Sim does the same, and your own goals and assists in it are the ones that count. The tryout only ever had a grade, so its score there is made up.
 
 Which song plays where is in `data/songs.tres`. How loud each part is stands at the top of `jukebox.gd` and `sound_board.gd`.
 

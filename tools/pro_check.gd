@@ -5,6 +5,7 @@ extends Node
 
 var _main: Main
 var _bad: int = 0
+var _shows: int = 0
 
 
 func _ready() -> void:
@@ -20,6 +21,14 @@ func _say(ok: bool, words: String) -> void:
 
 
 func _read_cards(menu: Menu) -> void:
+	# A skipped game is shown first.
+	if menu._pro._show.visible:
+		_shows += 1
+		menu._pro._show._pushed_at = -1000
+		menu._pro.accept()
+		menu._pro._show._pushed_at = -1000
+		menu._pro.accept()
+		_say(not menu._pro._show.visible, "the show ends")
 	var read: int = 0
 	while menu._pro._is_over() and read < 30:
 		menu._pro.accept()
@@ -97,6 +106,7 @@ func _play() -> void:
 		_read_cards(menu)
 		tries += 1
 	_say(menu.career.closed and menu.career.history.size() == 1, "the season is over")
+	_say(_shows > 0, "%d shows of skipped games" % _shows)
 	menu._pro._play.pressed.emit()
 	_read_cards(menu)
 	_say(not menu.career.closed and menu.career.season.next_game() != null, "the next season began")

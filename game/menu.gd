@@ -170,7 +170,10 @@ func go_back() -> bool:
 		Page.SEASON:
 			if not _season.end_show():
 				_show(Page.MAIN)
-		Page.ONLINE, Page.PLAYERS, Page.PRO:
+		Page.PRO:
+			if not _pro.end_show():
+				_show(Page.MAIN)
+		Page.ONLINE, Page.PLAYERS:
 			_show(Page.MAIN)
 		Page.CREATOR:
 			_open_players()
@@ -601,6 +604,7 @@ func _build_pro() -> void:
 	_fill(Page.PRO, _pro)
 	_pro.build()
 	_pro.clicked.connect(func() -> void: clicked.emit())
+	_pro.heard.connect(func(sound: String, loudness: float) -> void: heard.emit(sound, loudness))
 	_pro.play_pressed.connect(func() -> void: pro_game_chosen.emit())
 	_pro.moved_on.connect(func() -> void: career.write())
 	_pro.back_pressed.connect(go_back)

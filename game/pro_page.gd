@@ -8,6 +8,8 @@ signal play_pressed
 signal rules_pressed
 signal new_pressed
 signal back_pressed
+## One of SoundBoard's sounds.
+signal heard(sound: String, loudness: float)
 ## Something changed, so the career should be kept.
 signal moved_on
 
@@ -45,6 +47,7 @@ var _answers: Array[Button] = []
 var _others: Array[Button] = []
 var _ring: ButtonRing
 var _over_ring: ButtonRing
+var _show: SimShow
 ## What came of the last answer, until he has read it.
 var _outcome: String = ""
 
@@ -91,6 +94,11 @@ func build() -> void:
 			_answer(i))
 		_over_ring.add(answer)
 		_answers.append(answer)
+	# On top of the cards: what a game led to waits until it is over.
+	_show = SimShow.new()
+	add_child(_show)
+	_show.build()
+	_show.heard.connect(func(sound: String, loudness: float) -> void: heard.emit(sound, loudness))
 
 
 static func _layer(parent: Control) -> Control:
@@ -120,6 +128,7 @@ func open(p_career: ProCareer) -> void:
 
 
 func close() -> void:
+	_show.shut()
 	_photo.texture = null
 
 
@@ -142,9 +151,42 @@ func _turn(way: int) -> void:
 
 
 func _skip_games() -> void:
+	var tried_out: bool = not career.drafted
+	var club: int = career.tryout.x if tried_out else career.club
+	var game: Season.Game = career.tryout_game() if tried_out else career.season.next_game()
+	var before: Array[Season.Game] = _played()
+	# Drawn up now: the game may get him traded.
+	var sides: League.Matchup = career.matchup()
+	var pro := SimStory.Pro.new()
+	pro.side = 0 if game.clubs.x == club else 1
+	pro.man = career.place_on(sides.squad(0))
 	career.sim_games(count)
+	# Kept first, so nothing is lost if he quits during the show.
 	moved_on.emit()
 	open(career)
+	var skipped: Array[Season.Game] = [game]
+	if not tried_out:
+		skipped = _played(club).filter(func(one: Season.Game) -> bool: return one not in before)
+		pro.goals = career.last["goals"]
+		pro.assists = career.last["assists"]
+	if skipped.is_empty():
+		return
+	var kits: Array[TeamData] = [sides.squad(pro.side), sides.squad(1 - pro.side)]
+	_show.open(career.season, skipped, club, SimStory.of(game, career.season.year, kits, pro) if skipped.size() == 1 else null)
+
+
+func _played(club: int = career.club) -> Array[Season.Game]:
+	if not career.drafted:
+		return []
+	return career.season.games.filter(func(game: Season.Game) -> bool: return game.played() and game.has(club))
+
+
+## True if there was a show to end, or to hurry to its end.
+func end_show() -> bool:
+	if not _show.visible:
+		return false
+	_show.push()
+	return true
 
 
 # ---- what he has to read ----
@@ -365,8 +407,12 @@ func _draw_table() -> void:
 
 
 func steer(way: Vector2i) -> void:
+	if _show.visible:
+		return
 	(_over_ring if _is_over() else _ring).steer(way)
 
 
 func accept() -> void:
+	if end_show():
+		return
 	(_over_ring if _is_over() else _ring).accept()

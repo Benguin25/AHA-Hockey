@@ -193,7 +193,7 @@ func _skip_games() -> void:
 	refresh()
 	var skipped: Array[Season.Game] = season.own_games().filter(func(game: Season.Game) -> bool: return game.played() and game not in before)
 	if not skipped.is_empty():
-		_show.open(season, skipped)
+		_show.open(season, skipped, season.club)
 
 
 # ---- drawing ----

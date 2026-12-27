@@ -25,6 +25,8 @@ const SIDE_X: Array[float] = [110.0, 1210.0]
 const SIDE_WIDE: float = 600.0
 
 var _season: Season
+## Whose games these are. A pro may have been traded since.
+var _club: int = 0
 var _games: Array[Season.Game] = []
 var _story: SimStory
 ## Where the clock is, in minutes of the game.
@@ -106,9 +108,10 @@ func build() -> void:
 	_hint = UiKit.placed(_stage, "", 38, Rect2(660, 985, 600, 56), UiKit.SOFT)
 
 
-## The games have been worked out already. Yours only.
-func open(season: Season, games: Array[Season.Game]) -> void:
+## The games have been worked out already. Yours only. A story is only told of a single game.
+func open(season: Season, games: Array[Season.Game], club: int, story: SimStory = null) -> void:
 	_season = season
+	_club = club
 	_games = games
 	_over = false
 	_which = 0
@@ -126,7 +129,7 @@ func open(season: Season, games: Array[Season.Game]) -> void:
 	for child: Node in _dots.get_children():
 		child.queue_free()
 	_photo.texture = load(TeamSelect.rink_picture(games[0].clubs.x)) as Texture2D
-	_story = SimStory.of(games[0], season.year) if games.size() == 1 else null
+	_story = null if games.size() > 1 else story if story != null else SimStory.of(games[0], season.year)
 	if _story != null:
 		_goal_stop = minf(GOAL_STOP, GOALS_LONGEST / maxf(games[0].score.x + games[0].score.y, 1.0))
 	for list: Label in _scorers:
@@ -197,7 +200,7 @@ func _write_clock() -> void:
 func _tell(it: SimStory.Moment, quiet: bool = false) -> void:
 	var game: Season.Game = _games[0]
 	var kit: TeamData = League.club(game.clubs[it.side])
-	var ours: bool = game.clubs[it.side] == _season.club
+	var ours: bool = game.clubs[it.side] == _club
 	var goal: bool = it.kind == SimStory.Kind.GOAL
 	if goal:
 		_score[it.side] += 1
@@ -272,7 +275,7 @@ func _run_games(dt: float) -> void:
 
 func _show_result(which: int) -> void:
 	var game: Season.Game = _games[which]
-	var won: bool = game.winner() == _season.club
+	var won: bool = game.winner() == _club
 	_score = game.score
 	_write_score()
 	for side: int in 2:
@@ -313,19 +316,19 @@ func _finish() -> void:
 		_pop = minf(_pop, 0.3)
 		for side: int in 2:
 			_numbers[side].modulate.a = 1.0 if _games[0].clubs[side] == _games[0].winner() else 0.55
-		heard.emit("cheer" if _games[0].winner() == _season.club else "groan", 0.6)
+		heard.emit("cheer" if _games[0].winner() == _club else "groan", 0.6)
 		return
 	for child: Node in _dots.get_children():
 		_dots.remove_child(child)
 		child.queue_free()
 	var tally := Vector3i.ZERO
 	for i: int in _games.size():
-		var won: bool = _games[i].winner() == _season.club
+		var won: bool = _games[i].winner() == _club
 		_mark(i, won)
 		tally += Vector3i(int(won), int(not won and not _games[i].late), int(not won and _games[i].late))
 	_show_last()
 	var lines: Array[Season.Line] = _season.table()
-	var place: int = Season.place_of(_season.club, lines)
+	var place: int = Season.place_of(_club, lines)
 	_tally.text = "%d won, %d lost%s" % [tally.x, tally.y, ", %d lost in overtime" % tally.z if tally.z > 0 else ""]
 	if not _season.in_playoffs():
 		_tally.text += "\nNow %s, %s in the table" % [lines[place].record(), SeasonPage._order(place + 1)]
@@ -339,7 +342,7 @@ func _show_last() -> void:
 	_write_score()
 	for side: int in 2:
 		_numbers[side].modulate.a = 1.0 if game.clubs[side] == game.winner() else 0.55
-	_clock.text = ("Win" if game.winner() == _season.club else "Loss") + (" in OT" if game.late else "")
+	_clock.text = ("Win" if game.winner() == _club else "Loss") + (" in OT" if game.late else "")
 	_period.text = "Last game"
 
 
