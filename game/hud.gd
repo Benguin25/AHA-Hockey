@@ -13,7 +13,7 @@ const WHISTLES: Dictionary[String, String] = {"offside": "OFFSIDE", "icing": "IC
 const TUTORIAL: Array[Array] = [
 	["W A S D", "to skate. Hold SHIFT to sprint"],
 	["RIGHT CLICK", "on a teammate to pass"],
-	["LEFT CLICK", "to shoot at the cursor. Hold it for a slap shot"],
+	["LEFT CLICK", "to shoot. Top right of the screen is the top right corner"],
 	["LEFT CLICK", "near an opponent to hit him. SPACE pokes the puck away"],
 	["ESC", "to pause. Every control is listed there"],
 ]

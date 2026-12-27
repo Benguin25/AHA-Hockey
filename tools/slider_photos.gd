@@ -15,7 +15,7 @@ func _play() -> void:
 	add_child(_eye)
 	_eye.fov = 34.0
 	_main.hud.visible = false
-	_main._aim_marker.layers = 0
+	_main._preview.visible = false
 	for s: SkaterState in _main.sim.skaters:
 		_idle.append(SkaterInput.new())
 	var only: PackedStringArray = OS.get_cmdline_user_args()

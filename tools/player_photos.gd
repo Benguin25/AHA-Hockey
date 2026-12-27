@@ -55,7 +55,7 @@ func _ready() -> void:
 	_main.process_mode = Node.PROCESS_MODE_DISABLED
 	_main.hud.visible = false
 	_main._players.visible = false
-	_main._aim_marker.layers = 0
+	_main._preview.visible = false
 	_main.light.set_quality(2)
 	for n: Node in _main.find_children("*", "", true, false):
 		if n is Officials or n is GoalieView or n is PuckView:

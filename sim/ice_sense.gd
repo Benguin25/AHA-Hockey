@@ -86,12 +86,14 @@ static func meet_puck(sim: MatchSim, s: SkaterState) -> Vector3:
 static func _find_meeting(sim: MatchSim, s: SkaterState) -> Vector3:
 	var p: Vector2 = sim.puck.flat_pos()
 	var v := Vector2(sim.puck.vel.x, sim.puck.vel.z)
+	var speed: float = v.length()
+	var way: Vector2 = v.normalized()
 	var at: Vector2 = p
 	var pace: float = sim.tuning.cruise_speed * Skating.quickness(s, sim.tuning)
 	# No point checking times too short for the two to have met.
-	var time: float = clampf((s.pos.distance_to(p) - sim.tuning.stick_reach) / (pace * 1.5 + v.length()), 0.0, 2.4)
+	var time: float = clampf((s.pos.distance_to(p) - sim.tuning.stick_reach) / (pace * 1.5 + speed), 0.0, 2.4)
 	while time < 2.5:
-		at = p + v * time * (1.0 - 0.06 * time)
+		at = p + way * PuckPhysics.slide_distance(speed, time, sim.tuning)
 		var over: float = sim.rink.boards_distance(at) + sim.tuning.puck_radius
 		if over > 0.0:
 			at -= sim.rink.boards_normal(at) * over

@@ -20,6 +20,7 @@ class Order:
 		i.sprint = frame.sprint
 		i.protect = frame.protect
 		i.backward = frame.backward
+		i.assist = frame.assist
 		i.celly = frame.celly
 		i.shoot = down[InputFrame.Press.SHOOT]
 		i.pass_puck = down[InputFrame.Press.PASS]

@@ -23,6 +23,10 @@ const STICK_NEAR: float = 1.3
 const SOLID: Array[Array] = [
 	[Joint.HIPS, Joint.CHEST, 0.18], [Joint.CHEST, Joint.HEAD, 0.14], [Joint.LEG_L, Joint.KNEE_L, 0.11], [Joint.LEG_R, Joint.KNEE_R, 0.11],
 	[Joint.KNEE_L, Joint.FOOT_L, 0.09], [Joint.KNEE_R, Joint.FOOT_R, 0.09]]
+## How far over the top of the boards his middle goes, and how much of the hit's own
+## tumbling is left when he gets there.
+const HIPS_CLEAR: float = 0.34
+const KEEP_TUMBLE: float = 0.6
 ## The floor beside the rink.
 const FLOOR: float = 0.20
 ## How fast an arm or leg may twist round itself, radians a second.
@@ -77,11 +81,12 @@ func _init(rig: PlayerRig, body: Transform3D, shaft: Transform3D, blade: Transfo
 	_blade = Transform3D(_stick.basis, stick.origin).affine_inverse() * (body * blade)
 	for link: Array in LINKS:
 		_long.append(_at[link[0]].distance_to(_at[link[1]]))
-	# The shoulders go first and the skates fly up after them.
+	# The shoulders go first and his skates are swept up from under him. Only the
+	# very hardest hits lift all of him.
 	var spin: float = clampf(force * 0.24, 1.5, 4.5)
 	for i: int in _at.size():
 		var high: float = clampf(_at[i].y / 1.6, 0.0, 1.0)
-		var go: Vector3 = speed * 0.8 + way * spin * (high * 1.7 - 0.7) + Vector3.UP * (spin * lerpf(0.95, 0.35, high))
+		var go: Vector3 = speed * 0.8 + way * spin * (high * 1.7 - 0.7) + Vector3.UP * (spin * lerpf(0.60, 0.04, high) * lerpf(0.8, 1.5, clampf((force - 12.0) / 6.0, 0.0, 1.0)))
 		if i >= Joint.BUTT:
 			go = speed * 0.5 + Vector3.UP * (3.2 if i == Joint.BUTT else 4.6) + way.rotated(Vector3.UP, 0.9) * 2.2
 		elif i in [Joint.HAND_L, Joint.HAND_R, Joint.FOOT_L]:
@@ -97,11 +102,22 @@ func _init(rig: PlayerRig, body: Transform3D, shaft: Transform3D, blade: Transfo
 				_turns[bone] = body.basis * rig.pose_of(bone) * rest
 
 
-## Where he is lifted to when he goes over the boards.
-func throw_over(out: Vector3, speed: float) -> void:
+## Over the boards he goes, just high enough to clear them, shoulders first. The
+## tumbling the hit gave him goes on, and spin tips him over the top of it.
+func throw_over(out: Vector3, speed: float, top: float, spin: float) -> void:
+	var middle := Vector3.ZERO
+	var had := Vector3.ZERO
 	for i: int in Joint.BUTT:
-		var up: float = 3.1 + 0.5 * clampf(_at[i].y, 0.0, 1.0)
-		_was[i] = _at[i] - (out * speed + Vector3.UP * up) * STEP
+		middle += _at[i] / Joint.BUTT
+		had += (_at[i] - _was[i]) / STEP / Joint.BUTT
+	var climb: float = sqrt(2.0 * GRAVITY * maxf(top + HIPS_CLEAR - middle.y, 0.2))
+	var along: Vector3 = had - out * had.dot(out)
+	var go: Vector3 = out * speed + Vector3(along.x, 0.0, along.z) * 0.6 + Vector3.UP * climb
+	var axis: Vector3 = Vector3.UP.cross(out) * spin
+	for i: int in Joint.BUTT:
+		var own: Vector3 = ((_at[i] - _was[i]) / STEP - had) * KEEP_TUMBLE
+		_was[i] = _at[i] - (go + own + axis.cross(_at[i] - middle)) * STEP
+	_old = _at.duplicate()
 
 
 ## Goal is where the sim has him, over is whether he is past the boards, and net
@@ -195,7 +211,7 @@ func _touch(i: int, rink: RinkSpec, over: bool) -> void:
 		_was[i] = _was[i].lerp(p, 0.25)
 	elif over and past > 0.0 and past < THICK[i] * 2.0 + 0.15 and p.y < rink.board_height + THICK[i]:
 		# Draped over the top of the boards on his way.
-		var lift: float = minf(rink.board_height + THICK[i] - p.y, 0.06)
+		var lift: float = minf(rink.board_height + THICK[i] - p.y, 0.035)
 		p.y += lift
 		# Lifted, not thrown: it must not leave him flying up.
 		_was[i].y += lift

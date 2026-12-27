@@ -64,6 +64,19 @@ class Move:
 		return cubic_interpolate_in_time(float(a), float(b), float(before[1]), float(after[1]), w, span, t0, t3)
 
 
+## How high he is off the ice on his way over the boards, by how far he is behind them.
+static func at_height(past: float) -> float:
+	const WAY: Array[Vector2] = [Vector2(0.50, 0.20), Vector2(0.34, 0.24), Vector2(0.18, 0.62), Vector2(0.02, 0.80), Vector2(-0.10, 0.66), Vector2(-0.22, 0.32), Vector2(-0.34, 0.0)]
+	if past >= WAY[0].x:
+		return WAY[0].y
+	for i: int in WAY.size() - 1:
+		if past > WAY[i + 1].x:
+			var before: float = WAY[maxi(i - 1, 0)].y
+			var after: float = WAY[mini(i + 2, WAY.size() - 1)].y
+			return maxf(cubic_interpolate(WAY[i].y, WAY[i + 1].y, before, after, inverse_lerp(WAY[i].x, WAY[i + 1].x, past)), 0.0)
+	return 0.0
+
+
 static var _made: Dictionary[StringName, Move] = {}
 
 
@@ -116,13 +129,17 @@ static func _make() -> void:
 		&"tip": [[0.0, Vector3(0.30, 0.05, -1.2)], [0.12, Vector3(0.12, 0.75, -1.25)], [0.24, Vector3(0.05, 0.85, -1.15)], [0.42, Vector3(0.3, 0.1, -1.1)]],
 		&"chest": [[0.0, Vector3(0.90, 0.1, 0)], [0.14, Vector3(0.45, 0.25, 0)], [0.42, Vector3(0.7, 0, 0)]],
 	})
-	# Drives up and through the other man, then rides it out.
-	_made[&"hit"] = Move.new(0.60, 0.06, 0.30, 0.7, {
-		&"chest": [[0.0, Vector3(0.95, 0.75, 0.15)], [0.10, Vector3(0.35, 0.35, 0.05)], [0.26, Vector3(0.45, 0.05, 0)], [0.60, Vector3(0.7, 0, 0)]],
-		&"hip": [[0.0, Vector3(0.05, 0.74, -0.06)], [0.10, Vector3(0.02, 0.96, -0.16)], [0.30, Vector3(0, 0.90, 0.0)], [0.60, Vector3(0, 0.86, 0.12)]],
-		&"tip": [[0.0, Vector3(-0.35, 0.55, -0.95)], [0.10, Vector3(-0.60, 0.95, -0.95)], [0.28, Vector3(-0.30, 0.60, -1.1)], [0.60, Vector3(0.3, 0.05, -1.1)]],
-		&"grip": [[0.0, Vector3(-0.02, -0.12, -0.32)], [0.10, Vector3(0.10, -0.02, -0.52)], [0.30, Vector3(-0.1, -0.12, -0.36)], [0.60, Vector3(-0.18, -0.2, -0.3)]],
-		&"hands_apart": [[0.0, 0.5], [0.6, 0.45]],
+	# Drives up and through the other man, steps past him, and only then is he skating again.
+	_made[&"hit"] = Move.new(0.95, 0.04, 0.40, 0.7, {
+		&"chest": [[0.0, Vector3(0.95, 0.75, 0.15)], [0.09, Vector3(0.42, 0.40, 0.06)], [0.24, Vector3(0.30, -0.35, -0.10)], [0.46, Vector3(0.55, -0.28, -0.06)], [0.95, Vector3(0.7, 0, 0)]],
+		&"pelvis": [[0.0, Vector3(0.40, 0.45, 0.0)], [0.12, Vector3(0.18, 0.15, 0.0)], [0.30, Vector3(0.15, -0.25, 0.0)], [0.95, Vector3(0.35, 0, 0)]],
+		&"head": [[0.0, Vector3(0.10, 0.0, 0.0)], [0.10, Vector3(-0.12, 0.0, 0.0)], [0.40, Vector3(0, 0, 0)]],
+		&"hip": [[0.0, Vector3(0.05, 0.72, -0.04)], [0.10, Vector3(0.02, 0.96, -0.20)], [0.28, Vector3(-0.02, 0.93, -0.16)], [0.55, Vector3(0, 0.80, 0.02)], [0.95, Vector3(0, 0.86, 0.12)]],
+		&"tip": [[0.0, Vector3(-0.35, 0.55, -0.95)], [0.10, Vector3(-0.60, 0.95, -0.95)], [0.26, Vector3(-0.42, 0.98, -1.05)], [0.52, Vector3(0.0, 0.42, -1.15)], [0.95, Vector3(0.3, 0.05, -1.1)]],
+		&"grip": [[0.0, Vector3(-0.02, -0.12, -0.32)], [0.10, Vector3(0.10, -0.02, -0.52)], [0.28, Vector3(0.0, 0.0, -0.46)], [0.55, Vector3(-0.12, -0.14, -0.36)], [0.95, Vector3(-0.18, -0.2, -0.3)]],
+		&"foot_l": [[0.0, Vector3(-0.20, 0, 0.10)], [0.12, Vector3(-0.22, 0.03, 0.16)], [0.26, Vector3(-0.22, 0.12, -0.10)], [0.42, Vector3(-0.24, 0, -0.28)], [0.95, Vector3(-0.18, 0, 0.0)]],
+		&"foot_r": [[0.0, Vector3(0.24, 0, 0.20)], [0.26, Vector3(0.26, 0, 0.36)], [0.44, Vector3(0.26, 0.06, 0.30)], [0.62, Vector3(0.22, 0, 0.12)], [0.95, Vector3(0.18, 0, 0.0)]],
+		&"hands_apart": [[0.0, 0.5], [0.95, 0.45]],
 	})
 	# Both hands, stick across his back, and shove.
 	_made[&"cross"] = Move.new(0.62, 0.05, 0.28, 0.8, {
@@ -190,6 +207,23 @@ static func _make() -> void:
 		&"grip": [[0.0, Vector3(-0.18, -0.2, -0.3)], [0.14, Vector3(-0.22, -0.20, -0.48)], [0.32, Vector3(-0.26, -0.08, -0.60)], [0.82, Vector3(-0.28, -0.08, -0.56)], [1.05, Vector3(-0.22, -0.42, -0.36)], [1.30, Vector3(-0.2, -0.24, -0.34)], [1.72, Vector3(-0.18, -0.2, -0.3)]],
 		&"free": [[0.0, 0.0], [0.08, 1.0], [1.25, 1.0], [1.50, 0.0]],
 		&"palm": [[0.0, Vector3(0.4, -0.2, -0.2)], [0.14, Vector3(0.36, -0.22, -0.52)], [0.32, Vector3(0.40, -0.06, -0.54)], [0.82, Vector3(0.38, -0.08, -0.40)], [1.05, Vector3(0.28, -0.52, -0.18)], [1.28, Vector3(0.22, -0.40, -0.36)]],
+	})
+	# Back over the boards. Not in seconds but in shares of the way: at 0 he stands
+	# behind them, at about 0.56 he is on top, at 1 on the ice. at_height lifts him.
+	_made[&"climb"] = Move.new(9.0, 0.0, 0.1, 0.0, {
+		&"hip": [[0.0, Vector3(0, 0.84, 0.10)], [0.16, Vector3(0, 0.72, 0.10)], [0.34, Vector3(0.0, 0.86, -0.04)], [0.56, Vector3(0.0, 0.58, 0.0)], [0.78, Vector3(0, 0.80, 0.06)], [1.0, Vector3(0, 0.70, 0.12)]],
+		&"pelvis": [[0.0, Vector3(0.35, 0, 0)], [0.34, Vector3(0.55, 0.15, 0)], [0.56, Vector3(0.30, 0.40, 0.10)], [0.78, Vector3(0.20, 0.15, 0)], [1.0, Vector3(0.45, 0, 0)]],
+		&"chest": [[0.0, Vector3(0.65, 0, 0)], [0.16, Vector3(0.90, 0.05, 0)], [0.34, Vector3(0.95, 0.10, 0)], [0.56, Vector3(0.70, 0.30, 0.08)], [0.78, Vector3(0.45, 0.10, 0)], [1.0, Vector3(0.90, 0, 0)]],
+		&"head": [[0.0, Vector3(0, 0, 0)], [0.56, Vector3(0.10, 0, 0)], [1.0, Vector3(0, 0, 0)]],
+		&"foot_r": [[0.0, Vector3(0.18, 0, 0.02)], [0.16, Vector3(0.20, 0, 0.06)], [0.36, Vector3(0.42, 0.42, 0.10)], [0.50, Vector3(0.40, 0.46, -0.22)], [0.66, Vector3(0.24, 0.12, -0.42)], [0.84, Vector3(0.18, 0.02, -0.18)], [1.0, Vector3(0.18, 0, -0.06)]],
+		&"foot_l": [[0.0, Vector3(-0.18, 0, 0.02)], [0.20, Vector3(-0.18, 0, 0.08)], [0.42, Vector3(-0.20, 0.02, 0.24)], [0.60, Vector3(-0.38, 0.42, 0.22)], [0.74, Vector3(-0.36, 0.42, -0.16)], [0.90, Vector3(-0.22, 0.04, -0.06)], [1.0, Vector3(-0.18, 0, 0.04)]],
+		&"skate_r": [[0.0, Vector3(0, 0, 0)], [0.36, Vector3(0.5, -0.4, 0)], [0.66, Vector3(0.3, 0, 0)], [1.0, Vector3(0, -0.1, 0)]],
+		&"skate_l": [[0.0, Vector3(0, 0, 0)], [0.42, Vector3(0.6, 0.2, 0)], [0.70, Vector3(0.5, 0.4, 0)], [1.0, Vector3(0, 0.1, 0)]],
+		&"grip": [[0.0, Vector3(-0.24, -0.20, -0.34)], [0.18, Vector3(-0.28, -0.28, -0.38)], [0.56, Vector3(-0.30, -0.30, -0.24)], [0.80, Vector3(-0.30, -0.10, -0.32)], [1.0, Vector3(-0.18, -0.2, -0.3)]],
+		&"tip": [[0.0, Vector3(-0.15, 0.95, -1.20)], [0.34, Vector3(-0.35, 0.85, -1.25)], [0.56, Vector3(-0.45, 0.55, -1.20)], [0.80, Vector3(-0.10, 0.35, -1.20)], [1.0, Vector3(0.30, 0.02, -1.10)]],
+		&"free": [[0.0, 1.0], [0.84, 1.0], [1.0, 0.0]],
+		# On top of the boards until he is past them.
+		&"palm": [[0.0, Vector3(0.34, -0.28, -0.40)], [0.16, Vector3(0.30, -0.34, -0.36)], [0.34, Vector3(0.28, -0.52, -0.16)], [0.56, Vector3(0.30, -0.52, 0.10)], [0.74, Vector3(0.42, -0.30, 0.22)], [1.0, Vector3(0.34, -0.32, -0.20)]],
 	})
 	# Celebrations loop until the next faceoff.
 	_made[&"cheer_sky"] = Move.new(99.0, 0.22, 0.2, 0.0, {

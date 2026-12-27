@@ -20,9 +20,85 @@
 - **Milestone 6 (rules and refs): built, waiting for Ben to play it.** The sliders and the Sim and Arcade presets were the last part. Version 0.12.0, protocol 14. See below.
 - **Known problems, player stats and created players (part of 9): built, waiting for Ben to play it.** Version 0.13.0, protocol 15. See below.
 - **Ben's list after 0.13.0 (uneven teams, joke teams, stick blade, glove): built, waiting for Ben to play it.** Version 0.14.0, protocol 16. See below.
+- **Carve skating, switching and shooting fixes (Ben played the skating and approved it):** version 0.14.0, protocol 16. See below. The switching and shooting fixes are waiting for Ben to play them.
+- **Hits, one-timers, strides and shot help (Ben's list):** version 0.16.0, protocol 18. See below. Waiting for Ben to play it.
+- **Both put together:** version 0.17.0, protocol 19.
 - **Order from here:** Ben's feedback, the two-house test for 5. After that, Be a Pro.
 
-## Version 0.14.0: joke teams, good and bad teams, the stick
+## Version 0.17.0: both chats' work in one game
+
+Protocol 19. Older copies cannot join.
+
+- Joke teams, uneven teams, new blades and gloves, together with the new skating, puck, hits, shots, shot help and previews. No new features. Details in the sections below.
+- Checked: 195 tests, no bent blades, versus and co-op with two copies on this PC, pictures of the menus, a game and celebrations.
+
+| 3-on-3, Pro vs Pro, 40 games each | Wins | Goals | Saves | Passes |
+|---|---|---|---|---|
+| Average teams | 23 to 17 | 3.60 / 3.33 | 78.4% | 69.3% |
+| Boilers v Brewins (best v worst) | 37 to 3 | 6.67 / 1.93 | 76.4% | 68.9% |
+
+No bad numbers. Not run again after the merge: 5-on-5 and All-Star v Rookie.
+
+## Version 0.16.0: smooth hits and shots, shot help, two previews
+
+Protocol 18. Older copies cannot join.
+
+- **Moves run into each other** (`game/pose_glide.gd`): when one move cuts into another, every part carries on at its old speed and settles. Sudden one-frame jumps in the animation check: 214 before, 112 after; while skating 95 before, 20 after.
+- **Over the boards:** he keeps the spin of the hit and tips over shoulders first. `WILD` in `game/skater_view.gd` is the share of wild flips (18%). Then he gets up, plants his hands, swings his legs over, drops to the ice and picks up his stick.
+- **The hitter** drives through with a step and loses some of his own speed. A man hit in open ice has his legs swept instead of popping straight up.
+- **One-timers and slap shots:** full wind-up, swing and follow-through. The puck leaves when the stick gets to it, `slap_swing_time` after the button is let go. Wrist shots and passes load up first.
+- **Strides and crossovers:** the leg swings on after a push instead of stopping dead.
+- **Shot help (Ben: normal shots felt less helped than one-timers):** measured, he was right: with a man on you or skating across, a quarter to a half of shots at a corner missed the net. Your shots near the net now keep only `assist_error` of the usual miss. On net, before and after: man on him 76% to 100%, skating across 64% to 100%, skating away 50% to 96% (wrist). It is `SkaterInput.assist`, sent online. Computer players do not get it.
+- **Two previews (Ben: it looked like shooting off the map)** (`game/aim_preview.gd`): a red target on the net where the shot goes, and a blue dashed line on the ice to the man a pass goes to. While shooting only the red one shows, while passing only the blue one. Aiming off the ice stays on the ice.
+- `tools/aim_check.tscn` takes 21 shots with real clicks and says where each crossed the line. Two runs: 42 of 42 on net and on the side and height asked for.
+
+| Tuning | From | To |
+|---|---|---|
+| `climb_time` | 0.9 | 1.5 |
+| `slap_swing_time` | new | 0.1 |
+| `hit_recoil` | new | 0.3 |
+| `over_drag` | new | 2.2 |
+| `assist_error` | new | 0.15 |
+| `tuning/camera.tres` `shot_screen` | 0.75 | 0.5 |
+| `tuning/camera.tres` `net_aim_assist` | 2.2 | removed, nothing used it any more |
+
+Checked: all 194 tests. 40 games of 3-on-3, Pro v Pro: 3.58 goals a team, saves 78.1% (just inside), passes 69.4%, puck still at most 1.63 s, no bad numbers. All-Star beat Rookie 38 to 2. 5-on-5, 20 games: 3.1 goals a team, saves 71.1% (72.5% in 0.14.0), passes 71.0%. Film and photos of hits, climb, shots and previews looked at. Not run: two real copies online, and a human game with the shot help, so how many goals Ben now scores is not known.
+
+**Later:** 5-on-5 goalies stop only 71 to 72%.
+
+## Version 0.14.0: Carve skating, switching, shooting
+
+Protocol 16. Older copies cannot join.
+
+- **Skating (Ben: boxy and snapping):** turns, pushes and stops build up and ease off (`turn_speed`, `push` and `body_spin` in `SkaterState`, all sent online). In a hard stop he goes sideways, digs in, then turns and pushes off.
+- **Hustle (Shift):** a harder kick off the mark and a higher top speed.
+- **Backwards (Ctrl; Ben wants NHL 22's):** nearly as fast as forwards, a quick pivot that keeps his speed, tighter side to side. No real NHL 22 numbers were found, so this is a guess for Ben to judge.
+- **Switching (Ben: right click did nothing in a chase):** a pass that missed left you marked as its target until somebody touched the puck, and that blocked the button. Now it only blocks while the pass is still coming (`_pass_is_coming()` in `game/human_seat.gd`).
+- **Shooting (Ben):** in the attacking zone the whole screen is the net: cursor top right, puck top right (`Aiming.net_point`). One-timers too. The marker jumps to that spot while the button is held. From further out shots still go to the cursor, and passes always do. Corner shots with nobody near, on net: wrist 95%, one-timer 92%.
+
+| Tuning | From | To |
+|---|---|---|
+| `sprint_speed` | 11.0 | 11.8 |
+| `acceleration` / `sprint_accel_factor` | 16 / 1.3 | 14 / 1.8 |
+| `turn_rate_slow` / `turn_rate_fast` | 520 / 150 | 620 / 210 |
+| `turn_speed_loss` | 0.16 | 0.2 |
+| `body_turn_rate` | 540 | 600 |
+| `backskate_speed_factor` | 0.88 | 0.95 |
+| New: `turn_build` 28, `turn_settle` 9, `push_build` 12, `stop_bite` 0.35, `stop_square_speed` 2.6, `body_spring` 18, `aim_spring` 24, `pivot_spring` 20, `backskate_turn_factor` 1.25 | | |
+| `tuning/camera.tres`: `one_timer_inset` is now `shot_inset`, new `shot_screen` 0.75 | | |
+
+- **Puck (Ben: too bouncy, too fast to catch):** hits on the boards take about half its speed, more or less by how squarely it hits (50% kept straight on, 52% at 45 degrees, 91% when it only brushes them, so rims still work). A loose puck at 12 m/s stops in 5 s instead of about 11. Computer players work out where it will be from the same tuning.
+
+| Puck tuning | From | To |
+|---|---|---|
+| `board_bounce` | 0.6 | 0.5 |
+| `board_grip` | new | 0.45 |
+| `ice_friction` | 0.7 | 1.6 |
+| `ice_drag` | 0.08 | 0.15 |
+
+Checked: 40 games Pro v Pro: 3.56 goals a team, saves 78.9%, passes 69.0%, puck still at most 1.63 s, no bad numbers. Full test suite. Not run: 5-on-5 games, All-Star v Rookie, two real copies online.
+
+## Version 0.14.0 (local, never on GitHub alone): joke teams, good and bad teams, the stick
 
 Protocol 16. Older copies cannot join.
 

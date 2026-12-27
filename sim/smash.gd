@@ -4,6 +4,12 @@ extends RefCounted
 ## boards or out of the game, and shots that take the goalie into his net.
 
 
+## He stands this far behind the boards to climb them, and that takes this share
+## of the time he needs to get back.
+const CLIMB_REACH: float = 0.45
+const CLIMB_FROM: float = 0.68
+
+
 ## Once a tick, after everyone has moved.
 static func step(sim: MatchSim) -> void:
 	for s: SkaterState in sim.skaters:
@@ -68,7 +74,10 @@ static func _send_over(sim: MatchSim, s: SkaterState, speed: float) -> void:
 	s.place = SkaterState.Place.OVER
 	s.stun_left = maxf(s.stun_left, sim.tuning.down_time)
 	s.away_left = s.stun_left + sim.tuning.climb_time
-	s.vel = sim.rink.boards_normal(s.pos) * sim.tuning.over_flight
+	var out: Vector2 = sim.rink.boards_normal(s.pos)
+	# He keeps some of what he had along the boards.
+	s.facing = (-out).angle()
+	s.vel = out * sim.tuning.over_flight + (s.vel - out * s.vel.dot(out)) * 0.5
 	if sim.puck.carrier == s.id:
 		sim.lose_puck(s)
 	sim.count_players()
@@ -84,15 +93,18 @@ static func _climb_back(sim: MatchSim, s: SkaterState) -> void:
 			s.stun_left = maxf(s.stun_left - MatchSim.DT, 0.0)
 			s.away_left -= MatchSim.DT
 		s.pos += s.vel * MatchSim.DT
+		s.vel *= exp(-t.over_drag * MatchSim.DT)
 		if sim.rink.boards_distance(s.pos) >= t.over_depth:
 			s.pos -= out * (sim.rink.boards_distance(s.pos) - t.over_depth)
 			s.vel = Vector2.ZERO
 		if s.stun_left == 0.0:
 			s.down = false
-			s.facing = (-out).angle()
 		return
 	s.away_left -= MatchSim.DT
-	var way: float = (depth + t.skater_radius) / maxf(s.away_left, MatchSim.DT)
+	# Up to the boards first, and then over them.
+	var walking: float = s.away_left - t.climb_time * CLIMB_FROM
+	var goal: float = CLIMB_REACH if walking > 0.0 else -t.skater_radius
+	var way: float = (depth - goal) / maxf(walking if walking > 0.0 else s.away_left, MatchSim.DT)
 	s.pos -= out * way * MatchSim.DT
 	if s.away_left > 0.0:
 		return

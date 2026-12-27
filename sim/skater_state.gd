@@ -24,8 +24,15 @@ var stamina: float = 1.0
 var winded: bool = false
 var sprinting: bool = false
 var stopping: bool = false
+## How fast his path is bending and his body turning, in radians a second.
+var turn_speed: float = 0.0
+var body_spin: float = 0.0
+## How far his legs have got into a push or a stop, 0 to 1.
+var push: float = 0.0
 ## Seconds the shoot button has been held with the puck. 0 when not shooting.
 var windup: float = 0.0
+## Seconds into bringing the stick down on a slap shot, 0 until he lets go.
+var swing: float = 0.0
 var shoot_was_down: bool = false
 var pickup_wait: float = 0.0
 ## The puck just bounced off his stick or body: he cannot hold it yet, but he is
@@ -101,7 +108,11 @@ func stand_ready(p_facing: float) -> void:
 	stick_angle = 0.0
 	sprinting = false
 	stopping = false
+	turn_speed = 0.0
+	body_spin = 0.0
+	push = 0.0
 	windup = 0.0
+	swing = 0.0
 	pass_charge = 0.0
 	deke_left = 0.0
 	protecting = false
@@ -139,7 +150,11 @@ func copy_from(other: SkaterState) -> void:
 	winded = other.winded
 	sprinting = other.sprinting
 	stopping = other.stopping
+	turn_speed = other.turn_speed
+	body_spin = other.body_spin
+	push = other.push
 	windup = other.windup
+	swing = other.swing
 	shoot_was_down = other.shoot_was_down
 	pickup_wait = other.pickup_wait
 	fumble_left = other.fumble_left

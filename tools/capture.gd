@@ -48,7 +48,7 @@ func _physics_process(_delta: float) -> void:
 			var at: Vector3 = rink.crossing(_main.sim.puck.pos, _main.sim.puck.vel, -1.0, _main.sim.tuning.gravity)
 			var net: Vector2 = _main.camera.unproject_position(Vector3(0, 0, -rink.goal_line_z()))
 			print("one-timer: cursor %+.0f px from the middle of the net, aimed at %s, crosses the line at %s, on net %s" % [
-				_main._input.cursor.x - net.x, _main._one_timer_point(), at, rink.in_net_mouth(at)])
+				_main._input.cursor.x - net.x, _main._net_point(), at, rink.in_net_mouth(at)])
 
 
 func _play() -> void:
@@ -295,6 +295,8 @@ func _point(at: Vector2) -> void:
 
 ## Points where a person would to hit this spot on the net, given the assist.
 func _aim_at_net(spot: Vector2) -> void:
-	var assist: float = (load("res://tuning/camera.tres") as CameraTuning).net_aim_assist
-	_point(_main.camera.unproject_position(
-		Vector3(spot.x * assist, spot.y * assist, -_main.sim.rink.goal_line_z())))
+	var t: CameraTuning = load("res://tuning/camera.tres") as CameraTuning
+	var rink: RinkSpec = _main.sim.rink
+	var screen: Vector2 = get_viewport().get_visible_rect().size
+	var part := Vector2(spot.x / (rink.net_width * 0.5 - t.shot_inset), 1.0 - 2.0 * spot.y / (rink.net_height - t.shot_inset))
+	_point(screen * 0.5 * (Vector2.ONE + part.clampf(-1.0, 1.0) * t.shot_screen))

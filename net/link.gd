@@ -25,7 +25,7 @@ const FRIEND_PORT: int = 24817
 const HELLO_MSEC: float = 4000.0
 ## Change this whenever messages or rules change, so two different versions
 ## never try to play each other.
-const PROTOCOL: int = 16
+const PROTOCOL: int = 19
 const MAGIC: int = 0x41484121
 
 var net: Transport

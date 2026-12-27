@@ -9,6 +9,8 @@ const ON_ICE: float = 0.62
 ## Slower than this he stands on planted skates and takes small steps.
 const STANDING: float = 1.2
 const STEP_TIME: float = 0.2
+## How much of the push a leg still has as it leaves the ice.
+const CARRY_ON: float = 0.8
 ## No skate moves faster than this against the rest of him, in m/s.
 const FASTEST: float = 10.0
 
@@ -106,9 +108,19 @@ static func _stride(p: float, side: float, effort: float) -> Vector4:
 	if p < ON_ICE:
 		var s: float = p / ON_ICE
 		return Vector4(side * lerpf(0.05, out, pow(s, 1.7)), 0.0, lerpf(-0.16, back, pow(s, 1.3)), 0.12 * smoothstep(0.75, 1.0, s))
+	# The leg does not stop dead at the end of the push. It carries on out at the
+	# speed it had, swings round behind him and comes down already moving with him.
 	var r: float = (p - ON_ICE) / (1.0 - ON_ICE)
-	var home: float = smoothstep(0.0, 1.0, r)
-	return Vector4(side * lerpf(out, 0.05, home), 0.13 * sin(pow(r, 0.8) * PI) * effort, lerpf(back, -0.16, home), 0.75 * sin(pow(r, 0.6) * PI))
+	var share: float = (1.0 - ON_ICE) / ON_ICE
+	var x: float = _swing(out, 0.05, (out - 0.05) * 1.7 * share * CARRY_ON, 0.0, r)
+	var z: float = _swing(back, -0.16, (back + 0.16) * 1.3 * share * CARRY_ON, (back + 0.16) * 0.4 * share, r)
+	return Vector4(side * x, 0.13 * pow(sin(pow(r, 0.8) * PI), 1.3) * effort, z, lerpf(0.12, 0.0, r) + 0.70 * pow(sin(pow(r, 0.6) * PI), 1.2))
+
+
+## From one place to another, leaving and arriving at given speeds.
+static func _swing(from: float, to: float, leave: float, arrive: float, r: float) -> float:
+	var s: float = r * r * (3.0 - 2.0 * r)
+	return lerpf(from, to, s) + leave * r * (1.0 - r) * (1.0 - r) - arrive * r * r * (1.0 - r)
 
 
 ## Turning hard: the outside skate steps over the inside one, which pushes under him.
@@ -120,7 +132,8 @@ static func _crossover(p: float, side: float, way: float) -> Vector4:
 		var at: Vector2 = land.lerp(leave, pow(p / ON_ICE, 1.2))
 		return Vector4(at.x, 0.0, at.y, 0.0)
 	var r: float = (p - ON_ICE) / (1.0 - ON_ICE)
-	var at: Vector2 = leave.lerp(land, smoothstep(0.0, 1.0, r))
+	var push: Vector2 = (leave - land) * 1.2 * (1.0 - ON_ICE) / ON_ICE * CARRY_ON
+	var at := Vector2(_swing(leave.x, land.x, push.x, 0.0, r), _swing(leave.y, land.y, push.y, 0.0, r))
 	# Over the front of the other skate, or back out from behind it.
 	at.y += sin(r * PI) * (-0.10 if outside else 0.12)
 	return Vector4(at.x, (0.20 if outside else 0.10) * sin(r * PI), at.y, 0.45 * sin(r * PI))

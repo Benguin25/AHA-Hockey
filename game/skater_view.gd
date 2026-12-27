@@ -81,6 +81,12 @@ const BEND_ON_ICE: float = 0.50
 const BEND_IN_AIR: float = 0.10
 ## From the heel of the blade to the puck, in metres.
 const PUCK_ON_BLADE: float = 0.30
+## Seconds each move takes to take over from what he was doing. A shot is quick.
+const BLENDS: Dictionary[StringName, float] = {&"wrist": 0.10, &"slap": 0.09, &"pass": 0.10, &"saucer": 0.10, &"hit": 0.12, &"stagger": 0.12}
+## Out of a hundred: how often he goes over the boards in a wild flip.
+const WILD: int = 18
+## Radians a second he tips over the boards: on an ordinary hit, on the hardest, and in a flip.
+const TIP_OVER: Vector3 = Vector3(2.2, 3.6, 8.5)
 ## How much of each bone goes along: the back, the neck and the head.
 const UPPER: PackedFloat32Array = [0.0, 0.5, 0.8, 0.9, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 ## Out of a hundred: how often a helmet comes off on the biggest hits, and on the
@@ -126,6 +132,8 @@ var puck_sway := Vector3.ZERO
 var _rig: PlayerRig
 var _gait := SkaterGait.new()
 var _pose := SkaterPose.new()
+## Carries him from one move into the next.
+var _glide := PoseGlide.new()
 var _shaft: MeshInstance3D
 var _blade: MeshInstance3D
 var _marks: MeshInstance3D
@@ -148,6 +156,8 @@ var _old_stick: Array[Transform3D] = []
 var _old_left: float = 0.0
 var _old_time: float = RISE_BLEND
 var _over: bool = false
+## How hard the hit was, from 0 for the lightest that makes him limp.
+var _force: float = 0.0
 var _kit: TeamData
 var _man: int = -1
 var _cheer: SkaterMoves.Move
@@ -166,6 +176,16 @@ var _crouch: float = 0.0
 var _stop: float = 0.0
 var _charge: float = 0.0
 var _lunge: float = 0.0
+## 1 while he gathers himself for a wrist shot or a pass.
+var _load: float = 0.0
+## How far his body is turned back for a slap shot. It leads the stick on the way down.
+var _coil: float = 0.0
+## 1 on the one hit in a few that sends him over the boards head over heels.
+var _wild: bool = false
+var _climbs: bool = false
+## Getting up after lying limp: how far round he lay. He turns back on the way up.
+var _rises: bool = false
+var _rise_turn: float = 0.0
 var _poke: float = 0.0
 var _deked: float = 0.0
 ## How far the blade is turned over to pull the puck in with its toe. -1 to 1.
@@ -299,6 +319,7 @@ func show_marks(is_you: bool, is_target: bool, is_friend: bool = false) -> void:
 func play(title: StringName, facing: float = 0.0, way := Vector2.ZERO) -> void:
 	_move = SkaterMoves.get_move(title)
 	_move_time = 0.0
+	_glide.stir(BLENDS.get(title, 0.14))
 	if _left:
 		facing = PI - facing
 		way.x = -way.x
@@ -402,6 +423,8 @@ func calm_down() -> void:
 	_clip_in = 0.0
 	_clip_falls = false
 	_jolt = []
+	_glide.forget()
+	_climbs = false
 	_lying.clear()
 	_helmet_on()
 
@@ -427,6 +450,7 @@ func knocked(push: Vector2, facing: float, hit: SimEvent, down_time: float = 1.5
 		var go: Vector2 = push.normalized() * (1.6 + 0.10 * hit.power)
 		_lose_helmet(Vector3(go.x, 2.6 + 0.10 * hit.power, go.y))
 	if hit.detail == "smash":
+		_wild = _roll(hit) % 50 * 2 < WILD
 		_move = null
 		_launch = Vector3(push.x, 0.0, push.y).normalized() * hit.power
 		return
@@ -474,6 +498,7 @@ func _go_down(way: float, down_time: float, roll: int) -> bool:
 
 
 func _start_fall() -> void:
+	_rises = false
 	_clip_waits = false
 	_clip_falls = true
 	_clip_in = 1.0
@@ -643,7 +668,9 @@ func _draw(before: SkaterState, now: SkaterState, blend: float, t: SimTuning, dt
 	_skate(now, stick, t, dt)
 	_work_stick(now, stick, t, scene, dt)
 	_lay_moves(now, t, dt)
+	_climb(now, scene)
 	_put_up_fists(now, dt, scene)
+	_glide.settle(_pose, dt)
 	_bend_body()
 	_feel_jolt(dt)
 	_bend_legs()
@@ -728,6 +755,9 @@ func _lay_clip(now: SkaterState, dt: float) -> void:
 		_clip_in = move_toward(_clip_in, want, dt * 5.0)
 	else:
 		_clip_in = want
+	if _rises and _clips.playing():
+		var c: ClipPlayer.Cut = _clips.cut
+		c.turn = _rise_turn * (1.0 - smoothstep(0.25, 1.0, inverse_lerp(c.from, c.to, _clips.time)))
 	_clips.lay(_rig, _shaft, _blade, smoothstep(0.0, 1.0, _clip_in))
 
 
@@ -780,9 +810,9 @@ func _overlay(title: String, time: float, amount: float) -> void:
 func _go_limp(now: SkaterState, t: SimTuning, dt: float, scene: Scene) -> void:
 	if now.place == SkaterState.Place.OVER and _doll == null:
 		# On his feet again: up onto the boards and back down on the ice.
-		var past: float = scene.rink.boards_distance(now.pos)
-		position.y = Ragdoll.FLOOR * smoothstep(0.1, 0.5, past) + 0.95 * exp(-pow(past / 0.40, 2.0))
+		position.y = SkaterMoves.at_height(scene.rink.boards_distance(now.pos))
 	if _launch != Vector3.ZERO and now.down:
+		_force = clampf(inverse_lerp(t.smash_force, t.smash_force * 1.5, _launch.length()), 0.0, 1.0)
 		var speed := Vector3(now.vel.x, 0.0, now.vel.y)
 		_clips.stop()
 		_clip_in = 0.0
@@ -793,7 +823,8 @@ func _go_limp(now: SkaterState, t: SimTuning, dt: float, scene: Scene) -> void:
 		var over: bool = now.place == SkaterState.Place.OVER
 		if over and not _over:
 			var out: Vector2 = scene.rink.boards_normal(now.pos)
-			_doll.throw_over(Vector3(out.x, 0.0, out.y), t.over_flight)
+			_doll.throw_over(Vector3(out.x, 0.0, out.y), t.over_flight, scene.rink.board_height,
+				TIP_OVER.z if _wild else lerpf(TIP_OVER.x, TIP_OVER.y, _force))
 		_over = over
 		_doll.step(minf(dt, 0.1), Vector2(position.x, position.z), scene.rink, over)
 		_doll.show(transform, _shaft, _blade)
@@ -815,7 +846,8 @@ func _leave_stick(now: SkaterState) -> void:
 		return
 	_shaft.transform = transform.affine_inverse() * _lying[0]
 	_blade.transform = transform.affine_inverse() * _lying[1]
-	if not now.down or _doll != null:
+	# Over the boards he needs both hands, so it waits for him on the ice.
+	if not now.down and now.place != SkaterState.Place.OVER or _doll != null:
 		_lying.clear()
 		if _doll == null:
 			_soften(PICK_UP)
@@ -836,8 +868,10 @@ func _get_up(now: SkaterState) -> void:
 		if _clips.start([piece]):
 			piece.stick = ClipPlayer.Stick.GONE
 			_lying = [transform * _shaft.transform, transform * _blade.transform]
-			piece.turn = -angle_difference(now.facing + (PI if up else 0.0), _doll.lies().angle())
+			_rise_turn = -angle_difference(now.facing + (PI if up else 0.0), _doll.lies().angle())
+			piece.turn = _rise_turn
 			_start_fall()
+			_rises = true
 			_doll = null
 			return
 		_fall = SkaterMoves.get_move(&"fall_back" if up else &"fall_front")
@@ -878,11 +912,20 @@ func _smooth(before: SkaterState, now: SkaterState, t: SimTuning, dt: float, sce
 	_one_hand = _ease(_one_hand, 1.0 if now.sprinting and not arriving and up and speed > 5.0 else 0.0, 5.0, dt)
 
 	var back: float = Shooting.slap_charge(now, t) if Shooting.is_slap(now, t) else 0.0
+	var coil: float = back
 	if now.one_timer_ready:
 		# Up while the pass is coming, down again just as it gets here.
 		var away: float = scene.puck.distance_to(position) / maxf(scene.puck_vel.length(), 1.0)
-		back = 0.75 * smoothstep(0.05, 0.13, away)
-	_charge = _ease(_charge, sqrt(back), 16.0 if back > _charge else 30.0, dt)
+		back = 0.85 * smoothstep(0.02, 0.24, away)
+		coil = 0.85 * smoothstep(0.08, 0.32, away)
+	elif now.swing > 0.0:
+		var down: float = clampf(now.swing / maxf(t.slap_swing_time, 0.01), 0.0, 1.0)
+		coil = back * (1.0 - smoothstep(0.0, 0.7, down))
+		back *= 1.0 - down * down
+	_charge = _ease(_charge, sqrt(back), 13.0 if back > _charge else 42.0, dt)
+	_coil = _ease(_coil, sqrt(coil), 11.0 if coil > _coil else 30.0, dt)
+	var loads: bool = scene.carrier == now.id and back == 0.0 and (now.windup > 0.0 or now.pass_charge > 0.0)
+	_load = _ease(_load, 1.0 if loads else 0.0, 20.0 if loads else 14.0, dt)
 
 	var to_puck: Vector3 = transform.affine_inverse() * scene.puck
 	var look := Vector2(clampf(atan2(-to_puck.x, -to_puck.z), -1.15, 1.15),
@@ -916,16 +959,16 @@ func _skate(now: SkaterState, stick: float, t: SimTuning, dt: float) -> void:
 	_pose.skate_l = _gait.skate[0]
 	_pose.skate_r = _gait.skate[1]
 	var beat: float = _gait.phase * TAU
-	var bob: float = 0.018 * cos(beat * 2.0) * _effort
+	var bob: float = 0.028 * cos(beat * 2.0 - 0.5) * _effort
 	var breath: float = sin(_clock * 2.1) * 0.012 * (1.0 - _effort)
 	_backwards = _ease(_backwards, 1.0 if now.backskating else 0.0, 10.0, dt)
 	var back: float = _backwards
 	var height: float = 0.95 - 0.13 * _crouch - 0.06 * _stop - 0.08 * _lunge - 0.13 * _set
-	_pose.hip = Vector3(_gait.weight * 0.07, height + bob + breath, 0.13 + 0.07 * _crouch + 0.06 * _set - 0.06 * _stop)
+	_pose.hip = Vector3(_gait.weight * 0.10, height + bob + breath, 0.13 + 0.07 * _crouch + 0.06 * _set - 0.06 * _stop)
 	var hunch: float = 0.62 + 0.30 * _crouch + 0.18 * _lunge + 0.22 * _set - 0.18 * _stop - 0.22 * back
 	hunch += 0.04 * sin(beat * 2.0 + 0.6) * _effort + breath
 	hunch *= 1.0 - 0.65 * _crowd * (1.0 - _set)
-	var roll: float = _gait.weight * -0.05
+	var roll: float = _gait.weight * -0.08
 	_pose.pelvis = Vector3(hunch * 0.45, _gait.hips_yaw + _gait.weight * 0.14, roll)
 	# Shoulders turn against the hips, and go with the stick.
 	_pose.chest = Vector3(hunch, _gait.hips_yaw * 0.35 - _gait.weight * 0.16 - stick * 0.42 + TURNED_IN * (1.0 - _one_hand), -roll * 0.6)
@@ -1007,12 +1050,23 @@ func _work_stick(now: SkaterState, stick: float, t: SimTuning, scene: Scene, dt:
 		_pose.hip.z -= 0.10 * _lunge
 	# Wound up for a slap shot or a one-timer.
 	if _charge > 0.01:
-		_pose.tip = _pose.tip.lerp(Vector3(0.95, 1.55, 0.72), _charge)
-		_pose.tip.y += sin(_charge * PI) * 0.25
+		# Round him in an arc: back low past his skates first, and then up.
+		var low := Vector3(1.10, 0.18, 0.10)
+		_pose.tip = _pose.tip.lerp(low, _charge).lerp(low.lerp(Vector3(0.95, 1.60, 0.76), _charge), _charge)
 		_pose.grip = _pose.grip.lerp(Vector3(-0.02, -0.12, -0.42), _charge)
-		_pose.chest = _pose.chest.lerp(Vector3(0.62, -0.95, -0.08), _charge)
-		_pose.pelvis.y = lerpf(_pose.pelvis.y, -0.45, _charge)
-		_pose.hip = _pose.hip.lerp(Vector3(0.10, 0.84, 0.20), _charge)
+	if _coil > 0.01:
+		_pose.chest = _pose.chest.lerp(Vector3(0.62, -0.95, -0.08), _coil)
+		_pose.pelvis.y = lerpf(_pose.pelvis.y, -0.45, _coil)
+		_pose.hip = _pose.hip.lerp(Vector3(0.10, 0.84, 0.20), _coil)
+	# Gathering for a wrist shot or a pass: weight on the back leg, hands and
+	# shoulders turned away from where it is going.
+	if _load > 0.01:
+		var turned: float = 0.34 if now.windup > 0.0 else 0.22
+		_pose.chest.y -= turned * _load
+		_pose.chest.x += 0.10 * _load
+		_pose.pelvis.y -= turned * 0.6 * _load
+		_pose.hip += Vector3(0.05, -0.05, 0.05) * _load
+		_pose.grip = _pose.grip.lerp(Vector3(-0.16, -0.16, -0.42), _load)
 
 
 ## Three beats: he leans out over the puck on one side, pulls it in to his feet
@@ -1122,6 +1176,7 @@ func _lay_moves(now: SkaterState, t: SimTuning, dt: float) -> void:
 		_move_time += dt
 		if _move_time >= _move.length:
 			_move = null
+			_glide.stir(0.16)
 	_cheering = move_toward(_cheering, 0.0 if _cheer == null or now.down else 1.0, dt * 4.0)
 	if _cheer != null:
 		_cheer.lay_over(_pose, fmod(_cheer_time, 2.0) if _cheer_time > 2.0 else _cheer_time, _cheering)
@@ -1141,6 +1196,21 @@ func _lay_moves(now: SkaterState, t: SimTuning, dt: float) -> void:
 		_fall_time += dt
 		if _fall_time >= _fall.length:
 			_fall = null
+
+
+## Back over the boards: hands on top, up, one leg after the other, and down.
+func _climb(now: SkaterState, scene: Scene) -> void:
+	var climbs: bool = now.place == SkaterState.Place.OVER and not now.down and _doll == null
+	if climbs != _climbs:
+		_climbs = climbs
+		_glide.stir(0.3)
+	if not climbs:
+		return
+	var past: float = scene.rink.boards_distance(now.pos)
+	_world_tilt = Vector2.ZERO
+	_tilt = Vector2.ZERO
+	var done: float = clampf(inverse_lerp(Smash.CLIMB_REACH, -_tuning.skater_radius, past), 0.0, 1.0)
+	SkaterMoves.get_move(&"climb").lay_over(_pose, done, smoothstep(1.0, 0.6, past))
 
 
 ## Turns the whole pose on the spot.

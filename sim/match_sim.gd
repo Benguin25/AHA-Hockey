@@ -721,21 +721,28 @@ func _whistle_stuck_puck() -> void:
 func _update_shot(s: SkaterState, input: SkaterInput) -> void:
 	if puck.carrier != s.id:
 		s.windup = 0.0
+		s.swing = 0.0
 		return
-	if input.shoot:
+	if input.shoot and s.swing == 0.0:
 		# A press has to start with the puck, or already be winding up.
 		if s.windup > 0.0 or not s.shoot_was_down:
 			s.windup += DT
 	elif s.windup > 0.0:
-		_shoot(s, input.aim, Shooting.kind_of(s, tuning))
+		if Shooting.is_slap(s, tuning):
+			# The stick has to come down before it gets to the puck.
+			s.swing += DT
+			if s.swing < tuning.slap_swing_time:
+				return
+		_shoot(s, input.aim, Shooting.kind_of(s, tuning), input.assist)
 
 
-func _shoot(s: SkaterState, aim: Vector3, kind: String) -> void:
+func _shoot(s: SkaterState, aim: Vector3, kind: String, assist: bool = false) -> void:
 	var gap: float = IceSense.opponent_gap(self, s.pos, s.team)
 	var pressure: float = clampf(1.0 - gap / tuning.pressure_distance, 0.0, 1.0)
 	release_puck(s)
-	puck.vel = Shooting.release(s, puck.pos, aim, kind, pressure, tuning, rng)
+	puck.vel = Shooting.release(s, puck.pos, aim, kind, pressure, tuning, rng, assist)
 	s.windup = 0.0
+	s.swing = 0.0
 	_shot_live = true
 	emit(SimEvent.SHOT, puck.pos, s.id, puck.vel.length(), kind, s.team)
 
@@ -956,7 +963,7 @@ func _take_puck(s: SkaterState, input: SkaterInput) -> void:
 	if completed:
 		emit(SimEvent.PASS_DONE, puck.pos, from, 0.0, "", s.team, s.id)
 	if one_timer:
-		_shoot(s, input.aim, "one_timer")
+		_shoot(s, input.aim, "one_timer", input.assist)
 	elif one_touch:
 		# Leaves as soon as the button is up.
 		s.pass_charge = DT
