@@ -177,12 +177,12 @@ func test_lobby_names_ready_and_changes() -> void:
 	b.join.set_stage(Link.Stage.LOBBY)
 	b.join.set_stage(Link.Stage.READY)
 	var other := LobbySetup.new()
-	other.rules = [1, 3, 1, 1]
+	other.rules = [1, 3, 1, 1, 2, 3, 0, 3, 1, 2]
 	other.teams_open = false
 	a.host.propose(other)
 	talk.call()
 	check(not a.can_start() and b.status_here() == "NOT READY", "still ready for a game he had not seen")
-	check(b.setup().size() == 5 and not b.setup().teams_open, "the change did not arrive")
+	check(b.setup().size() == 5 and not b.setup().teams_open and b.setup().rules == other.rules, "the change did not arrive")
 	b.join.set_stage(Link.Stage.READY)
 	talk.call()
 	a.host.start_match(Link.Mode.VERSUS, League.Matchup.new(), 4, 1, other.rules, GameSettings.config_for(4, other.rules), load("res://tuning/sim.tres") as SimTuning)

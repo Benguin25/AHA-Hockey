@@ -210,6 +210,7 @@ skater_radius = 0.42
 lean_room = 0.14
 down_room = 0.22
 skater_height = 1.85
+game_speed = 1.0
 goal_pause = 2.0
 celly_time = 3.0
 celly_wait = 1.1

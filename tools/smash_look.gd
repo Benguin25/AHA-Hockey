@@ -65,9 +65,10 @@ func _tick() -> void:
 		(particles as GPUParticles3D).speed_scale = 1.0
 
 
-func _strip(shot: Dictionary) -> void:
+## Puts everyone in place and lands the hit or the shot. Returns where it happened.
+func _set_up(shot: Dictionary) -> Vector3:
 	var sim: MatchSim = _main.sim
-	var t: SimTuning = _main._sim_tuning
+	var t: SimTuning = _main.sim.tuning
 	var places := PackedVector2Array()
 	for s: SkaterState in sim.skaters:
 		places.append(Vector2(-6.0 + s.id * 2.4, 20.0))
@@ -79,7 +80,6 @@ func _strip(shot: Dictionary) -> void:
 	var victim: SkaterState = sim.skaters[3]
 	var hitter: SkaterState = sim.skaters[0]
 	var middle := Vector3(0, 0.8, -sim.rink.goal_line_z())
-	var kept: Array[float] = [t.over_chance, t.glass_break_chance, t.goalie_knock_chance, t.injury_chance]
 	t.over_chance = 1.0 if shot.get("over", false) else 0.0
 	t.glass_break_chance = 1.0
 	t.goalie_knock_chance = 1.0
@@ -105,6 +105,15 @@ func _strip(shot: Dictionary) -> void:
 		sim._shot_live = true
 		sim.puck.last_touch = 0
 		_main._remember()
+	return middle
+
+
+func _strip(shot: Dictionary) -> void:
+	var sim: MatchSim = _main.sim
+	var t: SimTuning = sim.tuning
+	var victim: SkaterState = sim.skaters[3]
+	var kept: Array[float] = [t.over_chance, t.glass_break_chance, t.goalie_knock_chance, t.injury_chance]
+	var middle: Vector3 = _set_up(shot)
 	var count: int = shot["count"]
 	var strip: Image = Image.create(CELL.x * COLUMNS, CELL.y * ceili(float(count) / COLUMNS), false, Image.FORMAT_RGB8)
 	for i: int in count:

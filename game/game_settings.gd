@@ -12,6 +12,10 @@ const CONFIGS: Array[String] = ["res://tuning/match.tres", "res://tuning/match_5
 ## How much the referee lets go, and the share of fouls he calls.
 const REFS: Array[String] = ["Off", "Lenient", "Normal", "Strict"]
 const STRICTNESS: Array[float] = [0.0, 0.4, 0.7, 1.0]
+const PRESETS: Array[String] = ["res://tuning/preset_sim.tres", "res://tuning/preset_normal.tres", "res://tuning/preset_arcade.tres"]
+const NORMAL: int = 1
+## In rules(), the sliders come after this many others.
+const PLAIN_RULES: int = 4
 const GRAPHICS: Array[String] = ["Low", "Medium", "High"]
 
 ## The check tools set this, so they never change the player's own settings.
@@ -23,6 +27,10 @@ var minutes: int = 4
 ## Which of PLAYERS: 3 on 3 or 5 on 5.
 var players: int = 0
 var refs: int = 2
+## Where each slider of tuning/sliders.tres stands.
+var picks: Array[int] = preset(NORMAL).picks.duplicate()
+## The last mix of his own, referee first, so trying a preset never loses it.
+var custom: Array[int] = []
 ## One for 3 on 3 and one for 5 on 5.
 var offside: Array[bool] = [false, true]
 var icing: Array[bool] = [false, true]
@@ -83,9 +91,76 @@ func dressed(side: int) -> TeamData:
 	return League.dressed(foe if side == 1 else team, wear[side] as League.Wear)
 
 
+static func sliders() -> RuleSliders:
+	return load("res://tuning/sliders.tres") as RuleSliders
+
+
+static func preset(which: int) -> RulePreset:
+	return load(PRESETS[which]) as RulePreset
+
+
+## Which preset these are, or -1 for a mix of his own.
+static func style_of(all: Array[int]) -> int:
+	for i: int in PRESETS.size():
+		if preset(i).refs == all[1] and preset(i).picks == all.slice(PLAIN_RULES):
+			return i
+	return -1
+
+
+static func style_name(all: Array[int]) -> String:
+	var which: int = style_of(all)
+	return "Custom" if which < 0 else preset(which).words
+
+
+## Everything that is not as it is in Normal, in a few words.
+static func slider_words(all: Array[int]) -> String:
+	var said: PackedStringArray = []
+	var usual: Array[int] = preset(NORMAL).picks
+	for i: int in usual.size():
+		var slider: RuleSlider = sliders().all[i]
+		if all[PLAIN_RULES + i] != usual[i]:
+			said.append("%s %s" % [slider.words.to_lower(), slider.steps[all[PLAIN_RULES + i]].to_lower()])
+	return "" if said.is_empty() else (said[0].left(1).to_upper() + ", ".join(said).substr(1))
+
+
+## The next preset, or back to his own mix.
+func next_style(way: int) -> void:
+	var stops: int = PRESETS.size() + int(not custom.is_empty())
+	var now: int = style_of(rules())
+	var next: int = posmod(now + way, stops) if now >= 0 else 0 if way > 0 else PRESETS.size() - 1
+	if next == PRESETS.size():
+		refs = custom[0]
+		picks = custom.slice(1)
+	else:
+		refs = preset(next).refs
+		picks = preset(next).picks.duplicate()
+
+
+func turn_slider(which: int, way: int) -> void:
+	picks[which] = posmod(picks[which] + way, sliders().all[which].steps.size())
+	keep_mix()
+
+
+func turn_refs(way: int) -> void:
+	refs = posmod(refs + way, REFS.size())
+	keep_mix()
+
+
+func keep_mix() -> void:
+	if style_of(rules()) < 0:
+		custom = [refs]
+		custom.append_array(picks)
+
+
 ## Everything the other end of an online game needs to play by the same rules.
 func rules() -> Array[int]:
-	return [players, refs, int(offside[players]), int(icing[players])]
+	var all: Array[int] = [players, refs, int(offside[players]), int(icing[players])]
+	all.append_array(picks)
+	return all
+
+
+static func rule_count() -> int:
+	return PLAIN_RULES + sliders().all.size()
 
 
 func config() -> MatchConfig:
@@ -93,7 +168,7 @@ func config() -> MatchConfig:
 
 
 static func good_rules(all: Array[int]) -> bool:
-	return all.size() == 4 and all[0] < PLAYERS.size() and all[1] < REFS.size() and all[2] < 2 and all[3] < 2
+	return all.size() == rule_count() and sliders().good(all.slice(PLAIN_RULES)) and all[0] < PLAYERS.size() and all[1] < REFS.size() and all[2] < 2 and all[3] < 2
 
 
 static func config_for(period_minutes: int, all: Array[int]) -> MatchConfig:
@@ -132,6 +207,15 @@ func read() -> void:
 	taught = bool(file.get_value("game", "taught", taught))
 	players = clampi(int(file.get_value("rules", "players", players)), 0, PLAYERS.size() - 1)
 	refs = clampi(int(file.get_value("rules", "refs", refs)), 0, REFS.size() - 1)
+	var kept: Array[int] = [clampi(int(file.get_value("custom", "refs", -1)), -1, REFS.size() - 1)]
+	for i: int in picks.size():
+		var slider: RuleSlider = sliders().all[i]
+		picks[i] = clampi(int(file.get_value("sliders", slider.key, picks[i])), 0, slider.steps.size() - 1)
+		kept.append(clampi(int(file.get_value("custom", slider.key, picks[i])), 0, slider.steps.size() - 1))
+	custom.clear()
+	if kept[0] >= 0:
+		custom = kept
+	keep_mix()
 	for i: int in PLAYERS.size():
 		offside[i] = bool(file.get_value("rules", "offside_%d" % PLAYERS[i], offside[i]))
 		icing[i] = bool(file.get_value("rules", "icing_%d" % PLAYERS[i], icing[i]))
@@ -156,6 +240,12 @@ func write() -> void:
 	file.set_value("game", "taught", taught)
 	file.set_value("rules", "players", players)
 	file.set_value("rules", "refs", refs)
+	for i: int in picks.size():
+		file.set_value("sliders", sliders().all[i].key, picks[i])
+		if not custom.is_empty():
+			file.set_value("custom", sliders().all[i].key, custom[i + 1])
+	if not custom.is_empty():
+		file.set_value("custom", "refs", custom[0])
 	for i: int in PLAYERS.size():
 		file.set_value("rules", "offside_%d" % PLAYERS[i], offside[i])
 		file.set_value("rules", "icing_%d" % PLAYERS[i], icing[i])

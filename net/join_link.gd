@@ -461,7 +461,7 @@ func _read_offer(p: Packet) -> void:
 	var wear := Vector2i(p.get_u8(), p.get_u8())
 	offer.minutes = p.get_u8()
 	offer.level = p.get_u8()
-	for i: int in 4:
+	for i: int in GameSettings.rule_count():
 		offer.rules.append(p.get_u8())
 	offer.tuning = (load("res://tuning/sim.tres") as SimTuning).duplicate() as SimTuning
 	var names: Array[StringName] = tuning_names(offer.tuning)

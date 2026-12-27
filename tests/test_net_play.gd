@@ -65,7 +65,7 @@ func test_three_minutes_at_200_ms() -> void:
 
 
 func test_three_minutes_of_five_on_five_with_every_rule() -> void:
-	var m := NetMatch.new(120.0, 15.0, 2.0, Link.Mode.VERSUS, 6, [1, 3, 1, 1])
+	var m := NetMatch.new(120.0, 15.0, 2.0, Link.Mode.VERSUS, 6, [1, 3, 1, 1, 2, 3, 3, 2, 3, 2])
 	_play(m, THREE_MINUTES)
 	_check_all(m, "5 on 5, 120 ms, 2% lost")
 	var seen: Dictionary[String, int] = {}

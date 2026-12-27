@@ -11,7 +11,7 @@ var wear := Vector2i(League.Wear.HOME, League.Wear.AWAY)
 var minutes: int = 4
 var level: int = 1
 ## As GameSettings.rules().
-var rules: Array[int] = [0, 2, 0, 0]
+var rules: Array[int] = GameSettings.new().rules()
 ## The host is done with the rules, so both pick teams now.
 var teams_open: bool = true
 
@@ -30,7 +30,7 @@ static func read(p: Packet) -> LobbySetup:
 	made.wear = Vector2i(p.get_u8(), p.get_u8())
 	made.minutes = p.get_u8()
 	made.level = p.get_u8()
-	for i: int in 4:
+	for i: int in made.rules.size():
 		made.rules[i] = p.get_u8()
 	var open: int = p.get_u8()
 	made.teams_open = open == 1
@@ -59,8 +59,8 @@ func size() -> int:
 
 
 func words() -> String:
-	return "%s, %d on %d\n%d min periods\nPenalties %s\nOffside %s, icing %s" % [
-		"Versus" if mode == Link.Mode.VERSUS else "Co-op", size(), size(), minutes, GameSettings.REFS[rules[1]].to_lower(),
+	return "%s, %d on %d\n%d min periods\n%s, penalties %s\nOffside %s, icing %s" % [
+		"Versus" if mode == Link.Mode.VERSUS else "Co-op", size(), size(), minutes, GameSettings.style_name(rules), GameSettings.REFS[rules[1]].to_lower(),
 		"on" if rules[2] else "off", "on" if rules[3] else "off"]
 
 

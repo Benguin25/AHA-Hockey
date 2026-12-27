@@ -3,6 +3,8 @@ extends CanvasLayer
 ## F1 panel. Builds a slider for every ranged value in the tuning resources, so
 ## a new value shows up here on its own. Changes apply immediately.
 
+signal changed
+
 const WIDTH: float = 520.0
 
 var _files: Dictionary[String, Resource] = {}
@@ -70,6 +72,7 @@ func reload() -> void:
 		for p: Dictionary in _ranged(saved):
 			_files[file].set(p["name"], saved.get(p["name"]))
 	_fill_rows()
+	changed.emit()
 	_status.text = "Back to the saved values."
 
 
@@ -120,7 +123,8 @@ func _add_slider(res: Resource, p: Dictionary) -> void:
 	row.add_child(number)
 	slider.value_changed.connect(func(value: float) -> void:
 		res.set(property, value)
-		number.text = _short(value))
+		number.text = _short(value)
+		changed.emit())
 
 
 static func _ranged(res: Resource) -> Array[Dictionary]:

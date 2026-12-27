@@ -39,7 +39,7 @@ var _rng := RandomNumberGenerator.new()
 
 
 func _init(ping: float, jitter: float, loss: float, mode: Link.Mode = Link.Mode.VERSUS, seed_value: int = 1,
-		p_rules: Array[int] = [0, 2, 0, 0]) -> void:
+		p_rules: Array[int] = GameSettings.new().rules()) -> void:
 	rules = p_rules
 	_rng.seed = seed_value
 	tuning = (load("res://tuning/net.tres") as NetTuning).duplicate() as NetTuning

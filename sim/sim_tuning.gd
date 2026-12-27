@@ -324,6 +324,9 @@ extends Resource
 @export_range(1, 2.5, 0.05) var skater_height: float
 
 @export_group("Flow")
+## How fast the ticks run, set by the game that shows it. The sim itself never looks.
+## The 1 is for a sim.tres somebody saved before this existed.
+@export_range(0.5, 1.5, 0.05) var game_speed: float = 1.0
 @export_range(0.5, 6, 0.1) var goal_pause: float
 ## Added to that in a real match, for the celebration.
 @export_range(0, 8, 0.1) var celly_time: float

@@ -104,6 +104,7 @@ func build(title: String, rows: Array[Row], last_words: String) -> void:
 		accept())
 	_big = UiKit.placed(stage, "", 180, Rect2(819, 766, 1000, 180), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_RIGHT)
 	_help = UiKit.placed(stage, "", 46, Rect2(619, 950, 1200, 60), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
 func open(p_line: int) -> void:
@@ -121,11 +122,15 @@ func close() -> void:
 
 
 func refresh() -> void:
+	var moved: bool = false
 	for i: int in _rows.size():
 		var before: String = _values[i].text
 		_values[i].text = _rows[i].value.call()
-		if watching and before != "" and _values[i].text != before and i != line:
-			_go_to.call_deferred(i)
+		# A preset changes several lines at once. The first one says it all.
+		if watching and not moved and before != "" and _values[i].text != before:
+			moved = true
+			if i != line:
+				_go_to.call_deferred(i)
 		_names[i].modulate = Color.WHITE if i == line else RESTING
 		_values[i].modulate = _names[i].modulate
 	var on_row: bool = line < _rows.size()

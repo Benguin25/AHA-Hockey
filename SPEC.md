@@ -50,7 +50,7 @@ One ruleset with sliders. The two modes are just saved slider positions, not sep
 | Goalie knockback from hard shots | Rare | Common |
 | Game speed | 1.0 | 1.1 |
 
-The big moments **can happen in both presets**. Sim only makes them rarer. The numbers behind the words are **[default]** and need tuning.
+The big moments **can happen in both presets**. Sim only makes them rarer. The numbers behind the words are **[default]** and need tuning. They are in `tuning/sliders.tres` and `tuning/preset_*.tres`. A third preset, Normal, is the game as it was before the sliders, and what it starts on.
 
 ## 6. Camera
 

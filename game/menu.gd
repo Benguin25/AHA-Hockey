@@ -22,7 +22,7 @@ signal online_closed
 
 ## SHARED is the match settings of a game with a friend, and RULES is where the
 ## friend watches the host set them. TEAMS is for both.
-enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, HOST, JOIN, SHARED, RULES }
+enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, HOST, JOIN, SHARED, RULES, SLIDERS }
 ## Playing alone, or which end of an online game this is.
 enum Role { ALONE, HOST, FRIEND }
 
@@ -40,12 +40,16 @@ var _page: Page = Page.MAIN
 ## Where Back goes from settings, and from controls.
 var _home: Page = Page.MAIN
 var _before_controls: Page = Page.SETTINGS
+var _before_sliders: Page = Page.MATCH
 var _boxes: MenuBoxes
 var _teams: TeamSelect
 var _match_list: MenuList
 var _shared_list: MenuList
 var _rules_list: MenuList
 var _settings_list: MenuList
+var _slider_list: MenuList
+## The line of the friend's list that sums up the sliders.
+var _style_row: MenuList.Row
 var _controls: ControlsPage
 var _pause: PauseList
 var _result: ResultPage
@@ -112,6 +116,10 @@ func go_back() -> bool:
 				_show(_before_controls)
 		Page.SETTINGS:
 			_show(_home)
+		Page.SLIDERS:
+			_show(_before_sliders)
+			var list: MenuList = _screens[_before_sliders]
+			list.open(list.line)
 		Page.MATCH:
 			_open_teams(1)
 		Page.TEAMS:
@@ -292,8 +300,9 @@ func _build_lists() -> void:
 			func() -> String: return "%d on %d" % [GameSettings.PLAYERS[settings.players], GameSettings.PLAYERS[settings.players]], _next_players),
 		MenuList.Row.new("Periods", "periods", "How long each of the three periods lasts.",
 			func() -> String: return "%d min" % settings.minutes, _next_minutes),
-		MenuList.Row.new("Penalties", "penalties", "How much the referee calls.",
-			func() -> String: return GameSettings.REFS[settings.refs], _next_refs),
+		_style(),
+		MenuList.Row.new("Sliders", "hits", "Set hits, glass, injuries and more one by one.",
+			func() -> String: return "", func(_way: int) -> void: _open_sliders()),
 		MenuList.Row.new("Offside", "offside", "Whistle if you cross the blue line before the puck.",
 			func() -> String: return on_off.call(settings.offside[settings.players]), _next_offside),
 		MenuList.Row.new("Icing", "icing", "Whistle if you fire the puck the length of the ice.",
@@ -311,6 +320,7 @@ func _build_lists() -> void:
 	_shared_list = _list(Page.SHARED, "Match settings", shared, "Next")
 	_shared_list.finished.connect(open_lobby)
 	_build_rules()
+	_build_sliders()
 	rows.insert(1, level)
 	_match_list = _list(Page.MATCH, "Match settings", rows, "Start")
 	_match_list.finished.connect(func() -> void: play_chosen.emit())
@@ -337,6 +347,36 @@ func _build_lists() -> void:
 	_settings_list.finished.connect(func() -> void: go_back())
 
 
+## Saved slider positions.
+func _style() -> MenuList.Row:
+	return MenuList.Row.new("Style", "style", "Sim is closest to real hockey. Arcade is faster and wilder.",
+		func() -> String: return GameSettings.style_name(settings.rules()), func(way: int) -> void:
+			settings.next_style(way)
+			_changed())
+
+
+func _build_sliders() -> void:
+	var rows: Array[MenuList.Row] = [_style()]
+	var all: Array[RuleSlider] = GameSettings.sliders().all
+	for i: int in all.size():
+		rows.append(MenuList.Row.new(all[i].words, all[i].picture, all[i].help,
+			func() -> String: return all[i].steps[settings.picks[i]], func(way: int) -> void:
+				settings.turn_slider(i, way)
+				_changed()))
+	rows.append(MenuList.Row.new("Penalties", "penalties", "How much the referee calls.",
+		func() -> String: return GameSettings.REFS[settings.refs], func(way: int) -> void:
+			settings.turn_refs(way)
+			_changed()))
+	_slider_list = _list(Page.SLIDERS, "Sliders", rows, "Back")
+	_slider_list.finished.connect(func() -> void: go_back())
+
+
+func _open_sliders() -> void:
+	_before_sliders = _page
+	_show(Page.SLIDERS)
+	_slider_list.open(0)
+
+
 ## What the host is setting, on his friend's screen.
 func _build_rules() -> void:
 	var shows := func(words: String, picture: String, value: Callable) -> MenuList.Row:
@@ -347,10 +387,12 @@ func _build_rules() -> void:
 		shows.call("Mode", "versus", func(s: LobbySetup) -> String: return "Versus" if s.mode == Link.Mode.VERSUS else "Co-op"),
 		shows.call("Players", "players", func(s: LobbySetup) -> String: return "%d on %d" % [s.size(), s.size()]),
 		shows.call("Periods", "periods", func(s: LobbySetup) -> String: return "%d min" % s.minutes),
+		shows.call("Style", "style", func(s: LobbySetup) -> String: return GameSettings.style_name(s.rules)),
 		shows.call("Penalties", "penalties", func(s: LobbySetup) -> String: return GameSettings.REFS[s.rules[1]]),
 		shows.call("Offside", "offside", func(s: LobbySetup) -> String: return "On" if s.rules[2] else "Off"),
 		shows.call("Icing", "icing", func(s: LobbySetup) -> String: return "On" if s.rules[3] else "Off"),
 		shows.call("Level", "level", func(s: LobbySetup) -> String: return GameSettings.LEVEL_NAMES[s.level] if s.mode == Link.Mode.COOP else "Co-op only")]
+	_style_row = rows[3]
 	_rules_list = _list(Page.RULES, "Match settings", rows, "Leave")
 	_rules_list.watching = true
 	_rules_list.finished.connect(func() -> void: go_back())
@@ -617,7 +659,9 @@ func show_online(online: Online) -> void:
 		_hear_lineup()
 	if not visible:
 		return
-	var in_lobby: bool = _page in [Page.SHARED, Page.RULES] or _page == Page.TEAMS and _shared
+	if online.join != null and online.setup() != null:
+		_style_row.help = GameSettings.slider_words(online.setup().rules)
+	var in_lobby: bool = _page in [Page.SHARED, Page.RULES] or _page == Page.SLIDERS and _before_sliders == Page.SHARED or _page == Page.TEAMS and _shared
 	if in_lobby and not together:
 		_show(Page.HOST if hosting else Page.JOIN)
 		_let_friend_pick(false)
@@ -637,11 +681,6 @@ func show_online(online: Online) -> void:
 
 func _next_players(way: int = 1) -> void:
 	settings.players = posmod(settings.players + way, GameSettings.PLAYERS.size())
-	_changed()
-
-
-func _next_refs(way: int = 1) -> void:
-	settings.refs = posmod(settings.refs + way, GameSettings.REFS.size())
 	_changed()
 
 
@@ -708,5 +747,5 @@ func refresh() -> void:
 
 
 func _refresh() -> void:
-	for list: MenuList in [_match_list, _shared_list, _rules_list, _settings_list]:
+	for list: MenuList in [_match_list, _shared_list, _rules_list, _settings_list, _slider_list]:
 		list.refresh()

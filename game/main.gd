@@ -29,6 +29,9 @@ var online: Online
 var lessons: Tutorial
 
 var _sim_tuning: SimTuning
+## The same with the sliders on top. This is what the matches here are played with.
+var _played := SimTuning.new()
+var _picks: Array[int] = []
 var _camera_tuning: CameraTuning
 var _net_tuning: NetTuning
 ## Who plays whom in this match, and in whose building.
@@ -102,6 +105,7 @@ func _ready() -> void:
 	add_child(panel)
 	var files: Dictionary[String, Resource] = {SIM_FILE: _sim_tuning, CAMERA_FILE: _camera_tuning, NET_FILE: _net_tuning}
 	panel.build(files)
+	panel.changed.connect(_use_sliders)
 	sounds = SoundBoard.new()
 	add_child(sounds)
 	menu = Menu.new()
@@ -150,6 +154,20 @@ func _listen_to_host() -> void:
 	online.join.replay_called.connect(_on_replay_called)
 	online.join.truth_moved.connect(_record_truth)
 	online.join.match_offered.connect(_start_as_friend)
+
+
+## Puts the sliders on top of the tuning. Works in the middle of a match too, for F1.
+func _use_sliders(picks: Array[int] = _picks) -> void:
+	_picks = picks
+	GameSettings.sliders().apply(_sim_tuning, _picks, _played)
+	# Two games have to run at the same speed.
+	if sim != null and sim.tuning == _played and not online.connected():
+		_run_at(_played.game_speed)
+
+
+## A faster game is the same game with quicker ticks, so nothing else about it changes.
+func _run_at(speed: float) -> void:
+	Engine.physics_ticks_per_second = clampi(roundi(MatchSim.TICKS_PER_SECOND * speed), MatchSim.TICKS_PER_SECOND / 2, MatchSim.TICKS_PER_SECOND * 2)
 
 
 func _use_settings() -> void:
@@ -212,7 +230,8 @@ func _open_lobby() -> void:
 ## A match behind the menu. It may start again while you wait for a friend.
 func _start_demo() -> void:
 	_matchup = settings.matchup()
-	_open_match(_new_sim(settings.config(), [_level(1), _level(settings.level)], _sim_tuning), false, false)
+	_use_sliders(settings.picks.duplicate())
+	_open_match(_new_sim(settings.config(), [_level(1), _level(settings.level)], _played), false, false)
 	_demo = true
 	_cut_to(CameraShots.Show.MENU)
 
@@ -286,7 +305,8 @@ func start(practice: bool, intro: bool = false) -> void:
 		_matchup.home = HUMAN_TEAM
 	var levels: Array[AiLevel] = [_level(1), _level(1 if practice else settings.level)]
 	var config: MatchConfig = load("res://tuning/practice.tres") as MatchConfig if practice else settings.config()
-	_open_match(_new_sim(config, levels, _sim_tuning), practice, intro)
+	_use_sliders(settings.picks.duplicate())
+	_open_match(_new_sim(config, levels, _played), practice, intro)
 	hud.tutorial = not practice and not settings.taught
 
 
@@ -294,7 +314,9 @@ func start(practice: bool, intro: bool = false) -> void:
 func start_tutorial() -> void:
 	online.close()
 	_matchup = League.Matchup.new(settings.team, settings.foe)
-	_open_match(_new_sim(load("res://tuning/tutorial.tres") as MatchConfig, [_level(1), _level(0)], _sim_tuning), true, false)
+	# The lessons are timed for the normal game.
+	_use_sliders(GameSettings.preset(GameSettings.NORMAL).picks)
+	_open_match(_new_sim(load("res://tuning/tutorial.tres") as MatchConfig, [_level(1), _level(0)], _played), true, false)
 	lessons = Tutorial.new(load("res://data/tutorial.tres") as LessonPlan, sim, seat)
 	lessons.changed.connect(func() -> void: hud.show_lesson(lessons))
 	lessons.placed.connect(_on_lesson_placed)
@@ -324,8 +346,9 @@ func _start_as_host() -> void:
 	var versus: bool = menu.mode == Link.Mode.VERSUS
 	var levels: Array[AiLevel] = [_level(1), _level(1 if versus else settings.level)]
 	var config: MatchConfig = settings.config()
-	online.host.start_match(menu.mode, _matchup, settings.minutes, settings.level, settings.rules(), config, _sim_tuning)
-	_open_match(_new_sim(config, levels, _sim_tuning), false, true)
+	_use_sliders(settings.picks.duplicate())
+	online.host.start_match(menu.mode, _matchup, settings.minutes, settings.level, settings.rules(), config, _played)
+	_open_match(_new_sim(config, levels, _played), false, true)
 	_friend_seat = HumanSeat.new(1 if versus else 0, sim.centre_of(1 if versus else 0).id)
 	if not versus:
 		HumanSeat.share(seat, _friend_seat, sim)
@@ -387,6 +410,7 @@ func _open_match(p_sim: MatchSim, practice: bool, intro: bool) -> void:
 		shots.setup(p_sim.rink)
 		_build_world(p_sim.rink, p_sim.roster_of(HUMAN_TEAM))
 	sim = p_sim
+	_run_at(sim.tuning.game_speed)
 	stats = MatchStats.new()
 	rink_view.marks.clean()
 	seat = HumanSeat.new(HUMAN_TEAM, sim.centre_of(HUMAN_TEAM).id)
@@ -877,7 +901,8 @@ func _process(delta: float) -> void:
 		_show_replay(delta)
 		return
 	var blend: float = Engine.get_physics_interpolation_fraction()
-	var puck_at: Vector3 = _draw_play(sim, blend, delta)
+	# Legs and arms keep up with the game speed.
+	var puck_at: Vector3 = _draw_play(sim, blend, delta * sim.tuning.game_speed)
 	_mend(delta)
 	box_men.show_state(delta)
 	var me: SkaterState = sim.skaters[seat.skater]

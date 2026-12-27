@@ -5,6 +5,7 @@ extends SceneTree
 
 ## Add "five" at the end for 5-on-5 on the wide rink.
 static var five: bool = false
+## "style=sim" or "style=arcade" anywhere plays with that preset.
 ## After that "left" makes team 0 all lefties and team 1 all righties, and "right" has no lefties.
 static var hands: String = ""
 
@@ -24,13 +25,24 @@ func _initialize() -> void:
 	quit(0)
 
 
+static func _style() -> RulePreset:
+	for i: int in GameSettings.PRESETS.size():
+		if OS.get_cmdline_user_args().has("style=" + GameSettings.preset(i).words.to_lower()):
+			return GameSettings.preset(i)
+	return GameSettings.preset(GameSettings.NORMAL)
+
+
 static func _level(name: String) -> AiLevel:
 	return load("res://tuning/ai_%s.tres" % name) as AiLevel
 
 
 static func _play(seed_value: int, levels: Array[AiLevel]) -> Dictionary:
 	var config: MatchConfig = load("res://tuning/match_5.tres" if five else "res://tuning/match.tres") as MatchConfig
-	var sim := MatchSim.new(load(config.rink_file) as RinkSpec, load("res://tuning/sim.tres") as SimTuning,
+	var style: RulePreset = _style()
+	config.ref_strictness = GameSettings.STRICTNESS[style.refs]
+	var tuning := SimTuning.new()
+	GameSettings.sliders().apply(load("res://tuning/sim.tres") as SimTuning, style.picks, tuning)
+	var sim := MatchSim.new(load(config.rink_file) as RinkSpec, tuning,
 		config, seed_value, levels, load(config.ai_file) as AiTuning)
 	if hands != "right":
 		var both: Array[PackedInt32Array] = []

@@ -38,6 +38,10 @@ func _ready() -> void:
 	AudioServer.set_bus_mute(0, true)
 	var bot := Bot.new()
 	bot.main = _main
+	# Whatever is saved on this PC, start from Normal.
+	_main.settings.refs = GameSettings.preset(GameSettings.NORMAL).refs
+	_main.settings.picks = GameSettings.preset(GameSettings.NORMAL).picks.duplicate()
+	_main.settings.custom.clear()
 	_main.add_child(bot)
 	_main._input = bot
 	_main._net_tuning.fake_ping = 0.0 if _args[0] == "host" else float(_args[2])
@@ -77,6 +81,9 @@ func _run() -> void:
 		_main.menu._shared_list._go_to(2)
 		for i: int in 2:
 			_main.menu._shared_list._arrow_buttons[0].pressed.emit()
+		# And from Normal to Arcade.
+		_main.menu._shared_list._go_to(3)
+		_main.menu._shared_list.steer(Vector2i.RIGHT)
 		await get_tree().create_timer(1.5).timeout
 		await _shot("rules_changed")
 		_main.menu.open_lobby()
@@ -130,6 +137,8 @@ func _run() -> void:
 	AudioServer.set_bus_mute(0, true)
 	while not _main.online.link().playing():
 		await get_tree().process_frame
+	print("%s: %s style, huge hits from %.2f, %d ticks a second" % [_args[0], GameSettings.style_name(_main.online.setup().rules),
+		_main.sim.tuning.smash_force, Engine.physics_ticks_per_second])
 	_frames.clear()
 	if _args[3] in ["crash", "none", "both", "one"]:
 		await _to_the_end(hosting)

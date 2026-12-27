@@ -113,13 +113,13 @@ Build it in this order:
 ## 6. Rules and refs
 
 - Penalties, refs, the box and power plays. Offside and icing with toggles. Shootout. **Built, along with 5-on-5.**
-- Sliders and the Sim and Arcade presets.
+- Sliders and the Sim and Arcade presets. **Built.**
 
 **Tests:** manpower is always correct after stacked penalties, goals on the power play and overtime.
 
 ## 7. The arcade layer
 
-One at a time, each playable before the next. **All eight are built.** The sliders come with milestone 6:
+One at a time, each playable before the next. **All eight are built.** The sliders came with milestone 6:
 
 1. Bigger hits with ragdolls
 2. Automatic slow-motion replays with skip

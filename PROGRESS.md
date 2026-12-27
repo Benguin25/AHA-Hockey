@@ -10,14 +10,52 @@
 - **Milestone 8 (looks and sound): built, waiting for Ben to play it.** Full arena with a crowd that reacts, new ice and nets, new animation, camera shots, menus and HUD, graphics levels, all new sound.
 - **Milestone 5 (online): built and tested on one PC. Not proven between two houses yet**, so it is not tagged as finished. Versus and co-op both work.
 - **Tutorial (Ben asked for it): built, waiting for Ben to play it.** 17 playable lessons from TUTORIAL in the main menu. Every one can be skipped.
-- **Ben's big request (loose-puck physics, one-button moves, skating backwards, refs, penalties, rules menu, 5-on-5, online lobby): built, waiting for Ben to play it.** This covers most of milestone 6. Still open there: sliders and the Sim and Arcade presets.
+- **Ben's big request (loose-puck physics, one-button moves, skating backwards, refs, penalties, rules menu, 5-on-5, online lobby): built, waiting for Ben to play it.** This covers most of milestone 6.
 - **Fixes (offside, boards, passing room) and milestone 7 (arcade layer): built, waiting for Ben to play them.** Huge hits, glass, over the boards, injuries, flattened goalies, cross-checks, slashes, replays and fights. All of it works online in tests on one machine.
 - **Ben's feedback on 0.6.0 (smoother hits, fights during play, faceoffs, real-looking players): built, waiting for Ben to play it.** Version 0.7.0, protocol 7. See "Version 0.7.0" below.
 - **Ben's list after 0.7.0 (goalie holds, cellies, penalty replays, smoother everything): built, waiting for Ben to play it.** Version 0.8.0, protocol 9. See "Version 0.8.0" below.
 - **Ben's list after 0.8.0 (smooth online, Zach can host, lefties, sticks): built, waiting for Ben to play it.** Version 0.9.0, protocol 10. See "Version 0.9.0" below.
 - **New menus, eight teams, three jerseys each (Ben picked the mockup and asked for the rest): built, waiting for Ben to play it.** Version 0.10.0, protocol 11. See "Version 0.10.0" below.
 - **New player model, idle animation, and every other screen (Ben's picks from the mockups): built, waiting for Ben to play it.** Version 0.11.0, protocol 12. See "Version 0.11.0" below.
-- **Order from here:** Ben's feedback, the two-house test for 5, then created players, and the Sim and Arcade presets with sliders (rest of 6, and 9). After that, Be a Pro.
+- **Milestone 6 (rules and refs): built, waiting for Ben to play it.** The sliders and the Sim and Arcade presets were the last part. Version 0.12.0, protocol 14. See below.
+- **Order from here:** Ben's feedback, the two-house test for 5, then created players (9). After that, Be a Pro.
+
+## Version 0.12.0: sliders and presets
+
+Protocol 14. Older copies cannot join.
+
+- **Style** in Match settings: Sim, Normal or Arcade. **Sliders**, under it, opens the seven one by one. A mix of your own is called Custom, and trying a preset does not lose it.
+- **Normal is the game exactly as it was**, and what it starts on (a test checks it). It is not in the spec: without it, trying Sim would have been a one-way street. A saved penalties setting other than Normal shows as Custom.
+- Sliders multiply the values in `tuning/sim.tres` (`tuning/sliders.tres`, positions in `tuning/preset_*.tres`), so F1 still works in every position.
+- **Game speed** changes how many ticks run a second (66 at 1.1x), not the sim. The game clock runs faster too. Replays do not.
+- Practice uses the sliders. The tutorial always plays Normal.
+- Online the host's sliders count, and the friend sees the style and what differs from Normal.
+- Penalties moved from Match settings to Sliders. Menu pictures come from `tools/slider_photos.tscn`.
+
+| Slider | Sim | Normal | Arcade |
+|---|---|---|---|
+| Hit power | Medium | Medium | High (10% easier to flatten, 20% more push) |
+| Broken glass | Rare (x0.3) | Normal | Common (x1.8, pucks x2) |
+| Over boards | Rare (x0.35) | Normal | Common (from up to 4 m out, was 1.8) |
+| Injuries | Low (x0.4) | Medium | Medium |
+| Goalie falls | Rare (x0.35) | Normal | Common (x2.2) |
+| Game speed | 1.0 | 1.0 | 1.1 |
+| Penalties | Strict | Normal | Lenient |
+
+Measured, Pro vs Pro, 40 games of 3-on-3 each:
+
+| Per game | Sim | Normal | Arcade |
+|---|---|---|---|
+| Goals per team | 3.3 | 3.4 | 3.4 |
+| Saves / passes | 80.1 / 67.3% | 80.5 / 67.7% | 79.4 / 68.2% |
+| Huge hits | 1.5 | 1.3 | 2.4 |
+| Broken panes | 0.3 | 0.8 | 1.5 |
+| Over the boards | 0.05 | 0.13 | 0.7 |
+| Injuries | 0.17 | 0.25 | 0.28 |
+| Goalies knocked over | 0.5 | 1.3 | 3.2 |
+| Penalties | 2.5 | 2.2 | 1.0 |
+
+No bad numbers, puck never still over 1.7 s. Versus and co-op ran on Arcade with two copies on this PC, both at 66 ticks. 5-on-5 on Arcade, 10 games: 1.7 goals per team, 82% saves, 69% passes (2.0 goals in 0.9.0, still low). The built exe starts and closes without errors.
 
 ## Version 0.11.3: hands on the stick, glowing jerseys, friend watches the rules
 
@@ -145,6 +183,8 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 | Tests | `powershell -ExecutionPolicy Bypass -File tools\test.ps1` |
 | 40 AI-vs-AI games (about 2 minutes) | `powershell -ExecutionPolicy Bypass -File tools\ai_games.ps1 -Games 40 -Team0 pro -Team1 pro` |
 | 5-on-5 AI games (10 take about a minute) | add `-Five` to the line above |
+| AI games on a preset | add `-Style sim` or `-Style arcade`. `-AtOnce 3` uses fewer cores |
+| Take the slider pictures again | `godot --path . --windowed --resolution 1920x1080 res://tools/slider_photos.tscn`, then import |
 | Pictures of refs, penalties, the box, the shootout and 5-on-5 | `godot --path . --windowed --resolution 1920x1080 res://tools/rules_look.tscn` |
 | Film strips of the deke, toe drag, spin and backwards | the same with `res://tools/moves_look.tscn` |
 | Screenshots (real game, fake keys and mouse) | `powershell -ExecutionPolicy Bypass -File tools\screenshots.ps1` |
@@ -175,6 +215,7 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 
 ## Waiting on Ben
 
+- **Play a game on Sim and one on Arcade** and say whether they feel different enough, and whether 1.1x is too fast.
 - **Pick a mockup** for Online, Lobby, Join a friend, Pause, Controls and Final score.
 - **Try the new menus and jerseys** and say which special jerseys are not cool enough.
 - **Two-house test with Zach:** both ways, with Zach hosting by friend code once. One full versus game and one full co-op game. Both need the same `AHAHockey.exe`. Write down what the host screen says about the router and the ping shown top right.

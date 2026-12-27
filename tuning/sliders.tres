@@ -1,0 +1,80 @@
+[gd_resource type="Resource" script_class="RuleSliders" format=3]
+
+[ext_resource type="Script" path="res://sim/rule_sliders.gd" id="1"]
+[ext_resource type="Script" path="res://sim/rule_slider.gd" id="2"]
+
+[sub_resource type="Resource" id="hits"]
+script = ExtResource("2")
+key = "hits"
+words = "Hit power"
+help = "How hard hits land, and how easily a man goes down."
+picture = "hits"
+steps = PackedStringArray("Low", "Medium", "High")
+factors = Dictionary[StringName, PackedFloat32Array]({
+&"knock_down_force": PackedFloat32Array(1.15, 1, 0.9),
+&"smash_force": PackedFloat32Array(1.15, 1, 0.9),
+&"hit_push": PackedFloat32Array(0.85, 1, 1.2),
+&"smash_push": PackedFloat32Array(0.85, 1, 1.2)
+})
+
+[sub_resource type="Resource" id="glass"]
+script = ExtResource("2")
+key = "glass"
+words = "Broken glass"
+help = "How often a man or a puck smashes the glass."
+picture = "glass"
+steps = PackedStringArray("Off", "Rare", "Normal", "Common")
+factors = Dictionary[StringName, PackedFloat32Array]({
+&"glass_break_chance": PackedFloat32Array(0, 0.3, 1, 1.8),
+&"glass_shot_chance": PackedFloat32Array(0, 0.3, 1, 2)
+})
+
+[sub_resource type="Resource" id="over"]
+script = ExtResource("2")
+key = "over"
+words = "Over boards"
+help = "How often a hit sends a man over the boards."
+picture = "over"
+steps = PackedStringArray("Off", "Rare", "Normal", "Common")
+factors = Dictionary[StringName, PackedFloat32Array]({
+&"over_chance": PackedFloat32Array(0, 0.35, 1, 1),
+&"over_slide": PackedFloat32Array(1, 1, 1, 2.2),
+&"over_speed": PackedFloat32Array(1, 1, 1, 0.8)
+})
+
+[sub_resource type="Resource" id="injuries"]
+script = ExtResource("2")
+key = "injuries"
+words = "Injuries"
+help = "How often a huge hit ends a man's night."
+picture = "injuries"
+steps = PackedStringArray("Off", "Low", "Medium", "High")
+factors = Dictionary[StringName, PackedFloat32Array]({
+&"injury_chance": PackedFloat32Array(0, 0.4, 1, 2)
+})
+
+[sub_resource type="Resource" id="goalie"]
+script = ExtResource("2")
+key = "goalie"
+words = "Goalie falls"
+help = "How often a hard shot knocks the goalie over."
+picture = "goalie"
+steps = PackedStringArray("Off", "Rare", "Normal", "Common")
+factors = Dictionary[StringName, PackedFloat32Array]({
+&"goalie_knock_chance": PackedFloat32Array(0, 0.35, 1, 2.2)
+})
+
+[sub_resource type="Resource" id="speed"]
+script = ExtResource("2")
+key = "speed"
+words = "Game speed"
+help = "How fast everything runs, the clock too."
+picture = "versus"
+steps = PackedStringArray("0.9x", "1.0x", "1.1x", "1.2x")
+factors = Dictionary[StringName, PackedFloat32Array]({
+&"game_speed": PackedFloat32Array(0.9, 1, 1.1, 1.2)
+})
+
+[resource]
+script = ExtResource("1")
+all = Array[ExtResource("2")]([SubResource("hits"), SubResource("glass"), SubResource("over"), SubResource("injuries"), SubResource("goalie"), SubResource("speed")])
