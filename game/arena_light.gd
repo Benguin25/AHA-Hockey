@@ -7,10 +7,13 @@ const ICE_LAYER: int = 1
 
 var _lamps: Array[DirectionalLight3D] = []
 var _picture: Environment
+## The one in the ice, once there is ice, and whether this graphics level has it.
+var mirror: IceMirror
+var mirrors: bool = false
 
 
 ## 0 low, 1 medium, 2 high. Low draws fewer pixels and one shadow, medium drops
-## the soft shading in corners.
+## the soft shading in corners. Only high has men and boards mirrored in the ice.
 func set_quality(level: int) -> void:
 	var view: Viewport = get_viewport()
 	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if level == 0 else Viewport.SCALING_3D_MODE_BILINEAR
@@ -20,11 +23,18 @@ func set_quality(level: int) -> void:
 	view.mesh_lod_threshold = [4.0, 2.0, 1.0][level]
 	_picture.ssao_enabled = level == 2
 	_picture.glow_enabled = level > 0
+	mirrors = level == 2
+	if is_instance_valid(mirror):
+		mirror.turn_on(mirrors)
 	for i: int in _lamps.size():
 		_lamps[i].shadow_enabled = i == 0 or level > 0
 	# Too few samples and the soft edge of a shadow breaks up into dots.
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][level])
 	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096][level], true)
+
+
+func picture() -> Environment:
+	return _picture
 
 
 func _ready() -> void:
@@ -69,7 +79,7 @@ func _lamp(turn: Vector3, energy: float, colour: Color, softness: float) -> void
 	lamp.light_energy = energy
 	lamp.light_color = colour
 	lamp.light_angular_distance = softness
-	lamp.light_cull_mask = ICE_LAYER
+	lamp.light_cull_mask = ICE_LAYER | IceMirror.FLAT_LAYER
 	lamp.shadow_enabled = true
 	lamp.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	lamp.directional_shadow_max_distance = 62.0

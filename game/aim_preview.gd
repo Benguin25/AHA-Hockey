@@ -22,6 +22,7 @@ func _init() -> void:
 	_line_paint.shader = load("res://game/shaders/pass_line.gdshader") as Shader
 	var strip := PlaneMesh.new()
 	_line = Materials.add(self, strip, _line_paint)
+	_line.layers = IceMirror.FLAT_LAYER
 	_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -33,6 +34,7 @@ func _mark(ink: Color, size: float) -> MeshInstance3D:
 	var face := QuadMesh.new()
 	face.size = Vector2(size, size)
 	var mark: MeshInstance3D = Materials.add(self, face, paint)
+	mark.layers = IceMirror.FLAT_LAYER
 	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mark
 

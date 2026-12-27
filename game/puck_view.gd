@@ -18,6 +18,7 @@ func build(t: SimTuning) -> void:
 	var ground := PlaneMesh.new()
 	ground.size = Vector2(0.86, 0.86)
 	_ring = Materials.add(self, ground, halo)
+	_ring.layers = IceMirror.FLAT_LAYER
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 

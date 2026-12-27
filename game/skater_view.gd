@@ -325,6 +325,7 @@ func build(kit: TeamData, spot: int, who: int, id: int = who) -> void:
 	_marks_paint = ShaderMaterial.new()
 	_marks_paint.shader = load("res://game/shaders/player_mark.gdshader") as Shader
 	_marks = Materials.add(self, ground, _marks_paint, Vector3(0, 0.012, 0))
+	_marks.layers = IceMirror.FLAT_LAYER
 	_marks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_marks.visible = false
 

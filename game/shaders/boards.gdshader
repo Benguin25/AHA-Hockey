@@ -11,6 +11,9 @@ uniform float ad_length = 4.6;
 uniform float around;
 uniform sampler2D ads : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wear : filter_linear_mipmap_anisotropic, repeat_enable;
+// What the skates have thrown at it this period. R: how thick.
+uniform sampler2D snow : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float snow_height = 2.4;
 
 varying vec3 at;
 
@@ -47,7 +50,13 @@ void fragment() {
 	c *= 1.0 - 0.5 * line(up - 0.2, 0.012);
 	// Darker into the corner with the ice.
 	c *= mix(0.55, 1.0, smoothstep(0.0, 0.16, up));
+	// The boards are white too, so snow on them shows by the shade under each lump.
+	vec2 there = vec2(UV.x / around, up / snow_height);
+	float thick = texture(snow, there).r;
+	float above = texture(snow, there + vec2(0.0, 0.028 / snow_height)).r;
+	c = mix(c, vec3(0.93, 0.96, 1.0) * (1.0 - 0.35 * clamp(above - thick, 0.0, 1.0)), smoothstep(0.05, 0.45, thick) * 0.92);
+	c *= 1.0 - 0.30 * clamp(above - thick, 0.0, 1.0);
 	ALBEDO = c;
-	ROUGHNESS = 0.34;
+	ROUGHNESS = mix(0.34, 0.9, thick);
 	SPECULAR = 0.45;
 }

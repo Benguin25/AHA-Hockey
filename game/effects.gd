@@ -16,6 +16,9 @@ const TRAIL_SOLID := Vector2(0.45, 0.95)
 ## Steps in its round end.
 const TRAIL_TIP: int = 5
 
+## Where thrown snow stays. Null in a replay, which has shown it all before.
+var snow: BoardSnow
+
 var _sprays: Array[GPUParticles3D] = []
 var _bursts: Array[GPUParticles3D] = []
 var _next_burst: int = 0
@@ -41,6 +44,7 @@ func build(skaters: int) -> void:
 	paint.shader = load("res://game/shaders/trail.gdshader") as Shader
 	var node: MeshInstance3D = Materials.add(self, _trail, paint)
 	_trail_node = node
+	node.layers = IceMirror.FLAT_LAYER
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -112,6 +116,8 @@ func spray_from(before: SkaterState, now: SkaterState) -> void:
 	node.emitting = strength > 0.02
 	if not node.emitting:
 		return
+	if snow != null:
+		snow.throw(now.pos, way, strength)
 	node.amount_ratio = strength
 	node.position = Vector3(now.pos.x, 0.06, now.pos.y)
 	var flat: Vector2 = way.normalized()
@@ -122,6 +128,8 @@ func spray_from(before: SkaterState, now: SkaterState) -> void:
 
 ## A puff of snow at a hit or a hard stop against something.
 func burst(at: Vector3, strength: float) -> void:
+	if snow != null:
+		snow.burst(Vector2(at.x, at.z), strength)
 	var node: GPUParticles3D = _bursts[_next_burst]
 	_next_burst = (_next_burst + 1) % BURSTS
 	node.position = at + Vector3(0, 0.35, 0)

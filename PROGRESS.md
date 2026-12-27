@@ -27,7 +27,24 @@
 - **Season mode (Ben's overnight list):** version 0.19.0, protocol 20. See below. Waiting for Ben to play it.
 - **AHA Hockey 26: Be a Pro, full rosters and the opening (milestone 10, Ben's asks):** version 0.20.0, protocol 21. See below. Waiting for Ben to play it.
 - **Aim, sticks, bodies, falls, glass (Ben's list after 0.20.0):** version 0.21.0, protocol 21. See below. Waiting for Ben to play it.
+- **Five visual ideas (Ben picked all of them):** version 0.22.0, protocol 21. See below. Waiting for Ben to play it.
 - **Order from here:** Ben's feedback, the two-house test for 5.
+
+## Version 0.22.0: hits, puck, jerseys, snow, ice
+
+Protocol 21. Nothing in `sim/` changed.
+
+- **Freeze on big hits:** everything stands still for 0.1 s on a huge hit, a broken pane, a man over the boards or a flattened goalie, and half as long on any other knock-down. The camera still shakes, and clicks made meanwhile count. Not online, where two games have to keep time, and not in replays. `Engine.time_scale` does not slow the ticks in Godot, so `main.gd` holds them itself.
+- **Puck streak:** longer, wider, redder and more solid the faster the puck goes, from 15 to 41 m/s. It faces the camera, so replays see it too. Numbers at the top of `effects.gd`.
+- **Jerseys:** the hem and sleeves trail behind him, swing on after a turn, a stop or a hit, and flap at speed. `cloth.gd` is a weight on a spring, `kit.gdshader` bends the cloth. Goalies and officials too.
+- **Snow on the boards and glass:** hard stops and hits near the wall leave snow on it until the period ends. `board_snow.gd`.
+- **Ice reflections:** the men, nets and boards are drawn again from under the ice (`ice_mirror.gd`). Graphics on High only.
+
+New tuning: `hit_freeze` 0.1 in `camera.tres`. No old value changed.
+
+Checked: all tests, with new ones for the cloth and the snow. Measured with a real clock: a huge hit stands still about 0.12 s, another knock-down 0.07 s. The mirror costs about 1.6 ms a frame at 1920x1080 on Ben's card (8.9 to 10.5 ms, and 11.7 to 13.4 in a slower run). A played game, a replay and two online copies on one machine ran without errors. `tools/juice_look.tscn` makes the pictures (trail, freeze, cloth, snow, mirror, speed).
+
+**Known:** a replay camera can pass through a player for a moment when he is close to it. It did that before too.
 
 ## Version 0.21.0: aim, sticks and bodies
 
@@ -66,7 +83,7 @@ Checked: all tests. Six games played by 0.20.0 and by this version came out exac
 
 **Known:** the stick still brushes his body in about 1 frame in 100, and jumps in some captured celebrations, mostly 5-on-5. Nobody has played this by hand.
 
-**Later (ideas for look and feel, not built):** a short freeze on big hits, snow spray that builds up on the glass and boards, breath and sweat in close shots, jerseys that move, ice reflections of the lamps and boards, a puck trail that grows with shot speed.
+**Later (ideas for look and feel, not built):** breath and sweat in close shots.
 
 ## Version 0.20.0: AHA Hockey 26
 

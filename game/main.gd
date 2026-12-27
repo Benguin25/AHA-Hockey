@@ -644,6 +644,7 @@ func _build_players() -> void:
 	effects = Effects.new()
 	_players.add_child(effects)
 	effects.build(sim.skaters.size())
+	effects.snow = rink_view.snow
 	for i: int in sim.goalies.size():
 		_goalie_views[i].remember(sim.goalies[i])
 	_remember()
@@ -875,6 +876,7 @@ func _start_replay() -> void:
 	_panes = arena.broken_glass()
 	arena.mend_glass()
 	_replay.begin()
+	effects.snow = null
 	_clear_views()
 	_put_on_stage(_replay.stage)
 	officials.place(_replay.stage)
@@ -892,6 +894,7 @@ func _end_replay() -> void:
 	_put_on_stage(sim)
 	officials.place(sim)
 	effects.set_speed(1.0)
+	effects.snow = rink_view.snow
 	hud.show_replay(false)
 	_cut_to(_play_view())
 	_keys.forget()
@@ -1063,6 +1066,7 @@ func _show_event(e: SimEvent) -> void:
 			Engine.time_scale = 1.0
 		SimEvent.PERIOD_START:
 			rink_view.marks.clean()
+			rink_view.snow.clean()
 		SimEvent.FACEOFF_SET, SimEvent.PUCK_RESET:
 			_until_goal_shot = 0.0
 			if shots.showing in [CameraShots.Show.GOAL, CameraShots.Show.FIGHT, CameraShots.Show.REPAIR]:
@@ -1361,17 +1365,23 @@ func _build_world(rink: RinkSpec, players: int) -> void:
 	rink_view = RinkView.new()
 	_world.add_child(rink_view)
 	rink_view.build(rink, home)
+	rink_view.make_mirror(light)
 	var away: TeamData = League.team(1 - League.now.home)
 	var sides: Array[TeamData] = [League.team(0), League.team(1)]
 	arena = ArenaView.new()
 	_world.add_child(arena)
 	arena.build(rink, home, away)
+	arena.show_snow(rink_view.snow)
 	benches = BenchView.new()
 	_world.add_child(benches)
 	benches.build(rink, sides, players)
 	roof = RoofView.new()
 	_world.add_child(roof)
 	roof.build(rink, sides, home)
+	# The shader has its own, softer picture of the lamps for the ice.
+	for node: Node in roof.find_children("*", "GeometryInstance3D", true, false):
+		if (node as GeometryInstance3D).layers == ArenaLight.ICE_LAYER:
+			(node as GeometryInstance3D).layers = IceMirror.FLAT_LAYER
 	roof.show_board(false)
 
 

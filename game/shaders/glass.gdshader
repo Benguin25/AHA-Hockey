@@ -9,6 +9,11 @@ uniform float bench_z;
 uniform float pane = 1.22;
 // Which panes are broken, counted along the glass. -1 is none.
 uniform float broken[8];
+// The same snow as on the boards, higher up. It starts at the foot of the glass.
+uniform sampler2D snow : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float snow_height = 2.4;
+uniform float board_top = 1.07;
+uniform float around = 160.0;
 uniform sampler2D wear : filter_linear_mipmap_anisotropic, repeat_enable;
 
 float line(float d, float width) {
@@ -61,6 +66,9 @@ void fragment() {
 	float haze = 0.035 + 0.05 * smear.g + 0.10 * smear.r + 0.10 * fresnel;
 	ALBEDO = mix(vec3(0.72, 0.82, 0.86), vec3(0.86, 0.95, 0.96), max(rim, joint));
 	ALPHA = clamp(haze + joint * 0.42 + rim * 0.65 + cut * 0.6, 0.0, 0.9);
+	float thick = smoothstep(0.05, 0.6, texture(snow, vec2(UV.x / around, (UV.y + board_top) / snow_height)).r) * step(UV.y + board_top, snow_height);
+	ALBEDO = mix(ALBEDO, vec3(0.93, 0.96, 1.0), thick);
+	ALPHA = max(ALPHA, thick * 0.75);
 	EMISSION = vec3(1.0, 0.98, 0.95) * glint * fresnel * 3.0;
 	ROUGHNESS = 0.1;
 	SPECULAR = 0.3;

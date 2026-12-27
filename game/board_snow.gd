@@ -5,13 +5,13 @@ extends SubViewport
 ## is redrawn: each frame only adds to it, and fresh ice wipes it.
 ## Red is how thick it is.
 
-const DOTS_PER_METRE: float = 26.0
+const DOTS_PER_METRE: float = 40.0
 ## How high up the wall it is kept, boards and glass together.
 const HEIGHT: float = 2.4
 ## Snow reaches the wall from this far away.
 const REACH: float = 2.6
 ## Specks a tick for the hardest stop right at the wall.
-const SPECKS: float = 7.0
+const SPECKS: float = 11.0
 
 
 class Pen:
@@ -55,7 +55,7 @@ func build(rink: RinkSpec, corner_steps: int) -> void:
 
 ## Snow flies from a spot on the ice. Strength is 0 to 1, as for the spray.
 func throw(from: Vector2, way: Vector2, strength: float) -> void:
-	if _rink.boards_distance(from) > REACH or way.is_zero_approx():
+	if -_rink.boards_distance(from) > REACH or way.is_zero_approx():
 		return
 	var hits: float = SPECKS * strength
 	for i: int in int(hits) + int(_chance.randf() < fmod(hits, 1.0)):
@@ -65,13 +65,13 @@ func throw(from: Vector2, way: Vector2, strength: float) -> void:
 		if far > REACH:
 			continue
 		var near: float = 1.0 - far / REACH
-		var up: float = absf(_chance.randfn(0.0, 0.20 + 0.45 * near * strength)) + 0.03
+		var up: float = absf(_chance.randfn(0.0, 0.24 + 0.50 * near * strength)) + 0.03
 		_speck(from + turn * far, up, near)
 
 
 ## Something hit the wall itself, and shook up the snow at its foot.
 func burst(at: Vector2, strength: float) -> void:
-	if _rink.boards_distance(at) > 1.0:
+	if -_rink.boards_distance(at) > 1.0:
 		return
 	for i: int in int(26.0 * strength):
 		_speck(at + Vector2(_chance.randfn(0.0, 0.45), _chance.randfn(0.0, 0.45)), absf(_chance.randfn(0.0, 0.55)) + 0.03, 0.8)
@@ -86,14 +86,14 @@ func clean() -> void:
 func _speck(at: Vector2, up: float, near: float) -> void:
 	if up > HEIGHT:
 		return
-	_pen.specks.append(Vector4(along(at), up, _chance.randf_range(0.018, 0.05) * lerpf(0.7, 1.2, near), _chance.randf_range(0.18, 0.55)))
+	_pen.specks.append(Vector4(along(at), up, _chance.randf_range(0.012, 0.042) * lerpf(0.7, 1.2, near), _chance.randf_range(0.18, 0.55)))
 
 
 ## Metres to the wall in a direction. The wall is never far here, so small steps do.
 func _to_wall(from: Vector2, way: Vector2) -> float:
 	var far: float = 0.0
 	while far <= REACH:
-		var left: float = _rink.boards_distance(from + way * far)
+		var left: float = -_rink.boards_distance(from + way * far)
 		if left < 0.02:
 			return far
 		far += maxf(left, 0.02)

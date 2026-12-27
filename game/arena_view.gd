@@ -211,12 +211,15 @@ func _build_glass() -> void:
 	var loop: PackedVector2Array = _rink.perimeter(24)
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	RinkView.strip(tool, loop, 0.09, _rink, _rink.board_height, _rink.board_height + _rink.glass_height, 0.0, _rink.glass_height)
+	var around: float = RinkView.strip(tool, loop, 0.09, _rink, _rink.board_height, _rink.board_height + _rink.glass_height, 0.0, _rink.glass_height)
 	tool.generate_normals()
 	var paint := ShaderMaterial.new()
 	paint.shader = load("res://game/shaders/glass.gdshader") as Shader
 	paint.set_shader_parameter("height", _rink.glass_height)
 	paint.set_shader_parameter("pane", PANE)
+	paint.set_shader_parameter("around", around)
+	paint.set_shader_parameter("board_top", _rink.board_height)
+	paint.set_shader_parameter("snow_height", BoardSnow.HEIGHT)
 	_glass_paint = paint
 	_shards = GlassShards.new()
 	add_child(_shards)
@@ -229,6 +232,11 @@ func _build_glass() -> void:
 	var node: MeshInstance3D = Materials.add(self, tool.commit(), paint)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.sorting_offset = 2.0
+
+
+## The snow on the wall is one picture, for the boards and the glass on top of them.
+func show_snow(snow: BoardSnow) -> void:
+	_glass_paint.set_shader_parameter("snow", snow.get_texture())
 
 
 ## The pane nearest this spot is gone until the next faceoff.

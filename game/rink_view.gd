@@ -7,12 +7,17 @@ const BOARD_THICKNESS: float = 0.2
 
 
 var marks: IceMarks
+var snow: BoardSnow
+var _ice_paint: ShaderMaterial
 
 
 func build(rink: RinkSpec, home: TeamData) -> void:
 	marks = IceMarks.new()
 	add_child(marks)
 	marks.build(rink)
+	snow = BoardSnow.new()
+	add_child(snow)
+	snow.build(rink, CORNER_STEPS)
 	_build_ice(rink, home)
 	_build_boards(rink)
 	for end: float in [-1.0, 1.0]:
@@ -40,7 +45,17 @@ func _build_ice(rink: RinkSpec, home: TeamData) -> void:
 	material.set_shader_parameter("centre_crest", home.crest)
 	material.set_shader_parameter("marks", marks.get_texture())
 	material.set_shader_parameter("ice_ads", load("res://assets/textures/ice_ads.png"))
-	Materials.add(self, mesh, material)
+	_ice_paint = material
+	Materials.add(self, mesh, material).layers = IceMirror.FLAT_LAYER
+
+
+## The ice mirrors the men and the boards, for graphics cards that can take it.
+func make_mirror(light: ArenaLight) -> void:
+	var mirror := IceMirror.new()
+	add_child(mirror)
+	mirror.build(_ice_paint, light.picture())
+	light.mirror = mirror
+	mirror.turn_on(light.mirrors)
 
 
 func _build_boards(rink: RinkSpec) -> void:
@@ -56,6 +71,8 @@ func _build_boards(rink: RinkSpec) -> void:
 	paint.set_shader_parameter("goal_z", rink.goal_line_z())
 	paint.set_shader_parameter("blue_z", rink.blue_line_z())
 	paint.set_shader_parameter("around", around)
+	paint.set_shader_parameter("snow", snow.get_texture())
+	paint.set_shader_parameter("snow_height", BoardSnow.HEIGHT)
 	paint.set_shader_parameter("ads", load("res://assets/textures/board_ads.png"))
 	paint.set_shader_parameter("wear", load("res://assets/textures/ice_wear.png"))
 	# The lamps stand outside the boards, so these would only throw a stray line.

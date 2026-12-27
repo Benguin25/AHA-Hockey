@@ -33,6 +33,12 @@ func _picture(eye := Vector3.INF, watch := Vector3.ZERO) -> Image:
 	RenderingServer.render_loop_enabled = true
 	# The streak and the mirror look at the camera, so draw once more with this one.
 	_main._draw_play(_main.sim, 1.0, 0.0)
+	# The match itself is paused, and these paint once a frame.
+	_main.rink_view.marks._process(0.0)
+	_main.rink_view.snow._process(0.0)
+	if is_instance_valid(_main.light.mirror):
+		_main.light.mirror._process(0.0)
+	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	var picture: Image = get_viewport().get_texture().get_image()
@@ -141,3 +147,68 @@ func _cloth() -> void:
 			all.append(picture.get_region(Rect2i(picture.get_width() / 2 - 300, 0, 600, picture.get_height())))
 	_idle[0] = SkaterInput.new()
 	_sheet(all, 4, "cloth")
+
+
+## Hard stops at the end boards: after one, after a dozen, from close up and from the game's camera.
+func _snow() -> void:
+	var all: Array[Image] = []
+	var far: float = _main.sim.rink.half_length()
+	var spot := Vector3(4.0, 0.9, -far)
+	var man: SkaterState = _main.sim.skaters[0]
+	for i: int in 12:
+		_clear_ice()
+		man.pos = Vector2(2.6 + (i * 7 % 5) * 0.7, -far + 4.2)
+		man.vel = Vector2(0.0, -8.5)
+		man.facing = man.vel.angle()
+		man.stopping = true
+		_main._remember()
+		var stop := SkaterInput.new()
+		stop.move = Vector2(0, 1)
+		_idle[0] = stop
+		for k: int in 40:
+			_tick()
+			if i == 11 and k == 14:
+				all.append(await _picture(spot + Vector3(-3.0, 1.4, 5.0), spot))
+		if i == 0 or i == 11:
+			all.append(await _picture(spot + Vector3(-1.5, 0.9, 3.8), spot))
+	_idle[0] = SkaterInput.new()
+	_main.camera.follow(spot, Vector3.ZERO, Vector2(spot.x, spot.z), 5.0)
+	all.append(await _picture())
+	_sheet(all, 2, "snow")
+
+
+## The ice as a mirror: from the game's camera, low by the net, and on the ice. Left without it.
+func _mirror() -> void:
+	var all: Array[Image] = []
+	_clear_ice()
+	var places := PackedVector2Array([Vector2(-2, -20), Vector2(3, -17), Vector2(5, -23), Vector2(-4, -24), Vector2(1, -22), Vector2(-6, -16)])
+	_main.sim.arrange(places, 0)
+	_main._remember()
+	for k: int in 20:
+		_tick()
+	_main.camera.follow(Vector3(0, 0, -20), Vector3.ZERO, Vector2(0, -20), 5.0)
+	for eye: Array in [[Vector3.INF, Vector3.ZERO], [Vector3(-7, 1.6, -12), Vector3(1, 0.4, -24)], [Vector3(6, 0.9, -15), Vector3(-1, 0.5, -21)]]:
+		for on: bool in [false, true]:
+			_main.light.mirror.turn_on(on)
+			all.append(await _picture(eye[0], eye[1]))
+	_sheet(all, 2, "mirror")
+
+
+## How long a frame takes the graphics card, with and without the mirror.
+func _speed() -> void:
+	RenderingServer.render_loop_enabled = true
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	_main.camera.current = true
+	_main.process_mode = Node.PROCESS_MODE_INHERIT
+	for level: int in [2, 1, 0]:
+		_main.light.set_quality(level)
+		for on: bool in [false, true, false, true]:
+			_main.light.mirror.turn_on(on)
+			for i: int in 40:
+				await get_tree().process_frame
+			var began: int = Time.get_ticks_usec()
+			for i: int in 250:
+				await get_tree().process_frame
+			print("graphics %d, mirror %s: %.2f ms a frame" % [level, on, (Time.get_ticks_usec() - began) / 250000.0])
+	_main.process_mode = Node.PROCESS_MODE_DISABLED

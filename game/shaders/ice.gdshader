@@ -20,6 +20,10 @@ uniform sampler2D marks : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D ice_ads : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D centre_crest : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 
+// What it reflects, upside down, from IceMirror. Alpha is where anything is.
+uniform sampler2D mirror : filter_linear, repeat_disable;
+uniform float mirrored = 0.0;
+
 const vec3 ICE = vec3(0.84, 0.87, 0.88);
 const vec3 RED = vec3(0.56, 0.010, 0.025);
 const vec3 BLUE = vec3(0.015, 0.075, 0.42);
@@ -135,7 +139,7 @@ void fragment() {
 	float shine = 0.035 + 0.55 * grazing;
 	vec2 hit = world.xz + r.xz * (LAMP_HEIGHT / r.y);
 	float clean = 1.0 - 0.45 * snow - 0.3 * scratch;
-	vec3 glow = vec3(1.0, 0.985, 0.95) * lamps(vec2(hit.x, mix(hit.y, world.z - 4.0, 0.12)), min(4.2 + 9.0 * grazing, 7.0)) * (8.0 + 26.0 * scratch) * shine * clean;
+	vec3 glow = vec3(1.0, 0.985, 0.95) * lamps(vec2(hit.x, mix(hit.y, world.z - 4.0, 0.12)), min(mix(4.2, 2.6, mirrored) + 9.0 * grazing, 7.0)) * (8.0 + 26.0 * scratch) * shine * clean;
 
 	// Step along the ice to the boards and see what is mirrored there.
 	vec2 way = normalize(r.xz);
@@ -147,6 +151,26 @@ void fragment() {
 	float soft = 0.03 + far * 0.10;
 	vec3 wall = mix(vec3(0.62, 0.46, 0.04), vec3(0.62, 0.64, 0.66), smoothstep(0.2 - soft, 0.2 + soft, height));
 	wall *= 1.0 - smoothstep(board_height - soft, board_height + soft, height);
-	glow += wall * (0.06 + 0.7 * grazing) * clean * exp(-far * 0.5);
+	glow += wall * (0.06 + 0.7 * grazing) * clean * exp(-far * 0.5) * (1.0 - mirrored);
+
+	// The men, the nets and the real boards. Ice is a rough mirror, which smears
+	// what is in it up and down the picture, and more so the higher it stands.
+	if (mirrored > 0.5) {
+		vec2 there = vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y) + tilt * vec2(0.35, 0.6);
+		float size = 1.0 / max(length(VERTEX), 4.0);
+		vec4 seen = vec4(0.0);
+		float sum = 0.0;
+		for (int i = -3; i <= 3; i++) {
+			float k = float(i);
+			float w = exp(-k * k * 0.18);
+			seen += w * texture(mirror, there + vec2(0.020 * sin(k * 2.4), 0.050 * k) * size);
+			sum += w;
+		}
+		seen /= sum;
+		// More than real ice does from straight above, or nobody would see it from there.
+		float much = seen.a * (0.30 + 0.50 * grazing) * clean;
+		ALBEDO = paint * (1.0 - much);
+		glow = glow * (1.0 - 0.8 * seen.a) + seen.rgb * much / max(seen.a, 0.001);
+	}
 	EMISSION = glow;
 }
