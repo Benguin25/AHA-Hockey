@@ -7,9 +7,14 @@ const BURSTS: int = 6
 ## Turning at least this hard (m/s sideways per second) throws a little snow.
 const CARVE_FROM: float = 13.0
 const CARVE_FULL: float = 26.0
-const TRAIL_POINTS: int = 14
-const TRAIL_SPEED: float = 15.0
-const TRAIL_WIDTH: float = 0.11
+## The puck leaves a streak from this speed (m/s), at its biggest from the other one.
+## x for a slow puck, y for the hardest shot: ticks it lasts, half its width, how solid.
+const TRAIL_SPEED := Vector2(15.0, 41.0)
+const TRAIL_TICKS := Vector2(9.0, 26.0)
+const TRAIL_WIDTH := Vector2(0.09, 0.24)
+const TRAIL_SOLID := Vector2(0.45, 0.95)
+## Steps in its round end.
+const TRAIL_TIP: int = 5
 
 var _sprays: Array[GPUParticles3D] = []
 var _bursts: Array[GPUParticles3D] = []
@@ -32,9 +37,8 @@ func build(skaters: int) -> void:
 		burst.emitting = false
 		_bursts.append(burst)
 	_trail = ImmediateMesh.new()
-	var paint: StandardMaterial3D = Materials.marker(Color(1, 1, 1, 0.9))
-	paint.vertex_color_use_as_albedo = true
-	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var paint := ShaderMaterial.new()
+	paint.shader = load("res://game/shaders/trail.gdshader") as Shader
 	var node: MeshInstance3D = Materials.add(self, _trail, paint)
 	_trail_node = node
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -148,33 +152,48 @@ func clear_trail() -> void:
 func track_puck(puck: PuckState) -> void:
 	_points.append(puck.pos)
 	var free: bool = puck.carrier == PuckState.NOBODY
-	_strengths.append(clampf((puck.vel.length() - TRAIL_SPEED) / 14.0, 0.0, 1.0) if free else 0.0)
-	if _points.size() > TRAIL_POINTS:
+	# Below 0 there is no streak at all.
+	_strengths.append(minf(inverse_lerp(TRAIL_SPEED.x, TRAIL_SPEED.y, puck.vel.length()), 1.0) if free else -1.0)
+	if _points.size() > int(TRAIL_TICKS.y) + 1:
 		_points.remove_at(0)
 		_strengths.remove_at(0)
 
 
-## Draws a ribbon through the last few puck positions, ending at the puck.
+## Draws a ribbon through the last few puck positions, ending at the puck. It is
+## turned to face the camera, so it is as wide from the ice as from above.
 func draw_trail(puck_at: Vector3) -> void:
 	_trail.clear_surfaces()
 	# The newest point is the tick being blended towards: the puck stands in for it.
 	var count: int = _points.size()
-	var strongest: float = 0.0
+	var strongest: float = -1.0
 	for s: float in _strengths:
 		strongest = maxf(strongest, s)
-	if count < 3 or strongest <= 0.0 or _points[count - 2].distance_to(puck_at) < 0.001:
+	if count < 3 or strongest < 0.0 or _points[count - 2].distance_to(puck_at) < 0.001:
 		return
+	var watching: Camera3D = get_viewport().get_camera_3d()
+	var eye: Vector3 = watching.global_position if watching != null else puck_at + Vector3.UP * 10.0
 	_trail.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i: int in count:
 		var at: Vector3 = puck_at if i == count - 1 else _points[i]
 		var next: Vector3 = puck_at if i >= count - 2 else _points[i + 1]
 		var last: Vector3 = _points[maxi(i - 1, 0)]
-		var way := Vector2(next.x - last.x, next.z - last.z).normalized()
-		var age: float = float(i) / float(count - 1)
-		var half: float = TRAIL_WIDTH * age
-		var side := Vector3(-way.y, 0, way.x) * half
-		var colour := Color(1.0, 0.45, 0.08, 0.75 * age * _strengths[i])
+		var hot: float = maxf(_strengths[i], 0.0)
+		# 1 at the puck, 0 where a streak from a puck this fast has died out.
+		var fresh: float = maxf(1.0 - float(count - 1 - i) / lerpf(TRAIL_TICKS.x, TRAIL_TICKS.y, hot), 0.0)
+		var side: Vector3 = (next - last).cross(eye - at).normalized() * lerpf(TRAIL_WIDTH.x, TRAIL_WIDTH.y, hot) * sqrt(fresh)
+		var solid: float = lerpf(TRAIL_SOLID.x, TRAIL_SOLID.y, hot) * fresh if _strengths[i] >= 0.0 else 0.0
 		for s: float in [-1.0, 1.0]:
-			_trail.surface_set_color(colour)
+			_trail.surface_set_color(Color(1, 1, 1, solid))
+			_trail.surface_set_uv(Vector2(0.5 + 0.5 * s, hot))
 			_trail.surface_add_vertex(at + side * s + Vector3(0, 0.02, 0))
+		if i < count - 1:
+			continue
+		# It ends round, just ahead of the middle of the puck, not square.
+		var on: Vector3 = (next - last).normalized() * side.length()
+		for k: int in range(1, TRAIL_TIP + 1):
+			var turn: float = PI * 0.5 * k / TRAIL_TIP
+			for s: float in [-1.0, 1.0]:
+				_trail.surface_set_color(Color(1, 1, 1, solid))
+				_trail.surface_set_uv(Vector2(0.5 + 0.5 * s, hot))
+				_trail.surface_add_vertex(at + on * sin(turn) * 0.6 + side * s * cos(turn) + Vector3(0, 0.02, 0))
 	_trail.surface_end()

@@ -37,6 +37,11 @@ func follow(puck: Vector3, puck_vel: Vector3, skater: Vector2, dt: float) -> voi
 	var near: float = maxf(target.y * _behind, skater.y * _behind - tuning.skater_margin)
 	target.y = minf(near, puck.z * _behind + tuning.puck_margin) * _behind
 	_focus = _focus.lerp(target, 1.0 - exp(-tuning.follow_speed * dt))
+	hold(dt)
+
+
+## Stays where it is, but still shakes.
+func hold(dt: float) -> void:
 	_shake = maxf(_shake - SHAKE_FADE * dt, 0.0)
 	_shake_clock += dt * SHAKE_RATE
 	_place()

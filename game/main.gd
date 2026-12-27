@@ -87,6 +87,10 @@ var _drop_time: float = 10.0
 var _skipping: bool = false
 ## How long each tick may spend on that, in milliseconds.
 const SKIP_WORK: int = 13
+## How fast snow and glass fly while a huge hit stands still. The ticks stop altogether.
+const FROZEN: float = 0.03
+## When that ends, in microseconds on the clock. 0 is not frozen.
+var _thaw_at: int = 0
 ## The first frames after loading are slow. The opening waits for them instead of jumping.
 const LONGEST_FRAME: float = 0.05
 
@@ -188,6 +192,7 @@ func _listen_to_host() -> void:
 func _use_sliders(picks: Array[int] = _picks) -> void:
 	_picks = picks
 	GameSettings.sliders().apply(_sim_tuning, _picks, _played)
+	_thaw_at = 0
 	# Two games have to run at the same speed.
 	if sim != null and sim.tuning == _played and not online.connected():
 		_run_at(_played.game_speed)
@@ -646,7 +651,7 @@ func _build_players() -> void:
 
 func _physics_process(_delta: float) -> void:
 	online.poll()
-	if opening != null:
+	if opening != null or _thaw_at > 0:
 		return
 	if online.connected() and not _demo:
 		if _is_held_up():
@@ -1003,6 +1008,8 @@ func _show_event(e: SimEvent) -> void:
 			var big: bool = e.flattened()
 			effects.burst(e.pos, 1.0 if big else 0.45)
 			camera.shake(1.3 if e.detail == "smash" else 0.85 if big else 0.5)
+			if big:
+				_freeze(1.0 if e.detail == "smash" else 0.5)
 		SimEvent.BUMP:
 			effects.burst(e.pos, 0.3)
 		SimEvent.BACK_ON:
@@ -1021,8 +1028,11 @@ func _show_event(e: SimEvent) -> void:
 				benches.make_room(e.skater, e.pos)
 				effects.burst(e.pos, 1.0)
 			camera.shake(1.0)
+			if e.type == SimEvent.OVER_BOARDS or e.skater >= 0:
+				_freeze(1.0)
 		SimEvent.GOALIE_DOWN:
 			camera.shake(1.0)
+			_freeze(1.0)
 			_goalie_views[e.team].flatten(e.power)
 		SimEvent.POST:
 			camera.shake(0.45)
@@ -1062,6 +1072,15 @@ func _show_event(e: SimEvent) -> void:
 				view.recover()
 
 
+## Everything stands still for a moment, so a huge hit has weight. The sim does not
+## know: its ticks just come late, and clicks made meanwhile are kept.
+func _freeze(share: float) -> void:
+	if _demo or online.connected() or shots.showing not in [CameraShots.Show.NONE, CameraShots.Show.BENCH] or _camera_tuning.hit_freeze <= 0.0:
+		return
+	_thaw_at = maxi(_thaw_at, Time.get_ticks_usec() + int(_camera_tuning.hit_freeze * share * 1000000.0))
+	Engine.time_scale = FROZEN
+
+
 func _watch_fight(e: SimEvent) -> void:
 	var others: Array[Vector2] = []
 	for s: SkaterState in sim.active:
@@ -1076,6 +1095,13 @@ func _process(delta: float) -> void:
 	if opening != null:
 		_show_opening(minf(delta, LONGEST_FRAME))
 		return
+	if _thaw_at > 0:
+		if Time.get_ticks_usec() < _thaw_at:
+			# Nothing is drawn anew, but the shake goes on.
+			camera.hold(delta / FROZEN)
+			return
+		_thaw_at = 0
+		Engine.time_scale = 1.0
 	sounds.follow_play(sim, null if _demo or shots.showing == CameraShots.Show.INTRO else sim.skaters[seat.skater], delta)
 	arena.follow_play(sim, delta * (_replay.speed if _replay.showing else 1.0))
 	roof.show_score(sim, Hud.clock_text(sim), Hud.period_name(sim))
@@ -1101,7 +1127,8 @@ func _process(delta: float) -> void:
 	box_men.show_state(delta)
 	var me: SkaterState = sim.skaters[seat.skater]
 	camera.follow(puck_at, sim.puck.vel,
-		_before_skaters[seat.skater].pos.lerp(me.pos, blend) if me.place == SkaterState.Place.ICE else sim.puck.flat_pos(), delta)
+		_before_skaters[seat.skater].pos.lerp(me.pos, blend) if me.place == SkaterState.Place.ICE else sim.puck.flat_pos(),
+		delta)
 	camera.frame_faceoff(sim.phase == MatchSim.Phase.FACEOFF and sim.faceoff_timer > 0.0, delta)
 	if shots.showing == CameraShots.Show.FIGHT and sim.fight != null:
 		shots.turn_with(sim.fight.angle)

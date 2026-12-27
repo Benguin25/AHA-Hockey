@@ -19,6 +19,7 @@ var skeleton: Skeleton3D
 ## Joint positions in the resting pose. The resting pose has no turns in it.
 var rest: Dictionary[StringName, Vector3] = {}
 var paint: ShaderMaterial
+var _cloth := Cloth.new()
 ## Which of the men he is.
 var face: int = 0
 var body: MeshInstance3D
@@ -68,6 +69,11 @@ func wear(team: TeamData, player: int, host: Node) -> void:
 	paint.set_shader_parameter("design", team.design)
 	paint.set_shader_parameter("second_colour", team.second_colour)
 	KitPrint.put_on(paint, host, team, player)
+
+
+## His sweater swings after him. Call it once the pose is done.
+func swing_cloth(dt: float) -> void:
+	_cloth.step(paint, skeleton.global_transform * place_of(&"hips"), body.global_basis, dt)
 
 
 ## Puts another man in the same kit.

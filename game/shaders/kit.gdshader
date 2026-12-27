@@ -215,6 +215,33 @@ vec4 woven(vec2 at) {
 	return vec4(c, shine);
 }
 
+// How far the hem and the cuffs hang behind him, and how hard the air flaps
+// them (metres), in the space of the model. Set by Cloth.
+uniform vec3 sway = vec3(0.0);
+uniform float flap = 0.0;
+uniform float flap_clock = 0.0;
+
+// The loose parts of the sweater swing. It lies against him on the side it is
+// pushed to, so only the other side goes all the way.
+vec3 hang(vec3 at, vec3 p, vec3 out_way, inout vec3 normal) {
+	float hem = 1.0 - smoothstep(0.89, 1.32, p.y);
+	float arm = smoothstep(0.24, 0.30, abs(p.x));
+	vec3 bind = vec3(abs(p.x), p.yz);
+	// Along the arm: nothing at the shoulder, most below the elbow, held again by the glove.
+	float down = dot(bind - ELBOW, normalize(WRIST - ELBOW));
+	float slack = smoothstep(-0.14, 0.03, down) * (1.0 - smoothstep(0.10, 0.21, down)) * 0.45;
+	float loose = mix(hem * hem, slack, arm);
+	float far = length(sway);
+	float free = far > 0.0001 ? smoothstep(-0.7, 0.6, dot(normal, sway / far)) : 1.0;
+	at += sway * loose * mix(0.25, 1.0, free);
+	// Folds run through it with the air.
+	float round = p.x * 17.0 + p.z * 11.0;
+	float wave = p.y * 21.0 + round + flap_clock;
+	at += out_way * flap * loose * (sin(wave) + 0.6 * sin(wave * 0.53 - round * 1.7 + flap_clock * 0.4));
+	normal = normalize(normal - vec3(0.0, 1.0, 0.0) * cos(wave) * flap * loose * 21.0);
+	return at;
+}
+
 // His thighs would come through the front of the sweater, so its hem hangs a
 // little wider and the shorts are tucked in under it.
 void vertex() {
@@ -223,6 +250,7 @@ void vertex() {
 		VERTEX -= NORMAL * 0.07 * smoothstep(0.80, 0.90, UV.y);
 	} else if (part == 0) {
 		VERTEX += NORMAL * 0.022 * (1.0 - smoothstep(0.89, 1.02, UV.y));
+		VERTEX = hang(VERTEX, vec3(UV, UV2.x), NORMAL, NORMAL);
 	}
 }
 

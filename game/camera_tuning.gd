@@ -30,6 +30,9 @@ extends Resource
 @export_range(-20, 20, 0.5) var furthest_forward: float
 ## Metres the view jumps on the biggest hits. 0 turns shaking off.
 @export_range(0, 1, 0.01) var shake_size: float
+## Seconds everything stands still when a huge hit lands, half of it for any other
+## knock-down. 0 turns it off. Never online, where two games have to keep time.
+@export_range(0, 0.3, 0.01) var hit_freeze: float
 ## Shots aim at least this far inside the posts and bar. Bigger is safer but easier to save.
 @export_range(0, 0.6, 0.01) var shot_inset: float
 ## How far from the middle of the net the cursor has to be for a corner. 1 is on the post.

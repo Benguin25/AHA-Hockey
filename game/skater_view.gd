@@ -704,6 +704,7 @@ func _draw(before: SkaterState, now: SkaterState, blend: float, t: SimTuning, dt
 	_go_limp(now, t, dt, scene)
 	_leave_stick(now)
 	_fit_blade()
+	_rig.swing_cloth(dt)
 	if scene.carrier == now.id and _deked > 0.01 and now.deke_kind != Dekes.Kind.TOE_DRAG:
 		# In a quick move it sits right on the blade.
 		var on_blade: Vector3 = transform * (_blade.transform * Vector3(0.0, 0.0, -PUCK_ON_BLADE)) - scene.puck

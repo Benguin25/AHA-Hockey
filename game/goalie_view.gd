@@ -205,6 +205,7 @@ func show_state(blend: float, puck: Vector3, dt: float) -> void:
 	_stick.transform = Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, lean), heel)
 	_rig.hold(1, chest, grip, -up)
 	_go_limp(dt)
+	_rig.swing_cloth(dt)
 
 
 ## A hand right by his own shoulder would fold his arm back into his mask. It goes

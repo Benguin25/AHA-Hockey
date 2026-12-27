@@ -19,6 +19,7 @@ lead_time = 0.2
 furthest_back = 37.5
 furthest_forward = -3.0
 shake_size = 0.35
+hit_freeze = 0.1
 shot_inset = 0.3
 shot_reach = 1.6
 shot_corners = 0.7
