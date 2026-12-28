@@ -34,7 +34,7 @@
 - **Up to four people in one online game (Ben's ask):** version 0.26.0, protocol 22. See below. Waiting for Ben to play it.
 - **Ben's overnight list after 0.26 (0 to 100 sliders, celly popup, glass, stretcher, controller):** version 0.27.0, protocol 23. See below. Waiting for Ben to play it.
 - **Ben's list after 0.27 (controller menus, Back buttons, louder scale, puck over the glass, clear faceoffs, silly injuries):** version 0.28.0, protocol 24. See below. Waiting for Ben to play it.
-- **Next, in this order (Ben agreed):** Mixamo falls and injuries once Ben has downloaded `MIXAMO.md`; two people on one PC, versus and co-op, on one shared screen; 12 cellies of which you pick 4, and a better celebration by the whole team.
+- **Next, in this order (Ben agreed):** Mixamo falls and injuries (all 27 clips of `MIXAMO.md` are on Ben's PC, not in the game yet); two people on one PC, versus and co-op, on one shared screen; 12 cellies of which you pick 4, and a better celebration by the whole team.
 - **Steam or Epic:** Ben would probably sell it, but that is for later. The names and the numbers taken from real players would be a legal risk then. He said to leave both as they are for now.
 - **Order from here:** Ben's feedback, the two-house test for 5.
 
