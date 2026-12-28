@@ -13,6 +13,7 @@ const UP: float = 190.0
 var _card: Control
 var _title: Label
 var _artist: Label
+var _next: Button
 var _left: float = 0.0
 var _out: float = 0.0
 
@@ -32,9 +33,9 @@ func _ready() -> void:
 	_artist = UiKit.placed(_card, "", 30, Rect2(30, 54, 410, 38), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
 	for words: Label in [_title, _artist]:
 		words.clip_text = true
-	var next: Button = UiKit.pill(_card, "Skip  N", 32, Rect2(456, 22, 126, 56), Color(0.18, 0.22, 0.29), Color.WHITE)
-	next.accessibility_name = "Next song"
-	next.pressed.connect(func() -> void: skipped.emit())
+	_next = UiKit.pill(_card, "", 32, Rect2(456, 22, 126, 56), Color(0.18, 0.22, 0.29), Color.WHITE)
+	_next.accessibility_name = "Next song"
+	_next.pressed.connect(func() -> void: skipped.emit())
 
 
 func _page() -> Control:
@@ -49,6 +50,13 @@ func show_song(song: Song) -> void:
 	_title.text = song.title
 	_artist.text = song.artist
 	_left = SHOWN_FOR
+	show_key()
+
+
+## The button says which key does the same.
+func show_key() -> void:
+	_next.text = Keys.fill("Skip  {next_song}")
+	Hud._fit(_next, 112.0, 32)
 
 
 ## Once a frame. stays is for a screen with room for it all the time, hidden for one with none.
@@ -61,7 +69,6 @@ func follow(in_menu: bool, stays: bool, hidden: bool, dt: float) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	var key := event as InputEventKey
-	if key != null and key.pressed and not key.echo and key.physical_keycode == KEY_N and not get_viewport().gui_get_focus_owner() is LineEdit:
+	if event.is_action_pressed(&"next_song") and not get_viewport().gui_get_focus_owner() is LineEdit:
 		skipped.emit()
 		get_viewport().set_input_as_handled()

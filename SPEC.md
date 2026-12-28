@@ -62,7 +62,7 @@ End-to-end. The camera sits behind and above your own net's end, and you attack 
 
 ## 7. Controls
 
-Keyboard and mouse, all rebindable. Layout is **[default]**.
+Keyboard and mouse. Every key and button can be changed on the Controls page (main menu and pause), except aiming, Escape, F1 and F11. A key that is already used can be swapped. The layout below is what it starts on **[default]**.
 
 | Input | With the puck | Without the puck |
 |---|---|---|

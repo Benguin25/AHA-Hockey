@@ -143,28 +143,49 @@ func test_it_is_kept() -> void:
 
 
 ## Every game he plays gives sane numbers, and the grades are spread out.
-func test_grades_of_real_games() -> void:
+func test_grades_of_a_real_game_3_a() -> void:
+	_grade_a_game(3, 0)
+
+
+func test_grades_of_a_real_game_3_b() -> void:
+	_grade_a_game(3, 1)
+
+
+func test_grades_of_a_real_game_3_c() -> void:
+	_grade_a_game(3, 2)
+
+
+func test_grades_of_a_real_game_5_a() -> void:
+	_grade_a_game(5, 0)
+
+
+func test_grades_of_a_real_game_5_b() -> void:
+	_grade_a_game(5, 1)
+
+
+func test_grades_of_a_real_game_5_c() -> void:
+	_grade_a_game(5, 2)
+
+
+## One size and position each, so they can run side by side.
+func _grade_a_game(size: int, position: int) -> void:
 	var pro_level: AiLevel = load("res://tuning/ai_pro.tres") as AiLevel
-	var grades: Array[String] = []
-	for size: int in [3, 5]:
-		for position: int in 3:
-			var pro: ProCareer = career(size, 11 + position, position)
-			pro.sim_game()
-			clear_cards(pro)
-			var game: League.Matchup = pro.matchup()
-			var config: MatchConfig = ProLines.fit((load(GameSettings.CONFIGS[0 if size == 3 else 1]) as MatchConfig).duplicate() as MatchConfig)
-			config.period_seconds = 120.0
-			var sim := MatchSim.new(load(config.rink_file) as RinkSpec, tuning(), config, position + 1, [pro_level, pro_level] as Array[AiLevel], load(config.ai_file) as AiTuning)
-			sim.set_skills([game.squad(0).all_skills(), game.squad(1).all_skills()], [game.squad(0).goalie_skills, game.squad(1).goalie_skills])
-			sim.set_lines(pro.lines_for(game))
-			var night := ProNight.new(pro.tuning, pro.place_on(game.squad(0)), position, 5)
-			var inputs: Array[SkaterInput] = []
-			inputs.resize(sim.skaters.size())
-			while sim.phase != MatchSim.Phase.OVER and sim.tick_count < 60 * 60 * 30:
-				sim.tick(inputs)
-				night.update(sim)
-			check(night.ice > 40.0 and night.ice < 300.0, "%d seconds on the ice" % night.ice)
-			check(night.tasks.size() == 3, "no goals from the coach")
-			check(night.grade() > 15.0, "a %s" % night.grade())
-			grades.append("%s %ds %s" % [ProNight.letter(night.grade(), pro.tuning), night.ice, night.counts])
-	print("      " + "\n      ".join(grades))
+	var pro: ProCareer = career(size, 11 + position, position)
+	pro.sim_game()
+	clear_cards(pro)
+	var game: League.Matchup = pro.matchup()
+	var config: MatchConfig = ProLines.fit((load(GameSettings.CONFIGS[0 if size == 3 else 1]) as MatchConfig).duplicate() as MatchConfig)
+	config.period_seconds = 120.0
+	var sim := MatchSim.new(load(config.rink_file) as RinkSpec, tuning(), config, position + 1, [pro_level, pro_level] as Array[AiLevel], load(config.ai_file) as AiTuning)
+	sim.set_skills([game.squad(0).all_skills(), game.squad(1).all_skills()], [game.squad(0).goalie_skills, game.squad(1).goalie_skills])
+	sim.set_lines(pro.lines_for(game))
+	var night := ProNight.new(pro.tuning, pro.place_on(game.squad(0)), position, 5)
+	var inputs: Array[SkaterInput] = []
+	inputs.resize(sim.skaters.size())
+	while sim.phase != MatchSim.Phase.OVER and sim.tick_count < 60 * 60 * 30:
+		sim.tick(inputs)
+		night.update(sim)
+	check(night.ice > 40.0 and night.ice < 300.0, "%d seconds on the ice" % night.ice)
+	check(night.tasks.size() == 3, "no goals from the coach")
+	check(night.grade() > 15.0, "a %s" % night.grade())
+	print("      " + "%s %ds %s" % [ProNight.letter(night.grade(), pro.tuning), night.ice, night.counts])

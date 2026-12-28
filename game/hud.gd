@@ -11,11 +11,11 @@ const HOLD_WIDE: float = 660.0
 ## What to call a stop, if it is not just a whistle.
 const WHISTLES: Dictionary[String, String] = {"offside": "OFFSIDE", "icing": "ICING", "glass": "BROKEN GLASS", "injury": "INJURY", "fight": "GLOVES OFF"}
 const TUTORIAL: Array[Array] = [
-	["W A S D", "to skate. Hold SHIFT to sprint"],
-	["RIGHT CLICK", "on a teammate to pass"],
-	["LEFT CLICK", "to shoot. Point at a corner of the net, or past it"],
-	["LEFT CLICK", "near an opponent to hit him. SPACE pokes the puck away"],
-	["ESC", "to pause. Every control is listed there"],
+	["{skate}", "to skate. Hold {sprint} to sprint"],
+	["{pass_puck}", "on a teammate to pass"],
+	["{shoot}", "to shoot. Point at a corner of the net, or past it"],
+	["{shoot}", "near an opponent to hit him. {stick_move} pokes the puck away"],
+	["{pause}", "to pause. Every control is listed there, and can be changed"],
 ]
 
 
@@ -54,6 +54,7 @@ var _foul: Control
 var _foul_named: bool = false
 var _hold: Control
 var _hold_time: Panel
+var _hold_text: Label
 var _notice_left: float = 0.0
 var _wait_text: Label
 
@@ -162,9 +163,10 @@ func new_match(practice: bool) -> void:
 	_foul_named = false
 	_hold = _group(Vector2.ZERO)
 	UiKit.plate(_hold, Rect2(-HOLD_WIDE * 0.5 - 16, 0, HOLD_WIDE + 32, 76), UiKit.DARK)
-	UiKit.placed(_hold, "YOUR GOALIE HAS IT.  RIGHT CLICK TO PASS", 36, Rect2(-HOLD_WIDE * 0.5, 0, HOLD_WIDE, 54), UiKit.GOLD, UiKit.HEAVY)
+	_hold_text = UiKit.placed(_hold, "", 36, Rect2(-HOLD_WIDE * 0.5, 0, HOLD_WIDE, 54), UiKit.GOLD, UiKit.HEAVY)
 	_hold_time = UiKit.plate(_hold, Rect2(-HOLD_WIDE * 0.5, 56, HOLD_WIDE, 10), UiKit.GOLD)
 	_hold.visible = false
+	show_keys()
 	_replay = _group(Vector2(60, 44))
 	UiKit.plate(_replay, Rect2(0, 0, 230, 64), UiKit.DARK)
 	UiKit.plate(_replay, Rect2(-8, 0, 14, 64), UiKit.GOLD)
@@ -174,6 +176,17 @@ func new_match(practice: bool) -> void:
 		part.visible = false
 	_bug.visible = not practice
 	_practice_line.visible = practice
+
+
+## The names of the keys, for whatever is not written anew every time. Call when they change.
+func show_keys() -> void:
+	if _hold == null:
+		return
+	_hold_text.text = _caps("Your goalie has it.  {pass_puck} to pass")
+	_fit(_hold_text, HOLD_WIDE, 36)
+	_fight_shown = ""
+	if _celly.get_child_count() > 0:
+		ask_celly(true)
 
 
 ## Only the score bug and banners stay up while another camera is showing.
@@ -284,7 +297,7 @@ func on_event(e: SimEvent, sim: MatchSim, stats: MatchStats) -> void:
 			_banner_left = 0.0
 			_say("FACEOFF", sim.tuning.faceoff_wait_max + 1.2, true)
 		SimEvent.FACEOFF_DROP:
-			_say("CLICK!", sim.tuning.faceoff_patience, true)
+			_say(_caps("{shoot}!") if Keys.now[&"shoot"][0] > 0 else "CLICK!", sim.tuning.faceoff_patience, true)
 		SimEvent.FACEOFF_WON:
 			_say("DRAW WON" if e.team == 0 else "DRAW LOST", CALL_TIME, true)
 		SimEvent.PERIOD_END:
@@ -463,7 +476,7 @@ func show_fight(me: int, sim: MatchSim, second_right: bool) -> void:
 			_build_fight(sim, f, mine, second_right)
 	if wanted == "offer":
 		var his: bool = f.men[1 - mine].yes
-		_fight_text.text = "WAITING FOR HIM" if f.men[mine].yes else "HE WANTS TO GO.  PRESS F TO FIGHT" if his else "PRESS F TO DROP THE GLOVES"
+		_fight_text.text = "WAITING FOR HIM" if f.men[mine].yes else _caps("He wants to go.  Press {protect} to fight" if his else "Press {protect} to drop the gloves")
 		_fight_time.size.x = maxf(OFFER_WIDE * clampf(f.clock / sim.tuning.fight_offer_time, 0.0, 1.0), 1.0)
 	elif wanted != "":
 		for i: int in 2:
@@ -504,7 +517,7 @@ func _build_fight(sim: MatchSim, f: Fight, mine: int, second_right: bool) -> voi
 		_fight_bars.append(UiKit.plate(_fight, Rect2(x, y + 91, FIGHT_WIDE, 9), UiKit.ICE))
 	if mine >= 0:
 		UiKit.plate(_fight, Rect2(_middle() - 560, y + 120, 1120, 50), UiKit.DARK)
-		UiKit.placed(_fight, "LEFT CLICK  PUNCH          HOLD RIGHT CLICK  BLOCK          SPACE  GRAB", 32,
+		UiKit.placed(_fight, _caps("{shoot}  punch          hold {pass_puck}  block          {stick_move}  grab"), 32,
 			Rect2(_middle() - 560, y + 120, 1120, 50), UiKit.GOLD, UiKit.BOLD)
 
 
@@ -517,9 +530,9 @@ func ask_celly(on: bool) -> void:
 	var x: float = _middle() - wide * 0.5
 	var y: float = _bottom() - 78.0
 	UiKit.plate(_celly, Rect2(x, y, wide, 58), UiKit.DARK)
-	var words: Array[String] = ["1  FIST PUMP", "2  AIR GUITAR", "3  DANCE", "4  FLIP"]
+	var words: Array[String] = ["{celly_1}  FIST PUMP", "{celly_2}  AIR GUITAR", "{celly_3}  DANCE", "{celly_4}  FLIP"]
 	for i: int in words.size():
-		UiKit.placed(_celly, words[i], 38, Rect2(x + i * wide / 4.0, y, wide / 4.0, 58), UiKit.GOLD, UiKit.HEAVY)
+		_fit(UiKit.placed(_celly, _caps(words[i]), 38, Rect2(x + i * wide / 4.0, y, wide / 4.0, 58), UiKit.GOLD, UiKit.HEAVY), wide / 4.0 - 16.0)
 
 
 static func _short_time(seconds: float) -> String:
@@ -580,8 +593,10 @@ func _teach(sim: MatchSim, s: SkaterState, dt: float) -> void:
 	if not _hint.visible:
 		return
 	_hint.position = Vector2(_middle(), _bottom() - 104.0)
-	_hint_key.text = TUTORIAL[_hint_at][0]
-	_hint_text.text = TUTORIAL[_hint_at][1]
+	_hint_key.text = _caps(TUTORIAL[_hint_at][0])
+	_hint_text.text = Keys.fill(TUTORIAL[_hint_at][1])
+	_fit(_hint_key, 230.0, 36)
+	_fit(_hint_text, 660.0, 32)
 	_hint_time += dt
 	var done: bool = false
 	match _hint_at:
@@ -615,11 +630,11 @@ func show_lesson(t: Tutorial) -> void:
 			UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 	for i: int in rows:
 		var y: float = 64.0 + i * 46.0
-		UiKit.placed(_lesson, l.keys[i] if l != null else "PRACTICE", 34, Rect2(36, y, 220, 44), UiKit.GOLD, UiKit.HEAVY,
-			HORIZONTAL_ALIGNMENT_LEFT)
-		UiKit.placed(_lesson, l.words[i] if l != null else "is in the menu to try them all together", 34, Rect2(256, y, 720, 44),
+		_fit(UiKit.placed(_lesson, _caps(l.keys[i]) if l != null else "PRACTICE", 34, Rect2(36, y, 220, 44), UiKit.GOLD, UiKit.HEAVY,
+			HORIZONTAL_ALIGNMENT_LEFT), 212.0)
+		UiKit.placed(_lesson, Keys.fill(l.words[i]) if l != null else "is in the menu to try them all together", 34, Rect2(256, y, 720, 44),
 			Color.WHITE, UiKit.LIGHT, HORIZONTAL_ALIGNMENT_LEFT)
-	UiKit.placed(_lesson, "TAB  SKIP          R  START AGAIN          ESC  QUIT" if l != null else "TAB  MAIN MENU", 26,
+	UiKit.placed(_lesson, _caps("{skip_lesson}  skip          {call_puck}  start again          {pause}  quit" if l != null else "{skip_lesson}  main menu"), 26,
 		Rect2(36, tall - 42.0, 900, 34), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
 	if t.note != "":
 		UiKit.plate(_lesson, Rect2(0, -66, WIDE, 56), UiKit.GOLD if t.praise else UiKit.DARK, 0.0)
@@ -680,6 +695,18 @@ func _group(at: Vector2) -> Control:
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(node)
 	return node
+
+
+## A line in capitals, with the keys he uses in it.
+static func _caps(words: String) -> String:
+	return Keys.fill(words).to_upper()
+
+
+## Some keys have long names. The letters shrink until the line fits.
+static func _fit(label: Control, wide: float, letters: int = 0) -> void:
+	var size: int = letters if letters > 0 else label.get_theme_font_size("font_size")
+	var needs: float = label.get_theme_font("font").get_string_size(label.get("text"), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	label.add_theme_font_size_override("font_size", size if needs <= wide else maxi(int(size * wide / needs), 14))
 
 
 static func _clear(node: Control) -> void:

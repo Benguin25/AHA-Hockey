@@ -203,24 +203,37 @@ static func clean_name(words: String) -> String:
 	return kept if kept != "" else "PLAYER"
 
 
+## A damaged file can hold anything, so whatever is no number is left as it was.
+static func _whole(file: ConfigFile, section: String, key: String, usual: int) -> int:
+	var kept: Variant = file.get_value(section, key, usual)
+	return int(kept) if kept is int or kept is float or kept is bool else usual
+
+
+static func _yes(file: ConfigFile, section: String, key: String, usual: bool) -> bool:
+	return _whole(file, section, key, int(usual)) != 0
+
+
 func read() -> void:
 	var file := ConfigFile.new()
 	if file.load(FILE) != OK:
 		return
-	level = clampi(int(file.get_value("game", "level", level)), 0, LEVELS.size() - 1)
-	minutes = int(file.get_value("game", "minutes", minutes))
+	# The check tools press the usual keys.
+	if not keep_file:
+		Keys.read(file)
+	level = clampi(_whole(file, "game", "level", level), 0, LEVELS.size() - 1)
+	minutes = _whole(file, "game", "minutes", minutes)
 	if minutes not in MINUTES:
 		minutes = 4
-	team = clampi(int(file.get_value("game", "team", team)), 0, League.size() - 1)
-	foe = clampi(int(file.get_value("game", "foe", foe)), 0, League.size() - 1)
-	away = bool(file.get_value("game", "away", away))
+	team = clampi(_whole(file, "game", "team", team), 0, League.size() - 1)
+	foe = clampi(_whole(file, "game", "foe", foe), 0, League.size() - 1)
+	away = _yes(file, "game", "away", away)
 	for side: int in 2:
 		var usual: int = League.Wear.HOME if (side == 1) == away else League.Wear.AWAY
-		wear[side] = clampi(int(file.get_value("game", "jersey_%d" % side, usual)), 0, League.Wear.size() - 1)
+		wear[side] = clampi(_whole(file, "game", "jersey_%d" % side, usual), 0, League.Wear.size() - 1)
 	player_name = clean_name(str(file.get_value("game", "name", player_name)))
-	taught = bool(file.get_value("game", "taught", taught))
+	taught = _yes(file, "game", "taught", taught)
 	made.clear()
-	var asked: int = int(file.get_value("players", "starring", -1))
+	var asked: int = _whole(file, "players", "starring", -1)
 	starring = -1
 	for i: int in MOST_MADE:
 		var kept: Variant = file.get_value("players", "player_%d" % i, {})
@@ -229,25 +242,25 @@ func read() -> void:
 			if i == asked:
 				starring = made.size()
 			made.append(player)
-	players = clampi(int(file.get_value("rules", "players", players)), 0, PLAYERS.size() - 1)
-	refs = clampi(int(file.get_value("rules", "refs", refs)), 0, REFS.size() - 1)
-	var kept: Array[int] = [clampi(int(file.get_value("custom", "refs", -1)), -1, REFS.size() - 1)]
+	players = clampi(_whole(file, "rules", "players", players), 0, PLAYERS.size() - 1)
+	refs = clampi(_whole(file, "rules", "refs", refs), 0, REFS.size() - 1)
+	var kept: Array[int] = [clampi(_whole(file, "custom", "refs", -1), -1, REFS.size() - 1)]
 	for i: int in picks.size():
 		var slider: RuleSlider = sliders().all[i]
-		picks[i] = clampi(int(file.get_value("sliders", slider.key, picks[i])), 0, slider.steps.size() - 1)
-		kept.append(clampi(int(file.get_value("custom", slider.key, picks[i])), 0, slider.steps.size() - 1))
+		picks[i] = clampi(_whole(file, "sliders", slider.key, picks[i]), 0, slider.steps.size() - 1)
+		kept.append(clampi(_whole(file, "custom", slider.key, picks[i]), 0, slider.steps.size() - 1))
 	custom.clear()
 	if kept[0] >= 0:
 		custom = kept
 	keep_mix()
 	for i: int in PLAYERS.size():
-		offside[i] = bool(file.get_value("rules", "offside_%d" % PLAYERS[i], offside[i]))
-		icing[i] = bool(file.get_value("rules", "icing_%d" % PLAYERS[i], icing[i]))
-	volume = clampi(int(file.get_value("sound", "volume", volume)), 0, 10)
-	crowd = clampi(int(file.get_value("sound", "crowd", crowd)), 0, 10)
-	music = clampi(int(file.get_value("sound", "music", music)), 0, 10)
-	graphics = clampi(int(file.get_value("picture", "graphics", graphics)), 0, GRAPHICS.size() - 1)
-	fullscreen = bool(file.get_value("picture", "fullscreen", fullscreen))
+		offside[i] = _yes(file, "rules", "offside_%d" % PLAYERS[i], offside[i])
+		icing[i] = _yes(file, "rules", "icing_%d" % PLAYERS[i], icing[i])
+	volume = clampi(_whole(file, "sound", "volume", volume), 0, 10)
+	crowd = clampi(_whole(file, "sound", "crowd", crowd), 0, 10)
+	music = clampi(_whole(file, "sound", "music", music), 0, 10)
+	graphics = clampi(_whole(file, "picture", "graphics", graphics), 0, GRAPHICS.size() - 1)
+	fullscreen = _yes(file, "picture", "fullscreen", fullscreen)
 
 
 func write() -> void:
@@ -282,4 +295,5 @@ func write() -> void:
 	file.set_value("sound", "music", music)
 	file.set_value("picture", "graphics", graphics)
 	file.set_value("picture", "fullscreen", fullscreen)
+	Keys.write(file)
 	file.save(FILE)

@@ -3,7 +3,7 @@ extends Resource
 ## One move in the tutorial: what it says, where everyone starts, and what counts as doing it.
 
 @export var title: String
-## Shown as rows: a button, then what it does here.
+## Shown as rows: a button, then what it does here. Keys.fill puts the real keys in.
 @export var keys: PackedStringArray
 @export var words: PackedStringArray
 ## What Tutorial waits for.

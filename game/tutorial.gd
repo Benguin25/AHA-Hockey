@@ -127,7 +127,7 @@ func _place() -> void:
 
 
 func _say(words: String, good: bool = false) -> void:
-	note = words
+	note = Keys.fill(words)
 	praise = good
 	_note_left = plan.note_time
 	changed.emit()
@@ -163,22 +163,22 @@ func _judge(e: SimEvent) -> void:
 				if e.detail == "slap":
 					_pass_lesson()
 				else:
-					_try_again("That was a wrist shot. Hold the click longer.")
+					_try_again("That was a wrist shot. Hold {shoot} longer.")
 		&"one_timer":
 			if e.type == SimEvent.SHOT and ours:
 				if e.detail == "one_timer":
 					_pass_lesson()
 				else:
-					_try_again("The puck has to be on its way when you click. Pass first.")
+					_try_again("The puck has to be on its way when you shoot. Pass first.")
 			elif e.type == SimEvent.PASS_DONE and ours:
 				# A one-timer in this same tick comes right after and replaces this.
-				_say("Too late. Hold left click while the pass is still moving.")
+				_say("Too late. Hold {shoot} while the pass is still moving.")
 		&"one_touch":
 			if e.type == SimEvent.PASS_DONE and ours:
 				# The sim starts the next pass by itself if you pressed in time.
 				_right_pass = _sim.skaters[e.other].pass_charge > 0.0
 				if not _right_pass:
-					_say("Too late. Right click again while the pass is still moving.")
+					_say("Too late. Press {pass_puck} again while the pass is still moving.")
 			elif e.type == SimEvent.PASS and ours and _right_pass:
 				_pass_lesson()
 		&"saucer":
@@ -188,9 +188,9 @@ func _judge(e: SimEvent) -> void:
 				if _right_pass:
 					_pass_lesson()
 				else:
-					_try_again("That one stayed on the ice. Use E.")
+					_try_again("That one stayed on the ice. Use {stick_lift}.")
 			elif e.type in [SimEvent.PICKUP, SimEvent.TOUCH, SimEvent.BODY] and e.team != OUR_TEAM:
-				_try_again("He got in the way. Point at your teammate and use E.")
+				_try_again("He got in the way. Point at your teammate and use {stick_lift}.")
 		&"deke", &"toe_drag", &"spin":
 			if e.type == SimEvent.DEKE and ours:
 				if e.detail != lesson().goal:
@@ -204,14 +204,14 @@ func _judge(e: SimEvent) -> void:
 				if e.team == OUR_TEAM and _sim.faceoff_timer >= -_sim.tuning.faceoff_patience:
 					_pass_lesson()
 				else:
-					_try_again("Too slow. Click as soon as the puck drops.")
+					_try_again("Too slow. Press {shoot} as soon as the puck drops.")
 		&"check":
 			if e.type == SimEvent.HIT and ours:
 				_pass_lesson()
 		&"poke":
-			_judge_steal(e, ours, SimEvent.POKE, "SPACE")
+			_judge_steal(e, ours, SimEvent.POKE, "{stick_move}")
 		&"lift":
-			_judge_steal(e, ours, SimEvent.STICK_LIFT, "E")
+			_judge_steal(e, ours, SimEvent.STICK_LIFT, "{stick_lift}")
 
 
 ## Both can fail even when done right, as in a real game.
@@ -250,7 +250,7 @@ func _judge_holding() -> void:
 				_pass_lesson()
 		&"faceoff":
 			if _sim.phase == MatchSim.Phase.FACEOFF and _sim.faceoff_timer > 0.0 and me.pickup_wait > 0.0 and note == "":
-				_say("Too early. Wait for the drop, then click again.")
+				_say("Too early. Wait for the drop, then press {shoot} again.")
 
 
 ## True once the team that should have the puck has been without it for a while.

@@ -6,7 +6,7 @@
 [sub_resource type="Resource" id="skate"]
 script = ExtResource("2")
 title = "SKATE"
-keys = PackedStringArray("W A S D", "SHIFT")
+keys = PackedStringArray("{skate}", "{sprint}")
 words = PackedStringArray("Skate around", "Hold it to sprint")
 goal = &"skate"
 places = PackedVector2Array(0, 8, -8, 14, 8, 14, 0, -20)
@@ -20,7 +20,7 @@ foe_chases = false
 [sub_resource type="Resource" id="back"]
 script = ExtResource("2")
 title = "SKATE BACKWARDS"
-keys = PackedStringArray("CTRL", "S")
+keys = PackedStringArray("{backwards}", "{skate_down}")
 words = PackedStringArray("Hold it", "Back up while still facing the play")
 goal = &"backwards"
 places = PackedVector2Array(0, -4, -8, 14, 8, 14, 0, -20)
@@ -34,7 +34,7 @@ foe_chases = false
 [sub_resource type="Resource" id="pass"]
 script = ExtResource("2")
 title = "PASS"
-keys = PackedStringArray("MOUSE", "RIGHT CLICK")
+keys = PackedStringArray("MOUSE", "{pass_puck}")
 words = PackedStringArray("Point at a teammate", "Pass. Hold it for a harder one")
 goal = &"pass"
 places = PackedVector2Array(0, 4, -7, -4, 7, -4, 0, -20)
@@ -48,7 +48,7 @@ foe_chases = false
 [sub_resource type="Resource" id="shot"]
 script = ExtResource("2")
 title = "SHOOT"
-keys = PackedStringArray("MOUSE", "LEFT CLICK")
+keys = PackedStringArray("MOUSE", "{shoot}")
 words = PackedStringArray("Point at a corner of the net, or past it", "Quick wrist shot")
 goal = &"shot"
 places = PackedVector2Array(2, -16, -8, -10, 8, -8, -9, 0)
@@ -62,7 +62,7 @@ foe_chases = false
 [sub_resource type="Resource" id="slap"]
 script = ExtResource("2")
 title = "SLAP SHOT"
-keys = PackedStringArray("LEFT CLICK")
+keys = PackedStringArray("{shoot}")
 words = PackedStringArray("Hold it to wind up, let go to blast it")
 goal = &"slap"
 places = PackedVector2Array(0, -13, -8, -9, 8, -9, -9, 0)
@@ -76,7 +76,7 @@ foe_chases = false
 [sub_resource type="Resource" id="one_timer"]
 script = ExtResource("2")
 title = "ONE-TIMER"
-keys = PackedStringArray("RIGHT CLICK", "LEFT CLICK")
+keys = PackedStringArray("{pass_puck}", "{shoot}")
 words = PackedStringArray("Pass across to your teammate", "Hold it before the puck gets there")
 goal = &"one_timer"
 places = PackedVector2Array(-6, -19, 6, -20, 0, -8, -9, 0)
@@ -90,7 +90,7 @@ foe_chases = false
 [sub_resource type="Resource" id="one_touch"]
 script = ExtResource("2")
 title = "ONE-TOUCH PASS"
-keys = PackedStringArray("RIGHT CLICK", "RIGHT CLICK")
+keys = PackedStringArray("{pass_puck}", "{pass_puck}")
 words = PackedStringArray("Pass to a teammate", "Again, before the puck gets there")
 goal = &"one_touch"
 places = PackedVector2Array(-7, -12, 7, -14, 0, -20, -9, 2)
@@ -104,7 +104,7 @@ foe_chases = false
 [sub_resource type="Resource" id="saucer"]
 script = ExtResource("2")
 title = "SAUCER PASS"
-keys = PackedStringArray("MOUSE", "E")
+keys = PackedStringArray("MOUSE", "{stick_lift}")
 words = PackedStringArray("Point past him at your teammate", "Float the puck over his stick")
 goal = &"saucer"
 places = PackedVector2Array(-8, -4, 8, -4, 0, 8, -2, -5.15)
@@ -118,8 +118,8 @@ foe_chases = false
 [sub_resource type="Resource" id="deke"]
 script = ExtResource("2")
 title = "DEKE"
-keys = PackedStringArray("W", "SPACE")
-words = PackedStringArray("Skate at him", "Fake one way and go the other. Hold A or D to pick the side")
+keys = PackedStringArray("{skate_up}", "{stick_move}")
+words = PackedStringArray("Skate at him", "Fake one way and go the other. Hold {skate_left} or {skate_right} to pick the side")
 goal = &"deke"
 places = PackedVector2Array(0, 6, -9, 12, 9, 12, 0, -5)
 you = 0
@@ -132,7 +132,7 @@ foe_chases = false
 [sub_resource type="Resource" id="toe"]
 script = ExtResource("2")
 title = "TOE DRAG"
-keys = PackedStringArray("W", "Q")
+keys = PackedStringArray("{skate_up}", "{toe_drag}")
 words = PackedStringArray("Skate at him", "Pull the puck in and drag it across")
 goal = &"toe_drag"
 places = PackedVector2Array(0, 6, -9, 12, 9, 12, 0, -5)
@@ -146,7 +146,7 @@ foe_chases = false
 [sub_resource type="Resource" id="spin"]
 script = ExtResource("2")
 title = "SPIN MOVE"
-keys = PackedStringArray("W", "C")
+keys = PackedStringArray("{skate_up}", "{spin}")
 words = PackedStringArray("Skate at him", "Spin off him with your back to him")
 goal = &"spin"
 places = PackedVector2Array(0, 6, -9, 12, 9, 12, 0, -5)
@@ -160,7 +160,7 @@ foe_chases = false
 [sub_resource type="Resource" id="protect"]
 script = ExtResource("2")
 title = "PROTECT THE PUCK"
-keys = PackedStringArray("F")
+keys = PackedStringArray("{protect}")
 words = PackedStringArray("Hold it to keep your body between him and the puck")
 goal = &"protect"
 places = PackedVector2Array(0, 2, -9, 10, 9, 10, 4, -4)
@@ -174,7 +174,7 @@ foe_chases = true
 [sub_resource type="Resource" id="faceoff"]
 script = ExtResource("2")
 title = "FACEOFF"
-keys = PackedStringArray("LEFT CLICK")
+keys = PackedStringArray("{shoot}")
 words = PackedStringArray("The moment the puck drops. Too early locks you out")
 goal = &"faceoff"
 places = PackedVector2Array(0, 2, -6, 4, 6, 4, 0, -2)
@@ -188,7 +188,7 @@ foe_chases = false
 [sub_resource type="Resource" id="switch"]
 script = ExtResource("2")
 title = "SWITCH PLAYER"
-keys = PackedStringArray("RIGHT CLICK")
+keys = PackedStringArray("{pass_puck}")
 words = PackedStringArray("Take over the teammate closest to the puck")
 goal = &"switch"
 places = PackedVector2Array(-2, -7, 4, 12, -7, 17, 0, 4)
@@ -202,7 +202,7 @@ foe_chases = false
 [sub_resource type="Resource" id="check"]
 script = ExtResource("2")
 title = "BODY CHECK"
-keys = PackedStringArray("W A S D", "LEFT CLICK")
+keys = PackedStringArray("{skate}", "{shoot}")
 words = PackedStringArray("Skate at the puck carrier", "Hit him when you are close")
 goal = &"check"
 places = PackedVector2Array(6, 1, -9, 17, 9, 17, -5, -2)
@@ -216,7 +216,7 @@ foe_chases = false
 [sub_resource type="Resource" id="poke"]
 script = ExtResource("2")
 title = "POKE CHECK"
-keys = PackedStringArray("W A S D", "SPACE")
+keys = PackedStringArray("{skate}", "{stick_move}")
 words = PackedStringArray("Get within a stick of him", "Jab the puck away")
 goal = &"poke"
 places = PackedVector2Array(5, 1, -9, 17, 9, 17, -4, -2)
@@ -230,7 +230,7 @@ foe_chases = false
 [sub_resource type="Resource" id="lift"]
 script = ExtResource("2")
 title = "STICK LIFT"
-keys = PackedStringArray("W A S D", "E")
+keys = PackedStringArray("{skate}", "{stick_lift}")
 words = PackedStringArray("Get right beside him", "Lift his stick to steal the puck")
 goal = &"lift"
 places = PackedVector2Array(5, 1, -9, 17, 9, 17, -4, -2)

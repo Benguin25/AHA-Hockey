@@ -9,13 +9,15 @@ $logs = Join-Path $Project ".tools\test-logs"
 New-Item -ItemType Directory -Force $logs | Out-Null
 $slow = "test_net_play.gd", "test_goalies.gd", "test_puck.gd", "test_shifts.gd", "test_pro.gd", "test_smash.gd", "test_penalties.gd"
 $jobs = foreach ($file in Get-ChildItem "$Project\tests\test_*.gd" | Where-Object Name -ne "test_case.gd" |
-    # The longest first, so nothing is left waiting for it at the end.
-    Sort-Object { $_.Name -ne "test_net_play.gd" }) {
+    Sort-Object Name) {
     if ($file.Name -in $slow) {
         Select-String -Path $file.FullName -Pattern "^func (test_\w+)" |
             ForEach-Object { "$($file.Name):$($_.Matches[0].Groups[1].Value)" }
     } else { $file.Name }
 }
+# The longest first, so nothing is left waiting for one of them at the end.
+$long = "test_a_shout", "test_whole_games", "test_net_play", "test_pro", "test_fight", "test_rules", "test_net.gd", "test_goalies"
+$jobs = $jobs | Sort-Object { $job = $_; $at = 0; while ($at -lt $long.Count -and $job -notlike "*$($long[$at])*") { $at++ }; $at }
 # Leave a couple of cores for everything else on the PC.
 $limit = [Math]::Max(1, [Environment]::ProcessorCount - 2)
 $runs = @()

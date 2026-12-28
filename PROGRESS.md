@@ -29,7 +29,23 @@
 - **Aim, sticks, bodies, falls, glass (Ben's list after 0.20.0):** version 0.21.0, protocol 21. See below. Waiting for Ben to play it.
 - **Five visual ideas (Ben picked all of them):** version 0.22.0, protocol 21. See below. Waiting for Ben to play it.
 - **Sound and music, Be a Pro fixes, skipped games play out (Ben's list):** version 0.23.1, protocol 21. See below. Waiting for Ben to play it.
+- **Changeable controls (Ben's ask):** version 0.24.0, protocol 21. See below. Waiting for Ben to play it.
 - **Order from here:** Ben's feedback, the two-house test for 5.
+
+## Version 0.24.0: changeable controls
+
+Protocol 21. Nothing in `sim/` changed.
+
+- **Controls page (main menu and pause):** click a key, or pick it with the arrows and Enter, and press the new one. Keys and all five mouse buttons work, the wheel does not. A key that is used says what it is on, with Swap or Cancel. Reset to defaults is on the page.
+- One action keeps one key for both of its jobs (shoot and check, pass and switch), and the page changes both lists at once.
+- Escape, F1 and F11 can't be changed. The menus' own keys (arrows, WASD, Enter) stay as they are. N for the next song can change, but only to a key.
+- `game/keys.gd` holds which key does what and puts key names into every text: write `{shoot}` in a line and `Keys.fill` does the rest. Never type a key's name.
+- Quick taps between two ticks now count on every key, also protect, fight and cellies, which could miss them before.
+- Kept in the `[keys]` part of `settings.cfg`. If any of it makes no sense, all keys go back to the defaults. A wrong value elsewhere in the file no longer stops the rest from loading.
+
+Checked: all tests, 10 new ones. `tools/keys_check.ps1` changes keys in the real game, shoots with quick taps, and starts the game again to see they were kept, in a settings folder of its own. Pictures of the page, the questions and the lessons looked at.
+
+**Tests:** the longest run first and one was split, so `tools/test.ps1` takes less time. Same checks.
 
 ## Version 0.23.0: sound, music, Be a Pro fixes
 

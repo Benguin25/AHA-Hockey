@@ -15,3 +15,15 @@ function Invoke-Godot([string[]]$GodotArgs) {
     & (Find-Godot) --path $Project @GodotArgs
     return
 }
+
+# The same, but stopped after so many seconds, so a mistake never leaves a window open.
+function Invoke-GodotFor([int]$Seconds, [string]$Log, [string]$Arguments) {
+    $process = Start-Process (Find-Godot) "--path `"$Project`" $Arguments" -NoNewWindow -PassThru -RedirectStandardOutput $Log -RedirectStandardError "$Log.err"
+    $null = $process.Handle
+    if (-not $process.WaitForExit($Seconds * 1000)) {
+        # The console program starts the real one, so both have to go.
+        taskkill /T /F /PID $process.Id | Out-Null
+        Write-Output "Took too long, stopped"
+    }
+    Get-Content $Log, "$Log.err"
+}

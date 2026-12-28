@@ -98,7 +98,7 @@ const LONGEST_FRAME: float = 0.05
 
 
 func _ready() -> void:
-	LocalInput.register_bindings()
+	Keys.use()
 	settings.read()
 	_matchup = settings.matchup()
 	League.now = _matchup
@@ -219,6 +219,10 @@ func _use_settings() -> void:
 	online.player_name = settings.player_name
 	online.star = settings.star()
 	_propose()
+	hud.show_keys()
+	song_card.show_key()
+	if lessons != null:
+		hud.show_lesson(lessons)
 	SoundBoard.set_volume(settings.volume / 10.0)
 	sounds.crowd_level = settings.crowd / 10.0
 	music.level = settings.music / 10.0

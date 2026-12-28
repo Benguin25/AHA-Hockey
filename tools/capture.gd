@@ -15,6 +15,8 @@ var _loudest: float = -200.0
 
 
 func _ready() -> void:
+	# His own keys and settings stay as they are, and the usual keys work here.
+	GameSettings.keep_file = true
 	_out = ProjectSettings.globalize_path("res://screenshots/")
 	DirAccess.make_dir_recursive_absolute(_out)
 	# Keeps Godot from importing the pictures into the project.

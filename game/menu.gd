@@ -148,7 +148,9 @@ func open_result(sim: MatchSim, stats: MatchStats, role: Role = Role.ALONE, line
 func go_back() -> bool:
 	match _page:
 		Page.CONTROLS:
-			if _before_controls == Page.SETTINGS:
+			if _controls.cancel():
+				pass
+			elif _before_controls == Page.SETTINGS:
 				_open_settings(_settings_list.line)
 			else:
 				_show(_before_controls)
@@ -644,6 +646,8 @@ func _build_controls() -> void:
 	_fill(Page.CONTROLS, _controls)
 	_controls.build()
 	_controls.back_pressed.connect(_click_back)
+	_controls.clicked.connect(func() -> void: clicked.emit())
+	_controls.changed.connect(_changed)
 	var credits := CreditsPage.new()
 	_fill(Page.CREDITS, credits)
 	credits.build()
@@ -652,6 +656,7 @@ func _build_controls() -> void:
 
 func _open_controls() -> void:
 	_before_controls = _page
+	_controls.refresh()
 	_show(Page.CONTROLS)
 
 

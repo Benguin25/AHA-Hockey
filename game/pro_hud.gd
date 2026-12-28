@@ -52,7 +52,7 @@ func build() -> void:
 	_root.add_child(_pointer)
 	_ice = _group()
 	UiKit.plate(_ice, Rect2(-12, 0, 300, 40), UiKit.DARK)
-	_energy_words = UiKit.placed(_ice, "ENERGY          R  GO OFF", 24, Rect2(0, 0, 280, 26), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
+	_energy_words = UiKit.placed(_ice, "", 24, Rect2(0, 0, 280, 26), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
 	_energy = UiKit.plate(_ice, Rect2(-7, 28, 290, 8), UiKit.GREEN)
 	_side = _group()
 	_called = _group()
@@ -100,11 +100,12 @@ func show_state(night: ProNight, seat: ProSeat, sim: MatchSim, showing: CameraSh
 	_called.visible = off
 	_pointer.visible = off
 	if playing:
+		_energy_words.text = Hud._caps("Energy          {call_puck}  go off")
 		_energy.size.x = maxf(290.0 * me.energy, 1.0)
 		(_energy.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = UiKit.GREEN if me.energy > 0.5 else UiKit.GOLD if me.energy > 0.25 else UiKit.RED
 	if off:
 		var late: bool = me.called_for > night.tuning.late_after
-		_called_words.text = "GET OFF THE ICE! HE'S FURIOUS" if late else "COACH WANTS YOU OFF" if me.called else "GO TO THE BENCH    (R  STAY ON)"
+		_called_words.text = "GET OFF THE ICE! HE'S FURIOUS" if late else "COACH WANTS YOU OFF" if me.called else Hud._caps("Go to the bench    ({call_puck}  stay on)")
 		_called_words.add_theme_color_override("font_color", UiKit.RED if late else UiKit.GOLD)
 		_called.position = Vector2(size.x * 0.5, 92.0)
 		_pointer.at = gate
@@ -171,4 +172,4 @@ func _build_bench(night: ProNight, seat: ProSeat, sim: MatchSim, size: Vector2) 
 	UiKit.placed(_bench, line, 28, Rect2(36, 338, PANEL_WIDE - 60, 40), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
 	UiKit.placed(_bench, "COACH'S GOALS", 26, Rect2(36, 392, 300, 36), UiKit.GOLD, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
 	_tasks(_bench, night, 36.0, 430.0, PANEL_WIDE - 72.0, 40.0, 30)
-	UiKit.placed(_bench, "SPACE   " + ("SKIP TO THE END" if hurt else "SKIP TO YOUR NEXT SHIFT"), 34, Rect2(36, 572, PANEL_WIDE - 60, 50), UiKit.GOLD, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
+	UiKit.placed(_bench, Hud._caps("{stick_move}   " + ("skip to the end" if hurt else "skip to your next shift")), 34, Rect2(36, 572, PANEL_WIDE - 60, 50), UiKit.GOLD, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
