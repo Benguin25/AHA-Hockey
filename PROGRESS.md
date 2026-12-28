@@ -36,7 +36,7 @@
 - **Ben's list after 0.27 (controller menus, Back buttons, louder scale, puck over the glass, clear faceoffs, silly injuries):** version 0.28.0, protocol 24. See below. Waiting for Ben to play it.
 - **The rest of that list (Mixamo falls and injuries, lost sticks and helmets, 12 cellies, team celebrations, tap L2 to spin, two people on one PC):** version 0.29.0, protocol 25. See below. Waiting for Ben to play it.
 - **Ben's list after 0.29 (pick sides with controllers, two-player camera and stick, faceoff buttons, X to skip, sticks in replays, pulled goalie, goal replays):** version 0.30.0, protocol 26. See below. Waiting for Ben to play it.
-- **Ben's list after 0.30 (one replay per stoppage, sprint only while held, new home screen pictures, one team screen, button pictures, saucer by holding, faster countdown):** version 0.31.0, protocol 27. See below. Waiting for Ben to play it.
+- **Ben's list after 0.30 (one replay per stoppage, sprint only while held, one team screen, button pictures, saucer by holding, faster countdown):** version 0.31.0, protocol 27. See below. Waiting for Ben to play it.
 - **Steam or Epic:** Ben would probably sell it, but that is for later. The names and the numbers taken from real players would be a legal risk then. He said to leave both as they are for now.
 - **Order from here:** Ben's feedback, the two-house test for 5.
 
@@ -46,7 +46,7 @@ Protocol 27 (the saucer's charge is sent), so everybody needs the new game.
 
 - **One replay per stoppage.** A goal beats everything. Then a called penalty beats hits, glass and injuries (`game/replay.gd`).
 - **Sprint** is on only while L3 is held in. It stops when he lets go, and does not follow him to the next player.
-- **Home screen:** eight new action pictures, `assets/menu/home_*.jpg`, taken in the real game by `tools/home_photos.tscn`. The old pictures stay, other pages use them.
+- **Home screen:** has its old pictures. Eight new ones, taken in the real game, went in and came out again the same day: Ben said they had none of the cinematic light of the old ones, and the hands did not hold the sticks properly in most of them.
 - **Team select is one screen:** the controller sits over the team. Left/right is the side, up/down the team, L1/R1 the jersey, X locks in, then the same buttons pick the CPU's team. Circle goes back one step. In co-op either player picks and one lock-in counts for both.
 - **Button pictures** instead of words like "Circle": menus, hints, tutorial and Controls. They are letters in a font of our own, `assets/fonts/Buttons.ttf`, from `tools/make_button_font.py`.
 - **Saucer pass:** hold and let go, like R2. Longer is harder. A tap is what it was.
