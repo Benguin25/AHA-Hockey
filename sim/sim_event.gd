@@ -59,6 +59,8 @@ const GOALIE_DOWN := &"goalie_down"
 ## He is out of the game, and later somebody from the bench has his spot.
 const INJURY := &"injury"
 const SUBSTITUTE := &"substitute"
+## Two men come for him, on a "stretcher" or to help him "walk". Power is what happens on the way: see Carry.
+const CARRY := &"carry"
 ## Somebody came on in this spot, during play or at a "stop". Other is who went off, as
 ## a place on the roster, not a skater.
 const LINE_CHANGE := &"line_change"

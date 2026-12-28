@@ -130,6 +130,34 @@ func test_big_hits_look_right_on_both_screens() -> void:
 		check(mini(seen[0], mini(seen[1], seen[2])) > 0, "not enough happened to tell")
 
 
+## Whoever is carried off goes the same way, with the same mishaps, on both screens.
+func test_a_man_is_carried_off_on_both_screens() -> void:
+	var m := NetMatch.new(120.0, 15.0, 3.0, Link.Mode.VERSUS, 8, _every_rule(0, 100))
+	var pal: NetMatch.Pal = m.pals[0]
+	m.sim.tuning = m.sim.tuning.duplicate() as SimTuning
+	m.sim.tuning.injury_chance = 1.0
+	m.sim.tuning.over_chance = 0.0
+	var here: Array[String] = []
+	var there: Array[String] = []
+	pal.link.truth_moved.connect(func() -> void: _note_carries(pal.link.truth, there, null))
+	for i: int in 4000:
+		if i % 97 == 0 and m.sim.phase == MatchSim.Phase.PLAY:
+			_throw_at_the_boards(m.sim, i / 97)
+		m.tick()
+		_note_carries(m.sim, here, pal.link.side)
+	print("      carried off: ", here)
+	check(not here.is_empty(), "nobody was hurt")
+	# The last one may still be on its way.
+	check(there.size() >= here.size() - 1 and there == here.slice(0, there.size()), "the friend saw %s" % [there])
+
+
+## By the friend's numbers.
+func _note_carries(s: MatchSim, list: Array[String], side: Side) -> void:
+	for e: SimEvent in s.events:
+		if e.type == SimEvent.CARRY:
+			list.append("%d %s %d" % [e.skater if side == null else side.skater(e.skater), e.detail, roundi(e.power)])
+
+
 ## Somebody runs into a man standing at the boards, on one side and then on the other.
 func _throw_at_the_boards(s: MatchSim, turn: int) -> void:
 	var out := Vector2(1.0 if turn % 2 == 0 else -1.0, 0.0)

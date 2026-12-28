@@ -73,6 +73,9 @@ var _replay: Replay
 var _panes := PackedFloat32Array()
 var _fight_spot := Vector3.ZERO
 var _replay_time: float = 0.0
+## The last punch of a fight runs this slow, for this many real seconds.
+const KNOCKOUT_SPEED: float = 0.28
+const KNOCKOUT_SLOW: float = 2.2
 ## The sim is held for the replay when this little of the stop is left.
 const REPLAY_AT: float = 0.05
 ## A click this soon after it starts was meant for something else.
@@ -83,6 +86,10 @@ const RESULT_GUARD: float = 1.0
 ## How fast the linesman throws the puck down.
 const DROP_SPEED: float = 2.6
 var _crew: GlassCrew
+var _stretcher: Stretcher
+## Whoever cannot leave the ice by himself in this stop.
+var _to_carry: SimEvent
+var _slow_left: float = 0.0
 ## Where the puck was let go for a faceoff, and seconds since then.
 var _drop_from := Vector3.ZERO
 var _drop_time: float = 10.0
@@ -207,6 +214,7 @@ func _use_sliders(picks: Array[int] = _picks) -> void:
 	_picks = picks
 	GameSettings.sliders().apply(_sim_tuning, _picks, _played)
 	_thaw_at = 0
+	_slow_left = 0.0
 	# Two games have to run at the same speed.
 	if sim != null and sim.tuning == _played and not online.connected():
 		_run_at(_played.game_speed)
@@ -379,10 +387,10 @@ func _skip_shot() -> void:
 		else:
 			_end_replay()
 		return
-	if shots.showing in [CameraShots.Show.GOAL, CameraShots.Show.REPAIR] or _until_goal_shot > 0.0:
+	if shots.showing in [CameraShots.Show.GOAL, CameraShots.Show.REPAIR, CameraShots.Show.CARRY] or _until_goal_shot > 0.0:
 		_until_goal_shot = 0.0
 		if online.connected():
-			if shots.showing == CameraShots.Show.REPAIR:
+			if shots.showing in [CameraShots.Show.REPAIR, CameraShots.Show.CARRY]:
 				online.link().set_hurry()
 				return
 			_cut_to(_play_view())
@@ -391,7 +399,7 @@ func _skip_shot() -> void:
 		var none: Array[SkaterInput] = []
 		none.resize(sim.skaters.size())
 		for i: int in 600:
-			if sim.phase != MatchSim.Phase.DEAD or _is_replay_due():
+			if sim.phase != MatchSim.Phase.DEAD or _is_replay_due() or _stretcher.busy and sim.dead_timer <= _glass_time():
 				break
 			_step(none)
 	if shots.showing != CameraShots.Show.FINAL:
@@ -662,6 +670,15 @@ func _build_players() -> void:
 		arena.mend_glass()
 		sounds.play("glass", 0.9)
 		sounds.play("boards", 0.5))
+	_stretcher = Stretcher.new()
+	_players.add_child(_stretcher)
+	_stretcher.build()
+	_to_carry = null
+	_stretcher.dropped.connect(func() -> void:
+		sounds.play("hit_big", 0.7, 0.05, _stretcher.spot())
+		sounds.react("ooh", 0.9)
+		camera.shake(0.5))
+	_stretcher.cheered.connect(func() -> void: sounds.play("claps", 0.7))
 	for g: GoalieState in sim.goalies:
 		var view := GoalieView.new()
 		_players.add_child(view)
@@ -861,10 +878,72 @@ func _end_skip() -> void:
 
 ## The stop is nearly over, and something in the last stretch is worth seeing again.
 func _is_replay_due() -> bool:
-	# With a pane out it comes first, and then they put a new one in.
-	var last: float = REPLAY_AT if arena.hole().is_empty() else sim.tuning.glass_fix_time
+	# It comes before they take anybody off and put new glass in.
+	var last: float = maxf(_carry_time() + _glass_time(), REPLAY_AT)
 	return (not _demo and sim.config.periods > 0 and sim.phase == MatchSim.Phase.DEAD and sim.fight == null
 		and sim.dead_timer <= last and _replay.ready())
+
+
+## Seconds of this stop that belong to the men who put the glass in, as far as this screen knows.
+func _glass_time() -> float:
+	return 0.0 if arena.hole().is_empty() else sim.tuning.glass_fix_time
+
+
+## And to those who take somebody off before that.
+func _carry_time() -> float:
+	return 0.0 if _to_carry == null else sim.tuning.carry_time
+
+
+## Two men take whoever cannot leave by himself off the ice.
+func _help_off(delta: float) -> void:
+	if _to_carry == null:
+		return
+	var left: float = sim.dead_timer - _glass_time()
+	if _stretcher.busy and (sim.phase != MatchSim.Phase.DEAD or left <= 0.0):
+		_end_carry()
+		return
+	if not _stretcher.busy:
+		if sim.phase != MatchSim.Phase.DEAD or sim.fight != null or left > sim.tuning.carry_time or _demo or _replay.ready() \
+				or hud.asks_celly():
+			return
+		if left <= 0.0:
+			_to_carry = null
+			return
+		var man: SkaterState = sim.skaters[_to_carry.skater]
+		var view: SkaterView = _skater_views[man.id]
+		_stretcher.start(_to_carry, man.pos, man.man, view.face(), view.is_bare(), sim.rink)
+		_until_goal_shot = 0.0
+		_cut_to(CameraShots.Show.CARRY)
+		shots.begin_carry(_stretcher.from, _stretcher.way)
+	for s: SkaterState in sim.skaters:
+		if s.id == _stretcher.patient or _stretcher.blocks(_skater_views[s.id].global_position):
+			_skater_views[s.id].visible = false
+	for view: GoalieView in _goalie_views:
+		if _stretcher.blocks(view.global_position):
+			view.visible = false
+	officials.visible = false
+	_offer_skip(_glass_time())
+	_stretcher.work(sim.tuning.carry_time - left, _sim_tuning, _scene)
+
+
+func _end_carry() -> void:
+	_stretcher.stop()
+	_to_carry = null
+	if online.connected():
+		online.link().forget_hurry()
+	if shots.showing == CameraShots.Show.CARRY:
+		_cut_to(_play_view())
+
+
+## Says how to get on with it. Online it takes everybody, and then the host jumps to where
+## this many seconds of the stop are left.
+func _offer_skip(rest: float) -> void:
+	if not online.connected():
+		hud.notice("CLICK TO SKIP", 0.2, true)
+	elif online.link().hurried() and online.host != null:
+		sim.dead_timer = minf(sim.dead_timer, rest + MatchSim.DT)
+	elif online.link().myself.hurry:
+		hud.notice("WAITING FOR %s TO SKIP" % online.link().names_of(&"hurry", false).to_upper(), 0.2, true)
 
 
 ## Two men mend the glass in the last part of a stop.
@@ -887,13 +966,7 @@ func _mend(delta: float) -> void:
 		view.visible = not _crew.busy
 	officials.visible = not _crew.busy and sim.config.periods > 0
 	if _crew.busy:
-		if online.connected():
-			if online.link().hurried() and online.host != null:
-				sim.dead_timer = minf(sim.dead_timer, MatchSim.DT)
-			elif online.link().myself.hurry:
-				hud.notice("WAITING FOR %s TO SKIP" % online.link().names_of(&"hurry", false).to_upper(), 0.2, true)
-		else:
-			hud.notice("CLICK TO SKIP", 0.2, true)
+		_offer_skip(0.0)
 		_crew.work(clampf(1.0 - sim.dead_timer / sim.tuning.glass_fix_time, 0.0, 1.0), _sim_tuning, delta, _scene)
 
 
@@ -1068,8 +1141,15 @@ func _show_event(e: SimEvent) -> void:
 				_watch_fight(e)
 		SimEvent.FIGHT_OVER:
 			benches.cheer(e.team)
+			if e.detail == "knockout":
+				_slow_down()
 			for id: int in [e.skater, e.other]:
+				if id == e.other and e.detail == "knockout":
+					# He goes to the dressing room, not to the box.
+					continue
 				box_men.sit(sim.skaters[id], _skater_views[id].face(), e.power)
+		SimEvent.CARRY:
+			_to_carry = e
 		SimEvent.GLASS_BREAK, SimEvent.OVER_BOARDS:
 			if e.type == SimEvent.OVER_BOARDS:
 				benches.make_room(e.skater, e.pos)
@@ -1113,7 +1193,9 @@ func _show_event(e: SimEvent) -> void:
 			rink_view.snow.clean()
 		SimEvent.FACEOFF_SET, SimEvent.PUCK_RESET:
 			_until_goal_shot = 0.0
-			if shots.showing in [CameraShots.Show.GOAL, CameraShots.Show.FIGHT, CameraShots.Show.REPAIR]:
+			_stretcher.stop()
+			_to_carry = null
+			if shots.showing in [CameraShots.Show.GOAL, CameraShots.Show.FIGHT, CameraShots.Show.REPAIR, CameraShots.Show.CARRY]:
 				_cut_to(_play_view())
 			for view: GoalieView in _goalie_views:
 				view.feel(0.0)
@@ -1127,6 +1209,13 @@ func _freeze(share: float) -> void:
 		return
 	_thaw_at = maxi(_thaw_at, Time.get_ticks_usec() + int(_camera_tuning.hit_freeze * share * 1000000.0))
 	Engine.time_scale = FROZEN
+
+
+## The punch that ends a fight, in slow motion. Not online: two games have to run at the same speed.
+func _slow_down() -> void:
+	if not _demo and not online.connected() and not _skipping and shots.showing == CameraShots.Show.FIGHT:
+		_slow_left = KNOCKOUT_SLOW
+		Engine.time_scale = KNOCKOUT_SPEED
 
 
 func _watch_fight(e: SimEvent) -> void:
@@ -1158,6 +1247,10 @@ func _process(delta: float) -> void:
 			return
 		_thaw_at = 0
 		Engine.time_scale = 1.0
+	if _slow_left > 0.0:
+		_slow_left -= delta / Engine.time_scale
+		if _slow_left <= 0.0:
+			Engine.time_scale = 1.0
 	sounds.follow_play(sim, null if _demo or shots.showing == CameraShots.Show.INTRO else sim.skaters[seat.skater], menu.visible, delta)
 	arena.follow_play(sim, delta * (_replay.speed if _replay.showing else 1.0))
 	roof.show_score(sim, Hud.clock_text(sim), Hud.period_name(sim))
@@ -1182,6 +1275,7 @@ func _process(delta: float) -> void:
 	# Legs and arms keep up with the game speed.
 	var puck_at: Vector3 = _draw_play(sim, blend, delta * sim.tuning.game_speed)
 	_mend(delta)
+	_help_off(delta)
 	box_men.show_state(delta)
 	var me: SkaterState = sim.skaters[seat.skater]
 	camera.follow(puck_at, sim.puck.vel,
@@ -1193,13 +1287,21 @@ func _process(delta: float) -> void:
 	if shots.showing != CameraShots.Show.NONE:
 		var star: Vector3 = _skater_views[_star].global_position
 		var near: bool = shots.showing == CameraShots.Show.GOAL or shots.showing == CameraShots.Show.FINAL
-		if not shots.advance(delta, star if near else _fight_spot if shots.showing == CameraShots.Show.FIGHT else puck_at):
+		if not shots.advance(delta, star if near else _fight_spot if shots.showing == CameraShots.Show.FIGHT else _stretcher.spot() if shots.showing == CameraShots.Show.CARRY else puck_at):
 			_cut_to(_play_view())
 		elif shots.showing == CameraShots.Show.GOAL:
 			# His teammates skate past the camera on their way to him.
 			for i: int in _skater_views.size():
 				if i != _star and _skater_views[i].global_position.distance_to(shots.position) < SkaterView.TOO_CLOSE:
 					_skater_views[i].visible = false
+	if shots.showing == CameraShots.Show.FIGHT:
+		# Whoever glides in front of the picture is not in it.
+		var eye := Vector2(shots.position.x, shots.position.z)
+		var centre := Vector2(_fight_spot.x, _fight_spot.z)
+		for view: SkaterView in _skater_views:
+			var at := Vector2(view.global_position.x, view.global_position.z)
+			if at.distance_to(centre) > _sim_tuning.fight_gap * 2.0 and Geometry2D.get_closest_point_to_segment(at, eye, centre).distance_to(at) < SkaterView.TOO_CLOSE * 0.6:
+				view.visible = false
 	hud.show_fight(me.id if night == null or (seat as ProSeat).out else -1, sim, shots.second_on_right())
 	if night != null:
 		var gate := Vector3(sim.rink.bench_x(0.0), 1.0, sim.bench_spot(me).y)
@@ -1342,7 +1444,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if any and not menu.visible and hud.asks_celly() and not event.is_action_pressed(&"pause"):
 		# He was still shooting when it went in. That must not skip the picking.
 		return
-	if any and not menu.visible and shots.showing in [CameraShots.Show.INTRO, CameraShots.Show.GOAL, CameraShots.Show.REPLAY, CameraShots.Show.REPAIR]:
+	if any and not menu.visible and shots.showing in [CameraShots.Show.INTRO, CameraShots.Show.GOAL, CameraShots.Show.REPLAY, CameraShots.Show.REPAIR, CameraShots.Show.CARRY]:
 		_skip_shot()
 		return
 	if shots.showing == CameraShots.Show.BENCH and not menu.visible and not _skipping and sim.phase != MatchSim.Phase.OVER \

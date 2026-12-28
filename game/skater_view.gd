@@ -37,7 +37,9 @@ const FIST_R := Vector3(0.27, 0.12, -0.16)
 ## How long a hit waits for the sim to say that he is down.
 const LAUNCH_WAIT: float = 0.3
 ## How hard the last punch throws him, like a hit.
-const KNOCKOUT: float = 5.0
+const KNOCKOUT: float = 15.0
+## And his helmet: along the ice, and up.
+const HELMET_KNOCKOUT := Vector2(3.2, 4.6)
 ## Nearer to the goal camera than this he would only be in the way.
 const TOO_CLOSE: float = 3.0
 const CHEERS: Array[StringName] = [&"cheer_sky", &"cheer_pump", &"cheer_wide"]
@@ -410,18 +412,21 @@ func _soften(seconds: float) -> void:
 	_old_time = seconds
 
 
-## Beaten in a fight: over backwards, and slowly up again.
-func _drop_out() -> bool:
-	if not _clips.start([ClipPlayer.take("knocked_out", 1.15, 3.1, 1.0, ClipPlayer.Stick.GONE),
-			ClipPlayer.take("getting_up_from_back", 4.3, 5.9, 1.5, ClipPlayer.Stick.GONE),
-			ClipPlayer.take("defeated", 0.6, 0.0, 1.0, ClipPlayer.Stick.GONE, true)]):
-		return false
-	_clips.cut.travel = 0.5
-	_clip_falls = false
-	_clip_waits = false
-	_clip_in = 1.0
-	_soften(0.15)
-	return true
+## The last punch of a fight: off his feet and out cold, and his helmet goes flying.
+func knock_out(push: Vector2) -> void:
+	if _left:
+		push.x = -push.x
+	var go: Vector2 = push.normalized() * HELMET_KNOCKOUT.x
+	_lose_helmet(Vector3(go.x, HELMET_KNOCKOUT.y, go.y))
+	_wild = true
+	_move = null
+	_launch = Vector3(push.x, 0.0, push.y).normalized() * KNOCKOUT
+	_launch_wait = LAUNCH_WAIT
+
+
+## His helmet came off and lies somewhere.
+func is_bare() -> bool:
+	return _helmet.out
 
 
 ## Knocked off his head, this fast.
@@ -562,9 +567,8 @@ static func act(e: SimEvent, sim: MatchSim, views: Array[SkaterView]) -> void:
 			views[e.skater]._run([ClipPlayer.take("rallying", 0.0, 0.0, 1.0, ClipPlayer.Stick.GONE, true)])
 			if e.detail != "knockout":
 				views[e.other]._run([ClipPlayer.take("defeated", 0.6, 0.0, 1.0, ClipPlayer.Stick.GONE, true)])
-			elif not views[e.other]._drop_out():
-				var from: Vector2 = sim.skaters[e.other].pos - sim.skaters[e.skater].pos
-				views[e.other].knocked(from, sim.skaters[e.other].facing, SimEvent.new(SimEvent.HIT, e.tick, e.pos, e.skater, KNOCKOUT, "smash"))
+			else:
+				views[e.other].knock_out(sim.skaters[e.other].pos - sim.skaters[e.skater].pos)
 		SimEvent.GOAL:
 			for i: int in views.size():
 				views[i].celebrate(sim.skaters[i].team == e.team, i + sim.score[0] + sim.score[1])
@@ -1254,8 +1258,7 @@ func _put_up_fists(now: SkaterState, dt: float, scene: Scene) -> void:
 	var on: bool = side >= 0 and scene.fight.stage == Fight.Stage.FIGHT
 	if on and _dropped.is_empty():
 		_bare_hands(true)
-		# Helmets off first, behind him.
-		_lose_helmet(basis * Vector3(-0.7, 1.6, 1.1))
+		# Helmets stay on: the last punch may send one flying.
 		_punch_land = _tuning.punch_land
 		_grab_land = _tuning.grab_land
 	elif not on and not _dropped.is_empty() and (scene.faceoff or now.place != SkaterState.Place.ICE):

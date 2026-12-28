@@ -185,7 +185,8 @@ func test_a_knockout_costs_nobody_a_man_and_fires_up_the_winners() -> void:
 	check(sim.fight == null and sim.phase != MatchSim.Phase.FIGHT, "it never ended")
 	check(sim.clock == clock, "the clock ran during the fight")
 	check(sim.skaters[1].stamina > 0.9 and sim.skaters[1].fired_left > 0.0 and sim.skaters[4].fired_left == 0.0, "the winners should get a boost")
-	for i: int in 400:
+	check(sim.skaters[3].down and sim.carried == 3, "he should lie there until they come for him")
+	for i: int in 700:
 		if sim.phase == MatchSim.Phase.FACEOFF:
 			break
 		sim.tick(_idle(sim))

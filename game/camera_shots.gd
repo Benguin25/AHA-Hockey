@@ -3,7 +3,7 @@ extends Camera3D
 ## Every view that is not the play camera: behind the menu, the walk-up to the
 ## first faceoff, the goal, and the end of the game.
 
-enum Show { NONE, MENU, INTRO, GOAL, FINAL, REPLAY, FIGHT, REPAIR, BENCH }
+enum Show { NONE, MENU, INTRO, GOAL, FINAL, REPLAY, FIGHT, REPAIR, BENCH, CARRY }
 
 ## Seconds after the puck crosses the line before the picture cuts.
 const GOAL_DELAY: float = 0.45
@@ -20,6 +20,10 @@ const FIGHT_TURN: float = 0.35
 ## Over the shoulders of the men on your bench: outside the boards, up, and along them.
 const BENCH_SEAT := Vector3(2.0, 2.15, 1.0)
 const BENCH_LENS: float = 58.0
+## A man who is carried off: how far along his way the camera stands, beside it, and how high.
+const CARRY_AHEAD: float = 5.2
+const CARRY_ASIDE: float = 3.4
+const CARRY_HEIGHT: float = 1.45
 const BEHIND_NET := Vector3(2.3, 1.75, 2.35)
 
 
@@ -147,6 +151,25 @@ func begin_repair(hole: Vector3, into: Vector3) -> void:
 	look_at_from_position(hole + into * 4.7 + along * 2.6 + Vector3.UP * 1.9, hole + into * 0.6 + Vector3.UP * 1.45)
 
 
+## Beside the way of two men who take somebody off, a bit ahead of them.
+func begin_carry(from: Vector3, way: Vector3) -> void:
+	showing = Show.CARRY
+	h_offset = 0.0
+	fov = 40.0
+	var side: Vector3 = way.cross(Vector3.UP)
+	var ends: Vector3 = from + way * CARRY_AHEAD
+	var best: Vector3 = ends + side * CARRY_ASIDE
+	var other: Vector3 = ends - side * CARRY_ASIDE
+	if _rink.boards_distance(Vector2(other.x, other.z)) < _rink.boards_distance(Vector2(best.x, best.z)):
+		best = other
+	var out: Vector2 = _rink.boards_normal(Vector2(best.x, best.z))
+	var over: float = maxf(_rink.boards_distance(Vector2(best.x, best.z)) + 0.6, 0.0)
+	_fixed = Vector3(best.x - out.x * over, CARRY_HEIGHT, best.z - out.y * over)
+	_seen = from
+	current = true
+	advance(0.0, from)
+
+
 ## Picks where to watch a moment from. others are in the way.
 func begin_replay(m: Replay.Moment, subject: Vector3, others: Array[Vector2]) -> void:
 	showing = Show.REPLAY
@@ -194,6 +217,10 @@ func advance(dt: float, subject: Vector3) -> bool:
 		return false
 	_clock += dt
 	if showing == Show.REPAIR:
+		return true
+	if showing == Show.CARRY:
+		_seen = _seen.lerp(subject, 1.0 - exp(-5.0 * dt))
+		look_at_from_position(_fixed, _seen + Vector3(0.0, 0.75, 0.0))
 		return true
 	if showing == Show.BENCH:
 		_seen = _seen.lerp(subject, 1.0 - exp(-3.0 * dt))

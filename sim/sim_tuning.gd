@@ -287,6 +287,12 @@ extends Resource
 ## Hits this hard can put him out for the rest of the game.
 @export_range(5, 30, 0.1) var injury_force: float
 @export_range(0, 1, 0.01) var injury_chance: float
+## The share of them who go off on a stretcher. The others are helped off on their feet.
+@export_range(0, 1, 0.05) var injury_stretcher: float
+## Seconds of the stop for that, how often they drop the stretcher, and how often he gives a thumbs up.
+@export_range(0, 12, 0.5) var carry_time: float
+@export_range(0, 1, 0.05) var carry_drop_chance: float
+@export_range(0, 1, 0.05) var carry_thumb_chance: float
 ## Play goes on at least this long after broken glass or an injury, and then
 ## stops for this long. Putting in a new pane comes on top.
 @export_range(0.1, 5, 0.1) var trouble_wait: float

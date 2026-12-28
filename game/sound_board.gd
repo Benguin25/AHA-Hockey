@@ -195,40 +195,40 @@ func on_event(e: SimEvent, our_team: int) -> void:
 			play("glass", _by_power(e.power, 1.5, 20.0) * 0.85, 0.06, e.pos)
 		SimEvent.POST:
 			play("post", 0.35 + _by_power(e.power, 2.0, 20.0) * 0.6, 0.03, e.pos)
-			_react("ooh", 0.6)
+			react("ooh", 0.6)
 		SimEvent.NET:
 			play("net", _by_power(e.power, 1.0, 15.0) * 0.7, 0.05, e.pos)
 		SimEvent.SAVE, SimEvent.GOALIE_TOUCH:
 			play("glove" if e.detail == "glove" else "pad", 0.2 + _by_power(e.power, 1.0, 22.0) * 0.7, 0.05, e.pos)
 			if e.type == SimEvent.SAVE and e.power > 15.0:
-				_react("ooh", 0.45)
+				react("ooh", 0.45)
 		SimEvent.HIT:
 			play("hit_big" if e.flattened() else "hit", 1.0 if e.flattened() else 0.75, 0.05, e.pos)
 			if e.flattened():
-				_react("ooh", 0.9 if e.detail == "smash" else 0.55)
+				react("ooh", 0.9 if e.detail == "smash" else 0.55)
 			if e.detail == "smash":
 				play("clatter", 0.5, 0.05, e.pos)
 		SimEvent.FIGHT_START:
-			_react("cheer", 0.7)
+			react("cheer", 0.7)
 		SimEvent.PUNCH:
 			if e.detail == "landed":
 				play("punch", 0.6 + _by_power(e.power, 0.03, 0.18) * 0.4, 0.08, e.pos)
-				_react("ooh", 0.35)
+				react("ooh", 0.35)
 			else:
 				play("hit", 0.35, 0.1, e.pos)
 		SimEvent.FIGHT_OVER:
 			play("whistle", 0.8)
-			_react("cheer" if e.team == our_team else "groan", 0.9)
+			react("cheer" if e.team == our_team else "groan", 0.9)
 		SimEvent.GLASS_BREAK:
 			play("shatter", 1.0, 0.04, e.pos)
-			_react("ooh", 0.9)
+			react("ooh", 0.9)
 		SimEvent.OVER_BOARDS:
 			play("boards", 0.9, 0.06, e.pos)
-			_react("ooh", 0.9)
+			react("ooh", 0.9)
 		SimEvent.GOALIE_DOWN:
 			play("hit_big", 0.9, 0.05, e.pos)
 			play("net", 0.8, 0.05, e.pos)
-			_react("ooh", 0.8)
+			react("ooh", 0.8)
 		SimEvent.INJURY:
 			play("groan", 0.6)
 		SimEvent.BUMP:
@@ -261,7 +261,7 @@ func on_event(e: SimEvent, our_team: int) -> void:
 			play("cheer", 0.8)
 
 
-func _react(sound: String, loudness: float) -> void:
+func react(sound: String, loudness: float) -> void:
 	play(sound, loudness, 0.08)
 	_excitement = minf(_excitement + 0.35, 1.0)
 

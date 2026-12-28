@@ -17,6 +17,10 @@ var palms: Array[Vector3] = [Vector3.UP, Vector3.UP]
 var carries: float = 0.0
 ## And how high he reaches with it, 0 to 1.
 var lifts: float = 0.0
+## 1 is down by something on the ice, with a bent back.
+var crouch: float = 0.0
+## 1 is on one leg with his head down, held up by others.
+var limp: float = 0.0
 ## The call he is showing, and for how long he has been.
 var signal_for: String = ""
 var _signal_time: float = 0.0
@@ -44,6 +48,21 @@ func hand_at(i: int) -> Vector3:
 	return global_transform * _rig.held_point(i)
 
 
+## The men who take somebody off the ice.
+func build_medic(which: int) -> void:
+	build(load("res://data/medics.tres") as TeamData, which, which * 2 + 4)
+	_shaft.visible = false
+	_blade.visible = false
+
+
+## A player who lost his stick, helped off by others.
+func build_hurt(kit: TeamData, man: int, looks: int, bare: bool) -> void:
+	build(kit, man, looks)
+	_shaft.visible = false
+	_blade.visible = false
+	_rig.wear_helmet(not bare)
+
+
 func stooped() -> float:
 	return _stooped
 
@@ -58,6 +77,19 @@ func _lay_moves(now: SkaterState, t: SimTuning, dt: float) -> void:
 		_pose.pull(&"pelvis", Vector3(0.06, 0.0, 0.0), carries)
 		_pose.pull(&"chest", Vector3(lerpf(0.10, 0.02, lifts), 0.0, 0.0), carries)
 		_pose.pull(&"head", Vector3(-0.12 * lifts, 0.0, 0.0), carries)
+	if crouch > 0.01:
+		_pose.pull(&"hip", Vector3(0.0, 0.60, 0.16), crouch)
+		_pose.pull(&"pelvis", Vector3(0.40, 0.0, 0.0), crouch)
+		_pose.pull(&"chest", Vector3(0.70, 0.0, 0.0), crouch)
+		_pose.pull(&"head", Vector3(-0.25, 0.0, 0.0), crouch)
+		_pose.pull(&"foot_l", Vector3(-0.24, 0.0, -0.10), crouch)
+		_pose.pull(&"foot_r", Vector3(0.24, 0.0, 0.16), crouch)
+	if limp > 0.01:
+		_pose.pull(&"hip", Vector3(0.0, 0.88, 0.06), limp)
+		_pose.pull(&"chest", Vector3(0.32, 0.0, 0.0), limp)
+		_pose.pull(&"head", Vector3(0.42, 0.10, 0.0), limp)
+		_pose.pull(&"foot_l", Vector3(-0.16, 0.24, 0.30), limp)
+		_pose.pull(&"foot_r", Vector3(0.08, 0.0, 0.0), limp * 0.8)
 	if _stooped > 0.01:
 		_pose.pull(&"hip", Vector3(0.0, 0.80, 0.20), _stooped)
 		_pose.pull(&"pelvis", Vector3(0.55, 0.0, 0.0), _stooped)

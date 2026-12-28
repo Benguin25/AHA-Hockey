@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="TeamData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/team.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+city = ""
+nickname = "Medics"
+short_name = "MED"
+main_colour = Color(0.10, 0.50, 0.42, 1)
+trim_colour = Color(0.09, 0.45, 0.38, 1)
+accent_colour = Color(0.94, 0.95, 0.96, 1)
+pants_colour = Color(0.08, 0.38, 0.33, 1)
+helmet_colour = Color(0.85, 0.86, 0.88, 1)
+glove_colour = Color(0.55, 0.75, 0.88, 1)
+print_colour = Color(1, 1, 1, 0)
+print_edge = Color(0, 0, 0, 0)
+brand_colour = Color(0.1, 0.1, 0.1, 1)
+player_names = PackedStringArray("", "")
+player_numbers = PackedInt32Array(0, 0)

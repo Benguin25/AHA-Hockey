@@ -299,7 +299,9 @@ func _finish(sim: MatchSim) -> void:
 		s.vel = Vector2.ZERO
 	if knocked_out:
 		loser.down = true
-		loser.stun_left = t.smash_time
+		# He stays there until they come for him.
+		loser.stun_left = t.fight_pause + t.carry_time + t.glass_fix_time
+		Carry.take(sim, loser, true)
 	for s: SkaterState in sim.skaters:
 		if s.team == winner.team:
 			s.stamina = 1.0
@@ -309,7 +311,7 @@ func _finish(sim: MatchSim) -> void:
 		_sit(sim, sim.skaters[m.id])
 	sim.fight = null
 	sim.phase = MatchSim.Phase.DEAD
-	sim.dead_timer = maxf(sim.dead_timer, t.fight_pause + sim.mend_time())
+	sim.dead_timer = maxf(sim.dead_timer, t.fight_pause + sim.mend_time() + Carry.time(sim))
 	sim.emit(SimEvent.FIGHT_OVER, sim.on_ice(spot), winner.id, Referee.length_of(sim, true), "knockout" if knocked_out else "decision", winner.team, loser.id)
 
 

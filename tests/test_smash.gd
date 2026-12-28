@@ -142,8 +142,29 @@ func test_an_injured_man_stays_down_and_a_new_one_comes_on() -> void:
 		sim._give_puck(sim.skaters[4])
 		var whistle: SimEvent = _run(sim, 400, SimEvent.WHISTLE)
 		check(whistle != null and whistle.detail == "injury" and man.down, "play should stop with him still down")
-		check(_run(sim, 400, SimEvent.SUBSTITUTE) != null and man.man == 3, "the fourth name should have his spot, not %d" % man.man)
+		check(_run(sim, 700, SimEvent.SUBSTITUTE) != null and man.man == 3, "the fourth name should have his spot, not %d" % man.man)
 		check(not man.hurt and not man.down, "the new man should be on his feet")
+
+
+## The stop waits for the two men, and the play goes on right after them.
+func test_whoever_is_hurt_is_carried_or_helped_off() -> void:
+	for share: float in [0.0, 1.0]:
+		var sim: MatchSim = _calm()
+		sim.tuning.injury_chance = 1.0
+		sim.tuning.injury_stretcher = share
+		sim.tuning.carry_drop_chance = 1.0
+		sim.tuning.carry_thumb_chance = 0.0
+		var man: SkaterState = _smash(sim, Vector2(0, -5), Vector2.RIGHT, 13.0)
+		sim._give_puck(sim.skaters[4])
+		var carry: SimEvent = _run(sim, 400, SimEvent.CARRY)
+		if carry == null:
+			check(false, "nobody came for him")
+			continue
+		check(carry.skater == man.id and carry.detail == (Carry.STRETCHER if share > 0.0 else Carry.WALK), "wrong man or way: %s" % carry.detail)
+		check(int(carry.power) == Carry.DROPPED, "what happens on the way should be in the event")
+		var wait: float = sim.tuning.trouble_pause + sim.tuning.carry_time
+		check(absf(sim.dead_timer - wait) < 0.05, "the stop is %.1f s, not %.1f" % [sim.dead_timer, wait])
+		check(_run(sim, ceili(wait * 60.0) + 5, SimEvent.FACEOFF_SET) != null and sim.carried < 0, "play never went on")
 
 
 func test_a_big_shot_flattens_the_goalie_and_he_gets_up() -> void:

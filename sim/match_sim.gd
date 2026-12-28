@@ -47,6 +47,8 @@ var shifts: Shifts = null
 ## Seconds until the whistle for broken glass, and whether a pane is out.
 var trouble_left: float = 0.0
 var glass_out: bool = false
+## Who is being taken off the ice in this stop, or -1.
+var carried: int = -1
 ## Everybody is off so it can be mended.
 var ice_clear: bool = false
 ## Whose man is lying there hurt, or -1, and seconds everyone gets to see it.
@@ -396,7 +398,7 @@ func _wait_for_restart(inputs: Array[SkaterInput]) -> void:
 		s.pass_charge = 0.0
 	dead_timer -= DT
 	if fight != null:
-		dead_timer = maxf(dead_timer, tuning.fight_hold + mend_time())
+		dead_timer = maxf(dead_timer, tuning.fight_hold + mend_time() + Carry.time(self))
 		fight.wait_for_answers(self, inputs)
 		return
 	if glass_out and not ice_clear and dead_timer <= tuning.glass_fix_time:
@@ -455,6 +457,7 @@ func _start_solo(shooter: int, for_shootout: bool) -> void:
 	solo = Solo.new(shooter, for_shootout, tuning.solo_wait)
 	glass_out = false
 	ice_clear = false
+	carried = -1
 	Smash.send_in(self)
 	var watching: Array[int] = [0, 0]
 	for s: SkaterState in skaters:
@@ -522,8 +525,9 @@ func _end_solo(scored: bool) -> void:
 func _stop_play(seconds: float, spot: Vector2) -> void:
 	phase = Phase.DEAD
 	dead_timer = seconds if ref.delayed.is_empty() else maxf(seconds, tuning.penalty_pause)
-	# Two men put a new pane in before anyone lines up.
-	dead_timer += mend_time()
+	Carry.at_stop(self)
+	# Two men put a new pane in before anyone lines up, and whoever is hurt is helped off before that.
+	dead_timer += mend_time() + Carry.time(self)
 	ice_clear = false
 	faceoff_spot = spot
 	_stuck_clock = 0.0
@@ -586,6 +590,7 @@ func _set_faceoff(spot: Vector2) -> void:
 	faceoff_timer = rng.randf_range(tuning.faceoff_wait_min, tuning.faceoff_wait_max)
 	glass_out = false
 	ice_clear = false
+	carried = -1
 	Smash.send_in(self)
 	if shifts != null:
 		shifts.at_stop(self)
