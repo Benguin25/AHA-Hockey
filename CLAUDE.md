@@ -20,7 +20,7 @@
 - **Spend nothing.** No paid tools, assets, plugins or servers.
 - No real NHL names, logos or players. No assets or code taken from EA games.
 - Every outside asset goes in `ASSETS.md` with its source link, licence and date before it is used. If the licence is unclear or bans commercial use, don't use it.
-- **This repo is public.** Never commit passwords, keys, IP addresses or invite links. Never commit raw asset files whose licence bans redistributing them (Mixamo is one): keep those in `assets/private/`, which is git-ignored, and list them in `ASSETS.md` so they can be downloaded again.
+- **This repo is public.** Never commit passwords, keys, IP addresses or invite links. Never commit raw asset files whose licence bans redistributing them (Mixamo is one): keep those in `assets/private/`, which is git-ignored here and is its own private repo (`AHA-Hockey-private`, commit and push there too), and list them in `ASSETS.md` so they can be downloaded again.
 
 ## Tech
 

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Puts every FBX in assets/private/mixamo on our skeleton and saves the result in
-## assets/mocap, where the game and the Windows build find it.
+## assets/private/mocap, where the game and the Windows build find it.
 ## Run: bash tools/bake_mocap.sh (or with -- NUMBER OF for one share of the files)
 
 const FROM: String = "res://assets/private/mixamo/"

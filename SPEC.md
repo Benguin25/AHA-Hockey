@@ -244,7 +244,7 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 
 ### Look reference (loose guide, from Ben)
 
-Ben shared an NHL 25 screenshot as roughly how the camera, graphics and on-ice previews should look. Use it for direction, not as something to copy: no real logos, names, sponsors, fonts or art. It is on Ben's PC only, at `assets/private/reference/nhl25-look.jpg` (git-ignored, because this repo is public).
+Ben shared an NHL 25 screenshot as roughly how the camera, graphics and on-ice previews should look. Use it for direction, not as something to copy: no real logos, names, sponsors, fonts or art. It is only in the private repo, at `assets/private/reference/nhl25-look.jpg` (git-ignored, because this repo is public).
 
 **Camera**
 - High and steep behind the play, looking down the ice. In the attacking zone, everything from outside the blue line to the end boards fits on screen.

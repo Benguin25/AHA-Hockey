@@ -4,7 +4,7 @@ extends Resource
 ## hips are, thirty times a second. Made by tools/bake_mocap.gd. The files are not in
 ## the public repo, so everything that plays one must manage without it.
 
-const FOLDER: String = "res://assets/mocap/"
+const FOLDER: String = "res://assets/private/mocap/"
 const RATE: float = 30.0
 ## Parents before children.
 const BONES: Array[StringName] = [&"hips", &"spine", &"chest", &"neck", &"head",

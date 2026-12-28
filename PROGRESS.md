@@ -38,6 +38,12 @@
 - **Steam or Epic:** Ben would probably sell it, but that is for later. The names and the numbers taken from real players would be a legal risk then. He said to leave both as they are for now.
 - **Order from here:** Ben's feedback, the two-house test for 5.
 
+## The private repo (2026-12-28)
+
+`assets/private/` is its own GitHub repo, `Benguin25/AHA-Hockey-private` (private, keep it so): the Mixamo files, what the game reads (`mocap/`, was `assets/mocap/`) and the NHL 25 reference picture. After baking or adding a clip, commit and push in there too. `play.bat` and `macRun.command` get the newest of both repos before starting, and start anyway if that fails.
+
+**Not checked:** `macRun.command` on a real Mac, with the GitHub sign-in. It ran here in bash with a stand-in for Godot: first time, again, not signed in, offline, and from an older version.
+
 ## Version 0.29.0: the rest of Ben's list
 
 Protocol 25, so everybody needs the new game.
@@ -665,7 +671,7 @@ Ben said yes to the whole list. Protocol 9. Older copies cannot join.
 - **Snapping limbs:** the sim turns a body at full speed from one tick to the next. What is drawn now swings a few hundredths of a second behind (`BODY_EASE`, `STICK_EASE`, `TIP_EASE` in `skater_view.gd`), and the puck is drawn on the blade that is drawn. The controls did not change. In 150 s of play, foot jumps while skating went from 286 to 104 and blade jumps from 102 to 50. Most of those left are punches.
 - **Players inside each other:** they take up more room in front (`lean_room`) and while lying down (`down_room`). Frames with two bodies in one place went from 46 to 2 in 150 s.
 
-**Captured movement:** 28 Mixamo clips. The FBX files are in `assets/private/mixamo/` and `tools/bake_mocap.sh` turns them into `assets/mocap/*.res`. Neither may be committed, but the built exe holds the `.res` files. A copy without them plays with the old code-made moves (`Mocap.take` gives null, and there is a test for it). Skating, shooting, passing, stickhandling and goalies are still all code.
+**Captured movement:** 28 Mixamo clips. The FBX files are in `assets/private/mixamo/` and `tools/bake_mocap.sh` turns them into `assets/private/mocap/*.res`. Neither may be committed, but the built exe holds the `.res` files. A copy without them plays with the old code-made moves (`Mocap.take` gives null, and there is a test for it). Skating, shooting, passing, stickhandling and goalies are still all code.
 
 | Tuning | From | To |
 |---|---|---|

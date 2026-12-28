@@ -1,6 +1,6 @@
 # Animations from Mixamo
 
-**Done:** all 27 were downloaded on 2026-12-28 and are in `assets/private/mixamo/`. This is how to get them again on another PC.
+**Done:** all 27 were downloaded on 2026-12-28 and are in `assets/private/mixamo/`. Another PC gets them from the private repo `AHA-Hockey-private` by itself (`play.bat`, `macRun.command`). This is how to get them again without it.
 
 All free, with your Adobe login. The names were checked against a public list of Mixamo's clips on 2026-12-28. Several clips share a name, so pick the one with this description under it. If one is missing, skip it.
 
