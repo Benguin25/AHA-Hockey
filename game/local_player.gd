@@ -40,20 +40,9 @@ func way() -> float:
 	return MatchSim.attack_dir(seat.team)
 
 
-## What two people play with. The one who used a controller last is the first. With one
-## controller the other has the keyboard, and with none there is nobody to play against yet.
-static func deal(pads: Array[int], last: int) -> Array[int]:
-	var first_on_pad: bool = last in pads
-	if pads.size() >= 2:
-		var first: int = last if first_on_pad else pads[0]
-		return [first, pads[1] if pads[0] == first else pads[0]]
-	if pads.size() == 1:
-		return [pads[0] if first_on_pad else LocalInput.KEYS, LocalInput.KEYS if first_on_pad else pads[0]]
-	return [LocalInput.KEYS, LocalInput.NOTHING]
-
-
 func read(up: float) -> SkaterInput:
 	keys.play = _stick_means()
+	keys.down_ice = way() != up
 	var input: SkaterInput = keys.read(aim_point(up), up)
 	if _is_one_timer(input.shoot) or _is_shooting(input.shoot):
 		input.aim = net_point(up)

@@ -74,7 +74,7 @@ func _carry_off(starts: bool) -> void:
 		sim._give_puck(sim.skaters[3])
 	var men: Stretcher = _main._stretcher
 	await _until(func() -> bool: return men.busy)
-	_say("they come for %d at %s and go %s, drop him: %s, thumb: %s" % [men.patient, men.from.snappedf(0.1), men.way.snappedf(0.1), men._drops, men._thumbs])
+	_say("they come for %d at %s and go %s, drop him: %s" % [men.patient, men.from.snappedf(0.1), men.way.snappedf(0.1), men._drops])
 	await get_tree().create_timer(1.0).timeout
 	_say("camera on them: %s, officials there: %s" % [_main.shots.showing == CameraShots.Show.CARRY, _main.officials.visible])
 	if _args[3] == "both" or (_args[3] == "one" and _args[0] != "friend"):

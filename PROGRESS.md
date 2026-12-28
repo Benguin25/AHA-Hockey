@@ -35,8 +35,31 @@
 - **Ben's overnight list after 0.26 (0 to 100 sliders, celly popup, glass, stretcher, controller):** version 0.27.0, protocol 23. See below. Waiting for Ben to play it.
 - **Ben's list after 0.27 (controller menus, Back buttons, louder scale, puck over the glass, clear faceoffs, silly injuries):** version 0.28.0, protocol 24. See below. Waiting for Ben to play it.
 - **The rest of that list (Mixamo falls and injuries, lost sticks and helmets, 12 cellies, team celebrations, tap L2 to spin, two people on one PC):** version 0.29.0, protocol 25. See below. Waiting for Ben to play it.
+- **Ben's list after 0.29 (pick sides with controllers, two-player camera and stick, faceoff buttons, X to skip, sticks in replays):** version 0.30.0, protocol 26. See below. Waiting for Ben to play it.
 - **Steam or Epic:** Ben would probably sell it, but that is for later. The names and the numbers taken from real players would be a legal risk then. He said to leave both as they are for now.
 - **Order from here:** Ben's feedback, the two-house test for 5.
+
+## Version 0.30.0: Ben's list after 0.29
+
+Protocol 26 (the pile-on is gone), so everybody needs the new game.
+
+- **Pick your side:** "Two on this PC" is gone from Match settings. `game/side_picker.gd` shows every controller and the keyboard in the middle, and each is pushed to a side. The left one is player 1. In versus each controller only changes its own team, and both have to be ready. X / Square or Tab picks sides again.
+- **Camera in versus:** whoever attacked down the screen saw about 7 m ahead, the other 23 m. It now follows the puck only, and moves towards the near end by `versus_shift`.
+- **Shot stick:** turned round for whoever attacks down the screen (`LocalInput.down_ice`).
+- **Faceoffs** name the buttons: flick the right stick or press the pass button. Shoot and pass both win it.
+- **X to skip:** Godot's `ui_accept` has no controller button on it, so X never skipped anything. `Main._is_skip`.
+- **Missing sticks in replays:** a stick thrown aside for a fight or a dance stayed thrown aside when a replay started. `SkaterView.calm_down` gives it back. Somebody who really lost his has none in the replay either.
+- **End of a period:** the last ten seconds in big numbers with a beep each, tenths on the clock, then a long horn, "END OF 1ST" and the table after 1.9 s. Sounds from `tools/make_sounds.py`; running it again also changes the bytes of the old ones, so put those back with git.
+- **Shootout test:** 32 shootouts, was 8. With 8 it failed by luck (8 of 62). Over 1200 tries: 19.1% before this round, 19.6% now.
+- **Gone:** the thumbs up on the stretcher and the pile-on after a goal (both looked bad). The crowd still claps for a man carried off. The jump and the fist bumps along the bench stay.
+
+| Value | From | To |
+|---|---|---|
+| New: `versus_shift` (camera) | | 9.0 |
+| `carry_thumb_chance` | 0.5 | gone |
+| `celly_pile` | 3.2 | gone |
+| `period_pause` | 3.0 s | 5.0 s |
+| Injuries at 75 (Arcade), `injury_chance` | 1.4 times (35%) | 1.05 times (26%) |
 
 ## The private repo (2026-12-28)
 

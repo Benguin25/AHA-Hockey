@@ -125,10 +125,13 @@ func _teams() -> void:
 	var s: GameSettings = _menu.settings
 	for who: int in 2:
 		_menu._teams.who = who
-		var away: bool = s.away
-		var teams := Vector2i(s.team, s.foe)
+		_check(not _menu._teams.picking, "the teams are open, team %d" % who)
 		await _press(JOY_BUTTON_X)
-		_check(s.away != away and teams == Vector2i(s.team, s.foe), "X swaps the sides, team %d picked" % who)
+		_check(_menu._teams.picking, "X picks sides again, team %d" % who)
+		await _press(JOY_BUTTON_DPAD_RIGHT if who == 0 else JOY_BUTTON_DPAD_LEFT)
+		await _press(JOY_BUTTON_DPAD_RIGHT if who == 0 else JOY_BUTTON_DPAD_LEFT)
+		await _press(JOY_BUTTON_A)
+		_check(not _menu._teams.picking and s.away == (who == 0), "side %d with the arrows" % who)
 		if who == 0:
 			await _shot("teams_swapped")
 	_check(_menu._teams._side_key.text == "Square" and _menu._teams._left_key.text == "Circle", "says Square and Circle")
@@ -143,7 +146,9 @@ func _teams() -> void:
 func _backs() -> void:
 	_menu._open_teams()
 	_menu._teams._left.pressed.emit()
-	_check(_menu._page == Menu.Page.MAIN, "Back on the teams")
+	_check(_menu._page == Menu.Page.TEAMS and _menu._teams.picking, "Back on the teams goes to the sides")
+	_menu._teams._left.pressed.emit()
+	_check(_menu._page == Menu.Page.MAIN, "Back on the sides")
 	_menu._open_teams()
 	_menu._teams.finished.emit()
 	_check(_menu._page == Menu.Page.MATCH, "match settings are open")

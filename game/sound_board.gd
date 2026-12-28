@@ -8,10 +8,12 @@ const FOLDER := "res://assets/audio/"
 ## Sounds with three takes each.
 const TAKES: Array[String] = ["pass", "catch", "shot", "slap", "stick", "boards", "glass", "hit", "hit_big", "stop", "stride", "punch"]
 const SINGLE: Array[String] = ["post", "net", "pad", "glove", "whistle", "drop", "buzzer", "cheer", "ooh", "groan",
-	"claps", "click", "back", "move", "shatter", "clatter", "sweep"]
+	"claps", "click", "back", "move", "shatter", "clatter", "sweep", "second", "end_horn"]
 ## These come from the stands and follow the crowd slider.
 const STANDS: Array[String] = ["cheer", "ooh", "groan", "claps"]
 const VOICES: int = 24
+## Milliseconds in which the end of a period and of the game share one horn.
+const HORN_AGAIN: int = 15000
 ## The same sound again sooner than this is skipped, so a puck scraping along
 ## the boards does not machine-gun.
 const REPEAT_GAP: float = 0.07
@@ -48,6 +50,11 @@ var crowd_level: float = 0.7:
 		if bus >= 0:
 			AudioServer.set_bus_mute(bus, value <= 0.0)
 			AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(value / 0.7, 0.001)))
+
+
+## Which of the last seconds it is, or 0, and when the horn went.
+var _second: int = 0
+var _horn_at: int = -HORN_AGAIN
 
 
 func _ready() -> void:
@@ -107,8 +114,11 @@ static func set_volume(level: float) -> void:
 ## Nobody hears the crowd behind a menu.
 func follow_play(sim: MatchSim, you: SkaterState, in_menu: bool, dt: float) -> void:
 	var playing: bool = sim.phase == MatchSim.Phase.PLAY
+	_count_down(sim, playing and not in_menu and you != null)
 	var depth: float = absf(sim.puck.pos.z) / sim.rink.goal_line_z()
 	var target: float = smoothstep(0.5, 1.0, depth) * 0.6 if playing else 0.12
+	if _second > 0:
+		target = maxf(target, 0.55)
 	_hold = maxf(_hold - dt, 0.0)
 	if _hold == 0.0:
 		_excitement = lerpf(_excitement, target, 1.0 - exp(-(1.8 if target > _excitement else 0.7) * dt))
@@ -120,6 +130,14 @@ func follow_play(sim: MatchSim, you: SkaterState, in_menu: bool, dt: float) -> v
 	var edge: float = clampf(absf(angle_difference(you.vel.angle(), you.facing)) * 1.4, 0.0, 1.0) if speed > 0.1 else 0.0
 	_glide.volume_db = linear_to_db(maxf(speed * (0.55 + 0.75 * edge) * db_to_linear(GLIDE_LOUD), db_to_linear(SILENT)))
 	_glide.pitch_scale = 0.75 + 0.5 * speed
+
+
+## A beep for each of the last seconds of a period, higher and louder for the last three.
+func _count_down(sim: MatchSim, on: bool) -> void:
+	var second: int = sim.last_second() if on else 0
+	if second != _second and second > 0:
+		play("second", 0.75 if second <= 3 else 0.4, 0.0, Vector3.INF, 1.26 if second <= 3 else 1.0)
+	_second = second
 
 
 ## No blades and no play. For when the game stops behind a menu.
@@ -263,10 +281,13 @@ func on_event(e: SimEvent, our_team: int) -> void:
 				play("buzzer", 0.4, 0.0)
 				play("groan", 0.9)
 		SimEvent.PERIOD_END:
-			play("buzzer", 0.8, 0.0)
-			play("cheer", 0.35)
+			play("end_horn", 0.9, 0.0)
+			play("cheer", 0.5)
+			_horn_at = Time.get_ticks_msec()
 		SimEvent.GAME_END:
-			play("buzzer", 0.8, 0.0)
+			# The end of the last period had its own a moment ago.
+			if Time.get_ticks_msec() - _horn_at > HORN_AGAIN:
+				play("end_horn", 0.9, 0.0)
 			play("cheer", 0.8)
 
 

@@ -25,7 +25,7 @@ Every outside asset goes here before it is used: source link, licence, date.
 
 | Asset | Made by |
 |---|---|
-| Glass, net, pads, glove, puck drop, buzzer, clapping, falling gear and replay sweep in `assets/audio/`, and the low thump under hits and shots | `tools/make_sounds.py` (pure maths, no samples) |
+| Glass, net, pads, glove, puck drop, buzzer, countdown beep, end horn, clapping, falling gear and replay sweep in `assets/audio/`, and the low thump under hits and shots | `tools/make_sounds.py` (pure maths, no samples) |
 | Hockey gear, sticks and goalie gear in `assets/models/` | `tools/models/skater.py`, `goalie.py`, `stick.py` |
 | Player faces in `assets/textures/faces/` (made-up men) and the shapes of their heads | `tools/models/faces.py`, on the MakeHuman base above |
 | Jersey creases and weave (`cloth.png`, `knit.png`) | `tools/models/cloth.py` |

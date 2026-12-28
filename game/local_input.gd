@@ -25,6 +25,8 @@ const STICK_WAKES: float = 0.5
 var cursor := Vector2.ZERO
 ## What the right stick means now. Set before every read.
 var play: SkillStick.Play = SkillStick.Play.PUCK
+## He attacks down the screen, so a shot is up and then down. Set before every read.
+var down_ice: bool = false
 ## What the four celly keys do.
 var cellies: Array[int] = [1, 2, 3, 4]
 
@@ -271,7 +273,7 @@ func _add_sticks(input: SkaterInput, attack_dir: float) -> void:
 	_tap_to_spin(input)
 	_running = _running and left != Vector2.ZERO
 	input.sprint = input.sprint or _running
-	_skill.read(Vector2(_axes.get(JOY_AXIS_RIGHT_X, 0.0), _axes.get(JOY_AXIS_RIGHT_Y, 0.0)), play, MatchSim.DT)
+	_skill.read(Vector2(_axes.get(JOY_AXIS_RIGHT_X, 0.0), _axes.get(JOY_AXIS_RIGHT_Y, 0.0)), play, MatchSim.DT, down_ice)
 	input.shoot = input.shoot or _skill.shoot
 	input.keep_puck = _skill.keep
 	if play == SkillStick.Play.PUCK:

@@ -107,7 +107,9 @@ Keyboard and mouse. Every key and button can be changed on the Controls page (ma
 | D-pad after a goal | Celly | |
 | X / Square | New practice puck, or the bench in Be a Pro | |
 
-**Two on one PC (Ben's call):** versus or co-op, on one shared screen, from Match settings. Two controllers, or one and the keyboard. In versus the picture turns round every period, so each of you attacks up the screen part of the time **[default]**. If a controller comes unplugged the game pauses, and the computer has that skater until one is back.
+**Two on one PC (Ben's call):** on one shared screen. Before the teams, every controller that is plugged in and the keyboard start in the middle, and each person pushes theirs to a side: two sides is versus, the same side is together, one alone plays the computer. In versus both pick their own team at once. In versus the picture turns round every period, so each of you attacks up the screen part of the time **[default]**. Whoever attacks down the screen has the shot stick the other way round: up to wind up, down to shoot. If a controller comes unplugged the game pauses, and the computer has that skater until one is back.
+
+**End of a period (Ben's call):** the last ten seconds are counted down in big numbers with a beep each, tenths on the clock, then a horn, the words, and the table a moment later.
 
 **Lost sticks and helmets (Ben's call):** a stick that flies off lies on the ice until he picks it up, or gets a new one at his bench. A helmet lies there until the next faceoff.
 
@@ -182,7 +184,7 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 
 **Injuries**
 - A big enough hit can put a player out for the rest of the game. A bench player replaces him. Play stops once his own team has the puck (Ben's call).
-- Then he is taken off: half of them on a stretcher, the others helped off by two men (Ben's call). Sometimes he gives a thumbs up. They never drop him in Sim, sometimes in Normal and mostly in Arcade (Ben: serious in Sim, funny in Arcade). 6 seconds, a click skips it.
+- Then he is taken off: half of them on a stretcher, the others helped off by two men (Ben's call). The crowd claps for him. No thumbs up: it looked mechanical (Ben's call). They never drop him in Sim, sometimes in Normal and mostly in Arcade (Ben: serious in Sim, funny in Arcade). 6 seconds, a click skips it.
 
 **Fights**
 - Drop the gloves, both players must accept, simple punch, block and grab controls. Both get 5 minutes, and both teams stay at full strength. The winner's team gets a stamina boost **[default]**.

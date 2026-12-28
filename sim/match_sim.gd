@@ -3,6 +3,8 @@ extends RefCounted
 ## The whole game state and the rules that move it forward one tick at a time.
 ## No nodes, cameras, sound or devices in here. Same seed + same inputs = same game.
 
+## The last seconds of a period are counted out loud.
+const COUNTED: float = 10.0
 const TICKS_PER_SECOND: int = 60
 const DT: float = 1.0 / TICKS_PER_SECOND
 const SEPARATE_ROUNDS: int = 4
@@ -587,6 +589,11 @@ func blow(seconds: float, spot: Vector2, why: String = "") -> void:
 	emit(SimEvent.WHISTLE, puck.pos, -1, 0.0, why)
 	_stop_play(seconds, spot)
 	Fight.maybe_offer(self)
+
+
+## 10 to 1 in the last ten seconds of a period while the clock runs, or else 0.
+func last_second() -> int:
+	return ceili(clock) if phase == Phase.PLAY and config.periods > 0 and solo == null and clock <= COUNTED else 0
 
 
 func _run_clock() -> void:

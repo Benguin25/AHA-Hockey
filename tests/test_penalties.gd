@@ -196,10 +196,11 @@ func test_shootout_ends_as_soon_as_nobody_can_catch_up() -> void:
 		check(shootout.winner() == r[1], "%s gave %d, wanted %d" % [r[0], shootout.winner(), r[1]])
 
 
+## Enough of them that one bad evening does not count: about one try in five goes in.
 func test_level_games_go_to_a_shootout_and_somebody_wins() -> void:
 	var tries: int = 0
 	var goals: int = 0
-	for seed_value: int in 8:
+	for seed_value: int in 32:
 		var sim: MatchSim = match_sim(seed_value, _config(3))
 		sim.period = 4
 		sim.clock = 0.05

@@ -62,6 +62,15 @@ static func event_of(code: int) -> InputEvent:
 	return button
 
 
+## Every controller there is right now.
+static func plugged() -> Array[int]:
+	var found: Array[int] = []
+	for device: int in Input.get_connected_joypads():
+		if Input.is_joy_known(device):
+			found.append(device)
+	return found
+
+
 static func make_of(device: int) -> Make:
 	return make_from(Input.get_joy_name(device), int(Input.get_joy_info(device).get("vendor_id", 0)))
 

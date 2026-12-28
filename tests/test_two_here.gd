@@ -33,14 +33,44 @@ func _send(all: Array[LocalInput], e: InputEvent) -> void:
 		one._unhandled_input(e)
 
 
-func test_who_gets_what() -> void:
-	var typed: Array[int] = LocalPlayer.deal([3], 3)
-	check(typed.is_typed(), "")
-	check(LocalPlayer.deal([], -1) == [LocalInput.KEYS, LocalInput.NOTHING], "no controllers")
-	check(LocalPlayer.deal([3], -1) == [LocalInput.KEYS, 3], "one, and he used the mouse")
-	check(LocalPlayer.deal([3], 3) == [3, LocalInput.KEYS], "one, and he used it")
-	check(LocalPlayer.deal([0, 1], -1) == [0, 1], "two, and he used the mouse")
-	check(LocalPlayer.deal([0, 1], 1) == [1, 0], "two, and he used the second")
+func test_everybody_pushes_himself_to_a_side() -> void:
+	var picker := SidePicker.new()
+	picker.list_devices()
+	check(picker.chip_of(LocalInput.KEYS) != null and picker.who_plays().is_empty(), "they start in the middle")
+	picker.push(4, 1)
+	check(picker.who_plays().size() == 1 and picker.number_of(4) == 0 and not picker.is_versus(), "one alone")
+	picker.push(5, -1)
+	check(picker.is_versus() and picker.number_of(5) == 0 and picker.number_of(4) == 1, "the left one is player 1")
+	check(not picker.push(LocalInput.KEYS, 1) and picker.who_plays().size() == 2, "a third one has no room")
+	picker.push(5, 1)
+	picker.push(5, 1)
+	check(picker.who_plays().size() == 2 and not picker.is_versus(), "together on the right")
+	check(not picker.push(5, 1), "no further than that")
+	picker.free()
+
+
+func test_the_teams_stay_where_they_are() -> void:
+	var s := GameSettings.new()
+	s.team = 3
+	s.foe = 5
+	s.wear = Vector2i(League.Wear.HOME, League.Wear.SPECIAL)
+	s.take_side(false)
+	check(s.team == 3 and not s.away, "already there")
+	s.take_side(true)
+	check(s.away and s.team == 5 and s.foe == 3 and s.wear == Vector2i(League.Wear.SPECIAL, League.Wear.HOME), "now he has the right one")
+
+
+## Forward is where he attacks: down the screen it is up first, then down.
+func test_a_shot_down_the_screen_is_up_then_down() -> void:
+	for down_ice: bool in [false, true]:
+		var stick := SkillStick.new(load(LocalInput.PAD_FILE) as PadTuning)
+		var back: float = -1.0 if down_ice else 1.0
+		stick.read(Vector2.ZERO, SkillStick.Play.PUCK, 1.0 / 60.0, down_ice)
+		for i: int in 20:
+			stick.read(Vector2(0, back), SkillStick.Play.PUCK, 1.0 / 60.0, down_ice)
+		check(stick.shoot, "he winds up, down the screen: %s" % down_ice)
+		stick.read(Vector2(0, -back), SkillStick.Play.PUCK, 1.0 / 60.0, down_ice)
+		check(not stick.shoot and not stick.keep, "he lets it go, down the screen: %s" % down_ice)
 
 
 func test_nobody_hears_the_other() -> void:

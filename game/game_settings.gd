@@ -41,6 +41,8 @@ var players: int = 0
 ## Two people at this PC. It goes back to off with every start of the game.
 enum Sharing { OFF, VERSUS, COOP }
 var sharing: Sharing = Sharing.OFF
+## What each of them plays with, as LocalInput.only. Not kept either.
+var holding: Array[int] = []
 ## How much the referee calls, 0 to 100.
 var refs: int = 50
 ## Where each slider of tuning/sliders.tres stands, 0 to 100.
@@ -106,12 +108,16 @@ func take(side: int, which: int, jersey: int) -> void:
 	put_on(side, jersey)
 
 
-## The home and away jerseys go with the place. A special one stays on.
-func swap_sides() -> void:
-	away = not away
-	for side: int in 2:
-		if wear[side] != League.Wear.SPECIAL:
-			wear[side] = League.Wear.AWAY if wear[side] == League.Wear.HOME else League.Wear.HOME
+## You play on the right or the left from now on. The teams stay where they are on the
+## screen, so yours is the one that was there.
+func take_side(right: bool) -> void:
+	if right == away:
+		return
+	away = right
+	var other: int = team
+	team = foe
+	foe = other
+	wear = Vector2i(wear.y, wear.x)
 
 
 func dressed(side: int) -> TeamData:

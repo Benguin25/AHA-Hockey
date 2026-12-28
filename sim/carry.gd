@@ -6,9 +6,8 @@ extends RefCounted
 
 const STRETCHER: String = "stretcher"
 const WALK: String = "walk"
-## What happens on the way, added up: they drop him, and he shows that he is fine.
+## What happens on the way: they drop him.
 const DROPPED: int = 1
-const THUMBS_UP: int = 2
 
 
 ## The whistle went. Whoever is hurt on the ice gets help.
@@ -27,8 +26,6 @@ static func take(sim: MatchSim, s: SkaterState, lying: bool) -> void:
 	var how: int = 0
 	if sim.rng.randf() < sim.tuning.carry_drop_chance:
 		how += DROPPED
-	if sim.rng.randf() < sim.tuning.carry_thumb_chance:
-		how += THUMBS_UP
 	sim.emit(SimEvent.CARRY, sim.on_ice(s.pos), s.id, float(how), STRETCHER if lying else WALK, s.team)
 
 

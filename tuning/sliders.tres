@@ -50,7 +50,7 @@ help = "How often a man gets hurt. Low is serious, high is slapstick."
 picture = "injuries"
 stops = true
 factors = Dictionary[StringName, PackedFloat32Array]({
-&"injury_chance": PackedFloat32Array(0, 0.4, 1, 1.4, 4),
+&"injury_chance": PackedFloat32Array(0, 0.4, 1, 1.05, 4),
 &"carry_drop_chance": PackedFloat32Array(0, 0, 1, 2, 2.5)
 })
 

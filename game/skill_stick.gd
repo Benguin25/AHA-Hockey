@@ -1,6 +1,7 @@
 class_name SkillStick
 extends RefCounted
-## The right stick. With the puck: pull it back and push it forward to shoot, straight up for
+## The right stick. Forward is the way he attacks, so for a man who goes down the screen it is
+## down. With the puck: pull it back and push it forward to shoot, straight forward for
 ## a quick wrist shot, and to the side for a deke. Without it any flick is a body check, and
 ## in a fight a punch. While a pass is on its way, holding it is a one-timer.
 
@@ -36,8 +37,10 @@ func forget() -> void:
 	_deke_ticks = 0
 
 
-## Once a tick. Down is positive, like on the screen.
-func read(at: Vector2, play: Play, dt: float) -> void:
+## Once a tick. Down is positive, like on the screen. Down_ice when he attacks down the screen.
+func read(at: Vector2, play: Play, dt: float, down_ice: bool = false) -> void:
+	if down_ice:
+		at.y = -at.y
 	keep = false
 	var before: Zone = _zone
 	_zone = _zone_of(at)

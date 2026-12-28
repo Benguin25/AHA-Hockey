@@ -333,6 +333,9 @@ def main():
     # The picture sweeping over to a replay and back.
     x = t(0.55)
     save("sweep", (noise(0.55, 300, 2200) * swell(0.55, 0.30, 0.25) + noise(0.55, 2500, 9000) * swell(0.55, 0.42, 0.12) * 0.6), 0.45)
+    # One of the last seconds of a period, and the horn when they are gone.
+    save("second", arena(ring(0.22, [(880, 1, 0.050), (1760, 0.45, 0.030), (2640, 0.2, 0.015)]), 0.3), 0.6)
+    save("end_horn", arena(horn(2.3, [110.0, 138.6, 164.8], 5.0), 0.5, 2.0), 0.85, 0.1)
 
 
 main()

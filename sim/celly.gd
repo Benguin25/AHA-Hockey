@@ -5,8 +5,8 @@ extends RefCounted
 ## something together.
 
 enum Kind { NONE, PUMP, GUITAR, DANCE, FLIP, CHICKEN, YMCA, MACARENA, SILLY, ROBOT, MOONWALK, SALUTE, FLEX }
-## Everybody round him jumping, on top of him, or along the bench in a line for fist bumps.
-enum Together { NONE, HUG, PILE, BENCH }
+## Everybody round him jumping, or along the bench in a line for fist bumps.
+enum Together { NONE, HUG, BENCH }
 const COUNT: int = 12
 ## Metres from one man to the next along the bench.
 const LINE_GAP: float = 1.5
@@ -77,12 +77,12 @@ static func is_together(sim: MatchSim) -> bool:
 
 
 static func together_time(sim: MatchSim, which: int) -> float:
-	return [0.0, sim.tuning.celly_hug, sim.tuning.celly_pile, sim.tuning.celly_bench][which]
+	return [0.0, sim.tuning.celly_hug, sim.tuning.celly_bench][which]
 
 
 static func _choose(sim: MatchSim, star: SkaterState) -> int:
 	var far: bool = star.pos.distance_to(_bench_end(sim, star, true)) > sim.tuning.celly_bench_far
-	return sim.rng.randi_range(Together.HUG, Together.PILE if far else Together.BENCH)
+	return Together.HUG if far else sim.rng.randi_range(Together.HUG, Together.BENCH)
 
 
 ## Where the line along his bench begins, or ends: a stick's length off the boards. It

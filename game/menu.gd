@@ -38,6 +38,15 @@ enum Role { ALONE, HOST, FRIEND }
 const NAME_WIDE: float = 380.0
 const BACK_LOUD: float = 0.8
 
+## One controller's stick or arrows, held.
+class Held:
+	extends RefCounted
+	var stick := Vector2.ZERO
+	var way := Vector2i.ZERO
+	## Seconds until it moves on by itself.
+	var wait: float = 0.0
+
+
 var settings: GameSettings
 ## Versus or co-op, for the next online game you host.
 var mode: Link.Mode = Link.Mode.VERSUS
@@ -59,10 +68,8 @@ var _pages: Array[Control] = []
 var _screens: Array[Control] = []
 var _page: Page = Page.MAIN
 var _pad_tuning: PadTuning = load(LocalInput.PAD_FILE) as PadTuning
-var _pad_stick := Vector2.ZERO
-var _pad_way := Vector2i.ZERO
-## Seconds until it moves on by itself.
-var _pad_wait: float = 0.0
+## What each controller is holding: two people can be at it at once.
+var _held: Dictionary[int, Held] = {}
 ## Where Back goes from settings, and from controls.
 var _home: Page = Page.MAIN
 var _before_controls: Page = Page.SETTINGS
@@ -282,30 +289,39 @@ func _drop_pictures() -> void:
 
 ## The left stick and the arrows of a controller move on while they are held.
 func _process(delta: float) -> void:
-	if _pad_way == Vector2i.ZERO or not visible:
+	if not visible:
 		return
-	_pad_wait -= delta
-	if _pad_wait <= 0.0:
-		_pad_wait = _pad_tuning.repeat_every
-		_screens[_page].call(&"steer", _pad_way)
+	for device: int in _held:
+		var held: Held = _held[device]
+		if held.way == Vector2i.ZERO:
+			continue
+		held.wait -= delta
+		if held.wait <= 0.0:
+			held.wait = _pad_tuning.repeat_every
+			_teams.hand = device
+			_screens[_page].call(&"steer", held.way)
 
 
 ## True if it was for the menu.
 func _take_pad(event: InputEvent) -> bool:
+	_teams.hand = event.device
+	if not _held.has(event.device):
+		_held[event.device] = Held.new()
 	var stick := event as InputEventJoypadMotion
 	if stick != null:
 		if stick.axis > JOY_AXIS_LEFT_Y:
 			return false
-		_pad_stick[stick.axis] = stick.axis_value
-		if _pad_stick.length() < _pad_tuning.rest:
-			_pad_steer(Vector2i.ZERO)
-		elif _pad_stick.length() > _pad_tuning.push and _pad_way == Vector2i.ZERO:
-			var across: bool = absf(_pad_stick.x) > absf(_pad_stick.y)
-			_pad_steer(Vector2i(int(signf(_pad_stick.x)), 0) if across else Vector2i(0, int(signf(_pad_stick.y))))
+		var held: Held = _held[event.device]
+		held.stick[stick.axis] = stick.axis_value
+		if held.stick.length() < _pad_tuning.rest:
+			_pad_steer(held, Vector2i.ZERO)
+		elif held.stick.length() > _pad_tuning.push and held.way == Vector2i.ZERO:
+			var across: bool = absf(held.stick.x) > absf(held.stick.y)
+			_pad_steer(held, Vector2i(int(signf(held.stick.x)), 0) if across else Vector2i(0, int(signf(held.stick.y))))
 		return true
 	var button: InputEventJoypadButton = event as InputEventJoypadButton
 	if PAD_WAYS.has(button.button_index):
-		_pad_steer(PAD_WAYS[button.button_index] if button.pressed else Vector2i.ZERO)
+		_pad_steer(_held[event.device], PAD_WAYS[button.button_index] if button.pressed else Vector2i.ZERO)
 		return true
 	if not button.pressed:
 		return false
@@ -324,11 +340,11 @@ func _take_pad(event: InputEvent) -> bool:
 	return false
 
 
-func _pad_steer(way: Vector2i) -> void:
-	if way == _pad_way:
+func _pad_steer(held: Held, way: Vector2i) -> void:
+	if way == held.way:
 		return
-	_pad_way = way
-	_pad_wait = _pad_tuning.repeat_after
+	held.way = way
+	held.wait = _pad_tuning.repeat_after
 	if way != Vector2i.ZERO:
 		_screens[_page].call(&"steer", way)
 
@@ -349,7 +365,7 @@ func name_keys() -> void:
 ## Nothing here has focus: keys steer the screen directly, unless he is typing.
 func _input(event: InputEvent) -> void:
 	if not visible:
-		_pad_way = Vector2i.ZERO
+		_held.clear()
 		return
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		var typing: Control = get_viewport().gui_get_focus_owner()
@@ -358,6 +374,7 @@ func _input(event: InputEvent) -> void:
 		if _take_pad(event):
 			get_viewport().set_input_as_handled()
 		return
+	_teams.hand = LocalInput.KEYS
 	if get_viewport().gui_get_focus_owner() is LineEdit:
 		return
 	var wheel := event as InputEventMouseButton
@@ -423,6 +440,7 @@ func _open_box(which: MenuBoxes.Box) -> void:
 	match which:
 		MenuBoxes.Box.PLAY:
 			_open_teams()
+			_teams.pick_sides(true)
 		MenuBoxes.Box.PRO:
 			open_pro()
 		MenuBoxes.Box.SEASON:
@@ -487,7 +505,7 @@ func _build_teams() -> void:
 		clicked.emit()
 		if not _shared:
 			_show(Page.MATCH)
-			_match_list.open(1)
+			_match_list.open(0)
 		elif _online.host != null:
 			host_started.emit()
 		else:
@@ -534,12 +552,7 @@ func _build_lists() -> void:
 	_build_rules()
 	_build_sliders()
 	rows.insert(1, level)
-	var match_rows: Array[MenuList.Row] = [MenuList.Row.new("Two on this PC", "versus", "Against each other or together. Use two controllers, or one and the keyboard.",
-		func() -> String: return ["Off", "Versus", "Co-op"][settings.sharing], func(way: int) -> void:
-			settings.sharing = posmod(settings.sharing + way, 3) as GameSettings.Sharing
-			_changed())]
-	match_rows.append_array(rows)
-	_match_list = _list(Page.MATCH, "Match settings", match_rows, "Start")
+	_match_list = _list(Page.MATCH, "Match settings", rows, "Start")
 	_match_list.finished.connect(func() -> void: play_chosen.emit())
 	_season_rules = _list(Page.SEASON_RULES, "Match settings", rows, "Back")
 	_season_rules.finished.connect(func() -> void: go_back())

@@ -5,12 +5,16 @@ extends Camera3D
 ## How quickly a shake dies down, per second, and how fast it wobbles.
 const SHAKE_FADE: float = 2.6
 const SHAKE_RATE: float = 34.0
+## Metres from centre ice, about.
+const BLUE_LINE: float = 8.0
 
 var tuning: CameraTuning
 ## True in Be a Pro.
 var one_man: bool = false
 ## Two people look at it, so it stays further back.
 var two: bool = false
+## They play against each other, so one of them attacks towards the camera.
+var versus: bool = false
 ## +1 when attacking -z. The other team sees the same view from its own end.
 var _behind: float = 1.0
 var _focus := Vector2.ZERO
@@ -41,6 +45,10 @@ func follow(puck: Vector3, puck_vel: Vector3, skater: Vector2, dt: float, other 
 	if other.is_finite():
 		near = maxf(near, other.y * _behind - tuning.skater_margin)
 	target.y = minf(near, puck.z * _behind + tuning.puck_margin) * _behind
+	if versus:
+		# Only the puck counts: pulling towards one of them would take ice from the other.
+		var at: float = puck_flat.y * _behind
+		target = Vector2(puck_flat.x, (at + tuning.versus_shift * smoothstep(-BLUE_LINE, BLUE_LINE, at)) * _behind)
 	_focus = _focus.lerp(target, 1.0 - exp(-tuning.follow_speed * dt))
 	hold(dt)
 

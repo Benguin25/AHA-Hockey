@@ -77,9 +77,6 @@ const DANCES: Dictionary[int, Array] = {
 	Celly.Kind.CHICKEN: ["chicken_dance", 0.0], Celly.Kind.YMCA: ["ymca_dance", 0.0], Celly.Kind.MACARENA: ["macarena_dance", 0.0],
 	Celly.Kind.SILLY: ["silly_dancing", 0.0], Celly.Kind.ROBOT: ["robot_hip_hop_dance", 1.0], Celly.Kind.MOONWALK: ["moonwalk", 0.0],
 	Celly.Kind.FLEX: ["taunt", 0.0]}
-## On a pile the first man lies this much higher than on the ice, and each one after him this much more.
-const PILE_LIFT: float = 0.24
-const PILE_MORE: float = 0.14
 ## How quickly the drawn body, stick and reach catch up with the sim, per second.
 const BODY_EASE: float = 20.0
 const STICK_EASE: float = 26.0
@@ -242,6 +239,8 @@ var _fist_l := FIST_L
 var _fist_r := FIST_R
 ## Where his stick lies on the ice during a fight.
 var _dropped: Array[Transform3D] = []
+## He was just put somewhere, and this is the first picture of him there.
+var _placed: bool = false
 var _brace := Vector3.ZERO
 var _nod := Vector3.ZERO
 var _clock: float = 0.0
@@ -434,20 +433,6 @@ func join_in(which: int, number: int, star: SkaterView) -> void:
 			_pick_up()
 			_run([ClipPlayer.take("joyful_jump", 0.0, 0.0, 1.0, ClipPlayer.Stick.TOP, true)])
 			_friend = star
-		Celly.Together.PILE:
-			if number < 0:
-				_run([ClipPlayer.take("slipping", 0.60, 1.55, 1.3, ClipPlayer.Stick.GONE), ClipPlayer.take("slipping", 1.50, 1.55, 0.05, ClipPlayer.Stick.GONE, true)])
-			else:
-				var wait: float = 0.55 + 0.35 * number
-				var hop: ClipPlayer.Cut = ClipPlayer.take("excited", 0.0, wait, 1.0, ClipPlayer.Stick.GONE)
-				var dive: ClipPlayer.Cut = ClipPlayer.take("fall_flat", 0.35, 1.15, 1.2, ClipPlayer.Stick.GONE)
-				var lie: ClipPlayer.Cut = ClipPlayer.take("fall_flat", 1.12, 1.15, 0.05, ClipPlayer.Stick.GONE, true)
-				if dive != null:
-					# Onto the others, not through them.
-					dive.lifts = PILE_LIFT + PILE_MORE * number
-					lie.lifts = dive.lifts
-					lie.lifted = true
-				_run([hop, dive, lie])
 		Celly.Together.BENCH:
 			_pick_up()
 			_clips.stop()
@@ -585,6 +570,12 @@ func calm_down() -> void:
 	_glide.forget()
 	_climbs = false
 	_lying.clear()
+	_stray.clear()
+	_empty = 0.0
+	_placed = true
+	if not _dropped.is_empty():
+		# Thrown aside for a fight or a dance: he has it again, and his gloves.
+		_bare_hands(false)
 	_helmet_on()
 
 
@@ -1096,6 +1087,8 @@ func _leave_stick(now: SkaterState) -> void:
 ## It flies off, lands and lies there until he has one again.
 func _lose_stick(now: SkaterState, dt: float) -> void:
 	_empty = _ease(_empty, 1.0 if now.stickless else 0.0, 9.0, dt)
+	var placed: bool = _placed
+	_placed = false
 	if not now.stickless:
 		if not _stray.is_empty():
 			_stray.clear()
@@ -1106,7 +1099,9 @@ func _lose_stick(now: SkaterState, dt: float) -> void:
 	_lying.clear()
 	if _stray.is_empty():
 		_stray = [transform * _shaft.transform]
-		_stray_time = 0.0
+		# Put somewhere without one: it has been lying there for a while.
+		_stray_time = STRAY_FLIGHT if placed else 0.0
+		_empty = 1.0 if placed else _empty
 	_stray_time += dt
 	var u: float = clampf(_stray_time / STRAY_FLIGHT, 0.0, 1.0)
 	var along := Vector3(cos(now.stick_turn), 0.0, sin(now.stick_turn))

@@ -296,10 +296,9 @@ extends Resource
 @export_range(0, 1, 0.01) var injury_chance: float
 ## The share of them who go off on a stretcher. The others are helped off on their feet.
 @export_range(0, 1, 0.05) var injury_stretcher: float
-## Seconds of the stop for that, how often they drop the stretcher, and how often he gives a thumbs up.
+## Seconds of the stop for that, and how often they drop the stretcher.
 @export_range(0, 12, 0.5) var carry_time: float
 @export_range(0, 1, 0.05) var carry_drop_chance: float
-@export_range(0, 1, 0.05) var carry_thumb_chance: float
 ## How often a smash, and any other hit that puts a man down, knocks his stick away.
 @export_range(0, 1, 0.01) var stick_lose_smash: float
 @export_range(0, 1, 0.01) var stick_lose_down: float
@@ -419,9 +418,8 @@ extends Resource
 @export_range(0.2, 3, 0.05) var celly_wait_computer: float
 ## Once it is picked, how long he has the ice to himself. Until then he glides, slowing down this hard.
 @export_range(1, 8, 0.1) var celly_show: float
-## Then so long for the whole team: a hug, a pile on top of him, or along the bench.
+## Then so long for the whole team: a hug, or along the bench.
 @export_range(1, 8, 0.1) var celly_hug: float
-@export_range(1, 8, 0.1) var celly_pile: float
 @export_range(1, 10, 0.1) var celly_bench: float
 @export_range(0, 10, 0.1) var celly_glide: float
 ## How far from him his teammates stop, and how hard he slows down.

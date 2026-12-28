@@ -3,8 +3,20 @@ extends Node
 ## together. Says what went wrong, and saves pictures.
 ## Run: godot --path . --windowed --resolution 1280x720 res://tools/two_look.tscn
 
+## Our controllers have numbers no real one gets, so one that is plugged in cannot join in.
+const MADE_UP: int = 10
+
 var _main: Main
 var _failed: int = 0
+
+
+## Hears everything first, and keeps what comes from a real controller to itself.
+class Gate:
+	extends Node
+
+	func _input(event: InputEvent) -> void:
+		if (event is InputEventJoypadButton or event is InputEventJoypadMotion) and event.device < MADE_UP:
+			get_viewport().set_input_as_handled()
 
 
 func _ready() -> void:
@@ -12,6 +24,7 @@ func _ready() -> void:
 	RenderingServer.render_loop_enabled = false
 	_main = (load("res://game/main.tscn") as PackedScene).instantiate() as Main
 	add_child(_main)
+	add_child(Gate.new())
 	_main.light.set_quality(0)
 	AudioServer.set_bus_mute(0, true)
 	_play.call_deferred()
@@ -29,7 +42,7 @@ func _ticks(count: int) -> void:
 
 func _axis(device: int, which: JoyAxis, value: float) -> void:
 	var e := InputEventJoypadMotion.new()
-	e.device = device
+	e.device = MADE_UP + device
 	e.axis = which
 	e.axis_value = value
 	Input.parse_input_event(e)
@@ -38,11 +51,14 @@ func _axis(device: int, which: JoyAxis, value: float) -> void:
 func _button(device: int, which: JoyButton) -> void:
 	for down: bool in [true, false]:
 		var e := InputEventJoypadButton.new()
-		e.device = device
+		e.device = MADE_UP + device
 		e.button_index = which
 		e.pressed = down
 		Input.parse_input_event(e)
 		await _ticks(2)
+		# A slow frame does the ticks before it hears the button.
+		await get_tree().process_frame
+		await get_tree().process_frame
 
 
 func _picture(title: String) -> void:
@@ -60,33 +76,81 @@ func _open_up(sharing: GameSettings.Sharing, first: int) -> void:
 	_main.settings.sharing = sharing
 	_main.start(false, false, sharing)
 	_main._keys.only = first
-	_main._second_keys.only = 1
+	_main._second_keys.only = MADE_UP + 1
 	_main.seat.gone = false
 	_main._second.seat.gone = false
 	_main._name_for_two()
 	_main._tell_who = true
 
 
-func _face(at: PackedVector2Array, who: int) -> void:
+func _face(at: PackedVector2Array, who: int, two: bool = true) -> void:
 	_main.sim._set_faceoff(Vector2.ZERO)
 	_main.sim.phase = MatchSim.Phase.PLAY
 	_main.sim.arrange(at, who)
 	_main.seat.skater = 0
-	_main._second.seat.skater = 3 if _main._second.seat.team == 1 else 1
+	if two:
+		_main._second.seat.skater = 3 if _main._second.seat.team == 1 else 1
 	_main._remember()
+
+
+## The side picking with real presses, from the main menu to the match settings.
+func _pick() -> void:
+	var teams: TeamSelect = _main.menu._teams
+	var s: GameSettings = _main.settings
+	teams.pick_sides(true)
+	s.away = false
+	s.team = 0
+	s.foe = 1
+	await _ticks(30)
+	await _picture("sides_0")
+	await _button(1, JOY_BUTTON_A)
+	_check(teams.picking, "without a side he cannot go on")
+	await _button(0, JOY_BUTTON_DPAD_LEFT)
+	await _ticks(30)
+	await _picture("sides_1")
+	await _button(1, JOY_BUTTON_DPAD_RIGHT)
+	await _ticks(30)
+	await _picture("sides_2")
+	await _button(1, JOY_BUTTON_A)
+	_check(not teams.picking and s.sharing == GameSettings.Sharing.VERSUS and s.holding == ([MADE_UP, MADE_UP + 1] as Array[int]), "against each other: %s" % [s.holding])
+	await _button(0, JOY_BUTTON_DPAD_DOWN)
+	await _button(1, JOY_BUTTON_DPAD_DOWN)
+	await _button(1, JOY_BUTTON_DPAD_DOWN)
+	_check(s.team == League.next(0, 1) and s.foe == League.next(League.next(1, 1), 1), "each picks his own team: %d and %d" % [s.team, s.foe])
+	await _button(1, JOY_BUTTON_A)
+	await _button(1, JOY_BUTTON_DPAD_DOWN)
+	_check(_main.menu._page == Menu.Page.TEAMS and s.foe == League.next(League.next(1, 1), 1), "the second is ready, and it waits")
+	await _ticks(20)
+	await _picture("teams")
+	await _button(1, JOY_BUTTON_B)
+	_check(not teams._set[1] and not teams.picking, "Circle: not ready after all")
+	await _button(1, JOY_BUTTON_A)
+	await _button(0, JOY_BUTTON_A)
+	_check(_main.menu._page == Menu.Page.MATCH, "both ready: on to the match settings")
+	await _button(0, JOY_BUTTON_B)
+	await _button(0, JOY_BUTTON_X)
+	_check(teams.picking and teams.picker.who_plays().size() == 2, "Square picks sides again")
+	await _button(0, JOY_BUTTON_DPAD_RIGHT)
+	await _button(0, JOY_BUTTON_DPAD_RIGHT)
+	var right: int = s.foe
+	await _button(0, JOY_BUTTON_A)
+	_check(s.sharing == GameSettings.Sharing.COOP and s.away and s.team == right, "together on the right, with the team that was there")
+	await _ticks(20)
+	await _picture("teams_together")
+	await _button(0, JOY_BUTTON_X)
+	await _button(1, JOY_BUTTON_DPAD_LEFT)
+	await _button(0, JOY_BUTTON_A)
+	_check(s.sharing == GameSettings.Sharing.OFF and s.holding.size() == 1, "one alone")
+	await _ticks(20)
+	await _picture("teams_alone")
+	s.away = false
 
 
 func _play() -> void:
 	await _ticks(5)
 	_main.menu._open_teams()
-	_main.settings.sharing = GameSettings.Sharing.VERSUS
-	_main.menu._teams.refresh()
-	await _picture("teams")
-	_main.menu._show(Menu.Page.MATCH)
-	_main.menu._match_list.open(0)
-	await _ticks(20)
-	await _picture("settings")
-	_open_up(GameSettings.Sharing.VERSUS, 0)
+	await _pick()
+	_open_up(GameSettings.Sharing.VERSUS, MADE_UP)
 	var sim: MatchSim = _main.sim
 	await _ticks(100)
 	await _picture("faceoff")
@@ -105,7 +169,9 @@ func _play() -> void:
 			var x: float = sim.skaters[scorer * 3].pos.x
 			var other: float = sim.skaters[3 - scorer * 3].pos.x
 			_axis(scorer, JOY_AXIS_LEFT_X, 1.0)
-			_axis(scorer, JOY_AXIS_RIGHT_Y, 1.0)
+			# Back first: away from the net he goes for.
+			var pull: float = 1.0 if _main._attack_dir() == end else -1.0
+			_axis(scorer, JOY_AXIS_RIGHT_Y, pull)
 			_axis(1 - scorer, JOY_AXIS_LEFT_X, -1.0)
 			await _ticks(22)
 			_check((sim.skaters[scorer * 3].pos.x - x) * -_main._attack_dir() > 0.2, "%d: right on the stick is right on the screen" % scorer)
@@ -114,7 +180,7 @@ func _play() -> void:
 			var mark: Vector3 = (_main._you if scorer == 0 else _main._second).net_point(_main._attack_dir())
 			_check(mark.x * -_main._attack_dir() > 0.3 and signf(mark.z) == end, "%d aims at the right corner of the right net" % scorer)
 			await _picture("shot_%d%s" % [scorer, "_turned" if turned else ""])
-			_axis(scorer, JOY_AXIS_RIGHT_Y, -1.0)
+			_axis(scorer, JOY_AXIS_RIGHT_Y, -pull)
 			var shot: bool = false
 			for i: int in 20:
 				await _ticks(1)
@@ -157,10 +223,10 @@ func _play() -> void:
 	_check(_main.seat.skater != _main._second.seat.skater, "still two men")
 	_axis(1, JOY_AXIS_LEFT_X, 0.0)
 	# His controller goes. A real one that is plugged in would take its place.
-	_main._second_keys.only = 7
+	_main._second_keys.only = 77
 	_main._on_pads_changed()
-	print("Real controllers: %s" % [Main._pads()])
-	_check(_main._second.seat.gone == Main._pads().is_empty() and _main.menu.visible == Main._pads().is_empty(), "without a controller it pauses, and the computer has his man")
+	print("Real controllers: %s" % [Pad.plugged()])
+	_check(_main._second.seat.gone == Pad.plugged().is_empty() and _main.menu.visible == Pad.plugged().is_empty(), "without a controller it pauses, and the computer has his man")
 	_main._resume()
 	await _ticks(10)
 	await _picture("lost")

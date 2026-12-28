@@ -38,7 +38,6 @@ func _play() -> void:
 		man.down = true
 		sim.tuning.injury_stretcher = 1.0 if name in ["stretcher", "dropped"] else 0.0
 		sim.tuning.carry_drop_chance = 1.0 if name in ["dropped", "stumble"] else 0.0
-		sim.tuning.carry_thumb_chance = 1.0
 		sim.events.clear()
 		sim.blow(0.05, Vector2.ZERO, "injury")
 		_main._tell_everyone(sim.events.duplicate())

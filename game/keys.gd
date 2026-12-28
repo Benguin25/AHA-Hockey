@@ -188,7 +188,7 @@ static func fill(words: String) -> String:
 	words = words.replace("{skate}", Pad.named(&"skate") if Pad.on else " ".join(skate)).replace("{pause}", named(&"pause"))
 	words = words.replace("{hold_shoot}", "Hold the right stick back" if Pad.on else "Hold {shoot}")
 	words = words.replace("{hold_sprint}", "Click it" if Pad.on else "Hold {sprint}")
-	words = words.replace("{press_draw}", "Flick the right stick, or {pass_puck}" if Pad.on else "Press {shoot}")
+	words = words.replace("{press_draw}", "Flick the right stick or press {pass_puck}" if Pad.on else "Press {shoot} or {pass_puck}")
 	words = words.replace("{press_shoot}", "Push the right stick" if Pad.on else "Press {shoot}")
 	words = words.replace("{aim}", Pad.named(&"aim") if Pad.on else "Mouse").replace("{skip}", Pad.named(&"accept") if Pad.on else "Click")
 	for move: StringName in SAME:

@@ -487,38 +487,30 @@ func _sit_down_together(versus: bool) -> void:
 	HumanSeat.share(_seats, sim)
 	_second_keys.cellies = settings.cellies
 	camera.two = true
+	camera.versus = versus
 	hud.share([_you, _second])
 	_tell_who = true
 	_hand_out(true)
 	_update_mouse()
 
 
-static func _pads() -> Array[int]:
-	var found: Array[int] = []
-	for device: int in Input.get_connected_joypads():
-		if Input.is_joy_known(device):
-			found.append(device)
-	return found
-
-
-## Who plays with what. In the middle of a game nobody's is taken away.
+## Who plays with what, as they chose it when they picked sides. In the middle of a game
+## nobody's is taken away.
 func _hand_out(all: bool) -> void:
-	var pads: Array[int] = _pads()
+	var pads: Array[int] = Pad.plugged()
 	var both: Array[LocalInput] = [_keys, _second_keys]
 	if all:
-		var dealt: Array[int] = LocalPlayer.deal(pads, _keys.last_pad())
 		for i: int in 2:
-			both[i].only = dealt[i]
-	else:
-		for one: LocalInput in both:
-			if one.only >= 0 and one.only not in pads:
-				one.only = LocalInput.NOTHING
-		for i: int in 2:
-			if both[i].only == LocalInput.NOTHING:
-				for device: int in pads:
-					if both[1 - i].only != device:
-						both[i].only = device
-						break
+			both[i].only = settings.holding[i] if i < settings.holding.size() else LocalInput.NOTHING
+	for one: LocalInput in both:
+		if one.only >= 0 and one.only not in pads:
+			one.only = LocalInput.NOTHING
+	for i: int in 2:
+		if both[i].only == LocalInput.NOTHING:
+			for device: int in pads:
+				if both[1 - i].only != device:
+					both[i].only = device
+					break
 	# Somebody is always at the keyboard if there is no controller for him.
 	if _keys.only == LocalInput.NOTHING and _second_keys.only != LocalInput.KEYS:
 		_keys.only = LocalInput.KEYS
@@ -737,6 +729,7 @@ func _open_match(p_sim: MatchSim, practice: bool, intro: bool) -> void:
 	_second_keys.only = LocalInput.NOTHING
 	_second_preview.visible = false
 	camera.two = false
+	camera.versus = false
 	hud.share([])
 	if not _matchup.same(_built_for) or _built_rink != p_sim.rink:
 		League.now = _matchup
@@ -1651,7 +1644,7 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
-	var any: bool = click != null and click.pressed or event.is_action_pressed(&"pause") or event.is_action_pressed(&"stick_move") or event.is_action_pressed(&"ui_accept")
+	var any: bool = click != null and click.pressed or event.is_action_pressed(&"pause") or _is_skip(event)
 	if _until_result > 0.0:
 		if any and _until_result < RESULT_WAIT - RESULT_GUARD:
 			_open_result()
@@ -1663,7 +1656,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_skip_shot()
 		return
 	if shots.showing == CameraShots.Show.BENCH and not menu.visible and not _skipping and sim.phase != MatchSim.Phase.OVER \
-			and (event.is_action_pressed(&"stick_move") or event.is_action_pressed(&"ui_accept")):
+			and _is_skip(event):
 		_skipping = true
 		hud.forget_news()
 		return
@@ -1687,6 +1680,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		settings.write()
 		menu.refresh()
 		_use_settings()
+
+
+## What the screen calls skipping. Godot's own accept has no controller button in it.
+static func _is_skip(event: InputEvent) -> bool:
+	var button := event as InputEventJoypadButton
+	return button != null and button.pressed and button.button_index == Pad.ACCEPT or event.is_action_pressed(&"stick_move") or event.is_action_pressed(&"ui_accept")
 
 
 static func _is_back(event: InputEvent) -> bool:

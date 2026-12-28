@@ -4,6 +4,8 @@ extends CanvasLayer
 ## the goal banner, the period break and the first-game hints.
 
 const CALL_TIME: float = 0.8
+## The words when a period ends stay this long.
+const END_TIME: float = 1.9
 const BANNER_TIME: float = 3.2
 const FIGHT_WIDE: float = 480.0
 const OFFER_WIDE: float = 640.0
@@ -134,6 +136,13 @@ var _drew_early: bool = false
 var _drawing: bool = false
 var _draw_left: float = 0.0
 var _call_left: float = 0.0
+## The last seconds of a period, and then the words for the end of it.
+var _count: Control
+var _count_text: Label
+var _end_left: float = 0.0
+## The table with the numbers comes this much later, so you see it end first.
+var _break_left: float = 0.0
+var _break_of: Callable
 var _call_kept: bool = false
 var _banner: Control
 var _banner_left: float = 0.0
@@ -290,6 +299,15 @@ func new_match(practice: bool) -> void:
 	_lesson = _group(Vector2.ZERO)
 	_banner = _group(Vector2.ZERO)
 	_break = _group(Vector2.ZERO)
+	_count = _group(Vector2.ZERO)
+	_count_text = UiKit.placed(_count, "", 200, Rect2(-600, -130, 1200, 260), Color.WHITE, UiKit.HEAVY)
+	_count_text.pivot_offset = Vector2(600, 130)
+	# White on ice needs an edge.
+	_count_text.add_theme_color_override(&"font_outline_color", UiKit.INK)
+	_count_text.add_theme_constant_override(&"outline_size", 26)
+	_count.visible = false
+	_end_left = 0.0
+	_break_left = 0.0
 	_title = _group(Vector2.ZERO)
 	_banner_left = 0.0
 	_call_left = 0.0
@@ -363,6 +381,8 @@ func show_replay(on: bool, words: String = "") -> void:
 	_replay_text.text = words
 	if on:
 		_break.visible = false
+		_break_left = 0.0
+		_end_left = 0.0
 		_banner_left = 0.0
 		_call_left = 0.0
 
@@ -370,6 +390,8 @@ func show_replay(on: bool, words: String = "") -> void:
 ## Time jumps ahead: nothing from before is news any more.
 func forget_news() -> void:
 	_break.visible = false
+	_break_left = 0.0
+	_end_left = 0.0
 	_banner_left = 0.0
 	_call_left = 0.0
 
@@ -452,6 +474,8 @@ func on_event(e: SimEvent, sim: MatchSim, stats: MatchStats) -> void:
 				_say("NO GOAL", 1.2, true)
 		SimEvent.FACEOFF_SET:
 			_break.visible = false
+			_break_left = 0.0
+			_end_left = 0.0
 			_banner_left = 0.0
 			_say("FACEOFF", sim.tuning.faceoff_wait_max + 1.2, true)
 		SimEvent.FACEOFF_WON:
@@ -462,19 +486,43 @@ func on_event(e: SimEvent, sim: MatchSim, stats: MatchStats) -> void:
 				elif e.team == 0:
 					_show_draw("YOU WON IT", "Good timing", UiKit.GREEN)
 				else:
-					_show_draw("YOU LOST IT", "You pressed before the drop" if _drew_early else "Press sooner after the drop", UiKit.RED)
+					_show_draw("YOU LOST IT", "You pressed before the drop" if _drew_early else _press_draw() + " sooner", UiKit.RED)
 			else:
 				_say("DRAW WON" if e.team == 0 else "DRAW LOST", CALL_TIME, true)
 		SimEvent.PERIOD_END:
 			if not sim.is_overtime():
-				_show_break(sim, stats)
+				_break_left = END_TIME
+				_break_of = func() -> void: _show_break(sim, stats)
+			_count_text.text = "END OF " + period_name(sim)
+			_count_text.modulate = Color.WHITE
+			_end_left = END_TIME
 		SimEvent.GAME_END:
 			_break.visible = false
+			_break_left = 0.0
+			_end_left = 0.0
 
 
 static func clock_text(sim: MatchSim) -> String:
 	var seconds: int = ceili(sim.clock)
 	return "%d:%02d" % [seconds / 60, seconds % 60]
+
+
+## The last ten seconds: tenths on the clock, and each second in big numbers low in the picture.
+func _show_count(sim: MatchSim) -> void:
+	var close: bool = sim.clock > 0.0 and sim.clock <= MatchSim.COUNTED and sim.solo == null
+	_clock.text = "%.1f" % (ceilf(sim.clock * 10.0) / 10.0) if close else clock_text(sim)
+	_clock.modulate = UiKit.RED.lightened(0.2) if close else Color.WHITE
+	if _end_left > 0.0:
+		return
+	var second: int = sim.last_second()
+	_count.visible = second > 0
+	if second == 0:
+		return
+	var gone: float = second - sim.clock
+	_count.position = Vector2(_middle(), _bottom() - 250.0)
+	_count_text.text = str(second)
+	_count_text.modulate = Color(UiKit.RED.lightened(0.15) if second <= 3 else Color.WHITE, 0.85 * (1.0 - smoothstep(0.55, 1.0, gone)))
+	_count_text.scale = Vector2.ONE * ((1.0 if second <= 3 else 0.72) + 0.35 * smoothstep(0.18, 0.0, gone))
 
 
 static func period_name(sim: MatchSim) -> String:
@@ -496,7 +544,7 @@ func show_state(s: SkaterState, sim: MatchSim, stats: MatchStats, over_head: Vec
 		for team: int in 2:
 			_scores[team].text = str(sim.score[team])
 			_shot_counts[team].text = str(stats.on_goal[team])
-		_clock.text = clock_text(sim)
+		_show_count(sim)
 		_period.text = period_name(sim)
 		_show_advantage(sim)
 		_show_tries(sim)
@@ -533,6 +581,18 @@ func tick(dt: float) -> void:
 	_call_left -= dt
 	_call.visible = _call_left > 0.0 and not _banner.visible and not _break.visible
 	_call.position = Vector2(_middle(), 24.0)
+	_end_left -= dt
+	if _end_left > 0.0:
+		_count.visible = true
+		_count.position = Vector2(_middle(), _bottom() * 0.42)
+		_count_text.scale = Vector2.ONE * (0.8 + 0.5 * smoothstep(0.25, 0.0, END_TIME - _end_left))
+		_count_text.modulate.a = minf(_end_left / 0.3, 1.0)
+	elif _count_text.text.length() > 2:
+		_count.visible = false
+	if _break_left > 0.0:
+		_break_left -= dt
+		if _break_left <= 0.0:
+			_break_of.call()
 	# The goal banner waits until he has picked his celebration.
 	if not asks_celly():
 		_banner_left -= dt
@@ -557,12 +617,17 @@ func follow_faceoff(sim: MatchSim, you: SkaterState, on: bool, dt: float) -> voi
 		if _drew_early and not _is_versus():
 			_show_draw("TOO EARLY", "Wait until the ring turns green", UiKit.RED)
 		elif waiting:
-			_show_draw("WAIT", "The ring closes on the dot, then the puck drops", UiKit.DARK)
+			_show_draw("WAIT", "When it turns green:  " + _press_draw(), UiKit.DARK)
 		else:
-			_show_draw("NOW!", _for_both("{press_draw}") if _is_versus() else Keys.fill("{press_draw}"), UiKit.GREEN)
+			_show_draw("NOW!", _press_draw(), UiKit.GREEN)
 	_drawing = on or _drawing and sim.phase == MatchSim.Phase.FACEOFF
 	_draw_box.visible = on or _draw_left > 0.0
 	_draw_box.position = Vector2(_middle(), _bottom() * 0.70)
+
+
+## What wins it, for whoever takes it.
+func _press_draw() -> String:
+	return _for_both("{press_draw}") if _is_versus() else _for(0, "{press_draw}")
 
 
 func drew_early() -> bool:

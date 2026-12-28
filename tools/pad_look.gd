@@ -80,12 +80,18 @@ func _play_menu() -> void:
 	await _button(JOY_BUTTON_DPAD_LEFT)
 	await _button(JOY_BUTTON_A)
 	_check(Pad.on and menu._page == Menu.Page.TEAMS, "A opens the teams")
+	_check(menu._teams.picking, "first he picks a side")
+	await _button(JOY_BUTTON_DPAD_LEFT)
+	await _button(JOY_BUTTON_A)
+	_check(not menu._teams.picking and _main.settings.sharing == GameSettings.Sharing.OFF, "one alone, on the left")
 	var who: int = menu._teams.who
 	var wear: int = _main.settings.wear[who]
 	await _button(JOY_BUTTON_RIGHT_SHOULDER)
 	_check(_main.settings.wear[who] != wear, "RB changes the jersey")
 	await _button(JOY_BUTTON_B)
-	_check(menu._page == Menu.Page.MAIN, "B goes back")
+	_check(menu._teams.picking, "B goes back to the sides")
+	await _button(JOY_BUTTON_B)
+	_check(menu._page == Menu.Page.MAIN, "and B again to the main menu")
 	menu._show(Menu.Page.SETTINGS)
 	var list: MenuList = menu._screens[Menu.Page.SETTINGS]
 	list.open(0)

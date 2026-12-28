@@ -154,7 +154,6 @@ func test_whoever_is_hurt_is_carried_or_helped_off() -> void:
 		sim.tuning.injury_chance = 1.0
 		sim.tuning.injury_stretcher = share
 		sim.tuning.carry_drop_chance = 1.0
-		sim.tuning.carry_thumb_chance = 0.0
 		var man: SkaterState = _smash(sim, Vector2(0, -5), Vector2.RIGHT, 13.0)
 		sim._give_puck(sim.skaters[4])
 		var carry: SimEvent = _run(sim, 400, SimEvent.CARRY)
