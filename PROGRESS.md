@@ -48,7 +48,7 @@ Protocol 27, the same as 0.31.0. Ben approved the rows and the jersey pictures f
 - **Not playing:** everybody starts in the middle, also whoever pressed PLAY. A push goes one step: team, middle, other team. The mouse clicks on a team to join it, and between the crests to leave.
 - **Jerseys are pictures** with the worn one outlined, still L1 and R1. One file for each team in `assets/menu/jerseys/`. **After changing a jersey or a crest, run `tools/jersey_photos.tscn` again.**
 - **Square or Tab: a random team,** never the other side's, in the same jersey. Online that button still switches sides.
-- **Stats:** a gap between the two teams (cells 90 wide, were 102). "Against each other. Each picks his own team" is gone.
+- **Stats:** a gap between the two teams (cells 90 wide, were 102). The line of help text under them is gone: Ben does not want it. Only the online lobby still says who is ready there.
 - **Quit** on the home screen turns white and grows when you are on it.
 
 Checked: all tests, `two_look`, `pad_menus`, `pad_look` with made-up controllers, two copies online on this PC, and the pictures looked at. **Not checked:** real controllers.

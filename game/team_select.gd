@@ -491,10 +491,8 @@ func _show_table() -> void:
 	_side_key.visible = _side.visible
 	name_keys()
 	_next.disabled = not _table.can_go if online else _is_empty()
-	if not online:
-		_hint.text = "Left or right: pick a side" if _is_empty() else "Up or down: their team" if who == 1 else "" if _is_versus() \
-			else "Together against the computer" if settings.sharing == GameSettings.Sharing.COOP \
-			else "Up or down: team.   Left or right: side, or not playing"
+	# Only online has something to say here: who is ready.
+	_hint.visible = online
 	_next.modulate.a = 0.35 if _next.disabled else 1.0
 	if online:
 		_rules.text = _table.rules.replace("\n", ".  ")
