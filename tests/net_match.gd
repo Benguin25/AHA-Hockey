@@ -18,8 +18,8 @@ class Pal:
 	var view: MatchSim
 	var stats := MatchStats.new()
 	## New presses made by him, and seen by the host.
-	var pressed: Array[int] = [0, 0, 0, 0, 0, 0, 0]
-	var arrived: Array[int] = [0, 0, 0, 0, 0, 0, 0]
+	var pressed: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0]
+	var arrived: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0]
 	## Events he was shown, as text, to compare.
 	var events := PackedStringArray()
 	## Furthest his own skater and the puck moved on his screen in one tick beyond their speed.
@@ -33,8 +33,8 @@ class Pal:
 	var gone: bool = false
 	## Plays nothing for now, as if his PC hangs.
 	var frozen: bool = false
-	var _was_pressed: Array[bool] = [false, false, false, false, false, false]
-	var _host_down: Array[bool] = [false, false, false, false, false, false]
+	var _was_pressed: Array[bool] = [false, false, false, false, false, false, false]
+	var _host_down: Array[bool] = [false, false, false, false, false, false, false]
 
 
 var host: HostLink
@@ -230,7 +230,7 @@ func _tick_friend(which: int = 0) -> void:
 	var input: SkaterInput = _think(pal, me)
 	var switched: bool = switching and _rng.randf() < 0.01
 	pal.pressed[InputFrame.Press.SWITCH] += int(switched)
-	var down: Array[bool] = [input.shoot, input.pass_puck, input.saucer, input.deke, input.toe_drag, input.spin]
+	var down: Array[bool] = [input.shoot, input.pass_puck, input.saucer, input.deke, input.toe_drag, input.spin, input.one_hand]
 	for i: int in InputFrame.BUTTONS:
 		pal.pressed[i] += int(down[i] and not pal._was_pressed[i])
 	pal._was_pressed = down

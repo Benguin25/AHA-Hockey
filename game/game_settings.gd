@@ -38,6 +38,9 @@ var level: int = 1
 var minutes: int = 4
 ## Which of PLAYERS: 3 on 3 or 5 on 5.
 var players: int = 0
+## Two people at this PC. It goes back to off with every start of the game.
+enum Sharing { OFF, VERSUS, COOP }
+var sharing: Sharing = Sharing.OFF
 ## How much the referee calls, 0 to 100.
 var refs: int = 50
 ## Where each slider of tuning/sliders.tres stands, 0 to 100.
@@ -67,6 +70,8 @@ var made: Array[CreatedPlayer] = []
 var starring: int = -1
 ## The first-game hints have been shown.
 var taught: bool = false
+## The four on the keys, as Celly.Kind. Never the same one twice.
+var cellies: Array[int] = [1, 2, 3, 4]
 
 
 ## Your own created player, or null.
@@ -111,6 +116,14 @@ func swap_sides() -> void:
 
 func dressed(side: int) -> TeamData:
 	return League.dressed(foe if side == 1 else team, wear[side] as League.Wear)
+
+
+## On this key from now on. If it was on another one, the two trade.
+func put_celly(slot: int, kind: int) -> void:
+	var before: int = cellies.find(kind)
+	if before >= 0:
+		cellies[before] = cellies[slot]
+	cellies[slot] = kind
 
 
 static func sliders() -> RuleSliders:
@@ -266,6 +279,13 @@ func read() -> void:
 		wear[side] = clampi(_whole(file, "game", "jersey_%d" % side, usual), 0, League.Wear.size() - 1)
 	player_name = clean_name(str(file.get_value("game", "name", player_name)))
 	taught = _yes(file, "game", "taught", taught)
+	var picked: Array[int] = []
+	for i: int in cellies.size():
+		var kept: int = _whole(file, "game", "celly_%d" % (i + 1), cellies[i])
+		if kept >= 1 and kept <= Celly.COUNT and kept not in picked:
+			picked.append(kept)
+	if picked.size() == cellies.size():
+		cellies = picked
 	made.clear()
 	var asked: int = _whole(file, "players", "starring", -1)
 	starring = -1
@@ -344,6 +364,8 @@ func write() -> void:
 		file.set_value("game", "jersey_%d" % side, wear[side])
 	file.set_value("game", "name", player_name)
 	file.set_value("game", "taught", taught)
+	for i: int in cellies.size():
+		file.set_value("game", "celly_%d" % (i + 1), cellies[i])
 	file.set_value("players", "starring", starring)
 	for i: int in made.size():
 		file.set_value("players", "player_%d" % i, made[i].to_save())

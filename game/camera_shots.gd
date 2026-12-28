@@ -55,6 +55,9 @@ var _at: int = 0
 var _clock: float = 0.0
 var _seen := Vector3.ZERO
 var _angle: float = 0.0
+## Where the goal camera is swinging round to, or INF, and how much further back it goes.
+var _swings_to: float = INF
+var _back_up: float = 0.0
 var _rink: RinkSpec
 ## Where a fight is watched from, against the line between the two men.
 var _from_fight: float = 0.0
@@ -74,6 +77,8 @@ func begin(show: Show, subject := Vector3.ZERO, facing := Vector2.UP, others: Ar
 	_at = 0
 	_clock = 0.0
 	_seen = subject
+	_swings_to = INF
+	_back_up = 0.0
 	_moves.clear()
 	match show:
 		Show.MENU:
@@ -196,6 +201,16 @@ func begin_replay(m: Replay.Moment, subject: Vector3, others: Array[Vector2]) ->
 
 
 ## They turn round each other, and the picture goes with them.
+## The whole team is in the picture now. Along the bench it is seen from the ice, a little ahead.
+func see_team(which: int, ahead: Vector2) -> void:
+	if showing != Show.GOAL:
+		return
+	_back_up = 0.001
+	if which == Celly.Together.BENCH:
+		var off := Vector2(-_rink.bench_side, 0.0)
+		_swings_to = (off * 0.45 + ahead * 0.9).angle() - DRIFT + _clock * 0.18
+
+
 func turn_with(angle: float) -> void:
 	_angle = angle + _from_fight
 
@@ -242,6 +257,10 @@ func advance(dt: float, subject: Vector3) -> bool:
 		return true
 	if showing == Show.GOAL or showing == Show.FINAL:
 		_seen = _seen.lerp(subject, 1.0 - exp(-14.0 * dt))
+		if _back_up > 0.0:
+			_back_up = move_toward(_back_up, 1.0, dt * 0.8)
+		if is_finite(_swings_to):
+			_angle = lerp_angle(_angle, _swings_to, 1.0 - exp(-1.8 * dt))
 		_goal_view(_seen, _clock)
 		return true
 	_seen = _seen.lerp(subject, 1.0 - exp(-2.5 * dt))
@@ -280,7 +299,7 @@ func _replay_view() -> void:
 ## Low and in front of him, drifting round slowly.
 func _goal_view(subject: Vector3, t: float) -> void:
 	var drift: float = _angle + DRIFT - t * 0.18
-	var reach: float = REACH if showing == Show.GOAL else REACH + 1.1
+	var reach: float = REACH + smoothstep(0.0, 1.0, _back_up) * 0.7 if showing == Show.GOAL else REACH + 1.1
 	# Leave room for the goal sign on the left.
 	h_offset = 0.0 if showing == Show.FINAL else -0.8
 	fov = 40.0

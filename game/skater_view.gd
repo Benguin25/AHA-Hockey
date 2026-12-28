@@ -50,18 +50,36 @@ const SWINGS: Array[Array] = [
 const HURTS: Array[Array] = [["head_hit", 0.12], ["big_hit_to_head", 0.12]]
 ## Seconds a punch to the head shows.
 const HURT_TIME: float = 0.62
-## Falls: the captured pieces from standing to standing, each a clip and from when
-## to when. The first goes with a push from behind, the second with one from in
-## front, the third with one towards his left.
-const FALLS: Array[Array] = [
-	[["soccer_tackle", 0.65, 2.65]],
+## Falls: the captured pieces from standing to standing, each a clip and from when to when.
+## With a push from behind, from in front, and towards his left.
+const FALLS_AHEAD: Array[Array] = [
+	[["soccer_tackle", 0.65, 1.65], ["soccer_tackle", 1.65, 2.65]],
 	[["fall_flat", 0.35, 1.15], ["soccer_tackle", 1.60, 2.65]],
+	[["tripping", 0.90, 1.60], ["soccer_tackle", 1.60, 2.65]],
+	[["soccer_trip", 0.10, 1.10], ["soccer_tackle", 1.80, 2.65]]]
+const FALLS_BACK: Array[Array] = [
 	[["falling_down", 0.30, 1.15], ["getting_up_from_back", 4.45, 5.40]],
 	[["stumble_backwards", 0.55, 1.65], ["getting_up_from_back", 4.45, 5.40]],
-	[["hit_to_side_of_body", 0.40, 1.80], ["getting_up_from_back", 4.45, 5.40]]]
+	[["slipping", 0.60, 1.55], ["getting_up_from_back", 4.45, 5.40]],
+	[["sweep_fall", 0.78, 1.85], ["getting_up_from_back", 4.45, 5.40]],
+	[["knocked_down", 0.55, 1.45], ["getting_up_from_back", 4.45, 5.40]]]
+## Only for the hardest ones he does not lie limp after.
+const FLUNG: Array = [["flying_back_death", 0.05, 1.20], ["getting_up_from_back", 4.45, 5.40]]
+const FLUNG_FROM: float = 11.0
+const FALL_LEFT: Array = [["hit_to_side_of_body", 0.40, 1.80], ["getting_up_from_back", 4.45, 5.40]]
+## Hurt: he lies limp this long, then rolls about until somebody fetches him.
+const WRITHES_AFTER: float = 1.1
 ## What the upper half does when he is hit but stays up: from behind, from in front, from the side.
 const JOLTS: Array[Array] = [["hit_to_body", 0.16], ["head_hit", 0.12], ["big_hit_to_head", 0.12]]
 const JOLT_TIME: float = 0.75
+## The cellies that are one captured dance: which, and from when.
+const DANCES: Dictionary[int, Array] = {
+	Celly.Kind.CHICKEN: ["chicken_dance", 0.0], Celly.Kind.YMCA: ["ymca_dance", 0.0], Celly.Kind.MACARENA: ["macarena_dance", 0.0],
+	Celly.Kind.SILLY: ["silly_dancing", 0.0], Celly.Kind.ROBOT: ["robot_hip_hop_dance", 1.0], Celly.Kind.MOONWALK: ["moonwalk", 0.0],
+	Celly.Kind.FLEX: ["taunt", 0.0]}
+## On a pile the first man lies this much higher than on the ice, and each one after him this much more.
+const PILE_LIFT: float = 0.24
+const PILE_MORE: float = 0.14
 ## How quickly the drawn body, stick and reach catch up with the sim, per second.
 const BODY_EASE: float = 20.0
 const STICK_EASE: float = 26.0
@@ -140,6 +158,8 @@ var _mirror: Node3D
 var _over_before := SkaterState.new()
 var _over_now := SkaterState.new()
 var _over_scene := Scene.new()
+## The one fall he does, for pictures of it.
+var always: Array = []
 ## Set for one frame each time a skate digs in.
 var stride_landed: bool = false
 ## While he carries it, the puck is drawn this far from where the sim has it.
@@ -201,9 +221,11 @@ var _coil: float = 0.0
 ## 1 on the one hit in a few that sends him over the boards head over heels.
 var _wild: bool = false
 var _climbs: bool = false
-## Getting up after lying limp: how far round he lay. He turns back on the way up.
+## Getting up after lying limp.
 var _rises: bool = false
-var _rise_turn: float = 0.0
+## Seconds he has lain limp, and whether he was knocked out and feels nothing.
+var _limp_for: float = 0.0
+var _out_cold: bool = false
 var _poke: float = 0.0
 var _deked: float = 0.0
 ## How far the blade is turned over to pull the puck in with its toe. -1 to 1.
@@ -228,6 +250,11 @@ var _boxed: bool = false
 ## standing still for them.
 var _clips := ClipPlayer.new()
 var _clip_in: float = 0.0
+## Whom he has his arm round, and what he holds a fist out to.
+var _friend: SkaterView
+var _bump_at := Vector3.INF
+var _bump_goal := Vector3.ZERO
+var _bumping: float = 0.0
 var _clip_waits: bool = false
 var _helmet: LooseHelmet
 ## Punches thrown in this fight, the last one's clock, and seconds since he took one.
@@ -256,6 +283,14 @@ var _tip_basis := Basis.IDENTITY
 var _swung := Vector3.INF
 ## How far other men and the boards push it aside, in the world. It gives bit by bit.
 var _aside := Vector3.ZERO
+## His stick, knocked away: where it was when it left his hands, and for how long it has flown.
+var _stray: Array[Transform3D] = []
+var _stray_time: float = 0.0
+## 1 with nothing in his hands.
+var _empty: float = 0.0
+const STRAY_FLIGHT: float = 0.75
+const STRAY_HEIGHT: float = 0.8
+const STRAY_TURNS: float = 1.5
 ## Which way the toe pointed, seen along the shaft. Decides when the stick is upright.
 var _toe_was := Vector3.FORWARD
 ## How far each elbow is lifted out of the way of his own belly.
@@ -300,6 +335,8 @@ static func _turn_over(s: SkaterState, into: SkaterState) -> SkaterState:
 	into.facing = wrapf(PI - s.facing, -PI, PI)
 	into.threat_angle = wrapf(PI - s.threat_angle, -PI, PI)
 	into.stick_angle = -s.stick_angle
+	into.stick_at.x = -s.stick_at.x
+	into.stick_turn = wrapf(PI - s.stick_turn, -PI, PI)
 	into.deke_side = -s.deke_side
 	return into
 
@@ -358,10 +395,10 @@ func play(title: StringName, facing: float = 0.0, way := Vector2.ZERO) -> void:
 
 ## Style picks which celebration. The other team hangs their heads.
 func celebrate(happy: bool, style: int) -> void:
-	_cheer = SkaterMoves.get_move(CHEERS[style % CHEERS.size()] if happy else &"bent" if style % 3 == 2 else &"slump")
+	_cheer = SkaterMoves.get_move(CHEERS[style % CHEERS.size()] if happy else &"bent" if style % 4 == 2 else &"slump")
 	_cheer_time = 0.0
-	if not happy and style % 3 != 2:
-		var sad: String = "defeat" if style % 3 == 0 else "defeated"
+	if not happy and style % 4 != 2:
+		var sad: String = "defeat" if style % 4 == 0 else "defeated" if style % 4 == 1 else "agony"
 		_run([ClipPlayer.take(sad, 0.6, 0.0, 1.0, ClipPlayer.Stick.TOP, true)], true)
 
 
@@ -379,6 +416,76 @@ func perform(kind: int) -> void:
 			_run([ClipPlayer.take("gangnam_style", 0.0, 0.0, 1.0, gone, true)])
 		Celly.Kind.FLIP:
 			_run([ClipPlayer.take("stylish_flip", 0.2, 1.75, 1.0, gone), ClipPlayer.take("victory", 1.2, 0.0, 1.0, gone, true)])
+		Celly.Kind.SALUTE:
+			_run([ClipPlayer.take("salute"), ClipPlayer.take("victory", 1.2, 0.0, 1.0, ClipPlayer.Stick.TOP, true)])
+		_:
+			var dance: Array = DANCES.get(kind, ["cheering", 0.0])
+			_run([ClipPlayer.take(dance[0], dance[1], 0.0, 1.0, gone, true)])
+
+
+## What the whole team does once they are all there: Celly.Together. Number is his place
+## among the scorer's teammates, or -1 for the scorer himself.
+func join_in(which: int, number: int, star: SkaterView) -> void:
+	_cheer = SkaterMoves.get_move(CHEERS[(number + 1) % CHEERS.size()]) if which != Celly.Together.BENCH else null
+	_cheer_time = 0.0
+	_friend = null
+	match which:
+		Celly.Together.HUG:
+			_pick_up()
+			_run([ClipPlayer.take("joyful_jump", 0.0, 0.0, 1.0, ClipPlayer.Stick.TOP, true)])
+			_friend = star
+		Celly.Together.PILE:
+			if number < 0:
+				_run([ClipPlayer.take("slipping", 0.60, 1.55, 1.3, ClipPlayer.Stick.GONE), ClipPlayer.take("slipping", 1.50, 1.55, 0.05, ClipPlayer.Stick.GONE, true)])
+			else:
+				var wait: float = 0.55 + 0.35 * number
+				var hop: ClipPlayer.Cut = ClipPlayer.take("excited", 0.0, wait, 1.0, ClipPlayer.Stick.GONE)
+				var dive: ClipPlayer.Cut = ClipPlayer.take("fall_flat", 0.35, 1.15, 1.2, ClipPlayer.Stick.GONE)
+				var lie: ClipPlayer.Cut = ClipPlayer.take("fall_flat", 1.12, 1.15, 0.05, ClipPlayer.Stick.GONE, true)
+				if dive != null:
+					# Onto the others, not through them.
+					dive.lifts = PILE_LIFT + PILE_MORE * number
+					lie.lifts = dive.lifts
+					lie.lifted = true
+				_run([hop, dive, lie])
+		Celly.Together.BENCH:
+			_pick_up()
+			_clips.stop()
+			_soften(0.35)
+
+
+## He has the stick in his hands again.
+func _pick_up() -> void:
+	if not _dropped.is_empty():
+		_dropped.clear()
+		_old_held = false
+
+
+## He holds his arm out to somebody, here in the world, or INF for nobody. Eased.
+func reach_out(at: Vector3) -> void:
+	_bump_at = at
+
+
+func _bump(dt: float) -> void:
+	var on: bool = _bump_at.is_finite()
+	_bumping = _ease(_bumping, 1.0 if on else 0.0, 7.0, dt)
+	if on:
+		_bump_goal = _bump_at
+	if _bumping < 0.01:
+		return
+	var at: Vector3 = global_transform.affine_inverse() * _bump_goal
+	var i: int = 0 if at.x < 0.0 else 1
+	var bone: StringName = &"hand_L" if i == 0 else &"hand_R"
+	_rig.pose_arm(i, _chest, Transform3D(_rig.pose_of(bone), _rig.place_of(bone).lerp(at, _bumping)), _bumping)
+
+
+## His free arm round the scorer. The scorer keeps his own in the air.
+func _hold_friend() -> void:
+	if _friend == null or _friend == self or not _clips.playing():
+		return
+	var chest := Transform3D(_rig.pose_of(&"chest"), _rig.place_of(&"chest"))
+	var at: Vector3 = global_transform.affine_inverse() * (_friend.global_transform * (_friend._rig.place_of(&"chest") + Vector3(0.0, 0.16, 0.10)))
+	_rig.pose_arm(1, chest, Transform3D(_rig.pose_of(&"hand_R"), at), 1.0)
 
 
 ## A teammate scored: he goes wild once he has got there.
@@ -387,6 +494,13 @@ func mob(style: int) -> void:
 	_cheer_time = 0.0
 	var titles: Array[String] = ["rallying", "cheering", "excited", "victory"]
 	_run([ClipPlayer.take(titles[style % titles.size()], 0.0, 0.0, 1.0, ClipPlayer.Stick.TOP, true)], true)
+
+
+## Down on one knee while somebody is helped off.
+func kneel() -> void:
+	if _clips.playing() or _doll != null:
+		return
+	_run([ClipPlayer.take("kneeling_down", 0.9, 2.5), ClipPlayer.take("kneeling_down", 2.5, 2.7, 0.1, ClipPlayer.Stick.TOP, true)], true)
 
 
 ## Starts captured movements, if they are there. Waits: only once he has slowed down.
@@ -401,6 +515,14 @@ func _run(cuts: Array[ClipPlayer.Cut], waits: bool = false) -> void:
 		_cheer = null
 	if _clips.cut.stick == ClipPlayer.Stick.GONE and _dropped.is_empty():
 		_drop_stick()
+
+
+## In a menu: this one, over and over.
+func show_celly(kind: int) -> void:
+	_dropped.clear()
+	perform(kind)
+	# There is no ice to throw it on.
+	_dropped.clear()
 
 
 ## The change from the pose he is in now takes this long.
@@ -419,6 +541,7 @@ func knock_out(push: Vector2) -> void:
 	var go: Vector2 = push.normalized() * HELMET_KNOCKOUT.x
 	_lose_helmet(Vector3(go.x, HELMET_KNOCKOUT.y, go.y))
 	_wild = true
+	_out_cold = true
 	_move = null
 	_launch = Vector3(push.x, 0.0, push.y).normalized() * KNOCKOUT
 	_launch_wait = LAUNCH_WAIT
@@ -450,9 +573,12 @@ func calm_down() -> void:
 	_move = null
 	_doll = null
 	_launch = Vector3.ZERO
+	_out_cold = false
 	_fall = null
 	_old_left = 0.0
 	_clips.stop()
+	_friend = null
+	_bump_at = Vector3.INF
 	_clip_in = 0.0
 	_clip_falls = false
 	_jolt = []
@@ -460,6 +586,16 @@ func calm_down() -> void:
 	_climbs = false
 	_lying.clear()
 	_helmet_on()
+
+
+## A replay shows him before it came off, so what lies on the ice waits until that is over.
+func set_helmet_aside() -> void:
+	_helmet.remember()
+
+
+func bring_helmet_back() -> void:
+	if _helmet.recall():
+		_rig.wear_helmet(false)
 
 
 ## Which of the faces he has.
@@ -496,7 +632,7 @@ func knocked(push: Vector2, facing: float, hit: SimEvent, down_time: float = 1.5
 		return
 	var way: float = angle_difference(facing, push.angle())
 	var forwards: bool = absf(way) < PI * 0.5
-	if _go_down(way, down_time, _roll(hit)):
+	if _go_down(way, down_time, _roll(hit), hit.power):
 		return
 	_fall = SkaterMoves.get_move(&"fall_front" if forwards else &"fall_back")
 	_fall_time = 0.0
@@ -510,12 +646,14 @@ static func _roll(hit: SimEvent) -> int:
 
 
 ## A captured fall and the way back up, in the time the sim keeps him down.
-func _go_down(way: float, down_time: float, roll: int) -> bool:
+func _go_down(way: float, down_time: float, roll: int, power: float = 0.0) -> bool:
 	var forwards: bool = absf(way) < PI * 0.5
-	var fall: Array = FALLS[roll % 2] if forwards else FALLS[2 + roll % 2]
+	var fall: Array = FALLS_AHEAD[roll % FALLS_AHEAD.size()] if forwards else FLUNG if power > FLUNG_FROM and roll % 2 == 0 else FALLS_BACK[roll % FALLS_BACK.size()]
+	if not always.is_empty():
+		fall = always
 	var turn: float = -clampf(way if forwards else wrapf(way - PI, -PI, PI), -1.1, 1.1)
 	if way < -PI * 0.3 and way > -PI * 0.7:
-		fall = FALLS[4]
+		fall = FALL_LEFT
 		turn = -(way + PI * 0.5)
 	var long: float = 0.0
 	for piece: Array in fall:
@@ -526,9 +664,26 @@ func _go_down(way: float, down_time: float, roll: int) -> bool:
 	if not _clips.start(cuts):
 		return false
 	cuts[0].turn = turn
+	for i: int in range(1, cuts.size()):
+		ClipPlayer.join(cuts[i - 1], cuts[i])
 	_start_fall()
 	_soften(0.16)
 	return true
+
+
+## Too hurt to get up: he rolls about on the ice, holding what hurts, head this way.
+func _writhe(facing: float, head: float) -> void:
+	var piece: ClipPlayer.Cut = ClipPlayer.take("writhing_in_pain", 0.0, 0.0, 1.0, ClipPlayer.Stick.GONE, true)
+	if piece == null:
+		return
+	if _lying.is_empty():
+		_lying = [transform * _shaft.transform, transform * _blade.transform]
+	_soften(0.7)
+	_old_held = false
+	_clips.start([piece])
+	piece.turn = -angle_difference(facing + PI * 0.5 + ClipPlayer.lies(piece.move, 0.0), head)
+	_start_fall()
+	_doll = null
 
 
 func _start_fall() -> void:
@@ -578,6 +733,17 @@ static func act(e: SimEvent, sim: MatchSim, views: Array[SkaterView]) -> void:
 					views[i].perform(int(e.power))
 				elif sim.skaters[i].team == e.team:
 					views[i].mob(i + int(e.power))
+		SimEvent.TOGETHER:
+			var number: int = 0
+			for i: int in views.size():
+				if sim.skaters[i].team == e.team and sim.skaters[i].place == SkaterState.Place.ICE and not sim.skaters[i].down:
+					views[i].join_in(int(e.power), -1 if i == e.skater else number, views[e.skater])
+					number += int(i != e.skater)
+		SimEvent.CARRY:
+			for i: int in views.size():
+				var s: SkaterState = sim.skaters[i]
+				if i != e.skater and s.place == SkaterState.Place.ICE and not s.down:
+					views[i].kneel()
 		SimEvent.FACEOFF_SET, SimEvent.PUCK_RESET:
 			for view: SkaterView in views:
 				view.calm_down()
@@ -593,7 +759,7 @@ func joints() -> Dictionary:
 
 ## He is holding his stick with both hands: not celebrating, falling or fighting.
 func both_hands() -> bool:
-	return _shaft.visible and _dropped.is_empty() and _lying.is_empty() and _doll == null and _old_left == 0.0 \
+	return _shaft.visible and _empty < 0.01 and _dropped.is_empty() and _lying.is_empty() and _doll == null and _old_left == 0.0 \
 		and _clip_in == 0.0 and _fists < 0.01 and _pose.free < 0.05
 
 
@@ -696,6 +862,9 @@ func _draw(before: SkaterState, now: SkaterState, blend: float, t: SimTuning, dt
 		return
 	if _clips.step(dt):
 		_soften(0.2)
+		if _clip_falls and now.hurt and now.down and (not _clips.playing() or not _clips.cut.loop):
+			var head: Vector3 = transform.basis * (_rig.pose_of(&"hips") * Vector3.UP)
+			_writhe(now.facing, Vector2(head.x, head.z).angle())
 	_smooth(before, now, t, dt, scene)
 	var stick: float = angle_difference(_drawn_facing, _drawn_stick)
 	_skate(now, stick, t, dt)
@@ -711,10 +880,13 @@ func _draw(before: SkaterState, now: SkaterState, blend: float, t: SimTuning, dt
 	_bend_arms()
 	_trade_punches(now, dt, scene)
 	_lay_clip(now, dt)
+	_hold_friend()
+	_bump(dt)
 	if _clip_in > 0.0 and _clips.playing() and _clips.cut.stick != ClipPlayer.Stick.GONE and now.place == SkaterState.Place.ICE:
 		_keep_in_rink(scene.rink)
 	_go_limp(now, t, dt, scene)
 	_leave_stick(now)
+	_lose_stick(now, dt)
 	_fit_blade()
 	_rig.swing_cloth(dt)
 	if scene.carrier == now.id and _deked > 0.01 and now.deke_kind != Dekes.Kind.TOE_DRAG:
@@ -733,9 +905,22 @@ func stand_idle(idle: IdlePose, left: bool, dt: float) -> void:
 	idle.step(dt)
 	idle.write(_pose)
 	_gaze = idle.gaze * Vector2(-1.0 if left else 1.0, 1.0)
+	var changed: bool = _clips.step(dt)
+	if changed:
+		_soften(0.2)
 	_bend_body()
 	_bend_legs()
 	_bend_arms()
+	var gone: bool = _clips.playing() and _clips.cut.stick == ClipPlayer.Stick.GONE
+	_shaft.visible = not gone
+	_blade.visible = not gone
+	if _clips.playing():
+		_clips.lay(_rig, _shaft, _blade, 1.0)
+	if _old_left > 0.0:
+		_old_left = maxf(_old_left - dt / _old_time, 0.0)
+		_rig.blend_from(_old_pose, smoothstep(0.0, 1.0, _old_left))
+		if not gone:
+			ClipPlayer.keep_in_hand(_rig, _shaft, _blade)
 	_fit_blade()
 
 
@@ -792,9 +977,7 @@ func _lay_clip(now: SkaterState, dt: float) -> void:
 		_clip_in = move_toward(_clip_in, want, dt * 5.0)
 	else:
 		_clip_in = want
-	if _rises and _clips.playing():
-		var c: ClipPlayer.Cut = _clips.cut
-		c.turn = _rise_turn * (1.0 - smoothstep(0.25, 1.0, inverse_lerp(c.from, c.to, _clips.time)))
+	_clips.unwind()
 	_clips.lay(_rig, _shaft, _blade, smoothstep(0.0, 1.0, _clip_in))
 
 
@@ -855,6 +1038,7 @@ func _go_limp(now: SkaterState, t: SimTuning, dt: float, scene: Scene) -> void:
 		_clip_in = 0.0
 		_doll = Ragdoll.new(_rig, transform, _shaft.transform, _blade.transform, speed, _launch.normalized(), _launch.length())
 		_over = false
+		_limp_for = 0.0
 		_launch = Vector3.ZERO
 	elif _launch != Vector3.ZERO:
 		# Online he may be on his feet for another moment when the news of the hit gets here.
@@ -872,6 +1056,10 @@ func _go_limp(now: SkaterState, t: SimTuning, dt: float, scene: Scene) -> void:
 		_doll.show(transform, _shaft, _blade)
 		if not now.down or now.stun_left < t.down_time - RISE_FROM and not now.hurt:
 			_get_up(now)
+		elif now.hurt and not _out_cold and not over:
+			_limp_for += dt
+			if _limp_for > WRITHES_AFTER:
+				_writhe(now.facing, _doll.lies().angle())
 	elif _old_left > 0.0:
 		_old_left = maxf(_old_left - dt / _old_time, 0.0)
 		var amount: float = smoothstep(0.0, 1.0, _old_left)
@@ -905,6 +1093,48 @@ func _leave_stick(now: SkaterState) -> void:
 			_old_held = false
 
 
+## It flies off, lands and lies there until he has one again.
+func _lose_stick(now: SkaterState, dt: float) -> void:
+	_empty = _ease(_empty, 1.0 if now.stickless else 0.0, 9.0, dt)
+	if not now.stickless:
+		if not _stray.is_empty():
+			_stray.clear()
+			if now.pos.distance_to(now.stick_at) < 2.0 and _doll == null:
+				_soften(PICK_UP)
+				_old_held = false
+		return
+	_lying.clear()
+	if _stray.is_empty():
+		_stray = [transform * _shaft.transform]
+		_stray_time = 0.0
+	_stray_time += dt
+	var u: float = clampf(_stray_time / STRAY_FLIGHT, 0.0, 1.0)
+	var along := Vector3(cos(now.stick_turn), 0.0, sin(now.stick_turn))
+	var turn := Basis(along.cross(Vector3.UP), along, Vector3.UP)
+	var rest := Vector3(now.stick_at.x, 0.03, now.stick_at.y) - along * SHAFT_LENGTH * 0.5
+	var held: Basis = _stray[0].basis.orthonormalized()
+	held.z = held.x.cross(held.y)
+	var spun: Basis = held.slerp(turn.orthonormalized(), smoothstep(0.0, 1.0, u)).rotated(Vector3.UP, TAU * STRAY_TURNS * (1.0 - u) * u)
+	var at: Vector3 = _stray[0].origin.lerp(rest, u) + Vector3.UP * STRAY_HEIGHT * 4.0 * u * (1.0 - u)
+	var back: Transform3D = transform.affine_inverse()
+	_shaft.transform = back * Transform3D(spun.scaled_local(Vector3(1, SHAFT_LENGTH, 1)), at)
+	# The blade lies on its side.
+	var toe: Vector3 = spun.x
+	var face: Vector3 = toe.cross(spun.y).normalized()
+	_blade.transform = back * Transform3D(Basis(face, face.cross(toe), -toe), at)
+
+
+## With nothing in his hands he pumps his arms.
+func _swing_arms() -> void:
+	var pump: float = sin(_gait.phase * TAU + 0.5) * clampf(_effort, 0.0, 1.0)
+	for i: int in 2:
+		var side: float = -1.0 if i == 0 else 1.0
+		var hand := Vector3(side * 0.34, -0.40 + 0.05 * absf(pump), -0.18 - 0.26 * pump * side)
+		var bone: StringName = &"hand_L" if i == 0 else &"hand_R"
+		var at: Vector3 = _rig.place_of(bone).lerp(_chest.origin + hand.rotated(Vector3.UP, _pose.chest.y * 0.6), _empty)
+		_rig.pose_arm(i, _chest, Transform3D(_rig.pose_of(bone), at), _empty)
+
+
 ## From wherever he came to rest into the second half of the ordinary fall.
 func _get_up(now: SkaterState) -> void:
 	# Out of a big hit the stick was not in his hand.
@@ -919,8 +1149,8 @@ func _get_up(now: SkaterState) -> void:
 		if _clips.start([piece]):
 			piece.stick = ClipPlayer.Stick.GONE
 			_lying = [transform * _shaft.transform, transform * _blade.transform]
-			_rise_turn = -angle_difference(now.facing + (PI if up else 0.0), _doll.lies().angle())
-			piece.turn = _rise_turn
+			piece.unwinds = -angle_difference(now.facing + (PI if up else 0.0), _doll.lies().angle())
+			piece.turn = piece.unwinds
 			_start_fall()
 			_rises = true
 			_doll = null
@@ -1077,6 +1307,8 @@ func _work_stick(now: SkaterState, stick: float, t: SimTuning, scene: Scene, dt:
 	_hook = _ease(_hook, hook, 24.0, dt)
 	if _deked > 0.01 and now.deke_kind == Dekes.Kind.TOE_DRAG:
 		_drag_toe(now, t)
+	elif _deked > 0.01 and now.deke_kind == Dekes.Kind.ONE_HAND:
+		_reach_round(now, tip)
 	elif _deked > 0.01:
 		var spins: bool = now.deke_kind == Dekes.Kind.SPIN
 		_pose.hip.y -= (0.13 if spins else 0.09) * _deked
@@ -1219,6 +1451,20 @@ static func toe_across(up: Vector3, before: Vector3) -> Vector3:
 
 ## Three beats: he leans out over the puck on one side, pulls it in to his feet
 ## with the toe of the blade, and pushes off past his man on the other side.
+## One long arm on the stick, the other one out to keep the man off, leaning away from the puck.
+func _reach_round(now: SkaterState, tip: Vector3) -> void:
+	var side: float = now.deke_side
+	var way: Vector3 = Vector3(tip.x, 0, tip.z).normalized()
+	_pose.free = lerpf(_pose.free, 1.0, _deked)
+	_pose.palm = _pose.palm.lerp(Vector3(0.56, -0.40, -0.02), _deked)
+	_pose.grip = _pose.grip.lerp(way * 0.46 + Vector3(-0.08, -0.22, 0.0), _deked)
+	_pose.hip.y -= 0.13 * _deked
+	_pose.hip.x -= 0.10 * side * _deked
+	_pose.chest.x += 0.30 * _deked
+	_pose.chest.y -= 0.45 * side * _deked
+	_pose.chest.z -= 0.16 * side * _deked
+
+
 func _drag_toe(now: SkaterState, t: SimTuning) -> void:
 	var done: float = Dekes.progress(now, t) if now.deke_left > 0.0 else 1.0
 	var side: float = now.deke_side
@@ -1491,6 +1737,8 @@ func _bend_arms() -> void:
 			var hand: StringName = &"hand_L" if i == 0 else &"hand_R"
 			var fist: Vector3 = _chest.origin + (_fist_l if i == 0 else _fist_r).rotated(Vector3.UP, _pose.chest.y * 0.6)
 			_rig.pose_arm(i, _chest, Transform3D(_rig.pose_of(hand), _rig.place_of(hand).lerp(fist, _fists)), _fists)
+	if _empty > 0.01:
+		_swing_arms()
 	if _climbs:
 		_lean_on_boards()
 	if not _dropped.is_empty():

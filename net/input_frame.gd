@@ -3,10 +3,10 @@ extends RefCounted
 ## One tick of a friend's keys and mouse. Every press is also counted, so if the
 ## messages that held it are lost the host still sees that it happened.
 
-enum Press { SHOOT, PASS, SAUCER, DEKE, TOE_DRAG, SPIN, SWITCH }
-const PRESSES: int = 7
+enum Press { SHOOT, PASS, SAUCER, DEKE, TOE_DRAG, SPIN, ONE_HAND, SWITCH }
+const PRESSES: int = 8
 ## All but the last are held down like in SkaterInput.
-const BUTTONS: int = 6
+const BUTTONS: int = 7
 
 var number: int = 0
 var move := Vector2.ZERO
@@ -16,11 +16,11 @@ var protect: bool = false
 var backward: bool = false
 var assist: bool = false
 var keep_puck: bool = false
-## Which celebration he asks for, 0 to 4.
+## Which celebration he asks for: Celly.Kind.
 var celly: int = 0
 ## In the order of Press: is it down now.
-var down: Array[bool] = [false, false, false, false, false, false]
-var counts: Array[int] = [0, 0, 0, 0, 0, 0, 0]
+var down: Array[bool] = [false, false, false, false, false, false, false]
+var counts: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0]
 
 
 ## Takes what the keyboard and mouse say, and counts what is newly pressed.
@@ -36,7 +36,7 @@ static func take(input: SkaterInput, switched: bool, last: InputFrame) -> InputF
 	f.assist = input.assist
 	f.keep_puck = input.keep_puck
 	f.celly = input.celly
-	f.down = [input.shoot, input.pass_puck, input.saucer, input.deke, input.toe_drag, input.spin]
+	f.down = [input.shoot, input.pass_puck, input.saucer, input.deke, input.toe_drag, input.spin, input.one_hand]
 	f.counts = last.counts.duplicate()
 	for i: int in f.down.size():
 		if f.down[i] and not last.down[i]:
@@ -44,6 +44,11 @@ static func take(input: SkaterInput, switched: bool, last: InputFrame) -> InputF
 	if switched:
 		f.counts[Press.SWITCH] = (f.counts[Press.SWITCH] + 1) & 0xff
 	return f
+
+
+## The cellies stand between the last one and the others.
+static func _bit(i: int) -> int:
+	return 15 if i == Press.ONE_HAND else 3 + i
 
 
 func write(p: Packet, side: Side) -> void:
@@ -56,8 +61,8 @@ func write(p: Packet, side: Side) -> void:
 	p.put_pos(at.z)
 	var bits: int = int(sprint) | int(protect) << 1 | int(backward) << 2
 	for i: int in down.size():
-		bits |= int(down[i]) << (3 + i)
-	bits |= celly << 9 | int(assist) << 12 | int(keep_puck) << 13
+		bits |= int(down[i]) << _bit(i)
+	bits |= (celly & 7) << 9 | (celly >> 3) << 14 | int(assist) << 12 | int(keep_puck) << 13
 	p.put_u16(bits)
 	for i: int in PRESSES:
 		p.put_u8(counts[i])
@@ -78,9 +83,9 @@ static func read(p: Packet, p_number: int) -> InputFrame:
 	f.backward = bits & 4 != 0
 	f.assist = bits & 4096 != 0
 	f.keep_puck = bits & 8192 != 0
-	f.celly = mini(bits >> 9 & 7, Celly.COUNT)
+	f.celly = mini(bits >> 9 & 7 | (bits >> 14 & 1) << 3, Celly.COUNT)
 	for i: int in f.down.size():
-		f.down[i] = bits >> (3 + i) & 1 != 0
+		f.down[i] = bits >> _bit(i) & 1 != 0
 	for i: int in PRESSES:
 		f.counts[i] = p.get_u8()
 	return f

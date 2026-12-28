@@ -107,6 +107,24 @@ func test_sticks_and_buttons_become_the_same_input() -> void:
 	_push(hands, JOY_AXIS_RIGHT_X, -1.0)
 	i = hands.read(Vector3.ZERO, -1.0)
 	check(i.deke and i.move.x < -0.9, "a flick to the left is a deke to the left: %s" % i.move)
+	_push(hands, JOY_AXIS_RIGHT_X, 0.0)
+	# A tap on backwards is a spin, and a long hold is not.
+	for held: int in [5, 40]:
+		_push(hands, JOY_AXIS_TRIGGER_LEFT, 1.0)
+		Input.action_press(&"backwards")
+		for k: int in held:
+			i = hands.read(Vector3.ZERO, -1.0)
+			check(i.backward and not i.spin, "held it is backwards")
+		_push(hands, JOY_AXIS_TRIGGER_LEFT, 0.0)
+		Input.action_release(&"backwards")
+		i = hands.read(Vector3.ZERO, -1.0)
+		check(i.spin == (held == 5) and not i.backward, "after %d ticks: spin %s" % [held, i.spin])
+		for k: int in 5:
+			i = hands.read(Vector3.ZERO, -1.0)
+		check(not i.spin, "it spins on and on")
+	_press(hands, JOY_BUTTON_B, true)
+	check(hands.read(Vector3.ZERO, -1.0).one_hand, "the reach is on Circle")
+	_press(hands, JOY_BUTTON_B, false)
 	_press(hands, JOY_BUTTON_DPAD_UP, true)
 	check(hands.read(Vector3.ZERO, -1.0).celly == 2, "up on the arrows is the second celly")
 	var key := InputEventKey.new()

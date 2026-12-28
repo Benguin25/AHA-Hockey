@@ -11,7 +11,7 @@ const FIGHT_TIMES: Array[StringName] = [&"health", &"breath", &"clock", &"length
 const SKATER_FLAGS: Array[StringName] = [
 	&"winded", &"sprinting", &"stopping", &"shoot_was_down", &"pass_was_down", &"defending", &"backskating",
 	&"saucer_was_down", &"deke_was_down", &"protecting", &"one_timer_ready", &"poke_used", &"down",
-	&"toe_was_down", &"spin_was_down", &"flying", &"hurt", &"left"]
+	&"toe_was_down", &"spin_was_down", &"flying", &"hurt", &"left", &"stickless", &"one_hand_was_down"]
 
 const MOST_CALLS: int = 12
 const MOST_SEATS: int = 8
@@ -45,6 +45,7 @@ var shootout: Shootout
 var fight: Fight
 var star: int = -1
 var celly: int = 0
+var together: int = 0
 var celly_clock: float = 0.0
 
 
@@ -100,7 +101,7 @@ static func _write_calls(p: Packet, sim: MatchSim) -> void:
 			p.put_half(list[i].left)
 	p.put_i8(sim.ref.shot_for)
 	p.put_i8(sim.star)
-	p.put_u8(sim.celly)
+	p.put_u8(sim.celly | sim.together << 4)
 	p.put_half(sim.celly_clock)
 	p.put_u8(int(sim.solo != null) | int(sim.shootout != null) << 1 | int(sim.fight != null) << 2)
 	if sim.solo != null:
@@ -177,7 +178,9 @@ static func _read_calls(p: Packet, side: Side, n: Snapshot) -> void:
 			list.append(made)
 	n.shot_for = p.get_i8()
 	n.star = p.get_i8()
-	n.celly = mini(p.get_u8(), Celly.COUNT)
+	var danced: int = p.get_u8()
+	n.celly = mini(danced & 15, Celly.COUNT)
+	n.together = mini(danced >> 4, Celly.Together.BENCH)
 	n.celly_clock = p.get_half()
 	var what: int = p.get_u8()
 	if n.shot_for < -1 or n.shot_for >= side.count() or n.star < -1 or n.star >= side.count():
@@ -230,6 +233,9 @@ static func _write_skater(p: Packet, s: SkaterState) -> void:
 	for i: int in SKATER_TIMERS.size():
 		if running >> i & 1:
 			p.put_half(s.get(SKATER_TIMERS[i]))
+	if s.stickless:
+		p.put_flat(s.stick_at)
+		p.put_angle(s.stick_turn)
 
 
 ## Null if the message is broken. Everything comes out turned to our side.
@@ -327,6 +333,9 @@ static func _read_skater(p: Packet, side: Side) -> SkaterState:
 	for i: int in SKATER_TIMERS.size():
 		if running >> i & 1:
 			s.set(SKATER_TIMERS[i], p.get_half())
+	if s.stickless:
+		s.stick_at = side.flat(p.get_flat())
+		s.stick_turn = side.angle(p.get_angle())
 	return s
 
 
@@ -354,6 +363,7 @@ func load_into(sim: MatchSim) -> void:
 	sim.shootout = shootout
 	sim.star = star
 	sim.celly = celly
+	sim.together = together
 	sim.celly_clock = celly_clock
 	# Only the host's referee stops play for broken glass or an injury.
 	sim.trouble_left = 0.0

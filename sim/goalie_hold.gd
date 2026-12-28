@@ -76,7 +76,7 @@ static func _decide(sim: MatchSim, g: GoalieState) -> bool:
 	var best: SkaterState = null
 	var best_room: float = t.goalie_pass_room
 	for mate: SkaterState in sim.active:
-		if mate.team != g.team or mate.stun_left > 0.0 or mate.pos.y * g.end > sim.rink.goal_line_z() - 1.0:
+		if mate.team != g.team or mate.stun_left > 0.0 or mate.stickless or mate.pos.y * g.end > sim.rink.goal_line_z() - 1.0:
 			continue
 		var speed: float = _speed_to(sim, g, mate)
 		var to: Vector2 = Passing.lead(g.pos, mate, speed, sim)

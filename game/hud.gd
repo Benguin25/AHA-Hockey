@@ -9,7 +9,6 @@ const FIGHT_WIDE: float = 480.0
 const OFFER_WIDE: float = 640.0
 const HOLD_WIDE: float = 660.0
 ## What to call a stop, if it is not just a whistle.
-const CELLIES: Array[String] = ["FIST PUMP", "AIR GUITAR", "DANCE", "FLIP"]
 const WHISTLES: Dictionary[String, String] = {"offside": "OFFSIDE", "icing": "ICING", "glass": "BROKEN GLASS", "injury": "INJURY", "fight": "GLOVES OFF",
 	"over_glass": "OVER THE GLASS", "over_bench": "INTO THE BENCH"}
 const DRAW_WIDE: float = 760.0
@@ -29,6 +28,9 @@ class Marker:
 	var at := Vector2.ZERO
 	var charge: float = 0.0
 	var tint := Color.WHITE
+	## Who it is, when there are two of you.
+	var words: String = ""
+	var _font: Font = load(UiKit.HEAVY) as Font
 
 	func _draw() -> void:
 		var view: Rect2 = get_viewport_rect().grow(-46.0)
@@ -39,9 +41,22 @@ class Marker:
 		draw_colored_polygon(PackedVector2Array([Vector2(-19, -28), Vector2(19, -28), Vector2(0, 0)]), Color(0.01, 0.02, 0.05, 0.75))
 		draw_colored_polygon(PackedVector2Array([Vector2(-13, -25), Vector2(13, -25), Vector2(0, -6)]), tint)
 		draw_set_transform(spot, 0.0)
+		if words != "":
+			draw_string_outline(_font, Vector2(-40, -52 if charge > 0.02 else -32), words, HORIZONTAL_ALIGNMENT_CENTER, 80, 30, 10, Color(0.01, 0.02, 0.05, 0.85))
+			draw_string(_font, Vector2(-40, -52 if charge > 0.02 else -32), words, HORIZONTAL_ALIGNMENT_CENTER, 80, 30, tint)
 		if charge > 0.02:
 			draw_rect(Rect2(-42, -46, 84, 12), Color(0.01, 0.02, 0.05, 0.85))
 			draw_rect(Rect2(-39, -43, 78 * charge, 6), UiKit.GOLD.lerp(Color(1.0, 0.25, 0.12), charge))
+
+
+## The second one's name and stamina, in the other corner.
+class Plate:
+	extends RefCounted
+	var box: Control
+	var colour: Panel
+	var name: Label
+	var number: Label
+	var stamina: Panel
 
 
 ## Online: who somebody else is, over his head.
@@ -84,6 +99,7 @@ var _notice_low: bool = false
 var _foul: Control
 var _foul_named: bool = false
 var _hold: Control
+var _hold_is_glove: bool = true
 var _hold_time: Panel
 var _hold_text: Label
 var _notice_left: float = 0.0
@@ -94,6 +110,13 @@ var _scores: Array[Label] = []
 var _shot_counts: Array[Label] = []
 var _clock: Label
 var _period: Label
+## Everybody at this PC when there are two of them, or nobody.
+var _locals: Array[LocalPlayer] = []
+var _second: Plate
+var _second_marker := Marker.new()
+## Whose goalie the sign is about, and who picks a celly.
+var _hold_team: int = 0
+var _celly_who: int = 0
 var _plate: Control
 var _plate_name: Label
 var _plate_number: Label
@@ -136,6 +159,8 @@ var _replay: Control
 var _replay_text: Label
 var _fight: Control
 ## Which keys celebrate, until he has picked one.
+## Which four are on the keys, as Celly.Kind.
+var cellies: Array[int] = [1, 2, 3, 4]
 var _celly: Control
 var _celly_left: Panel
 var _celly_wide: float = 0.0
@@ -158,22 +183,84 @@ func build() -> void:
 	_names.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_names)
 	_root.add_child(_marker)
+	_second_marker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_second_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_second_marker.visible = false
+	_root.add_child(_second_marker)
+
+
+## Two people share this screen: each one's name over his head, and a second plate. Nobody: it is yours alone.
+func share(who: Array[LocalPlayer]) -> void:
+	_locals = who
+	_marker.words = "P1" if _is_shared() else ""
+	_second_marker.words = "P2"
+	_second_marker.visible = _is_shared()
+	if _second != null:
+		_second.box.queue_free()
+		_second = null
+	if _is_shared():
+		_build_second()
+
+
+func _is_shared() -> bool:
+	return _locals.size() > 1
+
+
+func _is_versus() -> bool:
+	return _is_shared() and _locals[0].seat.team != _locals[1].seat.team
+
+
+## A line with keys in it, for one of the people here.
+func _for(who: int, words: String) -> String:
+	if not _is_shared():
+		return Keys.fill(words)
+	var before: Array = [Pad.on, Pad.make]
+	Pad.on = _locals[who].keys.on_pad()
+	if _locals[who].keys.only >= 0:
+		Pad.make = Pad.make_of(_locals[who].keys.only)
+	var filled: String = Keys.fill(words)
+	Pad.on = before[0]
+	Pad.make = before[1]
+	return filled
+
+
+## The same for both at once: said once if they press the same thing.
+func _for_both(words: String) -> String:
+	var first: String = _for(0, words)
+	if not _is_shared() or _for(1, words) == first:
+		return first
+	return "P1: %s     P2: %s" % [first, _for(1, words)]
+
+
+func _is_bare(s: SkaterState) -> bool:
+	return s.stickless and s.stun_left == 0.0 and s.place == SkaterState.Place.ICE
 
 
 ## Our goalie has the puck: what to press, and how long until he covers it.
-func _show_hold(sim: MatchSim) -> void:
-	_hold.visible = sim.held_by == 0 and sim.shifts == null and sim.phase == MatchSim.Phase.PLAY
+func _show_hold(sim: MatchSim, me: SkaterState) -> void:
+	var team: int = sim.held_by if _is_versus() and sim.held_by >= 0 else 0
+	if team != _hold_team:
+		_hold_team = team
+		show_keys()
+	var glove: bool = sim.held_by == team and sim.shifts == null
+	_hold.visible = (glove or _is_bare(me) or _is_shared() and _is_bare(_locals[1].me())) and sim.phase == MatchSim.Phase.PLAY
+	_hold_time.visible = glove
+	if _hold.visible and glove != _hold_is_glove:
+		_hold_is_glove = glove
+		show_keys()
 	if _hold.visible:
 		_hold.position = Vector2(_middle(), _bottom() - 200.0)
-		_hold_time.size.x = maxf(HOLD_WIDE * clampf(1.0 - sim.goalies[0].hold_clock / sim.tuning.goalie_hold_time, 0.0, 1.0), 1.0)
+		_hold_time.size.x = maxf(HOLD_WIDE * clampf(1.0 - sim.goalies[team].hold_clock / sim.tuning.goalie_hold_time, 0.0, 1.0), 1.0)
 
 
 ## Everything with team colours on it is drawn again for each match.
 func new_match(practice: bool) -> void:
 	_practice = practice
 	for child: Node in _root.get_children():
-		if child != _marker and child != _names:
+		if child != _marker and child != _names and child != _second_marker:
 			child.queue_free()
+	_second = null
+	_notice_left = 0.0
 	_scores.clear()
 	_shot_counts.clear()
 	_build_bug()
@@ -236,11 +323,12 @@ func new_match(practice: bool) -> void:
 func show_keys() -> void:
 	if _hold == null:
 		return
-	_hold_text.text = _caps("Your goalie has it.  {pass_puck} to pass")
+	_hold_text.text = (("P%d's goalie has it.  " % (_hold_team + 1) if _is_versus() else "Your goalie has it.  ") \
+		+ _for(_hold_team if _is_versus() else 0, "{pass_puck} to pass")).to_upper() if _hold_is_glove else "No stick!  Get it off the ice or at your bench"
 	_fit(_hold_text, HOLD_WIDE, 36)
 	_fight_shown = ""
 	if _celly.get_child_count() > 0:
-		ask_celly(true)
+		ask_celly(true, _celly_who)
 
 
 func show_names(tags: Array[NameTag]) -> void:
@@ -254,6 +342,9 @@ func show_names(tags: Array[NameTag]) -> void:
 func set_playing(on: bool, keep_bug: bool = false) -> void:
 	_plate.visible = on
 	_marker.visible = on
+	_second_marker.visible = on and _is_shared()
+	if _second != null:
+		_second.box.visible = on
 	_bug.visible = (on or keep_bug) and not _practice
 	_tries.visible = on
 
@@ -366,7 +457,9 @@ func on_event(e: SimEvent, sim: MatchSim, stats: MatchStats) -> void:
 		SimEvent.FACEOFF_WON:
 			if _drawing:
 				_draw_left = DRAW_RESULT
-				if e.team == 0:
+				if _is_versus():
+					_show_draw("%s WON IT" % _locals[e.team].title(), "First to press after the drop", UiKit.GREEN)
+				elif e.team == 0:
 					_show_draw("YOU WON IT", "Good timing", UiKit.GREEN)
 				else:
 					_show_draw("YOU LOST IT", "You pressed before the drop" if _drew_early else "Press sooner after the drop", UiKit.RED)
@@ -420,7 +513,7 @@ func show_state(s: SkaterState, sim: MatchSim, stats: MatchStats, over_head: Vec
 	_marker.charge = Shooting.slap_charge(s, sim.tuning)
 	_marker.tint = UiKit.ICE if s.stamina > 0.0 else UiKit.SOFT
 	_marker.queue_redraw()
-	_show_hold(sim)
+	_show_hold(sim, s)
 	_teach(sim, s, dt)
 
 
@@ -431,7 +524,7 @@ func tick(dt: float) -> void:
 	_ping_text.modulate = [UiKit.GREEN, UiKit.GOLD, UiKit.RED][line]
 	_ping_box.position.x = _middle() * 2.0 - 310.0
 	_notice_left -= dt
-	_wait.visible = waiting_for != "" or _notice_left > 0.0
+	_wait.visible = waiting_for != "" or _notice_left > 0.0 and not (_notice_low and asks_celly())
 	var words: String = waiting_for if waiting_for != "" else _notice
 	if words != _wait_text.text:
 		_wait_text.text = words
@@ -461,19 +554,19 @@ func follow_faceoff(sim: MatchSim, you: SkaterState, on: bool, dt: float) -> voi
 		# Pressing early shuts him out until a moment after the drop.
 		if waiting and you.pickup_wait > sim.faceoff_timer + 0.01:
 			_drew_early = true
-		if _drew_early:
+		if _drew_early and not _is_versus():
 			_show_draw("TOO EARLY", "Wait until the ring turns green", UiKit.RED)
 		elif waiting:
 			_show_draw("WAIT", "The ring closes on the dot, then the puck drops", UiKit.DARK)
 		else:
-			_show_draw("NOW!", Keys.fill("{press_draw}"), UiKit.GREEN)
+			_show_draw("NOW!", _for_both("{press_draw}") if _is_versus() else Keys.fill("{press_draw}"), UiKit.GREEN)
 	_drawing = on or _drawing and sim.phase == MatchSim.Phase.FACEOFF
 	_draw_box.visible = on or _draw_left > 0.0
 	_draw_box.position = Vector2(_middle(), _bottom() * 0.70)
 
 
 func drew_early() -> bool:
-	return _drew_early
+	return _drew_early and not _is_versus()
 
 
 func _show_draw(big: String, small: String, colour: Color) -> void:
@@ -591,7 +684,11 @@ func show_fight(me: int, sim: MatchSim, second_right: bool) -> void:
 			_build_fight(sim, f, mine, second_right)
 	if wanted == "offer":
 		var his: bool = f.men[1 - mine].yes
-		_fight_text.text = "WAITING FOR HIM" if f.men[mine].yes else _caps("He wants to go.  Press {protect} to fight" if his else "Press {protect} to drop the gloves")
+		if _is_versus():
+			_fight_text.text = _offer_words(f, mine)
+			_fit(_fight_text, OFFER_WIDE, 36)
+		else:
+			_fight_text.text = "WAITING FOR HIM" if f.men[mine].yes else _caps("He wants to go.  Press {protect} to fight" if his else "Press {protect} to drop the gloves")
 		_fight_time.size.x = maxf(OFFER_WIDE * clampf(f.clock / sim.tuning.fight_offer_time, 0.0, 1.0), 1.0)
 	elif wanted != "":
 		for i: int in 2:
@@ -599,6 +696,14 @@ func show_fight(me: int, sim: MatchSim, second_right: bool) -> void:
 			var at: int = i * 2
 			_fight_bars[at].size.x = maxf(FIGHT_WIDE * m.health, 1.0)
 			_fight_bars[at + 1].size.x = maxf(FIGHT_WIDE * m.breath, 1.0)
+
+
+## Mine is the first one's man. Each has to say yes with his own button.
+func _offer_words(f: Fight, mine: int) -> String:
+	if f.men[0].yes == f.men[1].yes:
+		return "TO FIGHT:   " + _for_both("press {protect}").to_upper()
+	var left: int = 0 if f.men[1 - mine].yes else 1
+	return ("%s wants to go.  %s: press %s" % [_locals[1 - left].title(), _locals[left].title(), _for(left, "{protect}")]).to_upper()
 
 
 func _build_offer(sim: MatchSim, you: int, him: int) -> void:
@@ -613,6 +718,13 @@ func _build_offer(sim: MatchSim, you: int, him: int) -> void:
 	UiKit.plate(_fight, Rect2(x - 16, y + 54, OFFER_WIDE + 32, 76), UiKit.DARK)
 	_fight_text = UiKit.placed(_fight, "", 36, Rect2(x, y + 54, OFFER_WIDE, 52), UiKit.GOLD, UiKit.HEAVY)
 	_fight_time = UiKit.plate(_fight, Rect2(x, y + 108, OFFER_WIDE, 12), UiKit.GOLD)
+
+
+## With two of you, for whoever is in it.
+func _fight_words(f: Fight) -> String:
+	const WORDS: String = "{shoot}  punch          hold {pass_puck}  block          {stick_move}  grab"
+	var who: int = 1 if _is_shared() and f.side_of(_locals[0].seat.skater) < 0 else 0
+	return _for(who, WORDS).to_upper()
 
 
 ## Each man's bars are on the side of the picture where he stands.
@@ -632,12 +744,13 @@ func _build_fight(sim: MatchSim, f: Fight, mine: int, second_right: bool) -> voi
 		_fight_bars.append(UiKit.plate(_fight, Rect2(x, y + 91, FIGHT_WIDE, 9), UiKit.ICE))
 	if mine >= 0:
 		UiKit.plate(_fight, Rect2(_middle() - 560, y + 120, 1120, 50), UiKit.DARK)
-		UiKit.placed(_fight, _caps("{shoot}  punch          hold {pass_puck}  block          {stick_move}  grab"), 32,
+		UiKit.placed(_fight, _fight_words(f), 32,
 			Rect2(_middle() - 560, y + 120, 1120, 50), UiKit.GOLD, UiKit.BOLD)
 
 
 ## Your man scored: four big cards to pick from, and how long is left.
-func ask_celly(on: bool) -> void:
+func ask_celly(on: bool, who: int = 0) -> void:
+	_celly_who = who
 	_clear(_celly)
 	_celly_left = null
 	if not on:
@@ -648,13 +761,14 @@ func ask_celly(on: bool) -> void:
 	var x: float = _middle() - wide * 0.5
 	var y: float = _bottom() - CARD.y - 76.0
 	UiKit.plate(_celly, Rect2(x - 26, y - 92, wide + 52, CARD.y + 146), Color(UiKit.DARK, 0.80), 0.0)
-	UiKit.placed(_celly, "PICK YOUR CELLY" if not Pad.on else "PICK YOUR CELLY WITH THE D-PAD", 66, Rect2(x, y - 86, wide, 76), Color.WHITE, UiKit.HEAVY)
-	for i: int in CELLIES.size():
+	var pad: bool = _locals[who].keys.on_pad() if _is_shared() else Pad.on
+	UiKit.placed(_celly, ("%s, " % _locals[who].title() if _is_shared() else "") + "PICK YOUR CELLY" + (" WITH THE D-PAD" if pad else ""), 66, Rect2(x, y - 86, wide, 76), Color.WHITE, UiKit.HEAVY)
+	for i: int in cellies.size():
 		var at := Vector2(x + i * (CARD.x + GAP), y)
 		UiKit.plate(_celly, Rect2(at, CARD), UiKit.RAISED, 0.0)
 		UiKit.plate(_celly, Rect2(at, Vector2(CARD.x, 8)), UiKit.GOLD, 0.0)
-		_fit(UiKit.placed(_celly, _caps("{celly_%d}" % (i + 1)), 118, Rect2(at + Vector2(0, 14), Vector2(CARD.x, 116)), UiKit.GOLD, UiKit.HEAVY), CARD.x - 30.0)
-		UiKit.placed(_celly, CELLIES[i], 54, Rect2(at + Vector2(0, 132), Vector2(CARD.x, 62)), Color.WHITE, UiKit.HEAVY)
+		_fit(UiKit.placed(_celly, _for(who, "{celly_%d}" % (i + 1)).to_upper(), 118, Rect2(at + Vector2(0, 14), Vector2(CARD.x, 116)), UiKit.GOLD, UiKit.HEAVY), CARD.x - 30.0)
+		_fit(UiKit.placed(_celly, Celly.NAMES[cellies[i] - 1].to_upper(), 54, Rect2(at + Vector2(0, 132), Vector2(CARD.x, 62)), Color.WHITE, UiKit.HEAVY), CARD.x - 30.0)
 	UiKit.plate(_celly, Rect2(x, y + CARD.y + 20, wide, 14), Color(1, 1, 1, 0.15), 0.0)
 	_celly_left = UiKit.plate(_celly, Rect2(x, y + CARD.y + 20, wide, 14), UiKit.GOLD, 0.0)
 	_celly_wide = wide
@@ -823,6 +937,33 @@ func _build_plate() -> void:
 	_plate_name = UiKit.placed(_plate, "", 40, Rect2(94, 0, 220, 56), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
 	UiKit.plate(_plate, Rect2(-12, 60, 300, 16), UiKit.DARK)
 	_stamina = UiKit.plate(_plate, Rect2(-7, 64, 290, 8), UiKit.ICE)
+
+
+func _build_second() -> void:
+	_second = Plate.new()
+	_second.box = _group(Vector2.ZERO)
+	UiKit.plate(_second.box, Rect2(0, 0, 320, 56), UiKit.DARK)
+	_second.colour = UiKit.plate(_second.box, Rect2(242, 0, 78, 56), League.team(_locals[1].seat.team).brand_colour)
+	_second.number = UiKit.placed(_second.box, "", 42, Rect2(242, 0, 78, 56), Color.WHITE, UiKit.NUMBERS)
+	_second.name = UiKit.placed(_second.box, "", 40, Rect2(10, 0, 220, 56), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_RIGHT)
+	UiKit.plate(_second.box, Rect2(32, 60, 300, 16), UiKit.DARK)
+	_second.stamina = UiKit.plate(_second.box, Rect2(37, 64, 290, 8), UiKit.GREEN)
+
+
+func show_second(s: SkaterState, sim: MatchSim, over_head: Vector2) -> void:
+	var kit: TeamData = League.team(s.team)
+	var who: int = sim.roster_spot(s.id)
+	_second.name.text = kit.player_names[who]
+	_second.number.text = str(kit.player_numbers[who])
+	_second.box.position = Vector2(_middle() * 2.0 - 360.0, _bottom() - 112.0)
+	_second.box.modulate.a = 0.0 if _banner.visible else 1.0
+	_second.stamina.size.x = maxf(290.0 * s.stamina, 1.0)
+	(_second.stamina.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Color(0.95, 0.24, 0.16) if s.winded else UiKit.GREEN
+	_second_marker.visible = _second.box.visible and s.place == SkaterState.Place.ICE
+	_second_marker.at = over_head
+	_second_marker.charge = Shooting.slap_charge(s, sim.tuning)
+	_second_marker.tint = UiKit.GREEN if s.stamina > 0.0 else UiKit.SOFT
+	_second_marker.queue_redraw()
 
 
 func _group(at: Vector2) -> Control:

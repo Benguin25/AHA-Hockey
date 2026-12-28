@@ -58,6 +58,10 @@ func think(sim: MatchSim, s: SkaterState) -> SkaterInput:
 		_go(input, sim, s, gate)
 		input.sprint = s.pos.distance_to(gate) > sim.ai.sprint_distance * 0.5
 		return input
+	if s.stickless:
+		_go(input, sim, s, LostStick.nearest(sim, s))
+		input.sprint = s.stamina > sim.ai.sprint_stamina
+		return input
 	if _block_shot(input, sim, s, plan):
 		return input
 	match plan.jobs.get(s.id, TeamPlan.Job.NONE):
@@ -137,8 +141,9 @@ func _carry(input: SkaterInput, sim: MatchSim, s: SkaterState) -> void:
 					# Up close he spins off him or drags it in. With room he just dekes.
 					var pick: float = sim.rng.randf()
 					input.spin = gap < sim.ai.protect_distance * 0.6 and pick < 0.3
-					input.toe_drag = not input.spin and pick > 0.65
-					input.deke = not input.spin and not input.toe_drag
+					input.toe_drag = not input.spin and pick > 0.75
+					input.one_hand = not input.spin and pick > 0.55 and not input.toe_drag
+					input.deke = not input.spin and not input.toe_drag and not input.one_hand
 				input.protect = not in_front
 
 

@@ -19,9 +19,11 @@ func _play() -> void:
 	var eye := Camera3D.new()
 	add_child(eye)
 	eye.fov = 30.0
-	for set_up: Array in [["deke", KEY_SPACE, 3], ["toe_drag", KEY_Q, 4], ["spin", KEY_C, 5], ["backwards", KEY_CTRL, 8]]:
+	for set_up: Array in [["deke", KEY_SPACE, 3], ["toe_drag", KEY_Q, 4], ["spin", KEY_C, 5], ["one_hand", KEY_X, 4], ["backwards", KEY_CTRL, 8]]:
 		_main.camera.current = true
 		await _wait(0.1)
+		# Every one starts from the same spot, or he runs out of ice.
+		_main.sim.skaters[_main.seat.skater].pos = Vector2(0.0, 4.0 * -MatchSim.attack_dir(0))
 		_tap(KEY_R)
 		_point(Vector2(960, 200))
 		var back: bool = set_up[0] == "backwards"

@@ -10,7 +10,7 @@ signal changed
 
 const WITH: Array[Array] = [
 	[[&"shoot"], "Shoot, hold for a slap shot"], [[&"pass_puck"], "Pass, hold for harder"], [[&"stick_move"], "Deke to the side you steer"],
-	[[&"toe_drag"], "Toe drag"], [[&"spin"], "Spin move"], [[&"stick_lift"], "Saucer pass"], [[&"protect"], "Protect the puck"]]
+	[[&"toe_drag"], "Toe drag"], [[&"spin"], "Spin move"], [[&"one_hand"], "One-hand reach"], [[&"stick_lift"], "Saucer pass"], [[&"protect"], "Protect the puck"]]
 const WITHOUT: Array[Array] = [
 	[[&"shoot"], "Body check"], [[&"pass_puck"], "Switch player"], [[&"stick_move"], "Poke check"], [[&"stick_lift"], "Stick lift"], [[&"protect"], "Accept a fight"]]
 const ALWAYS: Array[Array] = [
@@ -20,7 +20,7 @@ const ALWAYS: Array[Array] = [
 ## The same three lists for a controller. These stay as they are.
 const PAD_WITH: Array[Array] = [
 	["Right stick back, then forward", "Slap shot"], ["Right stick up", "Wrist shot"], ["Right stick left or right", "Deke"],
-	["{pass_puck}", "Pass, hold for harder"], ["{saucer}", "Saucer pass"], ["{toe_drag}", "Toe drag"], ["{spin}", "Spin move"], ["{protect}", "Protect the puck"]]
+	["{pass_puck}", "Pass, hold for harder"], ["{saucer}", "Saucer pass"], ["{toe_drag}", "Toe drag"], ["{spin}", "Spin move"], ["{one_hand}", "One-hand reach"], ["{protect}", "Protect the puck"]]
 const PAD_WITHOUT: Array[Array] = [
 	["Right stick", "Body check"], ["{stick_move}", "Poke check"], ["{stick_lift}", "Stick lift"], ["{pass_puck}", "Switch player"], ["{protect}", "Accept a fight"]]
 const PAD_ALWAYS: Array[Array] = [

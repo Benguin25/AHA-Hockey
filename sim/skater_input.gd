@@ -24,6 +24,8 @@ var deke: bool = false
 ## With the puck: drag it back across, or spin all the way round.
 var toe_drag: bool = false
 var spin: bool = false
+## With the puck: reach round him with one hand.
+var one_hand: bool = false
 ## Skate backwards while held.
 var backward: bool = false
 ## With the puck: keep it away from the nearest opponent.

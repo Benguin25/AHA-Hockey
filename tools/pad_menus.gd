@@ -88,6 +88,9 @@ func _walk() -> void:
 			page.open()
 			_ring("invite, friend in: %s" % inside, page._ring)
 	_paste()
+	var cellies: CellyPage = _menu._cellies
+	found = _reach(cellies.steer, func() -> int: return cellies.at, func(to: int) -> void: cellies.at = to)
+	_check(found.size() == Celly.COUNT + 1, "cellies and Back: %d of %d" % [found.size(), Celly.COUNT + 1])
 	_menu._result._ring.open(_menu._result._again)
 	_ring("result", _menu._result._ring)
 	var creator: CreatorPage = _menu._creator

@@ -25,7 +25,7 @@ func saved() -> ConfigFile:
 ## Down and up again before the next tick, on the usual keys and on others.
 func test_quick_presses_count_on_any_key() -> void:
 	var fields: Dictionary[StringName, StringName] = {&"shoot": &"shoot", &"pass_puck": &"pass_puck", &"stick_move": &"deke", &"stick_lift": &"saucer",
-		&"toe_drag": &"toe_drag", &"spin": &"spin", &"protect": &"protect", &"sprint": &"sprint", &"backwards": &"backward", &"call_puck": &"call_puck"}
+		&"toe_drag": &"toe_drag", &"spin": &"spin", &"one_hand": &"one_hand", &"protect": &"protect", &"sprint": &"sprint", &"backwards": &"backward", &"call_puck": &"call_puck"}
 	for action: StringName in fields:
 		for code: int in [0, KEY_J, KEY_KP_5, KEY_ALT, -MOUSE_BUTTON_MIDDLE, -MOUSE_BUTTON_XBUTTON1]:
 			Keys.reset()

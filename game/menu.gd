@@ -30,7 +30,7 @@ signal online_closed
 
 ## SHARED is the match settings of a game with a friend, and RULES is where the
 ## friend watches the host set them. TEAMS is for both.
-enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, HOST, JOIN, SHARED, RULES, SLIDERS, PLAYERS, CREATOR, SEASON, NEW_SEASON, SEASON_RULES, PRO, NEW_PRO, PRO_RULES, CREDITS }
+enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, HOST, JOIN, SHARED, RULES, SLIDERS, PLAYERS, CREATOR, SEASON, NEW_SEASON, SEASON_RULES, PRO, NEW_PRO, PRO_RULES, CREDITS, CELLIES }
 ## Playing alone, or which end of an online game this is.
 enum Role { ALONE, HOST, FRIEND }
 
@@ -83,6 +83,7 @@ var _online_boxes: OnlineBoxes
 var _host: InvitePage
 var _join: InvitePage
 var _men: MenuMen
+var _cellies: CellyPage
 var _roster: RosterPage
 var _creator: CreatorPage
 var _season: SeasonPage
@@ -165,6 +166,9 @@ func go_back() -> bool:
 			_show(_home)
 		Page.CREDITS:
 			_open_settings(_settings_list.line)
+		Page.CELLIES:
+			if not _cellies.cancel():
+				_open_settings(_settings_list.line)
 		Page.SLIDERS:
 			_show(_before_sliders)
 			var list: MenuList = _screens[_before_sliders]
@@ -256,6 +260,8 @@ func _on_shown() -> void:
 		_teams.open(_teams.who)
 	elif _page == Page.PLAYERS:
 		_roster.open(_roster.which)
+	elif _page == Page.CELLIES:
+		_cellies.open()
 	elif _page == Page.CREATOR:
 		_creator.open()
 	elif _page == Page.SEASON:
@@ -270,7 +276,7 @@ func _on_shown() -> void:
 
 
 func _drop_pictures() -> void:
-	if _page in [Page.TEAMS, Page.PAUSE, Page.RESULT, Page.PLAYERS, Page.CREATOR, Page.SEASON, Page.PRO, Page.NEW_PRO] or _screens[_page] is MenuList:
+	if _page in [Page.TEAMS, Page.PAUSE, Page.RESULT, Page.PLAYERS, Page.CREATOR, Page.SEASON, Page.PRO, Page.NEW_PRO, Page.CELLIES] or _screens[_page] is MenuList:
 		_screens[_page].call(&"close")
 
 
@@ -331,6 +337,7 @@ func _pad_steer(way: Vector2i) -> void:
 func name_keys() -> void:
 	_teams.name_keys()
 	_controls.refresh()
+	_cellies.name_keys()
 	_season.name_keys()
 	_pro.name_keys()
 	_join.name_keys()
@@ -527,7 +534,12 @@ func _build_lists() -> void:
 	_build_rules()
 	_build_sliders()
 	rows.insert(1, level)
-	_match_list = _list(Page.MATCH, "Match settings", rows, "Start")
+	var match_rows: Array[MenuList.Row] = [MenuList.Row.new("Two on this PC", "versus", "Against each other or together. Use two controllers, or one and the keyboard.",
+		func() -> String: return ["Off", "Versus", "Co-op"][settings.sharing], func(way: int) -> void:
+			settings.sharing = posmod(settings.sharing + way, 3) as GameSettings.Sharing
+			_changed())]
+	match_rows.append_array(rows)
+	_match_list = _list(Page.MATCH, "Match settings", match_rows, "Start")
 	_match_list.finished.connect(func() -> void: play_chosen.emit())
 	_season_rules = _list(Page.SEASON_RULES, "Match settings", rows, "Back")
 	_season_rules.finished.connect(func() -> void: go_back())
@@ -557,8 +569,17 @@ func _build_lists() -> void:
 				_changed()),
 		MenuList.Row.new("Controls", "controls", "Every key and what it does.",
 			func() -> String: return "", func(_way: int) -> void: _open_controls()),
+		MenuList.Row.new("Cellies", "crowd", "The four you can pick from after you score.",
+			func() -> String: return "", func(_way: int) -> void:
+				_show(Page.CELLIES)
+				_cellies.open()),
 		MenuList.Row.new("Credits", "versus", "Who made the songs and the sounds.",
 			func() -> String: return "", func(_way: int) -> void: _show(Page.CREDITS))]
+	_cellies = CellyPage.new()
+	_fill(Page.CELLIES, _cellies)
+	_cellies.build(settings, _men, _changed)
+	_cellies.clicked.connect(func() -> void: clicked.emit())
+	_cellies.finished.connect(func() -> void: go_back())
 	_settings_list = _list(Page.SETTINGS, "Settings", rows, "Back")
 	_settings_list.finished.connect(func() -> void: go_back())
 
@@ -1094,3 +1115,4 @@ func refresh() -> void:
 func _refresh() -> void:
 	for list: MenuList in [_match_list, _season_rules, _pro_rules, _shared_list, _rules_list, _settings_list, _slider_list]:
 		list.refresh()
+	_cellies.refresh()

@@ -20,6 +20,9 @@ var out: bool = false
 var _speed := Vector3.ZERO
 var _spin := Vector3.ZERO
 var _middle := Vector3.ZERO
+## Where it lay when a replay started, if it did.
+var _lay: bool = false
+var _lay_at := Transform3D.IDENTITY
 
 
 func build(rig: PlayerRig) -> void:
@@ -74,6 +77,24 @@ func fly(head: Transform3D, rig: PlayerRig, speed: Vector3, spin: Vector3) -> vo
 func set_mirrored(on: bool) -> void:
 	for piece: Node in get_children():
 		((piece as MeshInstance3D).get_surface_override_material(0) as ShaderMaterial).set_shader_parameter("mirrored", 1.0 if on else 0.0)
+
+
+func remember() -> void:
+	_lay = out
+	_lay_at = transform
+
+
+## Back to where it lay, and says whether it was off.
+func recall() -> bool:
+	if not _lay:
+		return false
+	_lay = false
+	out = true
+	visible = true
+	transform = Transform3D(_lay_at.basis, Vector3(_lay_at.origin.x, RADIUS, _lay_at.origin.z))
+	_speed = Vector3.ZERO
+	_spin = Vector3.ZERO
+	return true
 
 
 func put_back() -> void:

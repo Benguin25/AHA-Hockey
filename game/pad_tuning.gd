@@ -13,6 +13,8 @@ extends Resource
 @export_range(0, 0.9, 0.01) var forward: float
 ## A flick is held this many ticks, so nothing misses it.
 @export_range(1, 10, 1) var flick_ticks: int
+## Backwards let go of within this many seconds is a spin instead.
+@export_range(0.05, 0.6, 0.01) var spin_tap: float
 ## A pass goes to a teammate this many degrees off where the left stick points.
 @export_range(5, 90, 1) var pass_angle: float
 ## And this many metres that way if there is nobody.

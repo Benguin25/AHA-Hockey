@@ -234,6 +234,10 @@ func on_event(e: SimEvent, our_team: int) -> void:
 			play("hit_big", 0.9, 0.05, e.pos)
 			play("net", 0.8, 0.05, e.pos)
 			react("ooh", 0.8)
+		SimEvent.STICK_LOST:
+			play("clatter", 0.45, 0.08, e.pos)
+		SimEvent.STICK_FOUND:
+			play("stick", 0.5, 0.05, e.pos)
 		SimEvent.INJURY:
 			play("groan", 0.6)
 		SimEvent.BUMP:

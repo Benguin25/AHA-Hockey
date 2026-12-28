@@ -58,6 +58,9 @@ const BACK_ON := &"back_on"
 const GOALIE_DOWN := &"goalie_down"
 ## He is out of the game, and later somebody from the bench has his spot.
 const INJURY := &"injury"
+## His stick was knocked away and lies at pos, and he has one again: from the ice or the "bench".
+const STICK_LOST := &"stick_lost"
+const STICK_FOUND := &"stick_found"
 const SUBSTITUTE := &"substitute"
 ## Two men come for him, on a "stretcher" or to help him "walk". Power is what happens on the way: see Carry.
 const CARRY := &"carry"
@@ -76,6 +79,8 @@ const FIGHT_OVER := &"fight_over"
 const PUNCH := &"punch"
 ## The scorer starts celebrating. Power is which one: Celly.Kind.
 const CELLY := &"celly"
+## Now the whole team, round the scorer. Power is Celly.Together.
+const TOGETHER := &"together"
 
 var type: StringName
 var tick: int

@@ -8,11 +8,15 @@ signal device_changed
 
 ## Held for as long as they are down, but only if they were pressed in the game
 ## and not on something in front of it.
-const PRESSES: Array[StringName] = [&"shoot", &"pass_puck", &"stick_move", &"stick_lift", &"toe_drag", &"spin"]
+const PRESSES: Array[StringName] = [&"shoot", &"pass_puck", &"stick_move", &"stick_lift", &"toe_drag", &"spin", &"one_hand"]
 ## Held whenever they are down.
 const HOLDS: Array[StringName] = [&"skate_up", &"skate_left", &"skate_down", &"skate_right", &"sprint", &"backwards", &"protect",
 	&"call_puck", &"celly_1", &"celly_2", &"celly_3", &"celly_4"]
 const PAD_FILE: String = "res://tuning/pad.tres"
+## What only can be, besides the number of one controller.
+const ANY: int = -2
+const KEYS: int = -1
+const NOTHING: int = -3
 ## The mouse has to move this many pixels at once to count, and a stick this far.
 const MOUSE_WAKES: float = 3.0
 const STICK_WAKES: float = 0.5
@@ -21,6 +25,22 @@ const STICK_WAKES: float = 0.5
 var cursor := Vector2.ZERO
 ## What the right stick means now. Set before every read.
 var play: SkillStick.Play = SkillStick.Play.PUCK
+## What the four celly keys do.
+var cellies: Array[int] = [1, 2, 3, 4]
+
+## With two people here each has one thing to play with, and never hears the other's.
+var only: int = ANY:
+	set(value):
+		if value == only:
+			return
+		only = value
+		_axes.clear()
+		_pulled.clear()
+		_running = false
+		forget()
+## Whether the screen names the keys of what this one touches last. Not in the middle of a
+## game for two.
+var tells: bool = true
 
 var _down: Dictionary[StringName, bool] = {}
 ## Remembers a press so quick it starts and ends between two ticks, on any key.
@@ -34,6 +54,9 @@ var _axes: Dictionary[int, float] = {}
 var _pulled: Dictionary[int, bool] = {}
 ## A click on the left stick sprints until he lets go of it.
 var _running: bool = false
+## Seconds backwards has been held, and ticks a spin is still asked for.
+var _back_for: float = 0.0
+var _spin_ticks: int = 0
 
 
 func _ready() -> void:
@@ -42,13 +65,39 @@ func _ready() -> void:
 
 
 func _on_pad_plugged(device: int, connected: bool) -> void:
-	if connected or device != _device:
+	if connected or device != (only if only >= 0 else _device):
 		return
 	_axes.clear()
 	_pulled.clear()
 	_down.clear()
 	_running = false
-	_use_pad(false)
+	if only == ANY:
+		_use_pad(false)
+
+
+## What this one is, in words.
+func holds() -> String:
+	if only == NOTHING:
+		return "PLUG IN A CONTROLLER"
+	if only == KEYS:
+		return "KEYBOARD AND MOUSE"
+	return "%s CONTROLLER" % ["XBOX", "PLAYSTATION"][Pad.make_of(only)]
+
+
+func on_pad() -> bool:
+	return Pad.on if only == ANY else only != KEYS
+
+
+## The controller touched last, or -1.
+func last_pad() -> int:
+	return _device if Pad.on else -1
+
+
+func _is_mine(event: InputEvent) -> bool:
+	if only == ANY:
+		return true
+	var pad: bool = event is InputEventJoypadButton or event is InputEventJoypadMotion
+	return event.device == only if pad else only == KEYS
 
 
 static func _counts(event: InputEvent) -> bool:
@@ -56,7 +105,7 @@ static func _counts(event: InputEvent) -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _counts(event):
+	if not _counts(event) or not _is_mine(event):
 		return
 	var pull := event as InputEventJoypadMotion
 	if pull != null and _pulled.get(pull.axis, false):
@@ -86,9 +135,11 @@ func _input(event: InputEvent) -> void:
 	if not _counts(event):
 		return
 	_notice_device(event)
+	if not _is_mine(event):
+		return
 	var pull := event as InputEventJoypadMotion
 	if pull != null:
-		if pull.device == _device or _device < 0:
+		if only >= 0 or pull.device == _device or _device < 0:
 			_axes[pull.axis] = pull.axis_value
 		if pull.axis_value < Pad.TRIGGER_AT:
 			_pulled.erase(pull.axis)
@@ -99,13 +150,16 @@ func _input(event: InputEvent) -> void:
 
 
 func _notice_device(event: InputEvent) -> void:
+	if not tells:
+		return
 	var stick := event as InputEventJoypadMotion
 	if stick != null and absf(stick.axis_value) < STICK_WAKES:
 		return
 	if event is InputEventJoypadButton or stick != null:
 		if event.device != _device:
 			_device = event.device
-			_axes.clear()
+			if only == ANY:
+				_axes.clear()
 			Pad.make = Pad.make_of(_device)
 			if Pad.on:
 				device_changed.emit()
@@ -115,7 +169,7 @@ func _notice_device(event: InputEvent) -> void:
 
 
 func _use_pad(on: bool) -> void:
-	if Pad.on == on:
+	if Pad.on == on or not tells:
 		return
 	Pad.on = on
 	device_changed.emit()
@@ -142,7 +196,21 @@ func take_switch() -> bool:
 
 
 func _is_on(action: StringName) -> bool:
-	return _tapped.has(action) or (_down.has(action) if action in PRESSES else Input.is_action_pressed(action))
+	return _tapped.has(action) or (_down.has(action) if action in PRESSES else _is_held(action))
+
+
+func _is_held(action: StringName) -> bool:
+	if only == ANY:
+		return Input.is_action_pressed(action)
+	if only == KEYS:
+		for code: int in Keys.now[action]:
+			if Input.is_mouse_button_pressed(-code as MouseButton) if code < 0 else Input.is_physical_key_pressed(code as Key):
+				return true
+		return false
+	var code: int = Pad.BUTTONS.get(action, -1)
+	if code >= Pad.TRIGGER:
+		return Input.get_joy_axis(only, (code - Pad.TRIGGER) as JoyAxis) >= Pad.TRIGGER_AT
+	return code >= 0 and Input.is_joy_button_pressed(only, code as JoyButton)
 
 
 ## Where the left stick points on the screen, 0 to 1 long.
@@ -169,24 +237,38 @@ func read(aim: Vector3, attack_dir: float) -> SkaterInput:
 	input.deke = _is_on(&"stick_move")
 	input.toe_drag = _is_on(&"toe_drag")
 	input.spin = _is_on(&"spin")
+	input.one_hand = _is_on(&"one_hand")
 	input.backward = _is_on(&"backwards")
 	input.saucer = _is_on(&"stick_lift")
 	input.protect = _is_on(&"protect")
 	# Once a press, however long it is held.
 	input.call_puck = _tapped.has(&"call_puck")
-	for i: int in Celly.COUNT:
+	for i: int in cellies.size():
 		if _is_on("celly_%d" % (i + 1)):
-			input.celly = i + 1
-	if Pad.on:
+			input.celly = cellies[i]
+	if on_pad():
 		_add_sticks(input, attack_dir)
 	_tapped.clear()
 	return input
+
+
+## Let go of backwards quickly enough with the puck and it was a spin.
+func _tap_to_spin(input: SkaterInput) -> void:
+	if input.backward:
+		_back_for += MatchSim.DT
+	elif _back_for > 0.0:
+		if _back_for <= _tuning.spin_tap and play == SkillStick.Play.PUCK:
+			_spin_ticks = _tuning.flick_ticks
+		_back_for = 0.0
+	input.spin = input.spin or _spin_ticks > 0
+	_spin_ticks = maxi(_spin_ticks - 1, 0)
 
 
 func _add_sticks(input: SkaterInput, attack_dir: float) -> void:
 	var left: Vector2 = left_stick()
 	if input.move == Vector2.ZERO:
 		input.move = left * -attack_dir
+	_tap_to_spin(input)
 	_running = _running and left != Vector2.ZERO
 	input.sprint = input.sprint or _running
 	_skill.read(Vector2(_axes.get(JOY_AXIS_RIGHT_X, 0.0), _axes.get(JOY_AXIS_RIGHT_Y, 0.0)), play, MatchSim.DT)

@@ -270,7 +270,7 @@ func refresh() -> void:
 		var shown: Array[int] = kit.shown_ratings()
 		for k: int in shown.size():
 			half.ratings[k].text = str(shown[k])
-		half.tag.text = (["You", "Computer"][side] if _table == null else _table.names[side]) + (", home" if i == 0 else ", away")
+		half.tag.text = ([["You", "Computer"], ["Player 1", "Player 2"], ["You two", "Computer"]][settings.sharing][side] if _table == null else _table.names[side]) + (", home" if i == 0 else ", away")
 		_put_tag(half.tag, i, 0.0, Color.WHITE if picked else PLATE, INK if picked else Color.WHITE)
 		_show_people(half, i, side)
 		half.crests[0].texture = League.club(League.next(_team(side), -1)).crest

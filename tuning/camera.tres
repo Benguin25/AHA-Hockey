@@ -15,6 +15,7 @@ puck_share = 0.88
 pro_puck_share = 0.58
 skater_margin = 5.0
 puck_margin = 18.0
+two_back = 1.2
 lead_time = 0.2
 furthest_back = 37.5
 furthest_forward = -3.0

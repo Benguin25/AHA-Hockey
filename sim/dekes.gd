@@ -2,8 +2,8 @@ class_name Dekes
 extends RefCounted
 ## The moves with the puck. One press does the whole move by itself.
 
-enum Kind { DEKE, TOE_DRAG, SPIN }
-const NAMES: Array[String] = ["deke", "toe_drag", "spin"]
+enum Kind { DEKE, TOE_DRAG, SPIN, ONE_HAND }
+const NAMES: Array[String] = ["deke", "toe_drag", "spin", "one_hand"]
 ## Steering across by at least this much picks the side.
 const STEER: float = 0.3
 
@@ -16,6 +16,8 @@ static func asked(s: SkaterState, input: SkaterInput) -> int:
 		return Kind.TOE_DRAG
 	if input.spin and not s.spin_was_down:
 		return Kind.SPIN
+	if input.one_hand and not s.one_hand_was_down:
+		return Kind.ONE_HAND
 	return -1
 
 
@@ -29,11 +31,11 @@ static func start(s: SkaterState, input: SkaterInput, kind: Kind, t: SimTuning) 
 	s.deke_wait = s.deke_left + t.deke_cooldown
 	if kind == Kind.SPIN:
 		s.vel *= t.spin_speed_kept
-	s.vel += right * s.deke_side * [t.deke_push, t.toe_push, t.spin_push][kind]
+	s.vel += right * s.deke_side * [t.deke_push, t.toe_push, t.spin_push, t.hand_push][kind]
 
 
 static func length(kind: int, t: SimTuning) -> float:
-	return [t.deke_time, t.toe_time, t.spin_time][kind]
+	return [t.deke_time, t.toe_time, t.spin_time, t.hand_time][kind]
 
 
 ## 0 at the start of the move, 1 at the end.
@@ -58,6 +60,9 @@ static func swing_stick(s: SkaterState, t: SimTuning, dt: float) -> void:
 			goal = lerpf(-t.toe_swing, t.toe_swing, smoothstep(0.32, 0.86, done)) * s.deke_side
 		Kind.SPIN:
 			goal = 0.0
+		Kind.ONE_HAND:
+			# Far out to the side at arm's length, round the man, and back in front.
+			goal = t.hand_swing * s.deke_side * smoothstep(1.0, 0.72, done)
 	s.stick_angle = move_toward(s.stick_angle, deg_to_rad(goal), deg_to_rad(t.deke_swing_rate) * dt)
 
 
@@ -73,4 +78,6 @@ static func reach(s: SkaterState, t: SimTuning) -> float:
 			return lerpf(1.0, t.toe_reach, smoothstep(0.26, 0.56, done) * smoothstep(1.0, 0.76, done))
 		Kind.SPIN:
 			return lerpf(1.0, t.spin_reach, middle)
+		Kind.ONE_HAND:
+			return lerpf(1.0, t.hand_reach, middle)
 	return 1.0

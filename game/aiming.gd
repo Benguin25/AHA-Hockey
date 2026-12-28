@@ -29,17 +29,18 @@ static func net_on_screen(camera: Camera3D, screen: Vector2, attack_dir: float, 
 
 ## Where a shot goes: to the part of the net the cursor points at. Point at a corner,
 ## or anywhere past it, and the puck goes to that corner, always inside the posts and
-## the bar. Net is where it is on the screen.
-static func net_point(cursor: Vector2, net: Rect2, attack_dir: float, rink: RinkSpec, t: CameraTuning) -> Vector3:
+## the bar. Net is where it is on the screen. Up is the attack direction that goes up the
+## screen, if it is not this one.
+static func net_point(cursor: Vector2, net: Rect2, attack_dir: float, rink: RinkSpec, t: CameraTuning, up: float = attack_dir) -> Vector3:
 	# -1 to 1 from the middle of the net. Corners are what people aim for, so they take up most of it.
-	return net_spot((cursor - net.get_center()) / (net.size * 0.5 * t.shot_reach).max(Vector2.ONE), attack_dir, rink, t)
+	return net_spot((cursor - net.get_center()) / (net.size * 0.5 * t.shot_reach).max(Vector2.ONE), attack_dir, rink, t, up)
 
 
 ## The same for a stick: off is how far it is pushed, 1 for the very corner, down is positive.
-static func net_spot(off: Vector2, attack_dir: float, rink: RinkSpec, t: CameraTuning) -> Vector3:
+static func net_spot(off: Vector2, attack_dir: float, rink: RinkSpec, t: CameraTuning, up: float = attack_dir) -> Vector3:
 	var across: float = signf(off.x) * pow(minf(absf(off.x), 1.0), t.shot_corners)
-	var up: float = -signf(off.y) * pow(minf(absf(off.y), 1.0), t.shot_corners) * 0.5 + 0.5
-	return Vector3(-attack_dir * across * (rink.net_width * 0.5 - t.shot_inset), up * (rink.net_height - t.shot_inset),
+	var high: float = -signf(off.y) * pow(minf(absf(off.y), 1.0), t.shot_corners) * 0.5 + 0.5
+	return Vector3(-up * across * (rink.net_width * 0.5 - t.shot_inset), high * (rink.net_height - t.shot_inset),
 		rink.goal_line_z() * attack_dir)
 
 

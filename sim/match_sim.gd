@@ -75,6 +75,8 @@ var _keepers: Array[AiLevel] = []
 ## seconds since the goal.
 var star: int = -1
 var celly: int = 0
+## What the whole team does after that: Celly.Together. Chosen as soon as he has picked.
+var together: int = 0
 var celly_clock: float = 0.0
 ## Everything that happened during the last tick.
 var events: Array[SimEvent] = []
@@ -212,6 +214,7 @@ func tick(given: Array[SkaterInput]) -> void:
 			Celly.settle(self)
 		_separate_skaters()
 		Smash.step(self)
+		LostStick.step(self)
 
 	match phase:
 		Phase.PLAY:
@@ -240,6 +243,7 @@ func tick(given: Array[SkaterInput]) -> void:
 		s.deke_was_down = inputs[s.id].deke
 		s.toe_was_down = inputs[s.id].toe_drag
 		s.spin_was_down = inputs[s.id].spin
+		s.one_hand_was_down = inputs[s.id].one_hand
 
 
 func _fill_inputs(given: Array[SkaterInput]) -> Array[SkaterInput]:
@@ -264,7 +268,7 @@ func _move_skater(s: SkaterState, input: SkaterInput) -> void:
 	s.deke_wait = maxf(s.deke_wait - DT, 0.0)
 	s.deke_left = maxf(s.deke_left - DT, 0.0) if has_puck else 0.0
 	_remember_early_press(s, input)
-	s.one_timer_ready = (input.shoot or s.early_shot > 0.0) and pass_coming_to(s) and s.stun_left == 0.0
+	s.one_timer_ready = not s.stickless and (input.shoot or s.early_shot > 0.0) and pass_coming_to(s) and s.stun_left == 0.0
 	_hear_call(s, input)
 	s.defending = phase == Phase.PLAY and team_in_control() == 1 - s.team
 	Contact.start_moves(self, s, input)
@@ -929,7 +933,7 @@ func _try_pickup(before: Vector2, inputs: Array[SkaterInput]) -> void:
 	var best_spot := Vector2.ZERO
 	var speed := Vector2(puck.vel.x, puck.vel.z)
 	for s: SkaterState in active:
-		if s.pickup_wait > 0.0 or s.fumble_left > 0.0 or s.stun_left > 0.0 or s.lifted_left > 0.0:
+		if s.pickup_wait > 0.0 or s.fumble_left > 0.0 or s.stun_left > 0.0 or s.lifted_left > 0.0 or s.stickless:
 			continue
 		var meant: bool = puck.pass_target == s.id
 		var closing: float = (speed - s.vel).length()
@@ -1200,6 +1204,7 @@ func skills_of(team: int, man: int) -> PackedInt32Array:
 ## This man from the roster plays as that skater from now on.
 func put_man(s: SkaterState, man: int) -> void:
 	s.man = man
+	s.stickless = false
 	s.left = not lefties.is_empty() and man in lefties[s.team]
 	s.skills = skills_of(s.team, man)
 

@@ -10,6 +10,7 @@ rest = 0.3
 change_of_mind = 0.22
 forward = 0.35
 flick_ticks = 3
+spin_tap = 0.24
 pass_angle = 50.0
 pass_reach = 12.0
 corner = 0.8

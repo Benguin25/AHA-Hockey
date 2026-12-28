@@ -170,3 +170,9 @@ static func tint(node: Button, colour: Color, ink: Color, corner: int = 0) -> vo
 		node.add_theme_stylebox_override(state, back)
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
 		node.add_theme_color_override(state, ink)
+
+
+## Smaller letters until the line fits.
+static func shrink(label: Label, wide: float, letters: int) -> void:
+	var long: float = label.get_theme_font(&"font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x
+	label.add_theme_font_size_override("font_size", floori(letters * minf(1.0, wide / maxf(long, 1.0))))

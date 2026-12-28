@@ -14,7 +14,7 @@ static func pick(sim: MatchSim, from: Vector2, team: int, but: int, aim: Vector3
 	var best: SkaterState = null
 	var best_angle: float = deg_to_rad(sim.tuning.pass_assist_angle)
 	for mate: SkaterState in sim.active:
-		if mate.team != team or mate.id == but:
+		if mate.team != team or mate.id == but or mate.stickless:
 			continue
 		var angle: float = absf(want.angle_to(mate.pos - from))
 		if angle < best_angle:

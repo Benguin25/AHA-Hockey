@@ -59,3 +59,26 @@ func test_bodies_keep_their_distance() -> void:
 		Skating.collide_pair(a, b, sim.tuning)
 		var room: float = sim.tuning.skater_radius * 2.0 + sim.tuning.lean_room + (sim.tuning.down_room if down else sim.tuning.lean_room)
 		check(absf(a.pos.distance_to(b.pos) - room) < 0.01, "they stand %.2f m apart, not %.2f" % [a.pos.distance_to(b.pos), room])
+
+
+
+## It lies there through a replay, and is on his head again at the faceoff. In the real
+## game: tools/two_look.gd.
+func test_a_helmet_waits_for_the_replay_where_it_lay() -> void:
+	var helmet := LooseHelmet.new()
+	helmet.out = true
+	helmet.position = Vector3(3, 1.5, 4)
+	helmet._speed = Vector3(3, 2, 1)
+	for i: int in 300:
+		helmet.step(1.0 / 60.0, rink())
+	var spot: Vector3 = helmet.position
+	check(spot.y < 0.2, "it should lie on the ice: %s" % spot)
+	helmet.remember()
+	helmet.put_back()
+	check(not helmet.out, "the replay starts before it came off")
+	helmet.position = Vector3(9, 1, 9)
+	check(helmet.recall() and helmet.out and helmet.visible and helmet.position.distance_to(spot) < 0.01, "after the replay it should lie where it was")
+	helmet.put_back()
+	helmet.remember()
+	check(not helmet.recall(), "nothing came off, so nothing should lie there")
+	helmet.free()

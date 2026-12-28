@@ -22,6 +22,8 @@ extends Resource
 @export_range(0, 20, 0.1) var skater_margin: float
 ## But the puck never gets further up the screen than this, even if you go out of view.
 @export_range(0, 40, 0.5) var puck_margin: float
+## How much further away it is with two people at one PC. 1 is no further.
+@export_range(1, 2, 0.01) var two_back: float
 ## Seconds of puck movement it anticipates.
 @export_range(0, 1, 0.01) var lead_time: float
 ## Never further than this from centre ice.

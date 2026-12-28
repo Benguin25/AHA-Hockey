@@ -25,11 +25,15 @@ static func start_moves(sim: MatchSim, s: SkaterState, input: SkaterInput) -> vo
 		return
 	if sim.puck.carrier == s.id or sim.phase != MatchSim.Phase.PLAY:
 		return
+	if s.stickless:
+		s.poke_left = 0.0
 	if s.poke_left > 0.0 and not s.poke_used:
 		_try_poke(sim, s)
 	# While your own team has the puck, the shoot button means one-timer.
 	if input.shoot and not s.shoot_was_down and s.check_wait == 0.0 and sim.team_in_control() != s.team:
 		_lunge(sim, s, input)
+	if s.stickless:
+		return
 	if input.deke and not s.deke_was_down and s.poke_wait == 0.0:
 		s.poke_left = t.poke_time
 		s.poke_wait = t.poke_time + t.poke_cooldown
@@ -106,6 +110,8 @@ static func _hit(sim: MatchSim, hitter: SkaterState, victim: SkaterState, closin
 	victim.poke_left = 0.0
 	sim.emit(SimEvent.HIT, sim.on_ice(victim.pos), hitter.id, force,
 		"smash" if huge else "cross" if cross else "down" if victim.down else "stagger", hitter.team, victim.id)
+	if victim.down:
+		LostStick.lose(sim, victim, way, huge)
 	if huge:
 		Fight.anger(sim, hitter, victim)
 		Smash.maybe_hurt(sim, victim, force)

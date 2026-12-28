@@ -26,6 +26,12 @@ func _play() -> void:
 	var only: PackedStringArray = OS.get_cmdline_user_args()
 	if "falls" in only:
 		await _hits("falls", "down", [0.0, 0.2, PI, PI - 0.3, -PI * 0.5, PI * 0.5], 7)
+	if "ahead" in only:
+		await _hits("falls_ahead", "down", [0.0, 0.0, 0.0, 0.0], 7, SkaterView.FALLS_AHEAD)
+	if "back" in only:
+		await _hits("falls_back", "down", [PI, PI, PI, PI, PI, PI], 7, SkaterView.FALLS_BACK + [SkaterView.FLUNG])
+	if "hurt" in only:
+		await _hits("falls_hurt", "down", [0.0, PI], 14)
 	if "jolts" in only:
 		await _hits("jolts", "stagger", [0.0, PI, PI * 0.5], 4)
 	if "signs" in only:
@@ -36,7 +42,7 @@ func _play() -> void:
 
 
 ## One row for each way he is hit, against the way he faces.
-func _hits(title: String, detail: String, ways: Array[float], gap: int) -> void:
+func _hits(title: String, detail: String, ways: Array[float], gap: int, falls: Array = []) -> void:
 	var sim: MatchSim = _main.sim
 	var cell := Vector2i(270, 270)
 	var strip: Image = Image.create(cell.x * 15, cell.y * ways.size(), false, Image.FORMAT_RGB8)
@@ -58,6 +64,8 @@ func _hits(title: String, detail: String, ways: Array[float], gap: int) -> void:
 		him.vel = way * 4.0
 		him.down = detail == "down"
 		him.stun_left = sim.tuning.down_time if him.down else 0.45
+		him.hurt = title == "falls_hurt"
+		_main._skater_views[3].always = falls[row] if row < falls.size() else []
 		_main._tell_everyone([SimEvent.new(SimEvent.HIT, 0, Vector3(him.pos.x, 0, him.pos.y), 0, 9.0, detail, 0, 3)])
 		for i: int in 15:
 			for k: int in (1 if i == 0 else gap):

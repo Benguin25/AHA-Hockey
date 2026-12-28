@@ -22,6 +22,18 @@ func build() -> void:
 	visible = false
 
 
+## Round your own stick when it lies somewhere: go and get it.
+func show_stick(s: SkaterState, on: bool, time: float) -> void:
+	visible = on and s.stickless and s.stun_left == 0.0 and s.place == SkaterState.Place.ICE
+	if not visible:
+		return
+	position = Vector3(s.stick_at.x, 0.018, s.stick_at.y)
+	_paint.set_shader_parameter("radius", 1.0 + 0.12 * sin(time * 7.0))
+	_paint.set_shader_parameter("least", 0.05)
+	_paint.set_shader_parameter("full", 0.0)
+	_paint.set_shader_parameter("tint", UiKit.GOLD)
+
+
 func show_state(sim: MatchSim, on: bool, early: bool) -> void:
 	visible = on
 	if not on:

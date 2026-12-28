@@ -27,7 +27,7 @@ func _rush(speed: float) -> MatchSim:
 
 
 func test_every_move_keeps_the_puck_at_any_speed_and_side() -> void:
-	for kind: int in 3:
+	for kind: int in 4:
 		for speed: float in [0.0, 5.0, 8.0]:
 			for side: float in [-1.0, 1.0]:
 				var sim: MatchSim = _rush(speed)
@@ -38,6 +38,7 @@ func test_every_move_keeps_the_puck_at_any_speed_and_side() -> void:
 				inputs[0].deke = kind == Dekes.Kind.DEKE
 				inputs[0].toe_drag = kind == Dekes.Kind.TOE_DRAG
 				inputs[0].spin = kind == Dekes.Kind.SPIN
+				inputs[0].one_hand = kind == Dekes.Kind.ONE_HAND
 				var turned: float = 0.0
 				var last: float = s.facing
 				var moves: int = 0

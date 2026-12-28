@@ -25,6 +25,12 @@ const APART: float = 1.78
 const TURNED: float = 34.0
 ## Which man of each team, and whether he shoots left. They mirror each other.
 const SPOT: Array[int] = [1, 3]
+## The right man in the picture, and how big a celly's own picture is.
+const SNAP_BOX := Rect2i(1330, 195, 580, 462)
+const SNAP_SIZE := Vector2i(412, 328)
+## Seconds into it that a celly looks most like itself.
+const SNAP_AT: Array[float] = [1.4, 1.6, 2.0, 0.75, 1.2, 1.5, 2.0, 1.5, 1.5, 1.2, 0.9, 1.5]
+const STEP: float = 0.05
 
 
 class Man:
@@ -43,6 +49,7 @@ var _men: Array[Man] = []
 ## What each of them wears: the team and the jersey.
 var _worn: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(-1, -1)]
 var _port: SubViewport
+var _busy: bool = false
 var _eye: Camera3D
 
 
@@ -192,6 +199,49 @@ func show_one(which: int, wear: League.Wear, player: CreatedPlayer) -> void:
 	_men[1].idle.ready = true
 	_men[1].view.dress(League.dressed(which, wear), SPOT[1], player.face)
 	_men[1].glow.light_color = League.club(which).glow_colour.lerp(COLD, 0.35)
+
+
+## Only the right man, celebrating over and over, until end_celly.
+func show_celly(club: int, kit: TeamData, kind: int) -> void:
+	_men[0].holder.visible = false
+	_men[1].holder.visible = true
+	_men[1].left = false
+	_men[1].idle.ready = false
+	_worn[1] = Vector2i(-1, -1)
+	_men[1].view.dress(kit, SPOT[1], posmod(club + 3, PlayerRig.TONES.size()))
+	_men[1].glow.light_color = League.club(club).glow_colour.lerp(COLD, 0.35)
+	_process(0.0)
+	_men[1].view.show_celly(kind)
+
+
+## A picture of every celly in this jersey, one a frame. Nobody sees him pose for them.
+func take_pictures(club: int, kit: TeamData, got: Callable) -> void:
+	if _busy or DisplayServer.get_name() == "headless":
+		return
+	_busy = true
+	modulate.a = 0.0
+	set_process(false)
+	for i: int in Celly.COUNT:
+		show_celly(club, kit, i + 1)
+		for k: int in roundi(SNAP_AT[i] / STEP):
+			_process(STEP)
+		await RenderingServer.frame_post_draw
+		if not visible:
+			break
+		var picture: Image = _port.get_texture().get_image().get_region(SNAP_BOX)
+		picture.resize(SNAP_SIZE.x, SNAP_SIZE.y, Image.INTERPOLATE_LANCZOS)
+		got.call(i + 1, ImageTexture.create_from_image(picture))
+	_busy = false
+	modulate.a = 1.0
+	set_process(visible)
+
+
+func is_busy() -> bool:
+	return _busy
+
+
+func end_celly() -> void:
+	_men[1].view.calm_down()
 
 
 ## The screens take turns with the same two men.

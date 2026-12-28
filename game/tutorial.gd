@@ -196,7 +196,7 @@ func _judge(e: SimEvent) -> void:
 					_try_again("That one stayed on the ice. Use {saucer}.")
 			elif e.type in [SimEvent.PICKUP, SimEvent.TOUCH, SimEvent.BODY] and e.team != OUR_TEAM:
 				_try_again("He got in the way. Point at your teammate and use {saucer}.")
-		&"deke", &"toe_drag", &"spin":
+		&"deke", &"toe_drag", &"spin", &"one_hand":
 			if e.type == SimEvent.DEKE and ours:
 				if e.detail != lesson().goal:
 					_say("That was a different move. Look below at what to press.")

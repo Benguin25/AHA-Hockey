@@ -21,7 +21,7 @@ The MVP has to be **a good, solid hockey game that is fun to play**: skating, pu
 - **$0.** Free tools, free assets, no paid servers, no paid licences. Money is only on the table if the game really heads to Steam or Epic.
 - **AI builds everything.** Ben does not want to do editor work by hand.
 - **No real NHL teams, players, logos or names,** and nothing copied from EA's games (code, art, audio, menus). Match how it plays, not its assets.
-- Platform: Windows PC. Keyboard and mouse, or one Xbox or PlayStation controller.
+- Platform: Windows PC. Keyboard and mouse, or Xbox and PlayStation controllers, one or two of them.
 
 ## 4. Match rules
 
@@ -82,11 +82,12 @@ Keyboard and mouse. Every key and button can be changed on the Controls page (ma
 | Be a Pro only: right click | Pass, as always | Call for the puck |
 | Be a Pro only: R | | Go to the bench for a change |
 | Be a Pro only: Space on the bench | | Skip to your next shift |
-| 1, 2, 3, 4 after your team scores | Fist pump, air guitar, dance, flip. Nothing pressed: a random one | |
+| 1, 2, 3, 4 after your team scores | One of the four cellies you picked in Settings, from a grid of 12 pictures. Nothing pressed: a random one | |
+| X | One-hand reach: long round your man on one hand | |
 
 **Shooting:** aim with the cursor and click. In the attacking zone the cursor picks a spot on the net. On a controller it is NHL's skill stick, below.
 
-**Controller (Ben's call, like Chel):** Xbox and PlayStation, one per PC. The screen shows the right button names, for whatever was touched last. The buttons can't be changed.
+**Controller (Ben's call, like Chel):** Xbox and PlayStation, one each for two people at one PC. The screen shows the right button names, for whatever was touched last. The buttons can't be changed.
 
 | Input | With the puck | Without the puck |
 |---|---|---|
@@ -99,12 +100,16 @@ Keyboard and mouse. Every key and button can be changed on the Controls page (ma
 | RB / R1 | Saucer pass | Poke check |
 | A / X | Saucer pass | Stick lift |
 | LB / L1 | Toe drag | |
-| B / Circle | Spin move | |
+| B / Circle | One-hand reach | |
 | Y / Triangle | Protect the puck | Accept a fight |
-| LT / L2 | Skate backwards | Skate backwards |
+| LT / L2 | Tap: spin move. Hold: skate backwards | Skate backwards |
 | Right stick held back as a pass arrives | One-timer | |
 | D-pad after a goal | Celly | |
 | X / Square | New practice puck, or the bench in Be a Pro | |
+
+**Two on one PC (Ben's call):** versus or co-op, on one shared screen, from Match settings. Two controllers, or one and the keyboard. In versus the picture turns round every period, so each of you attacks up the screen part of the time **[default]**. If a controller comes unplugged the game pauses, and the computer has that skater until one is back.
+
+**Lost sticks and helmets (Ben's call):** a stick that flies off lies on the ice until he picks it up, or gets a new one at his bench. A helmet lies there until the next faceoff.
 
 In a fight the right stick punches, RT blocks and RB grabs.
 

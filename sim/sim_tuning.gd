@@ -208,6 +208,11 @@ extends Resource
 @export_range(0, 8, 0.1) var spin_push: float
 @export_range(0.3, 1, 0.01) var spin_speed_kept: float
 @export_range(0.2, 1, 0.01) var spin_reach: float
+## One hand on the stick, the puck held far out to one side.
+@export_range(0.1, 1.5, 0.01) var hand_time: float
+@export_range(0, 8, 0.1) var hand_push: float
+@export_range(0, 120, 1) var hand_swing: float
+@export_range(1, 1.6, 0.01) var hand_reach: float
 ## Hits slide off a man who is spinning.
 @export_range(0.2, 1, 0.01) var spin_hit_factor: float
 ## How tightly the puck follows the blade during a move.
@@ -295,6 +300,17 @@ extends Resource
 @export_range(0, 12, 0.5) var carry_time: float
 @export_range(0, 1, 0.05) var carry_drop_chance: float
 @export_range(0, 1, 0.05) var carry_thumb_chance: float
+## How often a smash, and any other hit that puts a man down, knocks his stick away.
+@export_range(0, 1, 0.01) var stick_lose_smash: float
+@export_range(0, 1, 0.01) var stick_lose_down: float
+## How far it flies, in metres, and how far off the way he was hit, in degrees.
+@export_range(0, 10, 0.1) var stick_fly_least: float
+@export_range(0, 10, 0.1) var stick_fly_most: float
+@export_range(0, 180, 5) var stick_fly_spread: float
+@export_range(0, 2, 0.05) var stick_boards_room: float
+## This close he picks it up, or is handed another at his bench.
+@export_range(0.3, 3, 0.05) var stick_grab_reach: float
+@export_range(0.5, 5, 0.1) var stick_bench_reach: float
 ## Play goes on at least this long after broken glass or an injury, and then
 ## stops for this long. Putting in a new pane comes on top.
 @export_range(0.1, 5, 0.1) var trouble_wait: float
@@ -401,11 +417,22 @@ extends Resource
 ## the computer this long.
 @export_range(0.2, 8, 0.05) var celly_wait: float
 @export_range(0.2, 3, 0.05) var celly_wait_computer: float
-## Once it is picked, how long until the stop is over. Until then he glides, slowing down this hard.
+## Once it is picked, how long he has the ice to himself. Until then he glides, slowing down this hard.
 @export_range(1, 8, 0.1) var celly_show: float
+## Then so long for the whole team: a hug, a pile on top of him, or along the bench.
+@export_range(1, 8, 0.1) var celly_hug: float
+@export_range(1, 8, 0.1) var celly_pile: float
+@export_range(1, 10, 0.1) var celly_bench: float
 @export_range(0, 10, 0.1) var celly_glide: float
 ## How far from him his teammates stop, and how hard he slows down.
 @export_range(0.8, 3, 0.05) var celly_gap: float
+@export_range(0.8, 3, 0.05) var celly_hug_gap: float
+## They only go to the bench from nearer than this, pass it this far from the boards, and this fast.
+@export_range(5, 40, 1) var celly_bench_far: float
+@export_range(0.5, 3, 0.05) var celly_bench_off: float
+@export_range(0.5, 8, 0.1) var celly_bench_pace: float
+## How fast he slides backwards.
+@export_range(0, 3, 0.1) var celly_moonwalk: float
 @export_range(1, 20, 0.5) var celly_brake: float
 ## Degrees a second he turns to face the crowd.
 @export_range(90, 2000, 10) var celly_turn: float

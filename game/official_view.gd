@@ -21,6 +21,20 @@ var lifts: float = 0.0
 var crouch: float = 0.0
 ## 1 is on one leg with his head down, held up by others.
 var limp: float = 0.0
+## 1 is walking in a captured way, with a limp if hobbles. Kneels: he goes down on one knee
+## when he crouches.
+var walks: float = 0.0
+var hobbles: bool = false
+var kneels: bool = false
+var pace: float = 0.0
+var _walked: float = 0.0
+const LEGS: PackedFloat32Array = [1.0, 0.7, 0.4, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+const HOBBLING: PackedFloat32Array = [1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+## Metres a second at which the feet in the captured walks do not slide.
+const WALK_PACE: float = 1.15
+const HOBBLE_PACE: float = 0.75
+## Where in the kneeling clip he stands and where he is down.
+const KNEEL := Vector2(0.95, 2.4)
 ## The call he is showing, and for how long he has been.
 var signal_for: String = ""
 var _signal_time: float = 0.0
@@ -50,6 +64,7 @@ func hand_at(i: int) -> Vector3:
 
 ## The men who take somebody off the ice.
 func build_medic(which: int) -> void:
+	kneels = true
 	build(load("res://data/medics.tres") as TeamData, which, which * 2 + 4)
 	_shaft.visible = false
 	_blade.visible = false
@@ -61,6 +76,7 @@ func build_hurt(kit: TeamData, man: int, looks: int, bare: bool) -> void:
 	_shaft.visible = false
 	_blade.visible = false
 	_rig.wear_helmet(not bare)
+	hobbles = true
 
 
 func stooped() -> float:
@@ -154,6 +170,22 @@ func _pose_signal(dt: float) -> void:
 		_pose.pull(&"hip", Vector3(0.0, 0.94 - 0.12 * bend, 0.04 + 0.16 * bend), _signalling)
 		_pose.pull(&"chest", Vector3(0.10 + bend, 0.0, 0.0), _signalling)
 		_pose.pull(&"pelvis", Vector3(0.08 + 0.4 * bend, 0.0, 0.0), _signalling)
+
+
+## The captured legs go in before the arms, which hold on to things in the world.
+func _bend_legs() -> void:
+	super._bend_legs()
+	if walks > 0.01:
+		var walk: Mocap = Mocap.take("injured_walk" if hobbles else "walking")
+		if walk != null:
+			_walked += _dt * pace / (HOBBLE_PACE if hobbles else WALK_PACE)
+			_rig.play_clip(walk, fmod(_walked, walk.length()), walks * smoothstep(0.0, 0.3, pace), 0.0, 0.0, HOBBLING if hobbles else LEGS)
+	if kneels and crouch > 0.01:
+		var knee: Mocap = Mocap.take("kneeling_down")
+		if knee != null:
+			_rig.play_clip(knee, lerpf(KNEEL.x, KNEEL.y, crouch), minf(crouch * 4.0, 1.0), 0.0, 0.0, HOBBLING)
+	if walks > 0.01 or kneels:
+		_chest = Transform3D(_rig.pose_of(&"chest"), _rig.place_of(&"chest"))
 
 
 func _bend_arms() -> void:

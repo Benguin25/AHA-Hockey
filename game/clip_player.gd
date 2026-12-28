@@ -23,6 +23,11 @@ class Cut:
 	## How much of the clip's own wandering he does, and the way he is turned.
 	var travel: float = 0.0
 	var turn: float = 0.0
+	## Turned this far at the start, and back to straight ahead by the end of it.
+	var unwinds: float = 0.0
+	## He comes down this much higher than the ice, on top of somebody. Lifted: he is there already.
+	var lifts: float = 0.0
+	var lifted: bool = false
 
 
 var cut: Cut
@@ -84,10 +89,30 @@ func _go_on() -> void:
 	time = cut.from
 
 
+## Which way his head points when he lies down, seen from above: an angle on the ice, for
+## somebody who faces -z.
+static func lies(move: Mocap, at: float) -> float:
+	var up: Vector3 = move.turn(0, at) * Vector3.UP
+	return Vector2(up.x, up.z).angle()
+
+
+## He gets up from the way he lies at the end of the piece before, without swinging round.
+static func join(before: Cut, after: Cut) -> void:
+	after.unwinds = before.turn - angle_difference(lies(after.move, after.from), lies(before.move, before.to))
+	after.turn = after.unwinds
+
+
+func unwind() -> void:
+	if cut != null and cut.unwinds != 0.0:
+		cut.turn = cut.unwinds * (1.0 - smoothstep(0.25, 1.0, inverse_lerp(cut.from, cut.to, time)))
+
+
 func lay(rig: PlayerRig, shaft: Node3D, blade: Node3D, amount: float) -> void:
 	if cut == null or amount <= 0.001:
 		return
 	rig.play_clip(cut.move, time, amount, cut.travel, cut.turn)
+	if cut.lifts > 0.0:
+		_lift(rig, cut.lifts * (1.0 if cut.lifted else smoothstep(0.3, 1.0, inverse_lerp(cut.from, cut.to, time))))
 	var was: Array[Transform3D] = [shaft.transform, blade.transform]
 	if cut.stick == Stick.TOP:
 		in_top_hand(rig, shaft, blade)
@@ -98,6 +123,22 @@ func lay(rig: PlayerRig, shaft: Node3D, blade: Node3D, amount: float) -> void:
 		blade.transform = was[1].interpolate_with(blade.transform, amount)
 		if cut.stick != Stick.GONE:
 			keep_in_hand(rig, shaft, blade)
+
+
+## Face down with his chest up on somebody and his feet on the ice.
+static func _lift(rig: PlayerRig, high: float) -> void:
+	var foot: Vector3 = rig.place_of(&"foot_L").lerp(rig.place_of(&"foot_R"), 0.5)
+	var chest: Vector3 = rig.place_of(&"chest")
+	var along := Vector3(chest.x - foot.x, 0.0, chest.z - foot.z)
+	if along.length() < 0.3:
+		return
+	var tip := Basis(along.normalized().cross(Vector3.UP).normalized(), atan2(high, along.length()))
+	# All read first: moving one bone takes the ones on it along.
+	var poses: Array[Transform3D] = []
+	for bone: StringName in Mocap.BONES:
+		poses.append(Transform3D(tip * rig.pose_of(bone), foot + tip * (rig.place_of(bone) - foot)))
+	for i: int in poses.size():
+		rig.set_bone(Mocap.BONES[i], poses[i].basis, poses[i].origin)
 
 
 ## Halfway between two poses the stick is moved along so that it still runs through his top glove.

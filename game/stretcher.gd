@@ -24,6 +24,8 @@ const NOTICED: float = 0.95
 const AGAIN_AT: float = 3.75
 ## He slides this far down when the back end hits the ice.
 const SLID: float = 0.22
+## The captured man lies this much above the middle of the bed.
+const BED_UP: float = 0.0
 ## Thumb up: from when, without and with a fall before it.
 const THUMB_AT: float = 2.4
 const THUMB_LATE: float = 4.5
@@ -234,8 +236,26 @@ func _carry(now: float, dt: float, tuning: SimTuning, scene: SkaterView.Scene) -
 	_lie(now, slip, fallen)
 
 
+## Captured: he rolls about on it and holds what hurts, and one thumb goes up.
+func _suffer(now: float, slip: float, pain: Mocap) -> void:
+	var jolt: float = exp(-(now - DROP_AT - FALLS) * 4.0) if _drops and now > DROP_AT + FALLS else 0.0
+	var hop: float = 0.16 * absf(sin((now - DROP_AT - FALLS) * 14.0)) * jolt
+	var thumb: float = smoothstep(_thumb_from() - 0.35, _thumb_from(), now) if _thumbs else 0.0
+	# Feet first: his head points at the man behind.
+	_holder.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, BED_UP + hop, 0.10 + slip))
+	_rig.play_clip(pain, fmod(now * lerpf(1.0, 0.6, thumb) + 4.0 * jolt * 0.1, pain.length()), 1.0, 0.0, ClipPlayer.lies(pain, 0.0) - PI * 0.5)
+	if thumb > 0.0:
+		var chest := Transform3D(_rig.pose_of(&"chest"), _rig.place_of(&"chest"))
+		var shown: Vector3 = chest.origin + Vector3(0.16 + 0.03 * sin(now * 9.0), 0.58, 0.10)
+		_rig.open_hand(1, chest, _rig.place_of(&"hand_R").lerp(shown, thumb), Vector3.LEFT, Vector3(0.0, 0.35, -1.0))
+
+
 ## On his back, feet first, with an arm hanging over the side.
 func _lie(now: float, slip: float, fallen: float) -> void:
+	var pain: Mocap = Mocap.take("writhing_in_pain")
+	if pain != null:
+		_suffer(now, slip, pain)
+		return
 	_holder.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.0, 0.08 + slip))
 	var jolt: float = 0.0
 	if _drops and now > DROP_AT + FALLS:
@@ -289,7 +309,7 @@ func _help(now: float, dt: float, tuning: SimTuning, scene: SkaterView.Scene) ->
 	_gone += pace * dt
 	var right: Vector3 = way.cross(Vector3.UP)
 	# He hops, they walk.
-	var hop: float = absf(sin(now * 5.2)) * 0.06 * minf(pace, 1.0)
+	var hop: float = 0.0 if Mocap.take("injured_walk") != null else absf(sin(now * 5.2)) * 0.06 * minf(pace, 1.0)
 	var thumb: float = smoothstep(_thumb_from() - 0.35, _thumb_from(), now) if _thumbs else 0.0
 	var low: float = 0.34 * stumble
 	for i: int in 2:
@@ -312,13 +332,18 @@ func _help(now: float, dt: float, tuning: SimTuning, scene: SkaterView.Scene) ->
 	if thumb > 0.0:
 		_hurt.hands[1] = _hurt.hands[1].lerp(spot() + right * 0.36 + way * 0.30 + Vector3.UP * 1.95, thumb)
 		_hurt.palms[1] = Vector3.DOWN.lerp(-right, thumb).normalized()
-	_hurt.limp = 1.0
+	var captured: bool = Mocap.take("injured_walk") != null
+	_hurt.limp = 0.0 if captured else 1.0
+	_hurt.walks = 1.0 - stumble if captured else 0.0
 	_hurt.crouch = stumble * 0.8
 	_stand(_hurt, spot() - way * 0.05 + Vector3.UP * hop, pace, dt, tuning, scene)
 
 
 ## Puts one of them down, facing the way they go.
 func _stand(man: OfficialView, at: Vector3, pace: float, dt: float, tuning: SimTuning, scene: SkaterView.Scene) -> void:
+	man.pace = pace
+	if man != _hurt:
+		man.walks = 1.0 - man.crouch
 	var s := SkaterState.new()
 	s.id = -1
 	s.pos = Vector2(at.x, at.z)

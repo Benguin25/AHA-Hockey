@@ -8,6 +8,9 @@ extends RefCounted
 const PASS_ALIVE: float = 3.0
 const PASS_WIDE: float = 3.0
 
+## Somebody without a stick only counts when there is nobody else, metres.
+const NO_STICK: float = 100.0
+
 var team: int
 var skater: int
 ## The other humans on this team. You never get the skater of one of them, or they yours.
@@ -141,6 +144,8 @@ func _nearest(sim: MatchSim, taken: Array[int]) -> int:
 		if s.team != team or s.place != SkaterState.Place.ICE or s.id in taken:
 			continue
 		var gap: float = s.pos.distance_to(sim.puck.flat_pos())
+		if s.stickless:
+			gap += NO_STICK
 		if gap < best_gap:
 			best_gap = gap
 			best = s.id
@@ -179,7 +184,7 @@ func switch_player(sim: MatchSim) -> void:
 ## Helps you onto a pass: with no keys held you skate to it, and with keys held
 ## your steering bends towards it.
 func assist(input: SkaterInput, sim: MatchSim) -> void:
-	if sim.puck.pass_target != skater or sim.puck.carrier != PuckState.NOBODY:
+	if sim.skaters[skater].stickless or sim.puck.pass_target != skater or sim.puck.carrier != PuckState.NOBODY:
 		return
 	var s: SkaterState = sim.skaters[skater]
 	var meet: Vector3 = IceSense.meet_puck(sim, s)

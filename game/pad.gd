@@ -22,7 +22,7 @@ const BUTTONS: Dictionary[StringName, int] = {
 	&"stick_move": JOY_BUTTON_RIGHT_SHOULDER,
 	&"toe_drag": JOY_BUTTON_LEFT_SHOULDER,
 	&"stick_lift": JOY_BUTTON_A,
-	&"spin": JOY_BUTTON_B,
+	&"one_hand": JOY_BUTTON_B,
 	&"call_puck": JOY_BUTTON_X,
 	&"protect": JOY_BUTTON_Y,
 	&"celly_1": JOY_BUTTON_DPAD_LEFT,
@@ -90,6 +90,9 @@ static func named(action: StringName) -> String:
 		return STICKS[action]
 	if action == &"sprint":
 		return name_of(SPRINT)
+	if action == &"spin":
+		# A quick one. Held down he skates backwards.
+		return "Tap " + name_of(BUTTONS[&"backwards"])
 	if action == &"accept":
 		return name_of(ACCEPT)
 	if action == &"saucer":

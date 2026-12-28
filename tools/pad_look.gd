@@ -75,6 +75,9 @@ func _play() -> void:
 
 func _play_menu() -> void:
 	var menu: Menu = _main.menu
+	await _button(JOY_BUTTON_DPAD_RIGHT)
+	_check(Pad.on, "the D-pad alone changes the names on the screen")
+	await _button(JOY_BUTTON_DPAD_LEFT)
 	await _button(JOY_BUTTON_A)
 	_check(Pad.on and menu._page == Menu.Page.TEAMS, "A opens the teams")
 	var who: int = menu._teams.who

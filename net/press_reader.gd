@@ -11,7 +11,7 @@ class Order:
 	var number: int
 	var switched: bool = false
 	var frame: InputFrame
-	var down: Array[bool] = [false, false, false, false, false, false]
+	var down: Array[bool] = [false, false, false, false, false, false, false]
 
 	func input() -> SkaterInput:
 		var i := SkaterInput.new()
@@ -29,12 +29,13 @@ class Order:
 		i.deke = down[InputFrame.Press.DEKE]
 		i.toe_drag = down[InputFrame.Press.TOE_DRAG]
 		i.spin = down[InputFrame.Press.SPIN]
+		i.one_hand = down[InputFrame.Press.ONE_HAND]
 		return i
 
 
-var _counts: Array[int] = [0, 0, 0, 0, 0, 0, 0]
-var _owed: Array[bool] = [false, false, false, false, false, false]
-var _was_down: Array[bool] = [false, false, false, false, false, false]
+var _counts: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0]
+var _owed: Array[bool] = [false, false, false, false, false, false, false]
+var _was_down: Array[bool] = [false, false, false, false, false, false, false]
 
 
 ## Give the same frame again when the next one is late.

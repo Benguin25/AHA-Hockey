@@ -1,6 +1,9 @@
 extends "res://tools/smash_look.gd"
 ## Film strips of a goal and each celebration, through the game's own goal camera.
-## Run: godot --path . --windowed --resolution 1280x720 res://tools/celly_look.tscn -- [1] [2] [3] [4] [lose]
+## Run: godot --path . --windowed --resolution 1280x720 res://tools/celly_look.tscn -- [1] to [12] [hug] [pile] [bench] [lose]
+
+
+var _together: int = 0
 
 
 func _play() -> void:
@@ -17,6 +20,11 @@ func _play() -> void:
 	for kind: int in range(1, Celly.COUNT + 1):
 		if only.is_empty() or str(kind) in only:
 			await _celly(kind, false)
+	for i: int in 3:
+		if only.is_empty() or ["hug", "pile", "bench"][i] in only:
+			_together = i + 1
+			await _celly(1, false)
+			_together = 0
 	if only.is_empty() or "lose" in only:
 		await _celly(1, true)
 	get_tree().quit()
@@ -35,9 +43,12 @@ func _celly(kind: int, losers: bool) -> void:
 	var strip: Image = Image.create(CELL.x * COLUMNS, CELL.x * 9 / 16 * 5, false, Image.FORMAT_RGB8)
 	for i: int in 20:
 		RenderingServer.render_loop_enabled = false
-		for k: int in 14:
+		for k: int in 14 if _together == 0 else 28 if _together == 3 else 20:
 			_idle[0].celly = kind if i == 2 else 0
 			_tick()
+			if _together > 0 and sim.celly != 0 and sim.together != _together:
+				sim.together = _together
+				sim.dead_timer = sim.tuning.celly_show + Celly.together_time(sim, _together)
 		if losers:
 			var him: SkaterState = sim.skaters[3 + i / 7]
 			_eye.look_at_from_position(Vector3(him.pos.x, 1.5, him.pos.y) + Vector3(him.facing_dir().x, 0.0, him.facing_dir().y) * 4.0, Vector3(him.pos.x, 0.95, him.pos.y))
@@ -53,5 +64,5 @@ func _celly(kind: int, losers: bool) -> void:
 		strip.blit_rect(picture, Rect2i(Vector2i.ZERO, picture.get_size()), Vector2i(i % COLUMNS * CELL.x, i / COLUMNS * CELL.x * 9 / 16))
 	RenderingServer.render_loop_enabled = false
 	_eye.current = false
-	strip.save_png(_out + ("celly_lose.png" if losers else "celly_%d.png" % kind))
+	strip.save_png(_out + ("celly_lose.png" if losers else "celly_%s.png" % ["hug", "pile", "bench"][_together - 1] if _together > 0 else "celly_%d.png" % kind))
 	print("celly %d, phase %d, celly %d" % [kind, sim.phase, sim.celly])

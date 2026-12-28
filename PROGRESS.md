@@ -34,9 +34,45 @@
 - **Up to four people in one online game (Ben's ask):** version 0.26.0, protocol 22. See below. Waiting for Ben to play it.
 - **Ben's overnight list after 0.26 (0 to 100 sliders, celly popup, glass, stretcher, controller):** version 0.27.0, protocol 23. See below. Waiting for Ben to play it.
 - **Ben's list after 0.27 (controller menus, Back buttons, louder scale, puck over the glass, clear faceoffs, silly injuries):** version 0.28.0, protocol 24. See below. Waiting for Ben to play it.
-- **Next, in this order (Ben agreed):** Mixamo falls and injuries (all 27 clips of `MIXAMO.md` are on Ben's PC, not in the game yet); two people on one PC, versus and co-op, on one shared screen; 12 cellies of which you pick 4, and a better celebration by the whole team.
+- **The rest of that list (Mixamo falls and injuries, lost sticks and helmets, 12 cellies, team celebrations, tap L2 to spin, two people on one PC):** version 0.29.0, protocol 25. See below. Waiting for Ben to play it.
 - **Steam or Epic:** Ben would probably sell it, but that is for later. The names and the numbers taken from real players would be a legal risk then. He said to leave both as they are for now.
 - **Order from here:** Ben's feedback, the two-house test for 5.
+
+## Version 0.29.0: the rest of Ben's list
+
+Protocol 25, so everybody needs the new game.
+
+- **Two people on one PC:** "Two on this PC" at the top of Match settings: Versus or Co-op. `game/local_player.gd` is one person (seat, device, aim), `LocalInput.only` ties a reader to one device. With two controllers both are used, with one the other person has the keyboard. The camera is further back. In versus the picture turns round every period, so it is fair to both (my choice, Ben can say no). Unplugging pauses the game. Not in seasons, careers or online.
+- **Mixamo falls, hurt men and stretcher:** the second batch of clips, `game/clip_player.gd`.
+- **Lost sticks** (`sim/lost_stick.gd`): big hits send it flying. He picks it up off the ice or gets one at his bench. The computer does the same.
+- **Lost helmets** stay on the ice until the faceoff, also after a replay. No referee picks them up.
+- **12 cellies,** pick 4 in Settings, Cellies: a grid of pictures in your own team's jersey, with a living man doing the one you are on (Ben sent Chel's as the idea). `game/celly_page.gd`; the pictures are taken when the page opens (`MenuMen.take_pictures`). After a goal's celly the whole team does a group hug, a pile-on or fist bumps along the bench (`Celly.Together`).
+- **Tap L2 / LT with the puck** is the spin move, holding is still backwards. **Circle / B, or X on the keyboard,** is a new deke: a long reach round your man on one hand.
+
+| Value | From | To |
+|---|---|---|
+| `celly_show` | 3.9 | 3.0 |
+| New: team celebration | | `celly_hug` 2.8, `celly_pile` 3.2, `celly_bench` 6.6, `celly_bench_pace` 4.6 |
+| New: lost sticks | | `stick_lose_smash` 1, `stick_lose_down` 0.15, `stick_grab_reach` 0.95, `stick_bench_reach` 2.2 |
+| New: one-hand reach | | `hand_time` 0.62, `hand_push` 2.4, `hand_swing` 84, `hand_reach` 1.22 |
+| New: controller | | `spin_tap` 0.24 s |
+| New: camera for two | | `two_back` 1.2 |
+
+| 40 games each, Pro v Pro | Arcade | Sim |
+|---|---|---|
+| Goals per team | 3.95 | 3.65 |
+| Saves | 76.2% | 77.6% (target 78, both just under) |
+| Passes | 69.3% | 69.0% |
+| Puck still, longest | 1.63 s | 1.63 s |
+| Bad numbers, unfinished games | 0 | 0 |
+
+**Saves are a little low.** Lost sticks look like part of it: a man without a stick is a gap in the defense. Arcade with lost sticks off: 78.0% (48 games), which is close enough to luck that it is not proven. Without the one-hand reach: 76.8% (50 games), so not that. Quicker Pro goalies (reaction 0.150, hands 4.8) also gave 76.8% (50 games), so that was put back. Left as it is: Ben asked for lost sticks. If goals come too easily, turn `stick_lose_smash` down first.
+
+Also checked: the whole test suite, every menu with a made-up controller (`tools/pad_menus.tscn`), two made-up controllers in one game (`tools/two_look.tscn`), and the Cellies page by keyboard and controller (`tools/cellies_page_look.tscn`).
+
+Fixed on the way: moving through the menus with only the D-pad did not change the button names on the screen.
+
+**Not checked:** real people on two controllers (made-up ones worked in the real game, `tools/two_look.gd`), how loud 6 to 10 are, the delay of game call on screen, two houses.
 
 ## Version 0.28.0: Ben's list after 0.27
 
@@ -926,8 +962,6 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 - Going over the boards is now rare: about once in 14 games between computers.
 - Fighters keep their helmets on.
 - Referees never touch the puck or get in the way. Players skate through them.
-- The puck cannot leave the rink. High shots bounce off the air above the glass.
-- Bindings are in one table (`game/local_input.gd`). The menu shows the controls but cannot change them yet.
 - Nobody on this side can hear: the sounds were only checked by loudness and by playing without errors. Ben's ears decide.
 
 ## Later (ideas, not built)
@@ -940,7 +974,7 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 - Have the joke names and logos checked by somebody before the game is ever sold.
 - Easier hosting in one house: the game finds the other PC by itself, no invite (Ben asked if it was possible, not for it to be built).
 - A how-to-host page (Ben: later).
-- **Controller support, so a PS4 pad works on the PC (Ben's brother wants to try it).** The game itself can't go on a normal PS4: it only runs games signed by Sony, and becoming a developer there costs money for the Godot part.
+- The game on a PS4 itself (Ben asked, also by USB): a normal PS4 only runs games signed by Sony. A PS4 controller on the PC works.
 - Rejoining a game after losing the connection.
 - Getting through routers when neither one opens a port (hole punching or Steam).
 - See-through shot cone from the look reference in `SPEC.md` section 14.

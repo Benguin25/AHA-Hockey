@@ -68,6 +68,7 @@ var deke_side: float = 1.0
 var deke_kind: int = 0
 var toe_was_down: bool = false
 var spin_was_down: bool = false
+var one_hand_was_down: bool = false
 var protecting: bool = false
 ## Direction to the nearest opponent, for protecting the puck.
 var threat_angle: float = 0.0
@@ -93,6 +94,10 @@ var flying: bool = false
 var flew: float = 0.0
 ## Out of the game. Stays down until the next stop.
 var hurt: bool = false
+## Knocked out of his hands: where his stick lies, and which way it points.
+var stickless: bool = false
+var stick_at := Vector2.ZERO
+var stick_turn: float = 0.0
 ## Seconds until he is back from over the boards.
 var away_left: float = 0.0
 ## He slid into the boards this fast in this tick. Used up straight away.
@@ -115,6 +120,7 @@ func facing_dir() -> Vector2:
 func stand_ready(p_facing: float) -> void:
 	vel = Vector2.ZERO
 	facing = p_facing
+	stickless = false
 	stick_angle = 0.0
 	sprinting = false
 	stopping = false
@@ -189,6 +195,7 @@ func copy_from(other: SkaterState) -> void:
 	deke_kind = other.deke_kind
 	toe_was_down = other.toe_was_down
 	spin_was_down = other.spin_was_down
+	one_hand_was_down = other.one_hand_was_down
 	protecting = other.protecting
 	threat_angle = other.threat_angle
 	one_timer_ready = other.one_timer_ready
@@ -205,6 +212,9 @@ func copy_from(other: SkaterState) -> void:
 	flying = other.flying
 	flew = other.flew
 	hurt = other.hurt
+	stickless = other.stickless
+	stick_at = other.stick_at
+	stick_turn = other.stick_turn
 	away_left = other.away_left
 	fired_left = other.fired_left
 	since_puck = other.since_puck

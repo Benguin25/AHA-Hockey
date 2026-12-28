@@ -1,0 +1,115 @@
+extends TestCase
+## Two people at one PC: each hears only his own controller, and the picture is fair to both.
+
+
+func _button(device: int, code: JoyButton, down: bool) -> InputEventJoypadButton:
+	var e := InputEventJoypadButton.new()
+	e.device = device
+	e.button_index = code
+	e.pressed = down
+	return e
+
+
+func _axis(device: int, axis: JoyAxis, value: float) -> InputEventJoypadMotion:
+	var e := InputEventJoypadMotion.new()
+	e.device = device
+	e.axis = axis
+	e.axis_value = value
+	return e
+
+
+func _key(code: Key, down: bool) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	e.pressed = down
+	return e
+
+
+func _send(all: Array[LocalInput], e: InputEvent) -> void:
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	for one: LocalInput in all:
+		one._input(e)
+		one._unhandled_input(e)
+
+
+func test_who_gets_what() -> void:
+	var typed: Array[int] = LocalPlayer.deal([3], 3)
+	check(typed.is_typed(), "")
+	check(LocalPlayer.deal([], -1) == [LocalInput.KEYS, LocalInput.NOTHING], "no controllers")
+	check(LocalPlayer.deal([3], -1) == [LocalInput.KEYS, 3], "one, and he used the mouse")
+	check(LocalPlayer.deal([3], 3) == [3, LocalInput.KEYS], "one, and he used it")
+	check(LocalPlayer.deal([0, 1], -1) == [0, 1], "two, and he used the mouse")
+	check(LocalPlayer.deal([0, 1], 1) == [1, 0], "two, and he used the second")
+
+
+func test_nobody_hears_the_other() -> void:
+	Keys.use()
+	for first_only: int in [0, LocalInput.KEYS]:
+		var a := LocalInput.new()
+		var b := LocalInput.new()
+		var both: Array[LocalInput] = [a, b]
+		a.only = first_only
+		b.only = 1
+		for one: LocalInput in both:
+			one.tells = false
+			one.play = SkillStick.Play.LOOSE
+		_send(both, _axis(1, JOY_AXIS_LEFT_X, 1.0))
+		_send(both, _button(1, JOY_BUTTON_Y, true))
+		_send(both, _button(1, JOY_BUTTON_LEFT_SHOULDER, true))
+		_send(both, _axis(1, JOY_AXIS_TRIGGER_RIGHT, 1.0))
+		var mine: SkaterInput = a.read(Vector3.ZERO, -1.0)
+		var his: SkaterInput = b.read(Vector3.ZERO, -1.0)
+		check(mine.move == Vector2.ZERO and not mine.protect and not mine.toe_drag and not mine.pass_puck and not a.take_switch(), "the first heard the second's")
+		check(his.move.x > 0.9 and his.protect and his.toe_drag and his.pass_puck and b.take_switch(), "the second was not heard")
+		_send(both, _axis(1, JOY_AXIS_LEFT_X, 0.0))
+		_send(both, _button(1, JOY_BUTTON_Y, false))
+		_send(both, _button(1, JOY_BUTTON_LEFT_SHOULDER, false))
+		_send(both, _axis(1, JOY_AXIS_TRIGGER_RIGHT, 0.0))
+		his = b.read(Vector3.ZERO, -1.0)
+		check(his.move == Vector2.ZERO and not his.protect and not his.toe_drag and not his.pass_puck, "it did not let go")
+		if first_only == LocalInput.KEYS:
+			_send(both, _key(KEY_W, true))
+			_send(both, _key(KEY_SPACE, true))
+			mine = a.read(Vector3.ZERO, -1.0)
+			his = b.read(Vector3.ZERO, -1.0)
+			check(mine.move.y < -0.9 and mine.deke and his.move == Vector2.ZERO and not his.deke, "keys went to the wrong one")
+			_send(both, _key(KEY_W, false))
+			_send(both, _key(KEY_SPACE, false))
+		else:
+			_send(both, _key(KEY_W, true))
+			check(a.read(Vector3.ZERO, -1.0).move == Vector2.ZERO, "the keyboard is nobody's")
+			_send(both, _key(KEY_W, false))
+		a.free()
+		b.free()
+
+
+## Pushed right is right on the screen for both, whichever net it is.
+func test_both_aim_as_the_screen_shows_it() -> void:
+	var view := load("res://tuning/camera.tres") as CameraTuning
+	for up: float in [-1.0, 1.0]:
+		for attack: float in [-1.0, 1.0]:
+			var at: Vector3 = Aiming.net_spot(Vector2(1, -1), attack, rink(), view, up)
+			check(signf(at.x) == -up and signf(at.z) == attack and at.y > 0.6, "up %d, attacks %d: %s" % [up, attack, at])
+
+
+## Two seats against each other, and both get their own man to play.
+func test_two_seats_play_a_game() -> void:
+	for team: int in 2:
+		var sim: MatchSim = match_sim(4)
+		var seats: Array[HumanSeat] = [HumanSeat.new(0, sim.centre_of(0).id), HumanSeat.new(team, sim.centre_of(team).id)]
+		HumanSeat.share(seats, sim)
+		check(seats[0].skater != seats[1].skater, "both have the same man")
+		for i: int in 1200:
+			var inputs: Array[SkaterInput] = []
+			inputs.resize(sim.skaters.size())
+			for seat: HumanSeat in seats:
+				inputs[seat.skater] = SkaterInput.new()
+				seat.assist(inputs[seat.skater], sim)
+			sim.tick(inputs)
+			for seat: HumanSeat in seats:
+				seat.follow_play(sim)
+			if seats[0].skater == seats[1].skater or sim.skaters[seats[1].skater].team != team:
+				check(false, "tick %d: %d and %d" % [i, seats[0].skater, seats[1].skater])
+				break
+		HumanSeat.part(seats)
