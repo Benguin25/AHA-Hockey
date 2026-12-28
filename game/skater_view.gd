@@ -174,8 +174,9 @@ var _kit: TeamData
 var _man: int = -1
 var _cheer: SkaterMoves.Move
 const YOUR_RING := Color(0.02, 0.42, 0.95)
-## Co-op: the skater your friend is playing.
-const FRIEND_RING := Color(0.10, 0.72, 0.22)
+## Online: the skaters others are playing, by their place in the game. The same on every screen,
+## except that your own is always blue.
+const FRIEND_RINGS: Array[Color] = [Color(0.08, 0.62, 0.20), Color(0.56, 0.18, 0.90), Color(0.90, 0.10, 0.38), Color(0.62, 0.42, 0.05)]
 
 var _cheer_time: float = 0.0
 var _cheering: float = 0.0
@@ -331,10 +332,12 @@ func build(kit: TeamData, spot: int, who: int, id: int = who) -> void:
 
 
 ## Ring with a tip: this is you. Four dashes: a pass now would go here.
-func show_marks(is_you: bool, is_target: bool, is_friend: bool = false) -> void:
+## The ring of whoever plays him: see ring_of. Clear if the computer does.
+func show_marks(is_you: bool, is_target: bool, ring := Color.TRANSPARENT) -> void:
+	var is_friend: bool = ring.a > 0.0 and not is_you
 	_marks.visible = is_you or is_target or is_friend
 	_marks_paint.set_shader_parameter("target", 0.0 if is_you or (is_friend and not is_target) else 1.0)
-	_marks_paint.set_shader_parameter("you", FRIEND_RING if is_friend else YOUR_RING)
+	_marks_paint.set_shader_parameter("you", ring if is_friend else YOUR_RING)
 
 
 ## Starts a move from SkaterMoves, aimed at a world direction.

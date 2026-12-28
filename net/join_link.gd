@@ -1,6 +1,6 @@
 class_name JoinLink
 extends Link
-## The friend's end. It keeps a sim that is never run, only filled in from two
+## A friend's end. It keeps a sim that is never run, only filled in from two
 ## others: the host's match a moment ago (Playback, always true) and a guess at
 ## how it is right now (Forecast). His own skater and whoever is close come from
 ## now, everything far away from a moment ago, and in between it is blended.
@@ -23,7 +23,9 @@ const EASED_SPEED: float = 4.0
 ## What the host wants to play.
 class Offer:
 	extends RefCounted
+	## Whether anybody plays against the host, and whether we do: then the rink is turned round.
 	var mode: Link.Mode
+	var turned: bool
 	## Who is team 0 and who is team 1 on this side.
 	var team: int
 	var foe: int
@@ -42,6 +44,8 @@ class Offer:
 var star: CreatedPlayer
 ## The host calls us, because his router stays shut and ours does not.
 var waiting: bool = false
+var side: Side
+var line: LineQuality
 var playback: Playback
 var forecast: Forecast
 ## What to draw this tick, and what to play sounds and effects for.
@@ -62,6 +66,10 @@ var _last := InputFrame.new()
 var _recent: Array[InputFrame] = []
 var _reader := PressReader.new()
 var _fresh: Snapshot
+## The host let us in.
+var _in: bool = false
+## Where we wait for the host to call.
+var _door: Transport
 var _said_hello: bool = false
 var _met_at: float = -1.0
 ## Already told why it did not work out.
@@ -83,6 +91,22 @@ var _puck_drawn := Vector3.ZERO
 var _puck_held_by: int = -1
 
 
+func _init(p_net: Transport, p_tuning: NetTuning) -> void:
+	super(p_net, p_tuning)
+	line = LineQuality.new(tuning)
+	# Until the host says who else is in.
+	people = [Person.new(), myself]
+	myself.place = 1
+
+
+func _has_company() -> bool:
+	return _in
+
+
+func host_person() -> Person:
+	return people[0]
+
+
 func open(addresses: PackedStringArray, port: int) -> Error:
 	return net.join(addresses, port)
 
@@ -90,14 +114,24 @@ func open(addresses: PackedStringArray, port: int) -> Error:
 ## Waits for the host to call. The match still runs on his PC.
 func open_door(port: int, bind: String = "*") -> Error:
 	waiting = true
+	_door = net
 	return net.host(port, bind)
 
 
 func poll(now: float) -> void:
 	super.poll(now)
-	if waiting and not connected:
+	if _door != null:
+		_open_up(now)
+	if net != _door:
+		net.poll(now)
+		_listen(now)
+	if _in and net.state != Transport.State.OPEN:
+		_lose("The connection to the host was lost.")
+	line.step(now, ping(), playing() and not paused() and not in_replay() and myself.stage == Stage.PLAYING)
+	if waiting and not _in:
 		# Our port is open to anybody, so nobody hears from us before he knocks right.
-		if net.state != Transport.State.OPEN:
+		if net == _door or net.state != Transport.State.OPEN:
+			net = _door
 			_met_at = -1.0
 			_said_hello = false
 		elif _met_at < 0.0:
@@ -106,9 +140,70 @@ func poll(now: float) -> void:
 			net.drop()
 	elif net.state == Transport.State.OPEN and not _said_hello:
 		_say_hello()
-	elif net.state == Transport.State.CLOSED and not connected and not _over:
+	elif net.state == Transport.State.CLOSED and not _in and not _over:
 		_over = true
-		failed.emit("Could not reach your friend's game.")
+		failed.emit("Could not reach the host's game.")
+
+
+## One at a time comes in through our own door.
+func _open_up(now: float) -> void:
+	_door.poll(now)
+	for came: Transport in _door.arrivals():
+		if net == _door:
+			net = came
+		else:
+			came.drop()
+
+
+func _listen(now: float) -> void:
+	for data: PackedByteArray in net.receive():
+		if data.is_empty():
+			continue
+		var p: Packet = Packet.from(data)
+		if data[0] in STREAMS:
+			line.heard(now)
+		_hear(p.get_u8(), p)
+
+
+func _lose(why: String) -> void:
+	if not _in:
+		return
+	_in = false
+	_over = true
+	net.drop()
+	host_lost.emit(why)
+
+
+func leave() -> void:
+	if _in:
+		var p := Packet.new()
+		p.put_u8(Say.BYE)
+		net.send(p.bytes, true)
+		net.poll(_now)
+	_in = false
+	_over = true
+	_let_go()
+	net.drop()
+	net.close()
+	if _door != null:
+		_door.close()
+
+
+func _let_go() -> void:
+	if forecast != null:
+		HumanSeat.part(forecast.seats)
+
+
+func ping() -> float:
+	return net.ping()
+
+
+func level() -> LineQuality.Level:
+	return line.level
+
+
+func summary() -> String:
+	return line.summary()
 
 
 func _say_hello() -> void:
@@ -138,12 +233,12 @@ func begin(p_sim: MatchSim, ahead: MatchSim, p_truth: MatchSim = null) -> void:
 	truth = p_truth
 	_record = Playback.new(tuning)
 	_record.patience = tuning.replay_patience
-	var mine: int = 0
-	var host_seat := HumanSeat.new(side.team(0), sim.centre_of(side.team(0)).id)
-	var seat := HumanSeat.new(mine, sim.centre_of(mine).id)
-	if mode == Mode.COOP:
-		HumanSeat.share(host_seat, seat, sim)
-	forecast = Forecast.new(ahead, seat, host_seat)
+	_let_go()
+	var seats: Array[HumanSeat] = []
+	for who: Person in crew:
+		seats.append(HumanSeat.new(side.team(who.team), 0))
+	HumanSeat.share(seats, sim)
+	forecast = Forecast.new(ahead, seats, crew.find(myself))
 	playback = Playback.new(tuning)
 	_mail = EventMail.new()
 	_last = InputFrame.new()
@@ -171,7 +266,7 @@ func begin(p_sim: MatchSim, ahead: MatchSim, p_truth: MatchSim = null) -> void:
 
 ## Nothing new from the host for about a second.
 func is_quiet() -> bool:
-	return playback.newest != null and _own_tick - _heard > 60
+	return playback != null and playback.newest != null and _own_tick - _heard > 60
 
 
 func seat_now() -> HumanSeat:
@@ -391,36 +486,131 @@ func _send_input() -> void:
 
 
 func _hear(what: int, p: Packet) -> void:
-	super._hear(what, p)
 	match what:
 		Say.KNOCK:
-			if waiting and not connected and not _said_hello:
+			if waiting and not _in and not _said_hello:
 				if p.get_u32() == MAGIC and p.get_u32() == code and not p.bad:
 					_say_hello()
 				else:
 					net.drop()
+			return
 		Say.WELCOME:
-			if waiting and not _said_hello:
-				return
-			connected = true
-			if star != null:
-				var hello := Packet.new()
-				hello.put_u8(Say.GUEST)
-				star.write(hello)
-				net.send(hello.bytes, true)
-			friend_joined.emit()
+			if not _in and _said_hello and not _over:
+				_come_in(p.get_u8())
+			return
 		Say.REFUSE:
-			_over = true
-			failed.emit(p.get_text())
+			if not _in and not _over:
+				_over = true
+				failed.emit(p.get_text())
+			return
+	if not _in:
+		return
+	match what:
+		Say.PEOPLE:
+			_read_people(p)
 		Say.SETUP:
-			if connected:
-				_read_setup(p)
+			_read_setup(p)
 		Say.START:
-			if connected:
-				_read_offer(p)
+			_read_offer(p)
+		Say.REPLAY:
+			if p.get_u8() == match_number and myself.in_match:
+				_start_replay()
+				replay_called.emit()
 		Say.SNAPSHOT:
-			if connected and playback != null and p.get_u8() == match_number:
+			if playback != null and myself.in_match and p.get_u8() == match_number:
 				_read_snapshot(p)
+		Say.BYE:
+			_lose("The host closed the game.")
+
+
+func _come_in(place: int) -> void:
+	if place < 1 or place >= MOST_PEOPLE:
+		return
+	_in = true
+	myself.place = place
+	if star != null:
+		var hello := Packet.new()
+		hello.put_u8(Say.GUEST)
+		star.write(hello)
+		net.send(hello.bytes, true)
+	friend_joined.emit(host_person())
+
+
+## Who is in, as the host says. What we did ourselves we know best.
+func _read_people(p: Packet) -> void:
+	var number: int = p.get_u8()
+	var count: int = p.get_u8()
+	if number != match_number and myself.in_match or count < 2 or count > MOST_PEOPLE:
+		return
+	var fresh: Array[Person] = []
+	var place: int = -1
+	for i: int in count:
+		var who: Person = Person.read(p)
+		if who == null or who.place <= place:
+			return
+		place = who.place
+		fresh.append(who)
+	if fresh[0].place != 0 or not fresh.any(func(who: Person) -> bool: return who.place == myself.place):
+		return
+	var was_paused: bool = _others_paused()
+	var before: Array[Person] = people
+	people = []
+	for who: Person in fresh:
+		var old: Person = null
+		for known: Person in before:
+			if known.place == who.place:
+				old = known
+		if old == null or old == myself and who.place != myself.place:
+			people.append(who)
+			continue
+		people.append(old)
+		if old == myself:
+			myself.team = who.team
+			myself.ping = who.ping
+			myself.line = who.line
+			continue
+		for name: StringName in [&"name", &"team", &"stage", &"ping", &"line"] + Person.FLAGS:
+			old.set(name, who.get(name))
+	for old: Person in before:
+		if old not in people:
+			old.in_match = false
+			friend_left.emit(old, "left")
+	if _others_paused() != was_paused:
+		friend_paused.emit(not was_paused)
+	lobby_changed.emit()
+
+
+func _others_paused() -> bool:
+	return _players().any(func(who: Person) -> bool: return who != myself and who.paused)
+
+
+func _tell(what: Say, on: bool) -> void:
+	var p := Packet.new()
+	p.put_u8(what)
+	p.put_u8(match_number)
+	p.put_u8(int(on))
+	net.send(p.bytes, true)
+
+
+func _say_stage() -> void:
+	if not _in:
+		return
+	var p := Packet.new()
+	p.put_u8(Say.STAGE)
+	for value: int in [match_number, setup_number, myself.stage]:
+		p.put_u8(value)
+	Person.write_name(p, myself.name)
+	net.send(p.bytes, true)
+
+
+## Asks the host for the other side. He says whether there is room.
+func ask_side(team: int) -> void:
+	myself.stage = Stage.LOBBY
+	_say_stage()
+	var p := Packet.new()
+	p.put_u8(Say.SIDE)
+	p.put_u8(team)
+	net.send(p.bytes, true)
 
 
 ## Asks the host for this team in this jersey.
@@ -450,14 +640,14 @@ func _read_setup(p: Packet) -> void:
 	if next == null:
 		return
 	# The host may have played games before this friend came in.
-	if stage_here == Stage.LOBBY or stage_here == Stage.READY:
+	if myself.stage in [Stage.LOBBY, Stage.READY]:
 		match_number = number
 		if setup == null or change != setup_number:
-			stage_here = Stage.LOBBY
+			myself.stage = Stage.LOBBY
 	setup = next
 	_answered = heard
 	setup_number = change
-	send_stage()
+	_say_stage()
 	lobby_changed.emit()
 
 
@@ -472,16 +662,22 @@ func _read_offer(p: Packet) -> void:
 	offer.level = p.get_u8()
 	for i: int in GameSettings.rule_count():
 		offer.rules.append(p.get_u8())
+	var plays: Dictionary[int, int] = {}
+	var count_in: int = p.get_u8()
+	for i: int in mini(count_in, MOST_PEOPLE):
+		var place: int = p.get_u8()
+		plays[place] = p.get_u8()
 	for side_now: int in 2:
 		# One for each person at most.
-		var count: int = mini(p.get_u8(), 2)
+		var count: int = mini(p.get_u8(), MOST_PEOPLE)
 		for i: int in count:
 			var player: CreatedPlayer = CreatedPlayer.read(p)
 			if player == null:
 				p.bad = true
 				break
 			offer.guests[side_now].append(player)
-	if raw_mode == Mode.VERSUS:
+	offer.turned = plays.get(myself.place, 0) == 1
+	if offer.turned:
 		offer.guests.reverse()
 	offer.tuning = (load("res://tuning/sim.tres") as SimTuning).duplicate() as SimTuning
 	var names: Array[StringName] = tuning_names(offer.tuning)
@@ -489,19 +685,35 @@ func _read_offer(p: Packet) -> void:
 		p.bad = true
 	for name: StringName in names:
 		offer.tuning.set(name, p.get_float())
-	if p.bad or not GameSettings.good_rules(offer.rules) or raw_mode >= Mode.size() or not LobbySetup.good_teams(team, foe, wear) or offer.level > 2 or offer.minutes < 1:
+	if p.bad or not GameSettings.good_rules(offer.rules) or raw_mode >= Mode.size() or not LobbySetup.good_teams(team, foe, wear) or offer.level > 2 or offer.minutes < 1 \
+			or count_in < 2 or count_in > MOST_PEOPLE or not plays.has(myself.place) or not plays.has(0) or plays.values().max() > 1:
 		_over = true
-		failed.emit("Your friend's game sent something this one does not understand.")
+		failed.emit("The host's game sent something this one does not understand.")
 		return
-	mode = raw_mode as Mode
-	offer.mode = mode
-	offer.team = foe if mode == Mode.VERSUS else team
-	offer.foe = team if mode == Mode.VERSUS else foe
-	offer.wear = Vector2i(wear.y, wear.x) if mode == Mode.VERSUS else wear
+	offer.mode = raw_mode as Mode
+	offer.team = foe if offer.turned else team
+	offer.foe = team if offer.turned else foe
+	offer.wear = Vector2i(wear.y, wear.x) if offer.turned else wear
 	match_number = number
 	playback = null
-	_begin_match()
+	_begin_match(plays)
 	match_offered.emit(offer)
+
+
+func _begin_match(plays: Dictionary[int, int]) -> void:
+	line = LineQuality.new(tuning)
+	crew = []
+	for place: int in plays:
+		var who: Person = null
+		for known: Person in people:
+			if known.place == place:
+				who = known
+		if who == null:
+			who = Person.new(place)
+			people.append(who)
+		who.team = plays[place]
+		who.begin_match()
+		crew.append(who)
 
 
 func _read_snapshot(p: Packet) -> void:

@@ -67,11 +67,20 @@ func put_flat(value: Vector2) -> void:
 	put_pos(value.y)
 
 
+## Letter by letter, because broken UTF-8 from outside makes Godot complain out loud.
 func put_text(words: String) -> void:
-	var raw: PackedByteArray = words.to_utf8_buffer().slice(0, 255)
-	put_u8(raw.size())
-	bytes.append_array(raw)
+	var letters := PackedInt32Array()
+	for letter: String in words:
+		if _is_letter(letter.unicode_at(0)) and letters.size() < 255:
+			letters.append(letter.unicode_at(0))
+	put_u8(letters.size())
+	for code: int in letters:
+		put_u16(code)
 
+
+## Half of a character is none.
+static func _is_letter(code: int) -> bool:
+	return code > 0 and code < 0xffff and (code < 0xd800 or code > 0xdfff)
 
 func get_u8() -> int:
 	return bytes.decode_u8(_step(1)) if _has(1) else 0
@@ -115,12 +124,15 @@ func get_flat() -> Vector2:
 
 
 func get_text() -> String:
-	var size: int = get_u8()
-	if not _has(size):
+	var count: int = get_u8()
+	if not _has(count * 2):
 		return ""
-	var from_here: int = _step(size)
-	return bytes.slice(from_here, from_here + size).get_string_from_utf8()
-
+	var words: String = ""
+	for i: int in count:
+		var code: int = get_u16()
+		if _is_letter(code):
+			words += char(code)
+	return words
 
 func _put_steps(value: float) -> void:
 	var at: int = _grow(2)

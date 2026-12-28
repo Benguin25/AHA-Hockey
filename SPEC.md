@@ -91,7 +91,7 @@ Keyboard and mouse. Every key and button can be changed on the Controls page (ma
 **Player switching:** works like NHL.
 - When you pass, you control the receiver.
 - On defence, the switch button gives you the skater closest to the puck.
-- In co-op, each human takes whoever is closest, and two humans can never hold the same skater.
+- With several humans on a team, each takes whoever is closest, and two of them can never hold the same skater. If penalties leave fewer skaters than people, the spare one watches until a man is back (Ben's call).
 
 ## 8. How it should feel
 
@@ -166,7 +166,7 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 
 **Replays**
 - Pop up on their own after goals, huge hits and every penalty, which shows its name and who did it (Ben's call), in slow motion from a dramatic angle, with a skip button. Hits only when the whistle came within 15 seconds (Ben's call).
-- Online, a replay ends early only when both players skip **[default]**.
+- Online, a replay ends early only when everybody skips **[default]**. Nobody waits more than 2.5 seconds for somebody whose connection is stuck, once the host has seen it.
 
 ## 11. Teams and players
 
@@ -178,8 +178,8 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 
 **First**
 1. Local: one human against the AI.
-2. Online versus: Ben against Zach.
-3. Online co-op: Ben and Zach against the AI.
+2. Online versus: up to four people on any split that fits (Ben's call), such as 2 on 2 or 3 on 1. The AI plays every other skater and both goalies.
+3. Online co-op: up to four people on one team against the AI. Four on one side needs 5-on-5.
 
 4. Season (Ben's call): 10, 20, 41 or 82 games with one team, then playoffs for the top 16, best of 3. Play each game or let the computer work it out, one at a time, several, or up to a date.
 
@@ -197,11 +197,12 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 
 ## 13. Online
 
-- One player hosts from inside the game and the other joins. No server to pay for.
+- One player hosts from inside the game and up to three others join with the same invite. No server to pay for.
+- Everybody picks a side in the lobby and sees everybody's name, status, ping and connection there. The host can start when all are ready.
 - They will be in different houses, so home routers are in the way. The connection method must be free and must be proven with a real two-house test. See `INSTRUCTIONS.md`, milestone 5.
-- The host runs the real game. The joining player's own skater must still respond instantly on his screen.
+- The host runs the real game. Every joining player's own skater must still respond instantly on his screen, and one bad connection must not slow anybody else.
 - Target: feels good at 60 ms ping and stays playable at 120 ms **[default]**.
-- If someone drops, the AI takes over his spot **[default]**.
+- If someone drops, the AI takes over his spot until the game ends, and he can come back in the lobby after it (Ben's call). If the host leaves, the game is over for everybody.
 
 ## 14. Look and sound
 

@@ -1,80 +1,138 @@
 class_name NetMatch
 extends RefCounted
-## A host and a friend playing each other inside one program, on a pretend clock,
-## so ten minutes of bad internet take seconds. Both "humans" are AI brains that
+## A host and one to three friends in one game inside one program, on a pretend clock,
+## so ten minutes of bad internet take seconds. All the "humans" are AI brains that
 ## only see what their own screen shows.
 
+
+## One friend: his end of the connection and what his screen shows.
+class Pal:
+	extends RefCounted
+	var link: JoinLink
+	var tuning: NetTuning
+	var bad: BadNet
+	var view: MatchSim
+	var stats := MatchStats.new()
+	## New presses made by him, and seen by the host.
+	var pressed: Array[int] = [0, 0, 0, 0, 0, 0, 0]
+	var arrived: Array[int] = [0, 0, 0, 0, 0, 0, 0]
+	## Events he was shown, as text, to compare.
+	var events := PackedStringArray()
+	## Furthest his own skater and the puck moved on his screen in one tick beyond their speed.
+	var jumps: Array[float] = []
+	var puck_jumps: Array[float] = []
+	var worst_desync: float = 0.0
+	var compared: int = 0
+	## Milliseconds from his keys to the host, and how far behind he sees everybody else.
+	var key_delay: Array[float] = []
+	var view_delay: Array[float] = []
+	var gone: bool = false
+	## Plays nothing for now, as if his PC hangs.
+	var frozen: bool = false
+	var _was_pressed: Array[bool] = [false, false, false, false, false, false]
+	var _host_down: Array[bool] = [false, false, false, false, false, false]
+
+
 var host: HostLink
-var friend: JoinLink
-var tuning: NetTuning
-var bad: BadNet
+var pals: Array[Pal] = []
+## The first friend, where there is only one.
+var friend: JoinLink:
+	get:
+		return pals[0].link
+var view: MatchSim:
+	get:
+		return pals[0].view
+var friend_stats: MatchStats:
+	get:
+		return pals[0].stats
+var tuning: NetTuning:
+	get:
+		return pals[0].tuning
+var bad: BadNet:
+	get:
+		return pals[0].bad
+var friend_seat: HumanSeat:
+	get:
+		return seats[1]
+var host_seat: HumanSeat:
+	get:
+		return seats[0]
 var sim: MatchSim
-var view: MatchSim
-var host_seat: HumanSeat
-var friend_seat: HumanSeat
+## In the order of the host's crew.
+var seats: Array[HumanSeat] = []
 var now: float = 0.0
 var stats := MatchStats.new()
-var friend_stats := MatchStats.new()
-## New presses made by the friend, and seen by the host.
-var pressed: Array[int] = [0, 0, 0, 0, 0, 0, 0]
-var arrived: Array[int] = [0, 0, 0, 0, 0, 0, 0]
-## Events each side has shown, as text, to compare.
 var host_events := PackedStringArray()
-var friend_events := PackedStringArray()
-## Furthest the friend's own skater and puck moved on his screen in one tick beyond their speed.
-var jumps: Array[float] = []
-var puck_jumps: Array[float] = []
 ## Host positions by tick, for comparing.
 var truth: Dictionary[int, PackedVector2Array] = {}
-var worst_desync: float = 0.0
-var compared: int = 0
 var problems := PackedStringArray()
 var play_ticks: int = 0
+## Ticks on which two humans had the same skater, or one of the other team.
+var shared: int = 0
+## Bytes of each snapshot message to each friend.
+var sizes: Array[float] = []
 var switching: bool = true
 ## As GameSettings.rules().
 var rules: Array[int] = []
-var _was_pressed: Array[bool] = [false, false, false, false, false, false]
-var _host_down: Array[bool] = [false, false, false, false, false, false]
 var _rng := RandomNumberGenerator.new()
 
 
 func _init(ping: float, jitter: float, loss: float, mode: Link.Mode = Link.Mode.VERSUS, seed_value: int = 1,
-		p_rules: Array[int] = GameSettings.new().rules(), star: CreatedPlayer = null) -> void:
+		p_rules: Array[int] = GameSettings.new().rules(), star: CreatedPlayer = null, sides: Array[int] = []) -> void:
 	rules = p_rules
 	_rng.seed = seed_value
-	tuning = (load("res://tuning/net.tres") as NetTuning).duplicate() as NetTuning
-	tuning.fake_ping = ping
-	tuning.fake_jitter = jitter
-	tuning.fake_loss = loss
-	var ends: Array[LoopTransport] = LoopTransport.pair()
-	bad = BadNet.new(ends[1], tuning, seed_value)
-	host = HostLink.new(ends[0], tuning)
-	friend = JoinLink.new(bad, tuning)
-	friend.failed.connect(func(why: String) -> void: problems.append(why))
-	friend.match_offered.connect(_build_friend)
+	if sides.is_empty():
+		sides = [1 if mode == Link.Mode.VERSUS else 0]
+	var hall: LoopTransport = LoopTransport.hall()
+	host = HostLink.new(hall, load("res://tuning/net.tres") as NetTuning)
 	host.code = 77
-	friend.code = 77
-	friend.star = star
-	for i: int in 120:
-		wait()
-	if not host.connected:
-		problems.append("never connected")
+	host.friend_left.connect(_on_left)
+	var setup := LobbySetup.new()
+	setup.rules = rules
+	setup.mode = mode
+	host.propose(setup)
+	for i: int in sides.size():
+		var pal := Pal.new()
+		pal.tuning = (load("res://tuning/net.tres") as NetTuning).duplicate() as NetTuning
+		pal.tuning.fake_ping = ping
+		pal.tuning.fake_jitter = jitter
+		pal.tuning.fake_loss = loss
+		pal.bad = BadNet.new(hall.let_in(), pal.tuning, seed_value + i)
+		pal.link = JoinLink.new(pal.bad, pal.tuning)
+		pal.link.name_here = "PAL%d" % (i + 1)
+		pal.link.failed.connect(func(why: String) -> void: problems.append(why))
+		pal.link.match_offered.connect(_build_friend.bind(i))
+		pal.link.code = 77
+		if i == 0:
+			pal.link.star = star
+		pals.append(pal)
+		for k: int in 120:
+			wait()
+		if pal.link.myself.team != sides[i]:
+			pal.link.ask_side(sides[i])
+		for k: int in 60:
+			wait()
+	if host.people.size() != sides.size() + 1:
+		problems.append("only %d are in" % host.people.size())
 		return
+	for i: int in sides.size():
+		if host.people[i + 1].team != sides[i]:
+			problems.append("friend %d is on side %d" % [i + 1, host.people[i + 1].team])
 	var config: MatchConfig = GameSettings.config_for(4, rules)
 	sim = MatchSim.new(load(config.rink_file) as RinkSpec, load("res://tuning/sim.tres") as SimTuning, config,
 		seed_value, _levels(), load(config.ai_file) as AiTuning)
-	host_seat = HumanSeat.new(0, sim.centre_of(0).id)
-	friend_seat = HumanSeat.new(1 if mode == Link.Mode.VERSUS else 0, sim.centre_of(1).id)
-	if mode == Link.Mode.COOP:
-		HumanSeat.share(host_seat, friend_seat, sim)
-	host.start_match(mode, League.Matchup.new(), 4, 1, rules, config, sim.tuning)
+	host.start_match(League.Matchup.new(), 4, 1, rules, config, sim.tuning)
+	for who: Person in host.crew:
+		seats.append(HumanSeat.new(who.team, 0))
+	HumanSeat.share(seats, sim)
 	for i: int in 120:
 		wait()
 	host.set_ready()
-	if friend.playback == null:
-		problems.append("the match never started")
-		return
-	friend.set_ready()
+	for pal: Pal in pals:
+		if pal.link.playback == null:
+			problems.append("the match never started")
+			return
+		pal.link.set_ready()
 	for i: int in 120:
 		wait()
 
@@ -83,37 +141,63 @@ func _init(ping: float, jitter: float, loss: float, mode: Link.Mode = Link.Mode.
 func wait() -> void:
 	now += 1000.0 / 60.0
 	host.poll(now)
-	friend.poll(now)
+	for pal: Pal in pals:
+		if not pal.gone and not pal.frozen:
+			pal.link.poll(now)
 
 
 func tick() -> void:
 	wait()
 	_tick_host()
-	_tick_friend()
+	for i: int in pals.size():
+		if not pals[i].gone and not pals[i].frozen:
+			_tick_friend(i)
+
+
+func _on_left(who: Person, _why: String) -> void:
+	var at: int = host.crew.find(who)
+	if at >= 0 and at < seats.size():
+		seats[at].gone = true
 
 
 func _tick_host() -> void:
 	var inputs: Array[SkaterInput] = []
 	inputs.resize(sim.skaters.size())
-	inputs[host_seat.skater] = null
-	var order: PressReader.Order = host.take_order()
-	if order != null:
+	var orders: Array[PressReader.Order] = host.take_orders()
+	for i: int in orders.size():
+		var order: PressReader.Order = orders[i]
+		if order == null:
+			continue
+		var pal: Pal = pals[i - 1]
+		pal.key_delay.append((pal.link._own_tick - order.number) * 1000.0 / 60.0)
 		if order.switched:
-			arrived[InputFrame.Press.SWITCH] += 1
-			friend_seat.switch_player(sim)
-		for i: int in InputFrame.BUTTONS:
-			arrived[i] += int(order.down[i] and not _host_down[i])
-			_host_down[i] = order.down[i]
+			pal.arrived[InputFrame.Press.SWITCH] += 1
+			seats[i].switch_player(sim)
+	for i: int in orders.size():
+		var order: PressReader.Order = orders[i]
+		if order == null:
+			continue
+		var pal: Pal = pals[i - 1]
+		for k: int in InputFrame.BUTTONS:
+			pal.arrived[k] += int(order.down[k] and not pal._host_down[k])
+			pal._host_down[k] = order.down[k]
 		var theirs: SkaterInput = order.input()
-		friend_seat.assist(theirs, sim)
-		inputs[friend_seat.skater] = theirs
+		seats[i].assist(theirs, sim)
+		inputs[seats[i].skater] = theirs
 	sim.tick(inputs)
-	host_seat.follow_play(sim)
-	friend_seat.follow_play(sim)
+	var ids: Array[int] = []
+	for seat: HumanSeat in seats:
+		seat.follow_play(sim)
+	for i: int in seats.size():
+		ids.append(-1 if seats[i].gone else seats[i].skater)
+		if not seats[i].gone:
+			shared += int(ids.find(ids[i]) != i) + int(sim.skaters[ids[i]].team != seats[i].team)
 	stats.update(sim)
 	for e: SimEvent in sim.events:
 		host_events.append(_name(e, null))
-	host.after_tick(sim, [host_seat.skater, friend_seat.skater])
+	host.after_tick(sim, ids)
+	if sim.tick_count % int(host.tuning.send_every) == 0:
+		_weigh(ids)
 	play_ticks += int(sim.phase == MatchSim.Phase.PLAY)
 	var spots := PackedVector2Array()
 	for s: SkaterState in sim.skaters:
@@ -123,65 +207,83 @@ func _tick_host() -> void:
 	truth.erase(sim.tick_count - 200)
 
 
-func _tick_friend() -> void:
-	var me: int = friend.seat_now().skater
-	var input: SkaterInput = _think(me)
+## What was just sent to each of them.
+func _weigh(ids: Array[int]) -> void:
+	var body := Packet.new()
+	body.put_u16(0)
+	Snapshot.write(body, sim, ids, 0, 0)
+	for g: Guest in host.guests:
+		if g.is_playing():
+			var p: Packet = Packet.from(body.bytes.duplicate())
+			g.mail.write(p)
+			sizes.append(p.bytes.size())
+
+
+func _tick_friend(which: int = 0) -> void:
+	var pal: Pal = pals[which]
+	var link: JoinLink = pal.link
+	var me: int = link.seat_now().skater
+	var input: SkaterInput = _think(pal, me)
 	var switched: bool = switching and _rng.randf() < 0.01
-	pressed[InputFrame.Press.SWITCH] += int(switched)
+	pal.pressed[InputFrame.Press.SWITCH] += int(switched)
 	var down: Array[bool] = [input.shoot, input.pass_puck, input.saucer, input.deke, input.toe_drag, input.spin]
 	for i: int in InputFrame.BUTTONS:
-		pressed[i] += int(down[i] and not _was_pressed[i])
-	_was_pressed = down
-	var before: Vector2 = view.skaters[me].pos
-	var puck_before: Vector3 = view.puck.pos
-	friend.step(input, switched)
-	friend_stats.update(view)
+		pal.pressed[i] += int(down[i] and not pal._was_pressed[i])
+	pal._was_pressed = down
+	var before: Vector2 = pal.view.skaters[me].pos
+	var puck_before: Vector3 = pal.view.puck.pos
+	link.step(input, switched)
+	pal.stats.update(pal.view)
+	pal.view_delay.append((sim.tick_count - link.playback.at) * 1000.0 / 60.0)
 	var placed: bool = false
-	for e: SimEvent in view.events:
-		friend_events.append(_name(e, friend.side))
+	for e: SimEvent in pal.view.events:
+		pal.events.append(_name(e, link.side))
 		placed = placed or e.type == SimEvent.FACEOFF_SET
-	if view.phase == MatchSim.Phase.PLAY and not placed:
-		if friend.seat_now().skater == me:
-			jumps.append(maxf(before.distance_to(view.skaters[me].pos) - view.skaters[me].vel.length() / 60.0, 0.0))
-		puck_jumps.append(maxf(puck_before.distance_to(view.puck.pos) - view.puck.vel.length() / 60.0, 0.0))
-	_compare()
+	if pal.view.phase == MatchSim.Phase.PLAY and not placed:
+		if link.seat_now().skater == me:
+			pal.jumps.append(maxf(before.distance_to(pal.view.skaters[me].pos) - pal.view.skaters[me].vel.length() / 60.0, 0.0))
+		pal.puck_jumps.append(maxf(puck_before.distance_to(pal.view.puck.pos) - pal.view.puck.vel.length() / 60.0, 0.0))
+	_compare(pal)
 
 
 ## The newest snapshot has to say the same as the host's real state on that tick.
-func _compare() -> void:
-	var n: Snapshot = friend.playback.newest
+func _compare(pal: Pal) -> void:
+	var n: Snapshot = pal.link.playback.newest
 	if n == null or not truth.has(n.tick):
 		return
-	compared += 1
+	pal.compared += 1
 	var spots: PackedVector2Array = truth[n.tick]
+	var side: Side = pal.link.side
 	for i: int in sim.skaters.size():
-		worst_desync = maxf(worst_desync, n.skaters[friend.side.skater(i)].pos.distance_to(friend.side.flat(spots[i])))
-	worst_desync = maxf(worst_desync, n.puck.flat_pos().distance_to(friend.side.flat(spots[-1])))
+		pal.worst_desync = maxf(pal.worst_desync, n.skaters[side.skater(i)].pos.distance_to(side.flat(spots[i])))
+	pal.worst_desync = maxf(pal.worst_desync, n.puck.flat_pos().distance_to(side.flat(spots[-1])))
 
 
-## Plays from what is on the friend's own screen.
-func _think(me: int) -> SkaterInput:
-	if friend.playback.newest == null:
+## Plays from what is on his own screen.
+func _think(pal: Pal, me: int) -> SkaterInput:
+	if pal.link.playback.newest == null:
 		return SkaterInput.new()
-	view.plans[0].update(view)
-	var input: SkaterInput = view._brains[me].think(view, view.skaters[me])
-	if view.fight != null and view.fight.stage == Fight.Stage.OFFER:
+	var shown: MatchSim = pal.view
+	shown.plans[0].update(shown)
+	var input: SkaterInput = shown._brains[me].think(shown, shown.skaters[me])
+	if shown.fight != null and shown.fight.stage == Fight.Stage.OFFER:
 		# He answers for his man, whoever he is skating as himself.
-		for m: Fight.Man in view.fight.men:
-			input.protect = input.protect or (view.skaters[m.id].team == 0 and m.will and view.fight.clock < 2.0)
+		for m: Fight.Man in shown.fight.men:
+			input.protect = input.protect or (shown.skaters[m.id].team == 0 and m.will and shown.fight.clock < 2.0)
 	return input
 
 
-func _build_friend(offer: JoinLink.Offer) -> void:
+func _build_friend(offer: JoinLink.Offer, which: int) -> void:
+	var link: JoinLink = pals[which].link
 	var real: MatchConfig = GameSettings.config_for(offer.minutes, offer.rules)
-	friend.side = Side.new(offer.mode == Link.Mode.VERSUS, [real.skaters_team_0, real.skaters_team_1])
-	var config: MatchConfig = friend.side.config(real)
-	view = _copy(config, offer.tuning)
+	link.side = Side.new(offer.turned, [real.skaters_team_0, real.skaters_team_1])
+	var config: MatchConfig = link.side.config(real)
+	pals[which].view = _copy(config, offer.tuning)
 	var ahead: MatchConfig = config.duplicate() as MatchConfig
 	ahead.ref_strictness = 0.0
 	ahead.offside = false
 	ahead.icing = false
-	friend.begin(view, _copy(ahead, offer.tuning), _copy(config, offer.tuning))
+	link.begin(pals[which].view, _copy(ahead, offer.tuning), _copy(config, offer.tuning))
 
 
 func _copy(config: MatchConfig, sim_tuning: SimTuning) -> MatchSim:

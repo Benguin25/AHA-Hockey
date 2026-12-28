@@ -1,7 +1,7 @@
 class_name InvitePage
 extends Control
 ## The invite to copy and send if you host, or a box to type or paste one into if
-## you join. The host also waits here until his friend is in.
+## you join. The host also waits here until his first friend is in. The same invite is for all of them.
 
 signal main_pressed
 ## What is in the box, once he wants to join with it.
@@ -18,6 +18,7 @@ var _next: Button
 var _status: Label
 var _other: Button
 var _ring: ButtonRing
+var _was_in: bool = false
 
 
 func build(picture: String) -> void:
@@ -29,7 +30,7 @@ func build(picture: String) -> void:
 	_field = UiKit.placed(stage, "", 48, Rect2(408, 468, 772, 120), Color.WHITE, UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 	_build_box(stage)
 	_main = UiKit.pill(stage, "", 67, Rect2(1220, 468, 292, 120), Color.WHITE, UiKit.INK, 0)
-	_next = UiKit.pill(stage, "Next", 80, Rect2(810, 468, 300, 120), Color.WHITE, UiKit.INK, 0)
+	_next = UiKit.pill(stage, "Next", 80, Rect2(1536, 468, 240, 120), Color.WHITE, UiKit.INK, 0)
 	_status = UiKit.placed(stage, "", 43, Rect2(260, 622, 1400, 160), UiKit.SOFT)
 	_status.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -102,7 +103,7 @@ func ask(title: String, hint: String, other: String, status: String) -> void:
 	_name_main()
 
 
-## No words for a button leave it out. With the friend in there is only Next.
+## No words for a button leave it out. With a friend in there is Next too, and room for more.
 func say(title: String, field: String, button: String, can_press: bool, other: String, status: String, is_in: bool = false, asks: bool = false) -> void:
 	_title.text = title
 	_field.text = field
@@ -111,13 +112,17 @@ func say(title: String, field: String, button: String, can_press: bool, other: S
 	_main.disabled = not can_press
 	_main.modulate.a = 1.0 if can_press else 0.4
 	_other.text = other
-	_field.visible = not is_in and not asks
+	_field.visible = not asks
 	# Hidden for a moment it would lose the cursor while he types.
 	_box.visible = asks
-	_main.visible = not is_in
+	_main.visible = true
 	_next.visible = is_in
-	_other.visible = other != "" and not is_in
-	_ring.refresh(_next if is_in else _main)
+	_other.visible = other != ""
+	if is_in and not _was_in and is_visible_in_tree():
+		_ring.open(_next)
+	else:
+		_ring.refresh(_next if is_in else _main)
+	_was_in = is_in
 
 
 func open() -> void:

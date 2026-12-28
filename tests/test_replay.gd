@@ -120,7 +120,7 @@ func test_online_both_have_to_see_it_or_skip_it() -> void:
 	m.host.set_hurry()
 	for i: int in 60:
 		m.wait()
-	check(m.friend.hurry_there and not m.friend.hurried(), "the friend should know who is in a hurry")
+	check(m.friend.people[0].hurry and not m.friend.hurried(), "the friend should know who is in a hurry")
 	m.host.set_seen()
 	for i: int in 60:
 		m.wait()

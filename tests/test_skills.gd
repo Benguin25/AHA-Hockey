@@ -128,12 +128,12 @@ func test_he_plays_online_for_the_friend_too() -> void:
 	for mode: Link.Mode in [Link.Mode.VERSUS, Link.Mode.COOP]:
 		var got: Array[JoinLink.Offer] = []
 		var m := NetMatch.new(40.0, 0.0, 0.0, mode, 1, GameSettings.new().rules(), _player())
-		check(m.problems.is_empty() and m.host.guest != null and m.host.guest.same(_player()), "the host never met him")
+		check(m.problems.is_empty() and m.host.guests[0].star != null and m.host.guests[0].star.same(_player()), "the host never met him")
 		m.friend.match_offered.connect(func(offer: JoinLink.Offer) -> void: got.append(offer))
 		var teams := League.Matchup.new()
 		teams.invite(0, _player("BEN", 7))
-		teams.invite(1 if mode == Link.Mode.VERSUS else 0, m.host.guest)
-		m.host.start_match(mode, teams, 4, 1, m.rules, GameSettings.config_for(4, m.rules), m.sim.tuning)
+		teams.invite(1 if mode == Link.Mode.VERSUS else 0, m.host.guests[0].star)
+		m.host.start_match(teams, 4, 1, m.rules, GameSettings.config_for(4, m.rules), m.sim.tuning)
 		for i: int in 60:
 			m.wait()
 		check(got.size() == 1, "the offer did not arrive")

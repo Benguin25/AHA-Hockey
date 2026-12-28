@@ -1,0 +1,256 @@
+extends TestCase
+## More than two people in one online game: the lobby, their sides, and who plays whom.
+
+
+## A host and some friends, all in the lobby.
+class Lobby:
+	extends RefCounted
+	var host: HostLink
+	var friends: Array[JoinLink] = []
+	var refused := PackedStringArray()
+	var hall: LoopTransport = LoopTransport.hall()
+	var now: float = 0.0
+
+	func _init(count: int, mode: Link.Mode, players: int = 0) -> void:
+		var t: NetTuning = load("res://tuning/net.tres") as NetTuning
+		host = HostLink.new(hall, t)
+		host.name_here = "BEN"
+		var setup := LobbySetup.new()
+		setup.mode = mode
+		setup.rules = GameSettings.new().rules()
+		setup.rules[0] = players
+		host.propose(setup)
+		for i: int in count:
+			add("PAL%d" % (i + 1))
+
+	func add(name: String) -> JoinLink:
+		var made := JoinLink.new(hall.let_in(), host.tuning)
+		made.name_here = name
+		made.failed.connect(func(why: String) -> void: refused.append(why))
+		friends.append(made)
+		talk()
+		return made
+
+	func talk() -> void:
+		for i: int in 6:
+			now += 20.0
+			host.poll(now)
+			for f: JoinLink in friends:
+				f.poll(now)
+
+	func all_ready() -> void:
+		for f: JoinLink in friends:
+			f.set_stage(Link.Stage.READY)
+		talk()
+
+	func start() -> void:
+		var config: MatchConfig = GameSettings.config_for(4, host.setup.rules)
+		host.start_match(League.Matchup.new(), 4, 1, host.setup.rules, config, load("res://tuning/sim.tres") as SimTuning)
+		talk()
+
+	func names(link: Link, team: int) -> String:
+		var found := PackedStringArray()
+		for who: Person in link.people:
+			if who.team == team:
+				found.append(who.name)
+		return " ".join(found)
+
+
+func test_everybody_sees_everybody() -> void:
+	var l := Lobby.new(3, Link.Mode.VERSUS)
+	for link: Link in [l.host, l.friends[0], l.friends[1], l.friends[2]] as Array[Link]:
+		check(l.names(link, 0) + " | " + l.names(link, 1) == "BEN PAL3 | PAL1 PAL2", "somebody sees %s | %s" % [l.names(link, 0), l.names(link, 1)])
+	check(not l.host.can_start(), "it could start before anybody was ready")
+	l.friends[0].set_stage(Link.Stage.READY)
+	l.friends[1].set_stage(Link.Stage.READY)
+	l.talk()
+	check(not l.host.can_start() and l.friends[2].people[1].status() == "READY", "one is not ready yet, and the others should see who is")
+	l.friends[2].set_stage(Link.Stage.READY)
+	l.talk()
+	check(l.host.can_start(), "all are ready")
+
+
+func test_a_fifth_is_told_that_it_is_full() -> void:
+	var l := Lobby.new(3, Link.Mode.VERSUS)
+	l.add("LATE")
+	check(l.host.people.size() == 4 and l.refused.size() == 1 and l.refused[0].contains("full"), "he heard %s" % l.refused)
+
+
+func test_one_name_twice() -> void:
+	var l := Lobby.new(1, Link.Mode.VERSUS)
+	l.add("BEN")
+	check(l.host.people[2].name == "BEN 2" and l.friends[0].people[2].name == "BEN 2", "he is called " + l.host.people[2].name)
+
+
+func test_sides_are_free_and_have_room_for_the_skaters_only() -> void:
+	var l := Lobby.new(3, Link.Mode.COOP)
+	check(l.names(l.host, 0) == "BEN PAL1 PAL2" and l.names(l.host, 1) == "PAL3", "3 on 3 has no room for four on one side: " + l.names(l.host, 0))
+	check(l.host.setup.mode == Link.Mode.VERSUS, "somebody plays against the host, so it is versus")
+	l.friends[2].ask_side(0)
+	l.talk()
+	check(l.host.people[3].team == 1 and l.friends[2].myself.team == 1, "a fourth man on a side of three")
+	l.friends[0].ask_side(1)
+	l.talk()
+	check(l.names(l.friends[1], 1) == "PAL1 PAL3", "he did not get to the other side")
+	# When the host changes sides, it is the others who end up across from him.
+	l.host.choose_side(l.host.myself, 1)
+	l.talk()
+	check(l.names(l.friends[1], 0) == "BEN PAL1 PAL3" and l.names(l.host, 1) == "PAL2", "the host is with " + l.names(l.host, 0))
+	var five := Lobby.new(3, Link.Mode.COOP, 1)
+	check(five.names(five.host, 0) == "BEN PAL1 PAL2 PAL3" and five.host.setup.mode == Link.Mode.COOP, "5 on 5 has room for all")
+	five.all_ready()
+	check(five.host.can_start(), "all ready")
+	var small: LobbySetup = five.host.setup.copy()
+	small.rules[0] = 0
+	five.host.propose(small)
+	five.all_ready()
+	check(not five.host.fits() and not five.host.can_start(), "four on a side of three may not start")
+
+
+func test_changing_sides_means_ready_again() -> void:
+	var l := Lobby.new(2, Link.Mode.VERSUS)
+	l.all_ready()
+	check(l.host.can_start(), "not ready")
+	l.friends[0].ask_side(0)
+	l.talk()
+	check(not l.host.can_start(), "still ready on another side")
+
+
+func test_who_comes_late_waits_in_the_lobby() -> void:
+	var l := Lobby.new(1, Link.Mode.VERSUS)
+	l.all_ready()
+	l.start()
+	var late: JoinLink = l.add("LATE")
+	check(late.connected and not late.myself.in_match and l.host.crew.size() == 2, "he is in the middle of the game")
+	check(late.people[0].status() == "LOADING", "he should see that a game is on, not " + late.people[0].status())
+	l.host.set_ready()
+	l.friends[0].set_ready()
+	l.talk()
+	check(l.host.playing() and l.friends[0].playing(), "the game waits for somebody who is not in it")
+	l.friends[0].leave()
+	l.friends.remove_at(0)
+	l.talk()
+	check(not l.host.connected and l.host.people.size() == 2, "nobody is left in the game")
+	l.host.set_stage(Link.Stage.LOBBY)
+	late.set_stage(Link.Stage.READY)
+	l.talk()
+	check(l.host.connected and l.host.can_start(), "he should be in the next one")
+
+
+func test_pauses_replays_and_skips_count_for_all() -> void:
+	var l := Lobby.new(3, Link.Mode.VERSUS)
+	l.all_ready()
+	l.start()
+	var links: Array[Link] = [l.host, l.friends[0], l.friends[1], l.friends[2]]
+	for link: Link in links:
+		check(not link.playing(), "playing before all are there")
+		link.set_ready()
+		l.talk()
+	for link: Link in links:
+		check(link.playing() and not link.paused(), "not playing")
+	l.friends[1].set_paused(true)
+	l.friends[2].set_paused(true)
+	l.talk()
+	l.friends[1].set_paused(false)
+	l.talk()
+	for link: Link in links:
+		check(link.paused(), "one of the two is still paused")
+	check(l.host.names_of(&"paused", true) == "PAL3", "it waits for " + l.host.names_of(&"paused", true))
+	l.friends[2].set_paused(false)
+	l.host.call_replay()
+	l.talk()
+	for i: int in 4:
+		check(links.all(func(link: Link) -> bool: return link.in_replay() and not link.skipped()), "skipped after %d" % i)
+		links[i].set_skip()
+		l.talk()
+	check(links.all(func(link: Link) -> bool: return link.skipped()), "all four skipped")
+	for link: Link in links:
+		link.set_seen()
+	l.talk()
+	check(links.all(func(link: Link) -> bool: return not link.in_replay()), "still in the replay")
+
+
+## Nobody waits long for one whose line is stuck, once the host has seen the replay.
+func test_a_stuck_line_does_not_hold_up_the_replay() -> void:
+	var l := Lobby.new(2, Link.Mode.VERSUS)
+	l.all_ready()
+	l.start()
+	for link: Link in [l.host, l.friends[0], l.friends[1]] as Array[Link]:
+		link.set_ready()
+	l.talk()
+	l.host.call_replay()
+	l.talk()
+	l.host.set_seen()
+	l.friends[0].set_seen()
+	l.talk()
+	check(l.host.in_replay(), "he gets a moment")
+	l.now += HostLink.PATIENCE_MSEC
+	l.talk()
+	check(not l.host.in_replay() and not l.friends[0].in_replay(), "everybody still waits")
+
+
+func test_the_host_leaves() -> void:
+	var l := Lobby.new(3, Link.Mode.VERSUS)
+	var heard: Array[int] = [0]
+	for f: JoinLink in l.friends:
+		f.host_lost.connect(func(why: String) -> void: heard[0] += int(why != ""))
+	l.all_ready()
+	l.start()
+	l.host.leave()
+	l.talk()
+	check(heard[0] == 3, "only %d heard it" % heard[0])
+
+
+## Many whole minutes of everything that moves people about, with four people on one side of three
+## and of five skaters: injuries, penalties, lines over the boards, fights.
+func test_no_two_people_get_one_skater_3_on_3() -> void:
+	_mix_up(false)
+
+
+func test_no_two_people_get_one_skater_5_on_5() -> void:
+	_mix_up(true)
+
+
+func _mix_up(five: bool) -> void:
+	var watched: int = 0
+	var config: MatchConfig = GameSettings.config_for(4, [1 if five else 0, 3, 1, 1, 2, 3, 3, 2, 3, 2] as Array[int])
+	var sim := MatchSim.new(load(config.rink_file) as RinkSpec, load("res://tuning/sim.tres") as SimTuning, config, 9, NetMatch._levels(), load(config.ai_file) as AiTuning)
+	var seats: Array[HumanSeat] = []
+	for i: int in 4 if five else 3:
+		seats.append(HumanSeat.new(0, 0))
+	HumanSeat.share(seats, sim)
+	var nobody: Array[SkaterInput] = []
+	nobody.resize(sim.skaters.size())
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	for tick: int in 60 * 60 * 4:
+		if sim.phase == MatchSim.Phase.OVER:
+			break
+		# Now and then two sit at once, so there are more people than men.
+		if tick % 2400 == 1200 and sim.phase == MatchSim.Phase.PLAY:
+			for id: int in 2:
+				sim.ref.penalties.append(Penalty.new(id, 0, "hooking", 12.0, false))
+				sim.skaters[id].place = SkaterState.Place.BOX
+			sim.count_players()
+		if rng.randf() < 0.02:
+			seats[rng.randi() % seats.size()].switch_player(sim)
+		sim.tick(nobody)
+		for seat: HumanSeat in seats:
+			seat.follow_play(sim)
+		var taken: Dictionary[int, bool] = {}
+		var free: bool = false
+		for seat: HumanSeat in seats:
+			check(not taken.has(seat.skater) and sim.skaters[seat.skater].team == 0, "tick %d: skater %d twice, or of the wrong team" % [tick, seat.skater])
+			taken[seat.skater] = true
+		for s: SkaterState in sim.active:
+			free = free or s.team == 0 and s.place == SkaterState.Place.ICE and not taken.has(s.id)
+		for seat: HumanSeat in seats:
+			if seat.is_watching(sim):
+				watched += 1
+				check(not free, "tick %d: %d watches while a man is free: %s, on the ice %s" % [tick, seat.turn, seats.map(func(x: HumanSeat) -> int: return x.skater), sim.active.map(func(x: SkaterState) -> Array: return [x.id, x.place])])
+		if not failures.is_empty():
+			return
+	HumanSeat.part(seats)
+	print("      ticks somebody watched: %d" % watched)
+	check(watched > 0, "nobody ever had to watch, so that was not tested")
+

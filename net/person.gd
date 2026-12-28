@@ -1,0 +1,98 @@
+class_name Person
+extends RefCounted
+## Somebody in an online game, as everybody's screen knows him. The host is at place 0.
+
+const FLAGS: Array[StringName] = [&"in_match", &"ready", &"paused", &"seen", &"skip", &"hurry"]
+
+var place: int = 0
+## Empty until he has said it.
+var name: String = ""
+## 0 plays with the host, 1 against him. The same on everybody's PC.
+var team: int = 0
+var stage: Link.Stage = Link.Stage.LOBBY
+## He plays in the match that is on. Whoever comes in later waits in the lobby.
+var in_match: bool = false
+## His game is drawn and his intro is over.
+var ready: bool = false
+var paused: bool = false
+## Done with the replay, or wants to skip it.
+var seen: bool = true
+var skip: bool = false
+## Wants to skip the men who mend the glass.
+var hurry: bool = false
+## To the host and back, in ms. The host has none.
+var ping: int = 0
+var line: LineQuality.Level = LineQuality.Level.GOOD
+
+
+func _init(p_place: int = 0, p_team: int = 0) -> void:
+	place = p_place
+	team = p_team
+
+
+func title() -> String:
+	return name if name != "" else "Your friend"
+
+
+func begin_match() -> void:
+	in_match = true
+	stage = Link.Stage.PLAYING
+	ready = false
+	paused = false
+	seen = true
+	skip = false
+	hurry = false
+
+
+## JOINING, READY, NOT READY, LOADING, PLAYING, PAUSED or AFTER GAME.
+func status() -> String:
+	if name == "" and place > 0:
+		return "JOINING"
+	match stage:
+		Link.Stage.READY:
+			return "READY"
+		Link.Stage.PLAYING:
+			return "PAUSED" if paused else "PLAYING" if ready else "LOADING"
+		Link.Stage.RESULTS:
+			return "AFTER GAME"
+	# The host decides when it starts, so he is always ready.
+	return "READY" if place == 0 else "NOT READY"
+
+
+func write(p: Packet) -> void:
+	p.put_u8(place)
+	p.put_u8(team)
+	p.put_u8(stage)
+	var bits: int = 0
+	for i: int in FLAGS.size():
+		bits |= int(bool(get(FLAGS[i]))) << i
+	p.put_u8(bits)
+	p.put_u16(mini(ping, 0xffff))
+	p.put_u8(line)
+	write_name(p, name)
+
+
+## Null if it makes no sense.
+static func read(p: Packet) -> Person:
+	var made := Person.new(p.get_u8(), p.get_u8())
+	var raw_stage: int = p.get_u8()
+	var bits: int = p.get_u8()
+	for i: int in FLAGS.size():
+		made.set(FLAGS[i], bits >> i & 1 != 0)
+	made.ping = p.get_u16()
+	var quality: int = p.get_u8()
+	made.name = read_name(p)
+	if p.bad or made.place >= Link.MOST_PEOPLE or made.team > 1 or raw_stage >= Link.Stage.size() or quality >= LineQuality.Level.size():
+		return null
+	made.stage = raw_stage as Link.Stage
+	made.line = quality as LineQuality.Level
+	return made
+
+
+static func write_name(p: Packet, words: String) -> void:
+	p.put_text(words.left(GameSettings.NAME_LENGTH))
+
+
+static func read_name(p: Packet) -> String:
+	var words: String = p.get_text()
+	return GameSettings.clean_name(words) if words != "" else ""

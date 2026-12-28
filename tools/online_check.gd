@@ -1,8 +1,8 @@
 extends Node
-## One of two real copies of the game playing each other on this PC, with the
+## One of two to four real copies of the game playing each other on this PC, with the
 ## computer at the keyboard. tools/online_check.ps1 starts both.
-## Args after "--": role(host|friend) mode(versus|coop) ping leaver(host|friend|crash) folder
-## A sixth arg "door" makes the host call the friend with a friend code.
+## Args after "--": role(host|friend|friend2|friend3) mode(versus|coop) ping leaver(host|friend|crash) folder way people
+## The way "door" makes the host call the first friend with a friend code. The others use the invite.
 ## Leaver "crash" plays to the end, starts another game, and then the friend's dies without a goodbye.
 
 
@@ -21,6 +21,7 @@ class Bot:
 		return used
 
 
+const NAMES: Dictionary[String, String] = {"host": "HOSTY", "friend": "BUDDY", "friend2": "PALTWO", "friend3": "PALTHREE"}
 var _main: Main
 var _args: PackedStringArray
 var _folder: String
@@ -42,10 +43,14 @@ func _ready() -> void:
 	_main.settings.refs = GameSettings.preset(GameSettings.NORMAL).refs
 	_main.settings.picks = GameSettings.preset(GameSettings.NORMAL).picks.duplicate()
 	_main.settings.custom.clear()
+	if _people() > 2:
+		# One graphics card draws them all.
+		_main.settings.graphics = 0
+		_main._use_settings()
 	# Each of them brings a player he made.
 	var star := CreatedPlayer.new()
-	star.name = "HOSTSTAR" if _args[0] == "host" else "BUDSTAR"
-	star.number = 98 if _args[0] == "host" else 97
+	star.name = "HOSTSTAR" if _args[0] == "host" else NAMES[_args[0]].left(5) + "STAR"
+	star.number = 98 if _args[0] == "host" else 97 - _args[0].hash() % 9
 	star.left = _args[0] == "host"
 	star.turn_skill(0, 20)
 	_main.settings.made = [star] as Array[CreatedPlayer]
@@ -65,7 +70,7 @@ func _process(delta: float) -> void:
 
 func _run() -> void:
 	var hosting: bool = _args[0] == "host"
-	var ticket: String = _folder + "/invite.txt"
+	var ticket: String = _folder + ("/invite_all.txt" if _args[0] in ["friend2", "friend3"] and _args[5] == "door" else "/invite.txt")
 	if hosting:
 		_main.menu.mode = Link.Mode.VERSUS if _args[1] == "versus" else Link.Mode.COOP
 		_main.menu.open_host()
@@ -77,11 +82,12 @@ func _run() -> void:
 			while not FileAccess.file_exists(ticket) or FileAccess.get_file_as_string(ticket) == "":
 				await get_tree().process_frame
 			_main.menu.friend_code_pasted.emit(FileAccess.get_file_as_string(ticket))
-		else:
-			FileAccess.open(ticket, FileAccess.WRITE).store_string(_main.online.invite)
+		if not _by_door() or _people() > 2:
+			FileAccess.open(_folder + "/invite_all.txt" if _by_door() else ticket, FileAccess.WRITE).store_string(_main.online.invite)
 		while not _main.online.connected():
 			await get_tree().process_frame
-		await _until(func() -> bool: return _main.online.status_there() == "NOT READY")
+		await _until(_all_in)
+		await get_tree().create_timer(0.3).timeout
 		await _shot("lobby_friend")
 		_main.menu.open_shared()
 		await _shot("rules")
@@ -108,22 +114,23 @@ func _run() -> void:
 		_main.menu.open_join()
 		if _by_door():
 			await _shot("before_code")
+			_main.online.player_name = NAMES[_args[0]]
 			_main.menu.friend_code_wanted.emit()
 			await _shot("code")
 			FileAccess.open(ticket, FileAccess.WRITE).store_string(_main.online.invite)
 		while not _by_door() and not FileAccess.file_exists(ticket) or FileAccess.get_file_as_string(ticket) == "":
 			await get_tree().process_frame
-		_main.online.player_name = "BUDDY"
+		_main.online.player_name = NAMES[_args[0]]
 		if not _by_door():
 			_main.menu.invite_pasted.emit(FileAccess.get_file_as_string(ticket))
 		await _shot("joining")
-		await _until(func() -> bool: return _main.online.setup() != null and _main.online.friend_name() == "HOSTY")
+		await _until(func() -> bool: return _main.online.setup() != null and _main.online.friend_name().begins_with("HOSTY"))
 		await get_tree().create_timer(0.4).timeout
 		await _shot("rules")
 		var first: int = _main.online.setup().minutes
 		await _until(func() -> bool: return _main.online.setup().minutes != first)
 		await get_tree().create_timer(0.8).timeout
-		print("friend: watches the rules %s, on line %d" % [_main.menu._page == Menu.Page.RULES, _main.menu._rules_list.line])
+		print("%s: watches the rules %s, on line %d" % [_args[0], _main.menu._page == Menu.Page.RULES, _main.menu._rules_list.line])
 		await _shot("rules_changed")
 		await _until(func() -> bool: return _main.menu._page == Menu.Page.TEAMS)
 		await get_tree().create_timer(0.5).timeout
@@ -134,9 +141,19 @@ func _run() -> void:
 				_main.menu._teams.change(1)
 			await get_tree().create_timer(1.0).timeout
 			await _shot("lobby_picked")
-		print("friend: plays %d in %d against %d in %d" % [_main.menu.lineup.team, _main.menu.lineup.wear.x, _main.menu.lineup.foe, _main.menu.lineup.wear.y])
+		print("%s: plays %d in %d against %d in %d" % [_args[0], _main.menu.lineup.team, _main.menu.lineup.wear.x, _main.menu.lineup.foe, _main.menu.lineup.wear.y])
+		if _people() == 4 and _args[1] == "versus":
+			# Two on two, whoever came in first. One after the other, so there is room.
+			var order: int = ["friend2", "friend", "friend3"].find(_args[0])
+			await get_tree().create_timer(0.3 + order * 0.6).timeout
+			var wanted: int = 0 if order == 0 else 1
+			if _main.online.link().myself.team != wanted:
+				_main.menu._teams.switch_side()
+			await _until(func() -> bool: return _main.online.link().myself.team == wanted)
+			await _shot("switched")
+		await get_tree().create_timer(2.5).timeout
 		_main.menu.ready_pressed.emit()
-		await get_tree().process_frame
+		await get_tree().create_timer(0.3).timeout
 		await _shot("lobby_ready")
 	while _main._demo:
 		await get_tree().process_frame
@@ -160,12 +177,12 @@ func _run() -> void:
 		while _main.sim.tick_count < tick:
 			await get_tree().physics_frame
 		await _shot("play_%d" % tick)
-	if not hosting:
+	if _args[0] == "friend":
 		_main.menu.open_pause(Menu.Role.FRIEND, _main.sim)
 		_main.online.link().set_paused(true)
 	await get_tree().create_timer(0.7).timeout
 	await _shot("paused")
-	if not hosting:
+	if _args[0] == "friend":
 		_main._resume()
 	_frames.clear()
 	await get_tree().create_timer(4.0).timeout
@@ -179,13 +196,21 @@ func _run() -> void:
 		_main.online.close()
 		get_tree().quit()
 		return
-	while _main.online.link() != null:
-		await get_tree().process_frame
+	if _args[3] == "host":
+		await _until(func() -> bool: return _main._demo)
+		await get_tree().create_timer(1.0).timeout
+		await _shot("host_gone")
+		print("%s: the host left: in the menu %s, it says '%s'" % [_args[0], _main.menu.visible, _main.online.status])
+		get_tree().quit()
+		return
+	await _until(func() -> bool: return _main.online.link().people.size() < _people())
 	await get_tree().create_timer(1.0).timeout
-	await _shot("alone")
+	await _shot("one_left")
 	var before: int = _main.sim.tick_count
 	await get_tree().create_timer(2.0).timeout
-	print("%s: after the other left: connected %s, ticks went on by %d" % [_args[0], _main.online.connected(), _main.sim.tick_count - before])
+	print("%s: after one left: connected %s, ticks went on by %d" % [_args[0], _main.online.connected(), _main.sim.tick_count - before])
+	# Everybody else is done here too.
+	await get_tree().create_timer(4.0 if hosting else 0.5).timeout
 	_main.online.close()
 	get_tree().quit()
 
@@ -226,19 +251,30 @@ func _to_the_end(hosting: bool) -> void:
 		await get_tree().physics_frame
 	await _shot("second_game")
 	print("%s: second game runs, score %s" % [_args[0], _main.sim.score])
-	if not hosting:
+	if _args[0] == "friend":
 		OS.kill(OS.get_process_id())
 	var since: int = Time.get_ticks_msec()
-	while _main.online.link() != null:
-		await get_tree().process_frame
+	await _until(func() -> bool: return _main.online.link().people.size() < _people())
 	var before: int = _main.sim.tick_count
 	await get_tree().create_timer(1.0).timeout
-	print("host: noticed the crash after %.1f s, game went on by %d ticks" % [(Time.get_ticks_msec() - since) / 1000.0 - 1.0, _main.sim.tick_count - before])
+	await _shot("after_crash")
+	print("%s: noticed the crash after %.1f s, game went on by %d ticks" % [_args[0], (Time.get_ticks_msec() - since) / 1000.0 - 1.0, _main.sim.tick_count - before])
+	await get_tree().create_timer(4.0 if hosting else 0.5).timeout
 	get_tree().quit()
 
 
+func _people() -> int:
+	return int(_args[6])
+
+
+## Everybody is in and has said who he is.
+func _all_in() -> bool:
+	var others: Array[Person] = _main.online.link().others()
+	return others.size() == _people() - 1 and others.all(func(who: Person) -> bool: return who.status() == "NOT READY")
+
+
 func _by_door() -> bool:
-	return _args.size() > 5 and _args[5] == "door"
+	return _args[5] == "door" and _args[0] in ["host", "friend"]
 
 
 func _until(done: Callable) -> void:

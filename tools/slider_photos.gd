@@ -57,7 +57,7 @@ func _photograph(shot: Dictionary, moments: Array, trying: bool) -> void:
 		_eye.look_at_from_position(from, watch - right * from.distance_to(watch) * 0.2)
 		_eye.current = true
 		for view: SkaterView in _main._skater_views:
-			view.show_marks(false, false, false)
+			view.show_marks(false, false)
 		RenderingServer.render_loop_enabled = true
 		for i: int in 3:
 			await RenderingServer.frame_post_draw

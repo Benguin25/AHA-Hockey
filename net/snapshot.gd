@@ -14,6 +14,10 @@ const SKATER_FLAGS: Array[StringName] = [
 	&"toe_was_down", &"spin_was_down", &"flying", &"hurt", &"left"]
 
 const MOST_CALLS: int = 12
+const MOST_SEATS: int = 8
+## Where the number of the newest input stands in the message. It is all that differs
+## from one friend to the next, so the rest is only written once.
+const USED_AT: int = 4
 
 var tick: int = 0
 ## Number of the friend's newest input that this already includes.
@@ -28,8 +32,8 @@ var clock: float = 0.0
 var dead_timer: float = 0.0
 var faceoff_timer: float = 0.0
 var faceoff_spot := Vector2.ZERO
-## Which skater the host and the friend are playing.
-var seats: Array[int] = [0, 0]
+## Which skater each person is playing, the host first. -1 for somebody who left.
+var seats: Array[int] = []
 var puck := PuckState.new()
 var skaters: Array[SkaterState] = []
 var goalies: Array[GoalieState] = []
@@ -57,8 +61,9 @@ static func write(p: Packet, sim: MatchSim, seat_ids: Array[int], used: int, pla
 	p.put_half(sim.dead_timer)
 	p.put_half(sim.faceoff_timer)
 	p.put_flat(sim.faceoff_spot)
-	p.put_i8(seat_ids[0])
-	p.put_i8(seat_ids[1])
+	p.put_u8(seat_ids.size())
+	for id: int in seat_ids:
+		p.put_i8(id)
 	for axis: int in 3:
 		p.put_pos(sim.puck.pos[axis])
 	for axis: int in 3:
@@ -242,8 +247,11 @@ static func read(p: Packet, side: Side, tuning: SimTuning) -> Snapshot:
 	n.dead_timer = p.get_half()
 	n.faceoff_timer = p.get_half()
 	n.faceoff_spot = side.flat(p.get_flat())
+	var people: int = p.get_u8()
+	if people > MOST_SEATS:
+		return null
 	var ids: Array[int] = []
-	for i: int in 2:
+	for i: int in people:
 		ids.append(p.get_i8())
 	var at := Vector3.ZERO
 	for axis: int in 3:
@@ -287,13 +295,14 @@ static func read(p: Packet, side: Side, tuning: SimTuning) -> Snapshot:
 	n.phase = raw_phase as MatchSim.Phase
 	if n.phase == MatchSim.Phase.FIGHT and n.fight == null:
 		return null
-	n.seats = [side.skater(ids[0]), side.skater(ids[1])]
+	for i: int in people:
+		n.seats.append(side.skater(ids[i]))
 	n.puck.pos = side.place(at)
 	n.puck.vel = side.place(speed)
-	n.puck.carrier = side.skater(ids[2])
-	n.puck.last_touch = side.skater(ids[3])
-	n.puck.pass_from = side.skater(ids[4])
-	n.puck.pass_target = side.skater(ids[5])
+	n.puck.carrier = side.skater(ids[people])
+	n.puck.last_touch = side.skater(ids[people + 1])
+	n.puck.pass_from = side.skater(ids[people + 2])
+	n.puck.pass_target = side.skater(ids[people + 3])
 	n.puck.pass_team = side.team(passing)
 	return n
 
@@ -349,6 +358,8 @@ func load_into(sim: MatchSim) -> void:
 	# Only the host's referee stops play for broken glass or an injury.
 	sim.trouble_left = 0.0
 	sim.hurt_team = -1
+	# A pane it wrongly guessed broken would send everybody to the bench at the next stop.
+	sim.glass_out = false
 	sim.solo = null
 	sim.fight = null
 	if fight != null:

@@ -3,7 +3,11 @@ extends TestCase
 ## runs each of these on its own.
 
 const FIVE_MINUTES: int = 60 * 60 * 5
+const HALF_OF_FIVE: int = 60 * 150
 const THREE_MINUTES: int = 60 * 60 * 3
+## As GameSettings.rules(), with every penalty called.
+const EVERY_RULE_3: Array[int] = [0, 3, 1, 1, 2, 3, 3, 2, 3, 2]
+const EVERY_RULE_5: Array[int] = [1, 3, 1, 1, 2, 3, 3, 2, 3, 2]
 
 
 func _play(m: NetMatch, ticks: int) -> void:
@@ -15,28 +19,40 @@ func _play(m: NetMatch, ticks: int) -> void:
 			break
 		m.tick()
 	# Let the last messages land, without new presses.
-	m.tuning.fake_loss = 0.0
+	for p: NetMatch.Pal in m.pals:
+		p.tuning.fake_loss = 0.0
 	for i: int in 60:
 		m.wait()
 		m._tick_host()
-		m.friend.step(SkaterInput.new(), false)
-		for e: SimEvent in m.view.events:
-			m.friend_events.append(NetMatch._name(e, m.friend.side))
+		for p: NetMatch.Pal in m.pals:
+			if p.gone:
+				continue
+			p.link.step(SkaterInput.new(), false)
+			for e: SimEvent in p.view.events:
+				p.events.append(NetMatch._name(e, p.link.side))
 
 
 func _check_all(m: NetMatch, name: String) -> void:
-	print("      %s: %d lost, %d late, own skater: correction half %.3f, 95%% %.3f, worst %.2f m, jump 99%% %.3f, puck jump 99%% %.3f, score %s" % [
-		name, m.bad.lost, m.host.late, NetMatch.share_of(m.friend.corrections, 0.5), NetMatch.share_of(m.friend.corrections, 0.95),
-		NetMatch.share_of(m.friend.corrections, 1.0), NetMatch.share_of(m.jumps, 0.99), NetMatch.share_of(m.puck_jumps, 0.99), m.sim.score])
-	print("      presses made %s, arrived %s" % [m.pressed, m.arrived])
-	check(m.compared > 1000, "the friend's game got hardly any snapshots")
-	check(m.worst_desync < 0.01, "the two games disagree by %.3f m about the same tick" % m.worst_desync)
+	print("      %s: score %s" % [name, m.sim.score])
+	check(m.shared == 0, "two humans had the same skater, or one of the other team, %d times" % m.shared)
+	check(NetMatch.share_of(m.sizes, 1.0) <= EventMail.ROOM, "a message of %.0f bytes does not fit in one packet" % NetMatch.share_of(m.sizes, 1.0))
+	for i: int in m.pals.size():
+		if not m.pals[i].gone:
+			_check_one(m, m.pals[i], i + 1)
+
+
+func _check_one(m: NetMatch, p: NetMatch.Pal, number: int) -> void:
+	print("      friend %d: %d lost, key to host %.0f ms, own skater: correction half %.3f, 95%% %.3f, worst %.2f m, jump 99%% %.3f, puck jump 99%% %.3f" % [
+		number, p.bad.lost, NetMatch.share_of(p.key_delay, 0.5), NetMatch.share_of(p.link.corrections, 0.5), NetMatch.share_of(p.link.corrections, 0.95),
+		NetMatch.share_of(p.link.corrections, 1.0), NetMatch.share_of(p.jumps, 0.99), NetMatch.share_of(p.puck_jumps, 0.99)])
+	check(p.compared > 1000, "friend %d got hardly any snapshots" % number)
+	check(p.worst_desync < 0.01, "friend %d and the host disagree by %.3f m about the same tick" % [number, p.worst_desync])
 	for i: int in InputFrame.PRESSES:
-		check(m.pressed[i] == m.arrived[i], "button %d: pressed %d times, arrived %d" % [i, m.pressed[i], m.arrived[i]])
-	var shown: int = m.friend_events.size()
-	check(shown > m.host_events.size() - 40, "only %d of %d events shown" % [shown, m.host_events.size()])
-	check(m.host_events.slice(0, shown) == m.friend_events, "events differ or came in another order")
-	check(m.friend_stats.bad_numbers == 0, "bad numbers on the friend's side")
+		check(p.pressed[i] == p.arrived[i], "friend %d, button %d: pressed %d times, arrived %d" % [number, i, p.pressed[i], p.arrived[i]])
+	var shown: int = p.events.size()
+	check(shown > m.host_events.size() - 40, "friend %d: only %d of %d events shown" % [number, shown, m.host_events.size()])
+	check(m.host_events.slice(0, shown) == p.events, "friend %d: events differ or came in another order" % number)
+	check(p.stats.bad_numbers == 0, "bad numbers on friend %d's side" % number)
 
 
 ## Ten minutes in two halves, so they can run side by side.
@@ -65,23 +81,100 @@ func test_three_minutes_at_200_ms() -> void:
 
 
 func test_three_minutes_of_five_on_five_with_every_rule() -> void:
-	var m := NetMatch.new(120.0, 15.0, 2.0, Link.Mode.VERSUS, 6, [1, 3, 1, 1, 2, 3, 3, 2, 3, 2])
+	var m := NetMatch.new(120.0, 15.0, 2.0, Link.Mode.VERSUS, 6, EVERY_RULE_5)
 	_play(m, THREE_MINUTES)
 	_check_all(m, "5 on 5, 120 ms, 2% lost")
 	var seen: Dictionary[String, int] = {}
-	for e: String in m.friend_events:
+	for e: String in m.pals[0].events:
 		seen[e.get_slice(" ", 1)] = seen.get(e.get_slice(" ", 1), 0) + 1
 	print("      penalties %d, whistles %d" % [seen.get("penalty", 0), seen.get("whistle", 0)])
 
 
 func test_three_minutes_of_co_op() -> void:
 	var m := NetMatch.new(120.0, 15.0, 2.0, Link.Mode.COOP, 4)
-	var shared: int = 0
-	if m.problems.is_empty():
-		for i: int in THREE_MINUTES:
-			m.tick()
-			shared += int(m.host_seat.skater == m.friend_seat.skater)
-			shared += int(m.sim.skaters[m.friend_seat.skater].team != 0)
-	check(shared == 0, "both humans had the same skater for %d ticks" % shared)
-	_play(m, 1)
+	_play(m, THREE_MINUTES)
 	_check_all(m, "co-op, 120 ms, 2% lost")
+
+
+## Four people, ten minutes in quarters that run side by side.
+func test_four_people_two_on_two() -> void:
+	_two_on_two(21)
+
+
+func test_four_people_two_on_two_again() -> void:
+	_two_on_two(31)
+
+
+func _two_on_two(seed_value: int) -> void:
+	var m := NetMatch.new(120.0, 15.0, 2.0, Link.Mode.VERSUS, seed_value, EVERY_RULE_3, null, [1, 0, 1])
+	_play(m, HALF_OF_FIVE)
+	_check_all(m, "2 people on 2")
+
+
+func test_four_people_against_the_computer() -> void:
+	_against_the_computer(22)
+
+
+func test_four_people_against_the_computer_again() -> void:
+	_against_the_computer(32)
+
+
+func _against_the_computer(seed_value: int) -> void:
+	var m := NetMatch.new(120.0, 15.0, 2.0, Link.Mode.COOP, seed_value, EVERY_RULE_5, null, [0, 0, 0])
+	_play(m, HALF_OF_FIVE)
+	_check_all(m, "4 people against the computer, 5 on 5")
+
+
+func test_four_people_three_on_one() -> void:
+	var m := NetMatch.new(200.0, 25.0, 2.0, Link.Mode.VERSUS, 23, EVERY_RULE_3, null, [1, 1, 1])
+	_play(m, HALF_OF_FIVE)
+	_check_all(m, "1 person on 3, 200 ms")
+
+
+func test_four_people_five_on_five() -> void:
+	var m := NetMatch.new(60.0, 8.0, 2.0, Link.Mode.VERSUS, 24, EVERY_RULE_5, null, [1, 0, 1])
+	_play(m, HALF_OF_FIVE)
+	_check_all(m, "2 people on 2, 5 on 5, 60 ms")
+
+
+## One terrible line. The other two play as if he was not there.
+func test_one_bad_line_slows_nobody_else() -> void:
+	var delays: Array[Array] = []
+	for bad: bool in [false, true]:
+		var m := NetMatch.new(60.0, 8.0, 0.0, Link.Mode.VERSUS, 25, GameSettings.new().rules(), null, [1, 1, 0])
+		if bad:
+			m.pals[1].tuning.fake_ping = 300.0
+			m.pals[1].tuning.fake_jitter = 80.0
+			m.pals[1].tuning.fake_loss = 10.0
+			m.pals[1].tuning.fake_stall = 400.0
+		_play(m, 60 * 60)
+		_check_all(m, "one bad line" if bad else "all good")
+		delays.append([])
+		for k: int in [0, 2]:
+			delays[-1].append_array([NetMatch.share_of(m.pals[k].key_delay, 0.95), NetMatch.share_of(m.pals[k].view_delay, 0.95)])
+	print("      the others: %s alone, %s beside him" % delays)
+	for i: int in delays[0].size():
+		check(delays[1][i] <= delays[0][i] + 1.0, "somebody else got %.1f ms instead of %.1f" % [delays[1][i], delays[0][i]])
+
+
+## One says goodbye, one's PC dies. The computer plays on for both, and the last one notices nothing.
+func test_people_leave_in_the_middle() -> void:
+	var m := NetMatch.new(80.0, 10.0, 1.0, Link.Mode.VERSUS, 26, GameSettings.new().rules(), null, [1, 1, 0])
+	for i: int in 900:
+		m.tick()
+	m.pals[0].gone = true
+	m.pals[0].link.leave()
+	for i: int in 900:
+		m.tick()
+	check(m.seats[1].gone and not m.seats[2].gone and m.host.people.size() == 3, "the one who left is still in")
+	check(m.pals[1].link.people.size() == 3 and m.pals[1].link.playing(), "the others were not told, or stopped")
+	# No goodbye: his transport just dies.
+	m.pals[1].gone = true
+	m.host.guests[0].net.state = Transport.State.CLOSED
+	(m.host.guests[0].net as LoopTransport).other = null
+	for i: int in 900:
+		m.tick()
+	check(m.seats[2].gone and m.host.connected and m.pals[2].link.playing(), "the crash stopped the game")
+	_play(m, 600)
+	_check_all(m, "after two left")
+	check(m.stats.bad_numbers == 0, "bad numbers after they left")

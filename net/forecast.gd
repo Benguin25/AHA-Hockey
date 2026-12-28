@@ -8,16 +8,17 @@ extends RefCounted
 const LONGEST: int = 45
 
 var sim: MatchSim
+## Ours, and everybody's in the order of the snapshots.
 var seat: HumanSeat
-var host_seat: HumanSeat
+var seats: Array[HumanSeat] = []
 ## Sent, but not yet in a snapshot.
 var _orders: Array[PressReader.Order] = []
 
 
-func _init(p_sim: MatchSim, p_seat: HumanSeat, p_host_seat: HumanSeat) -> void:
+func _init(p_sim: MatchSim, p_seats: Array[HumanSeat], mine: int) -> void:
 	sim = p_sim
-	seat = p_seat
-	host_seat = p_host_seat
+	seats = p_seats
+	seat = seats[mine]
 
 
 func waiting() -> int:
@@ -26,8 +27,10 @@ func waiting() -> int:
 
 func correct(snapshot: Snapshot) -> void:
 	snapshot.load_into(sim)
-	host_seat.skater = snapshot.seats[0]
-	seat.skater = snapshot.seats[1]
+	for i: int in mini(seats.size(), snapshot.seats.size()):
+		seats[i].gone = snapshot.seats[i] < 0
+		if not seats[i].gone:
+			seats[i].skater = snapshot.seats[i]
 	while not _orders.is_empty() and _orders[0].number <= snapshot.used_input:
 		_orders.pop_front()
 	for order: PressReader.Order in _orders:
@@ -53,8 +56,8 @@ func _advance(order: PressReader.Order) -> void:
 	# The same luck every time this tick is worked out again, or a shot would wobble.
 	sim.rng.seed = order.number
 	sim.tick(inputs)
-	host_seat.follow_play(sim)
-	seat.follow_play(sim)
+	for one: HumanSeat in seats:
+		one.follow_play(sim)
 
 
 ## Same way, same buttons held, and no new moves.

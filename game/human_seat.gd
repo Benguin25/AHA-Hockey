@@ -10,10 +10,12 @@ const PASS_WIDE: float = 3.0
 
 var team: int
 var skater: int
-## Co-op: the other human on this team. He never gets your skater, or you his.
-var mate: HumanSeat = null
-## The one of the two who takes the faceoffs.
-var first: bool = true
+## The other humans on this team. You never get the skater of one of them, or they yours.
+var mates: Array[HumanSeat] = []
+## Your turn among them: the lowest one who is there takes the faceoffs.
+var turn: int = 0
+## He left, and the computer plays on for him.
+var gone: bool = false
 
 
 func _init(p_team: int, p_skater: int) -> void:
@@ -21,18 +23,42 @@ func _init(p_team: int, p_skater: int) -> void:
 	skater = p_skater
 
 
-## Two humans on one team. The first keeps the centre.
-static func share(a: HumanSeat, b: HumanSeat, sim: MatchSim) -> void:
-	a.mate = b
-	b.mate = a
-	b.first = false
-	b.skater = b._closest(sim, a.skater)
+## Everybody in a match, in turn. With more people than men on the ice, the last ones watch.
+static func share(seats: Array[HumanSeat], sim: MatchSim) -> void:
+	for i: int in seats.size():
+		seats[i].turn = i
+		seats[i].mates.clear()
+		for other: HumanSeat in seats:
+			if other != seats[i] and other.team == seats[i].team:
+				seats[i].mates.append(other)
+	for seat: HumanSeat in seats:
+		seat._line_up(sim)
 
 
-## Call after every sim tick. With two humans, the first one first.
+## After the match. They hold on to each other, and would never be let go.
+static func part(seats: Array[HumanSeat]) -> void:
+	for seat: HumanSeat in seats:
+		seat.mates.clear()
+
+
+func is_first() -> bool:
+	for mate: HumanSeat in mates:
+		if not mate.gone and mate.turn < turn:
+			return false
+	return true
+
+
+## More people than men: he watches from the box or the bench until one is back.
+func is_watching(sim: MatchSim) -> bool:
+	return sim.solo == null and sim.phase == MatchSim.Phase.PLAY and sim.skaters[skater].place != SkaterState.Place.ICE
+
+
+## Call after every sim tick, for everybody in turn.
 func follow_play(sim: MatchSim) -> void:
+	if gone:
+		return
 	for e: SimEvent in sim.events:
-		if e.type == SimEvent.PASS and (e.skater == skater or (e.skater < 0 and e.team == team and (mate == null or first))) and e.other >= 0 and not _is_mates(e.other):
+		if e.type == SimEvent.PASS and (e.skater == skater or (e.skater < 0 and e.team == team and is_first())) and e.other >= 0 and not _is_mates(e.other):
 			skater = e.other
 		elif e.type == SimEvent.PICKUP and e.team == team and not _is_mates(e.skater) and _should_take(e.skater, sim):
 			skater = e.skater
@@ -40,41 +66,79 @@ func follow_play(sim: MatchSim) -> void:
 			skater = _closest(sim, skater)
 		elif e.type == SimEvent.FIGHT_OFFER and e.detail == "on":
 			_take_fighter(e, sim)
-		elif e.type == SimEvent.SOLO_SET and e.team == team and not _is_mates(e.skater) and (mate == null or first or e.skater == skater):
+		elif e.type == SimEvent.SOLO_SET and e.team == team and not _is_mates(e.skater) and (is_first() or e.skater == skater):
 			skater = e.skater
 		elif e.type == SimEvent.FACEOFF_SET:
-			var centre: int = sim.centre_of(team).id
-			skater = centre if first else _closest(sim, centre)
+			_line_up(sim)
+	if not mates.is_empty() and is_watching(sim):
+		skater = _closest(sim, skater)
 
 
-## Both said yes: you are the one from your team who fights. In co-op whoever is
-## him already, or else the first of you.
+## The first takes the centre, and each one after him whoever is closest and still free.
+func _line_up(sim: MatchSim) -> void:
+	var taken: Array[int] = []
+	for mate: HumanSeat in mates:
+		if not mate.gone and mate.turn < turn:
+			taken.append(mate.skater)
+	if taken.is_empty():
+		skater = sim.centre_of(team).id
+		return
+	var best: int = _nearest(sim, taken)
+	if best < 0 and skater in taken:
+		# Nobody left on the ice: he watches as one who is not out there.
+		for s: SkaterState in sim.skaters:
+			if s.team == team and s.id not in taken:
+				best = s.id
+	if best >= 0:
+		skater = best
+
+
+## Both said yes: you are the one from your team who fights. With several of you, whoever is
+## him already, or else the first.
 func _take_fighter(e: SimEvent, sim: MatchSim) -> void:
 	for id: int in [e.skater, e.other]:
-		if sim.skaters[id].team == team and not _is_mates(id) and (mate == null or first):
+		if sim.skaters[id].team == team and not _is_mates(id) and is_first():
 			skater = id
 
 
 func _is_mates(id: int) -> bool:
-	return mate != null and mate.skater == id
+	for mate: HumanSeat in mates:
+		if not mate.gone and mate.skater == id:
+			return true
+	return false
 
 
-## Somebody nobody was playing got the puck: the closer human takes him.
+## Somebody nobody was playing got the puck: the closest human takes him.
 func _should_take(id: int, sim: MatchSim) -> bool:
-	if mate == null or id == skater:
+	if id == skater:
 		return true
 	var spot: Vector2 = sim.skaters[id].pos
 	var ours: float = sim.skaters[skater].pos.distance_to(spot)
-	var his: float = sim.skaters[mate.skater].pos.distance_to(spot)
-	return ours < his or (ours == his and first)
+	for mate: HumanSeat in mates:
+		if mate.gone:
+			continue
+		var his: float = sim.skaters[mate.skater].pos.distance_to(spot)
+		if his < ours or (his == ours and mate.turn < turn):
+			return false
+	return true
 
 
-## Whoever is closest to the puck, leaving out one and whoever your friend has.
+## Whoever is closest to the puck, leaving out one and whoever your friends have.
 func _closest(sim: MatchSim, but: int) -> int:
-	var best: int = skater
+	var taken: Array[int] = [but]
+	for mate: HumanSeat in mates:
+		if not mate.gone:
+			taken.append(mate.skater)
+	var best: int = _nearest(sim, taken)
+	return best if best >= 0 else skater
+
+
+## -1 if nobody is left.
+func _nearest(sim: MatchSim, taken: Array[int]) -> int:
+	var best: int = -1
 	var best_gap: float = INF
 	for s: SkaterState in sim.active:
-		if s.team != team or s.id == but or _is_mates(s.id):
+		if s.team != team or s.place != SkaterState.Place.ICE or s.id in taken:
 			continue
 		var gap: float = s.pos.distance_to(sim.puck.flat_pos())
 		if gap < best_gap:

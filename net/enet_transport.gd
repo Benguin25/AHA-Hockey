@@ -4,15 +4,64 @@ extends Transport
 ## and through an opened router port: only the address differs.
 
 const CHANNELS: int = 2
-const SLOTS: int = 4
+## More than can play, so somebody can come back before we noticed that he was gone.
+const SLOTS: int = 8
 const GIVE_UP_MSEC: int = 8000
+
+
+## One other PC.
+class Line:
+	extends Transport
+	var _peer: ENetPacketPeer
+	var _net: ENetConnection
+	var _inbox: Array[PackedByteArray] = []
+
+	func _init(peer: ENetPacketPeer, net: ENetConnection) -> void:
+		_peer = peer
+		_net = net
+		_peer.set_timeout(32, GIVE_UP_MSEC / 2, GIVE_UP_MSEC)
+		# ENet throws messages away by itself when the ping wobbles. We would rather have them.
+		_peer.throttle_configure(5000, ENetPacketPeer.PACKET_THROTTLE_SCALE, 0)
+		state = State.OPEN
+
+	func send(data: PackedByteArray, reliable: bool) -> void:
+		if state != State.OPEN or _peer.get_state() != ENetPacketPeer.STATE_CONNECTED:
+			return
+		_peer.send(0 if reliable else 1, data,
+			ENetPacketPeer.FLAG_RELIABLE if reliable else ENetPacketPeer.FLAG_UNSEQUENCED)
+		# Out now, not on the next tick.
+		_net.flush()
+
+	func receive() -> Array[PackedByteArray]:
+		var got: Array[PackedByteArray] = _inbox
+		_inbox = []
+		return got
+
+	func drop() -> void:
+		if state == State.OPEN:
+			state = State.CLOSED
+			_inbox.clear()
+			_peer.peer_disconnect_later()
+			_net.flush()
+
+	func close() -> void:
+		drop()
+
+	func ping() -> float:
+		return _peer.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME) if state == State.OPEN else 0.0
+
+	func wobble() -> float:
+		return _peer.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME_VARIANCE) if state == State.OPEN else 0.0
+
 
 ## The host has one. A joiner has one for each address, because one can only
 ## call one place, and keeps the first that answers.
 var _nets: Array[ENetConnection] = []
-var _peer: ENetPacketPeer
-var _inbox: Array[PackedByteArray] = []
 var _hosting: bool = false
+## Host: everybody who is in, and who just came. Joiner: only the host.
+var _lines: Dictionary[ENetPacketPeer, Line] = {}
+var _came: Array[Transport] = []
+var _mine: Line
 
 
 func host(port: int, bind: String = "*") -> Error:
@@ -40,19 +89,21 @@ func join(addresses: PackedStringArray, port: int) -> Error:
 	return OK
 
 
+func arrivals() -> Array[Transport]:
+	var got: Array[Transport] = _came
+	_came = []
+	return got
+
+
 func send(data: PackedByteArray, reliable: bool) -> void:
-	if _peer == null or _peer.get_state() != ENetPacketPeer.STATE_CONNECTED:
-		return
-	_peer.send(0 if reliable else 1, data,
-		ENetPacketPeer.FLAG_RELIABLE if reliable else ENetPacketPeer.FLAG_UNSEQUENCED)
-	# Out now, not on the next tick.
-	_flush()
+	if _mine != null:
+		_mine.send(data, reliable)
 
 
 func receive() -> Array[PackedByteArray]:
-	var got: Array[PackedByteArray] = _inbox
-	_inbox = []
-	return got
+	if _mine != null:
+		return _mine.receive()
+	return []
 
 
 func poll(_now: float) -> void:
@@ -70,10 +121,14 @@ func _serve(net: ENetConnection) -> void:
 			ENetConnection.EVENT_CONNECT:
 				_meet(who, net)
 			ENetConnection.EVENT_DISCONNECT:
-				if who == _peer:
-					_peer = null
-					state = State.OPENING if _hosting else State.CLOSED
-				elif not _hosting and _peer == null:
+				if _lines.has(who):
+					_lines[who].state = State.CLOSED
+					_lines.erase(who)
+				if _hosting:
+					continue
+				if _mine != null:
+					state = _mine.state
+				else:
 					# Nobody at this address.
 					_nets.erase(net)
 					net.destroy()
@@ -81,23 +136,21 @@ func _serve(net: ENetConnection) -> void:
 						state = State.CLOSED
 			ENetConnection.EVENT_RECEIVE:
 				var data: PackedByteArray = who.get_packet()
-				if who == _peer:
-					_inbox.append(data)
+				if _lines.has(who) and _lines[who].state == State.OPEN:
+					_lines[who]._inbox.append(data)
 			_:
 				return
 
 
 func drop() -> void:
-	if _peer != null:
-		_peer.peer_disconnect_later()
-		_peer = null
-	_inbox.clear()
-	_flush()
-	if not _nets.is_empty():
-		state = State.OPENING if _hosting else State.CLOSED
+	if _mine != null:
+		_mine.drop()
+		state = State.CLOSED
 
 
 func close() -> void:
+	for line: Line in _lines.values():
+		line.state = State.CLOSED
 	for net: ENetConnection in _nets:
 		for other: ENetPacketPeer in net.get_peers():
 			if other.get_state() == ENetPacketPeer.STATE_CONNECTED:
@@ -105,31 +158,32 @@ func close() -> void:
 		net.flush()
 		net.destroy()
 	_nets.clear()
-	_peer = null
-	_inbox.clear()
+	_lines.clear()
+	_came.clear()
+	_mine = null
 	state = State.CLOSED
 
 
 func ping() -> float:
-	return _peer.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME) if _peer != null else 0.0
+	return _mine.ping() if _mine != null else 0.0
 
 
-func _flush() -> void:
-	for net: ENetConnection in _nets:
-		net.flush()
+func wobble() -> float:
+	return _mine.wobble() if _mine != null else 0.0
 
 
 func _meet(who: ENetPacketPeer, net: ENetConnection) -> void:
-	if _peer != null:
+	if not _hosting and _mine != null:
 		who.peer_disconnect_now()
 		return
-	_peer = who
-	_peer.set_timeout(32, GIVE_UP_MSEC / 2, GIVE_UP_MSEC)
-	# ENet throws messages away by itself when the ping wobbles. We would rather have them.
-	_peer.throttle_configure(5000, ENetPacketPeer.PACKET_THROTTLE_SCALE, 0)
+	var line := Line.new(who, net)
+	_lines[who] = line
+	if _hosting:
+		_came.append(line)
+		return
+	_mine = line
 	state = State.OPEN
-	if not _hosting:
-		for other: ENetConnection in _nets:
-			if other != net:
-				other.destroy()
-		_nets = [net]
+	for other: ENetConnection in _nets:
+		if other != net:
+			other.destroy()
+	_nets = [net]

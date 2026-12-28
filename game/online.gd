@@ -1,6 +1,6 @@
 class_name Online
 extends RefCounted
-## The way into an online game: waiting for a friend or joining one, and the
+## The way into an online game: waiting for friends or joining one, and the
 ## words the menu shows while that happens. Once a match runs, Main talks to the link.
 
 signal changed
@@ -34,51 +34,42 @@ func link() -> Link:
 	return host if host != null else join
 
 
-## Null-safe: is a friend there right now?
+## Null-safe: is anybody else there right now?
 func connected() -> bool:
 	return link() != null and link().connected
 
 
-## The friend is in and has pressed READY.
+## Everybody is in and has pressed READY.
 func can_start() -> bool:
-	return host != null and host.connected and host.stage_there == Link.Stage.READY
+	return host != null and host.can_start()
 
 
 func setup() -> LobbySetup:
 	return link().setup if link() != null else null
 
 
-func friend_name() -> String:
-	return link().name_there if link() != null and link().name_there != "" else "Your friend"
+## Everybody else, or those of them who are not ready.
+func friend_name(only_waiting: bool = false) -> String:
+	var names := PackedStringArray()
+	if link() != null:
+		for who: Person in link().others():
+			if who.name != "" and not (only_waiting and who.stage == Link.Stage.READY):
+				names.append(who.name)
+	return Link.list_names(names) if not names.is_empty() else "Your friend"
 
 
-## READY, NOT READY, LOADING, PLAYING, PAUSED or AFTER GAME.
 func status_here() -> String:
-	var l: Link = link()
-	# The host decides when it starts, so he is always ready.
-	return _status(l.stage_here, host != null, l.paused_here, l.playing())
+	return link().myself.status()
 
 
+## How far the first of the others is, or the invite while nobody is in.
 func status_there() -> String:
-	var l: Link = link()
-	if l.connected:
-		if l.name_there == "":
-			return "JOINING"
-		return _status(l.stage_there, host == null, l.paused_there, l.ready_there)
-	if l.net.state == Transport.State.OPEN and not left:
+	var others: Array[Person] = link().others()
+	if connected() and not others.is_empty():
+		return others[0].status()
+	if host != null and not host.guests.is_empty() or join != null and join.net.state == Transport.State.OPEN and not left:
 		return "JOINING"
 	return "LEFT" if left else "INVITED" if invited else "OPEN"
-
-
-static func _status(stage: Link.Stage, is_host: bool, paused: bool, going: bool) -> String:
-	match stage:
-		Link.Stage.READY:
-			return "READY"
-		Link.Stage.PLAYING:
-			return "PAUSED" if paused else "PLAYING" if going else "LOADING"
-		Link.Stage.RESULTS:
-			return "AFTER GAME"
-	return "READY" if is_host else "NOT READY"
 
 
 func mark_invited() -> void:
@@ -87,7 +78,7 @@ func mark_invited() -> void:
 	changed.emit()
 
 
-## Back from a game, both still connected.
+## Back from a game, still connected.
 func back_to_lobby() -> void:
 	link().set_stage(Link.Stage.LOBBY)
 	_say_where_we_are()
@@ -96,10 +87,19 @@ func back_to_lobby() -> void:
 func _say_where_we_are() -> void:
 	if not connected():
 		changed.emit()
+	elif not link().fits():
+		_tell("Too many people on one side. Somebody has to switch.")
 	elif host != null:
-		_tell("%s is ready.\nPress Start." % friend_name() if can_start() else "Waiting for %s to press Ready." % friend_name())
-	elif join.stage_here == Link.Stage.READY:
-		_tell("Waiting for %s to start the game." % friend_name())
+		if not can_start():
+			_tell("Waiting for %s to press Ready." % friend_name(true))
+		elif host.others().size() > 1:
+			_tell("Everybody is ready.\nPress Start.")
+		else:
+			_tell("%s is ready.\nPress Start." % friend_name())
+	elif join.host_person().stage in [Link.Stage.PLAYING, Link.Stage.RESULTS]:
+		_tell("%s is in a game. You can play in the next one." % join.host_person().title())
+	elif join.myself.stage == Link.Stage.READY:
+		_tell("Waiting for %s to start the game." % join.host_person().title())
 	else:
 		_tell("Press Ready when you are set.")
 
@@ -117,13 +117,13 @@ func open_host() -> void:
 	host.out_of_reach.connect(_on_out_of_reach)
 	host.name_here = player_name
 	host.lobby_changed.connect(_say_where_we_are)
-	host.friend_joined.connect(func() -> void:
+	host.friend_joined.connect(func(_who: Person) -> void:
 		left = false
 		_say_where_we_are())
-	host.friend_left.connect(func(_why: String) -> void:
+	host.friend_left.connect(func(who: Person, why: String) -> void:
 		left = true
-		if not host.calling:
-			_tell("%s left. The same invite still works." % friend_name()))
+		if who.name != "":
+			_tell("%s %s. The same invite still works." % [who.name, why]))
 	if only_this_pc:
 		_write_invite(["127.0.0.1"])
 		return
@@ -136,9 +136,9 @@ static func _new_code() -> int:
 	return Crypto.new().generate_random_bytes(4).decode_u32(0)
 
 
-## The host's router stays shut: he calls his friend with the friend's code.
+## The host's router stays shut: he calls a friend with that friend's code. One at a time.
 func call_friend(words: String) -> void:
-	if host == null or host.connected:
+	if host == null or host.calling:
 		return
 	var found: Invite = Invite.from_text(words)
 	if found == null:
@@ -146,23 +146,16 @@ func call_friend(words: String) -> void:
 	elif not found.from_friend:
 		_tell("That is an invite, not a friend code. To join with it, go back and choose Join a friend.")
 	else:
-		host.code = found.code
-		if host.call_friend(found.addresses, found.port) != OK:
+		if host.call_friend(BadNet.new(EnetTransport.new(), _tuning), found.addresses, found.port, found.code) != OK:
 			_on_out_of_reach()
 			return
 		_tell("Calling your friend's game...")
 
 
-## Back to waiting for him, on our own invite.
+## Our own invite works all the while.
 func _on_out_of_reach() -> void:
-	host.calling = false
-	host.code = _code
-	if host.open(Link.PORT, "127.0.0.1" if only_this_pc else "*") != OK:
-		_tell("Could not start hosting again. Go back and choose Host a game.")
-	elif host.refused != "":
+	if host.refused != "":
 		_tell(host.refused)
-	elif left:
-		_tell("%s left. Paste a new friend code to play again." % friend_name())
 	else:
 		_tell("Could not reach your friend with that code. Ask for a new one, and check that his game is still waiting.")
 
@@ -188,7 +181,7 @@ func _new_join() -> JoinLink:
 	made.name_here = player_name
 	made.star = star
 	made.lobby_changed.connect(_say_where_we_are)
-	made.friend_joined.connect(_say_where_we_are)
+	made.friend_joined.connect(func(_who: Person) -> void: _say_where_we_are())
 	made.failed.connect(_fail)
 	return made
 

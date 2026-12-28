@@ -1,127 +1,275 @@
 class_name HostLink
 extends Link
-## The host's end. His game is the real one: it takes the friend's inputs, one
+## The host's end. His game is the real one: it takes everybody's inputs, one
 ## per tick, and sends back what happened.
 
-## Called the friend, and he is not there or not there any more.
+## Called a friend, and he is not there or not there any more.
 signal out_of_reach
-## The friend wants this team in this jersey.
+## Somebody on the other side wants this team in this jersey.
 signal friend_picked(team: int, jersey: int)
 
-## Ticks over which the smallest number of waiting inputs is watched.
-const WATCH: int = 30
-## Ticks between two inputs left out while catching up after a stall.
-const CATCH_UP: int = 2
-const FURTHEST: int = 240
-const AWAY: int = 45
+## How often everybody hears everybody's ping. Never while the puck is in play.
+const NEWS_MSEC: float = 1000.0
+## Once the host has seen a replay, he waits this much longer for the others, so one bad
+## connection does not hold everybody up.
+const PATIENCE_MSEC: float = 2500.0
 
-## The host's own router stays shut, so he calls the friend instead of waiting for him.
-var calling: bool = false
-## The player the friend made, or null.
-var guest: CreatedPlayer
-## Why the friend was turned away, if he was.
+var guests: Array[Guest] = []
+## Why the last one was turned away, if he was.
 var refused: String = ""
-var mail := EventMail.new()
-## Ticks on which no new input was there yet.
-var late: int = 0
-## Ticks in a row without one. After a while the AI minds his skater until he is back.
-var silent: int = 0
-var _frames: Dictionary[int, InputFrame] = {}
-var _newest: int = 0
-var _used: int = 0
-var _last := InputFrame.new()
-var _reader := PressReader.new()
-var _least: int = 1000
-var _watched: int = 0
-## How many more waiting inputs to leave out.
-var _extra: int = 0
+var calling: bool:
+	get:
+		return _call != null
+var side: Side
+## Where the host is calling a friend.
+var _call: Transport
+var _call_code: int = 0
 var _placed: int = 0
-var _met_at: float = -1.0
-## The friend's last pick, so he knows which of his picks an answer is about.
-var _pick: int = 0
+var _changed: bool = false
+var _news_at: float = 0.0
+var _seen_at: float = -1.0
 
 
 func open(port: int, bind: String = "*") -> Error:
 	return net.host(port, bind)
 
 
-## Only who calls whom is different. The match still runs here.
-func call_friend(addresses: PackedStringArray, port: int) -> Error:
+## A friend whose router opens when the host's does not. Only who calls whom is
+## different. The others can still come in, and the match still runs here.
+func call_friend(by: Transport, addresses: PackedStringArray, port: int, his_code: int) -> Error:
 	refused = ""
-	_met_at = -1.0
-	calling = true
-	return net.join(addresses, port)
+	if _call != null:
+		_call.close()
+	_call = by
+	_call_code = his_code
+	var error: Error = by.join(addresses, port)
+	if error != OK:
+		_call = null
+	return error
 
 
 func poll(now: float) -> void:
 	super.poll(now)
-	if calling and net.state == Transport.State.CLOSED:
-		calling = false
+	net.poll(now)
+	for line: Transport in net.arrivals():
+		guests.append(Guest.new(line, tuning, code))
+	_poll_call(now)
+	for g: Guest in guests.duplicate():
+		_poll_guest(g, now)
+	if myself.in_match and myself.seen and in_replay():
+		if _seen_at < 0.0:
+			_seen_at = now
+		elif now - _seen_at > PATIENCE_MSEC:
+			for who: Person in _players():
+				who.seen = true
+			_changed = true
+	else:
+		_seen_at = -1.0
+	var live: bool = playing() and not paused() and not in_replay() and myself.stage == Stage.PLAYING
+	if not live and now - _news_at >= NEWS_MSEC:
+		_news_at = now
+		_changed = true
+	if _changed:
+		_send_people()
+
+
+func _poll_call(now: float) -> void:
+	if _call == null:
+		return
+	_call.poll(now)
+	if _call.state == Transport.State.OPEN:
+		var g := Guest.new(_call, tuning, _call_code)
+		g.called = true
+		guests.append(g)
+		_call = null
+		var p := Packet.new()
+		p.put_u8(Say.KNOCK)
+		p.put_u32(MAGIC)
+		p.put_u32(g.code)
+		g.net.send(p.bytes, true)
+	elif _call.state == Transport.State.CLOSED:
+		_call = null
 		out_of_reach.emit()
-	if connected or net.state != Transport.State.OPEN:
-		_met_at = -1.0
-	elif _met_at < 0.0:
-		_met_at = now
-		if calling:
-			var p := Packet.new()
-			p.put_u8(Say.KNOCK)
-			p.put_u32(MAGIC)
-			p.put_u32(code)
-			net.send(p.bytes, true)
-	elif now - _met_at > HELLO_MSEC:
-		net.drop()
 
 
-## Shows the friend what the next game will be. Other rules mean he has to say
+func _poll_guest(g: Guest, now: float) -> void:
+	g.net.poll(now)
+	for data: PackedByteArray in g.net.receive():
+		if data.is_empty():
+			continue
+		var p: Packet = Packet.from(data)
+		if data[0] in STREAMS:
+			g.line.heard(now)
+		_hear(g, p.get_u8(), p)
+		if g not in guests:
+			return
+	if g.net.state != Transport.State.OPEN:
+		_lose(g, "lost the connection")
+		return
+	if g.person == null:
+		if g.met_at < 0.0:
+			g.met_at = now
+		elif now - g.met_at > HELLO_MSEC:
+			_lose(g, "")
+		return
+	var live: bool = playing() and not paused() and not in_replay() and myself.stage == Stage.PLAYING and g.person.stage == Stage.PLAYING
+	g.line.step(now, g.net.ping(), live)
+	g.person.ping = roundi(g.net.ping())
+	g.person.line = g.line.level if live else LineQuality.guess(g.net.ping(), g.net.wobble(), tuning)
+
+
+func _has_company() -> bool:
+	for g: Guest in guests:
+		if g.person != null and (g.person.in_match or not myself.in_match):
+			return true
+	return false
+
+
+## Everybody else is in the same game, and has pressed READY.
+func can_start() -> bool:
+	return people.size() > 1 and fits() and others().all(func(who: Person) -> bool: return who.stage == Stage.READY)
+
+
+## Everybody hears who is there and how far each of them is.
+func _send_people() -> void:
+	_changed = false
+	var p := Packet.new()
+	p.put_u8(Say.PEOPLE)
+	p.put_u8(match_number)
+	p.put_u8(people.size())
+	for who: Person in people:
+		who.write(p)
+	for g: Guest in guests:
+		if g.person != null:
+			g.net.send(p.bytes, true)
+	lobby_changed.emit()
+
+
+func _tell(_what: Say, _on: bool) -> void:
+	_changed = true
+
+
+func _say_stage() -> void:
+	if myself.stage == Stage.LOBBY:
+		_follow_sides()
+	_changed = true
+
+
+func call_replay() -> void:
+	_start_replay()
+	for g: Guest in guests:
+		if g.is_playing():
+			_send_flag(g, Say.REPLAY, true)
+	_changed = true
+
+
+## Shows everybody what the next game will be. Other rules mean they have to say
 ## READY again. Other teams or jerseys do not.
 func propose(next: LobbySetup) -> void:
 	if next.same(setup):
 		return
+	var sides: bool = setup == null or next.mode != setup.mode
 	if not next.same_game(setup):
 		setup_number = (setup_number + 1) & 0xff
-		if stage_there == Stage.READY:
-			stage_there = Stage.LOBBY
+		for who: Person in others():
+			if who.stage == Stage.READY:
+				who.stage = Stage.LOBBY
 	setup = next
-	_send_setup()
+	if sides and people.size() > 1 and next.mode != mode():
+		_arrange()
+		_follow_sides()
+	_after_setup()
+
+
+func _after_setup() -> void:
+	for g: Guest in guests:
+		_send_setup(g)
+	_changed = true
 	lobby_changed.emit()
 
 
-func _send_setup() -> void:
-	if not connected or setup == null:
+func _send_setup(g: Guest) -> void:
+	if g.person == null or setup == null:
 		return
 	var p := Packet.new()
 	p.put_u8(Say.SETUP)
 	p.put_u8(match_number)
 	p.put_u8(setup_number)
-	p.put_u8(_pick)
+	p.put_u8(g.pick)
 	setup.write(p)
-	net.send(p.bytes, true)
+	g.net.send(p.bytes, true)
 
 
-## Tells the friend what to load. The teams are as the host
+## Puts everybody where the host's choice of versus or co-op says.
+func _arrange() -> void:
+	var moved: Array[Person] = others()
+	for who: Person in moved:
+		who.team = -1
+	for who: Person in moved:
+		who.team = _open_side()
+
+
+## Against each other the emptier side, on the same team the host's as long as there is room.
+func _open_side() -> int:
+	if setup != null and setup.mode == Mode.COOP:
+		return 0 if count_on(0) < setup.size() else 1
+	return 0 if count_on(0) < count_on(1) else 1
+
+
+## The host stays on side 0, so when he changes sides it is everybody else who moves.
+func choose_side(who: Person, team: int) -> void:
+	if setup == null or who.team == team or who.stage not in [Stage.LOBBY, Stage.READY]:
+		return
+	if who == myself:
+		if count_on(1) + 1 > setup.size() or count_on(0) - 1 > setup.size():
+			return
+		for other: Person in others():
+			other.team = 1 - other.team
+			other.stage = Stage.LOBBY if other.stage == Stage.READY else other.stage
+	else:
+		if count_on(team) >= setup.size():
+			return
+		who.team = team
+		if who.stage == Stage.READY:
+			who.stage = Stage.LOBBY
+	_follow_sides()
+	_changed = true
+	lobby_changed.emit()
+
+
+## Versus or co-op is whatever the sides say.
+func _follow_sides() -> void:
+	if setup == null or people.size() < 2 or setup.mode == mode():
+		return
+	var next: LobbySetup = setup.copy()
+	next.mode = mode()
+	setup_number = (setup_number + 1) & 0xff
+	for who: Person in others():
+		if who.stage == Stage.READY:
+			who.stage = Stage.LOBBY
+	setup = next
+	_after_setup()
+
+
+## Tells everybody what to load. The teams are as the host
 ## sees them, and the tuning is his too, because his rules are the ones that count.
-func start_match(p_mode: Mode, teams: League.Matchup, minutes: int, level: int, rules: Array[int], config: MatchConfig, sim_tuning: SimTuning) -> void:
-	mode = p_mode
+func start_match(teams: League.Matchup, minutes: int, level_here: int, rules: Array[int], config: MatchConfig, sim_tuning: SimTuning) -> void:
 	match_number = (match_number + 1) & 0xff
 	side = Side.new(false, [config.skaters_team_0, config.skaters_team_1])
-	mail = EventMail.new()
-	_frames.clear()
-	_newest = 0
-	_used = 0
-	_last = InputFrame.new()
-	_reader = PressReader.new()
-	_least = 1000
-	_watched = 0
-	_extra = 0
 	_placed = 0
-	silent = 0
-	_begin_match()
+	crew = people.duplicate()
+	for who: Person in crew:
+		who.begin_match()
 	var p := Packet.new()
 	p.put_u8(Say.START)
-	for value: int in [match_number, mode, teams.clubs.x, teams.clubs.y, teams.wear.x, teams.wear.y, minutes, level]:
+	for value: int in [match_number, mode(), teams.clubs.x, teams.clubs.y, teams.wear.x, teams.wear.y, minutes, level_here]:
 		p.put_u8(value)
 	for value: int in rules:
 		p.put_u8(value)
+	p.put_u8(crew.size())
+	for who: Person in crew:
+		p.put_u8(who.place)
+		p.put_u8(who.team)
 	for team: Array in teams.guests:
 		p.put_u8(team.size())
 		for player: CreatedPlayer in team:
@@ -130,138 +278,246 @@ func start_match(p_mode: Mode, teams: League.Matchup, minutes: int, level: int, 
 	p.put_u16(names.size())
 	for name: StringName in names:
 		p.put_float(sim_tuning.get(name))
-	net.send(p.bytes, true)
+	for g: Guest in guests:
+		if g.is_playing():
+			g.begin_match()
+			g.net.send(p.bytes, true)
+	_send_people()
 
 
-## The friend's input for this tick, or null when he is gone and the AI should play.
-func take_order() -> PressReader.Order:
-	if not connected:
-		return null
-	var waiting: int = _newest - _used
-	_least = mini(_least, waiting)
-	_watched += 1
-	if _watched >= WATCH:
-		# More in hand than we ever needed only adds delay.
-		# After a stall a whole heap arrives at once. Presses are counted, so none is lost.
-		_extra = maxi(_least - int(tuning.input_spare), 0)
-		_least = 1000
-		_watched = 0
-	if _extra > 0 and _watched % CATCH_UP == 0:
-		_extra -= 1
-		_use_next()
-	if _use_next():
-		silent = 0
-	else:
-		late += 1
-		silent += 1
-		if silent > AWAY:
-			return null
-	return _reader.read(_last)
+## Everybody's input for this tick, in the order of the seats. Null where the AI should
+## play, and for the host himself.
+func take_orders() -> Array[PressReader.Order]:
+	var orders: Array[PressReader.Order] = []
+	orders.resize(crew.size())
+	for g: Guest in guests:
+		if g.is_playing():
+			orders[crew.find(g.person)] = g.take_order()
+	return orders
 
 
-func _use_next() -> bool:
-	while _used < _newest:
-		_used += 1
-		if _frames.has(_used):
-			_last = _frames[_used]
-			_frames.erase(_used)
-			return true
-	return false
-
-
-## Call after every tick of the sim.
+## Call after every tick of the sim, with the skater everybody plays: -1 for who left.
 func after_tick(sim: MatchSim, seats: Array[int]) -> void:
 	if not connected:
 		return
-	mail.post(sim.events)
 	for e: SimEvent in sim.events:
 		if e.type in [SimEvent.FACEOFF_SET, SimEvent.PUCK_RESET, SimEvent.SOLO_SET, SimEvent.PENALTY_OVER, SimEvent.OVER_BOARDS, SimEvent.FIGHT_START]:
 			_placed = sim.tick_count
-	if sim.tick_count % int(tuning.send_every) != 0:
+	var due: bool = sim.tick_count % int(tuning.send_every) == 0
+	var body := Packet.new()
+	if due:
+		body.put_u8(Say.SNAPSHOT)
+		body.put_u8(match_number)
+		Snapshot.write(body, sim, seats, 0, _placed)
+	for g: Guest in guests:
+		if not g.is_playing():
+			continue
+		g.mail.post(sim.events)
+		if due:
+			# Only the number of his own last input and his events are different.
+			var p: Packet = Packet.from(body.bytes.duplicate())
+			p.bytes.encode_u32(2 + Snapshot.USED_AT, g.used)
+			g.mail.write(p)
+			g.net.send(p.bytes, false)
+
+
+func _hear(g: Guest, what: int, p: Packet) -> void:
+	if what == Say.HELLO:
+		if g.person == null:
+			_greet(g, p)
 		return
-	var p := Packet.new()
-	p.put_u8(Say.SNAPSHOT)
-	p.put_u8(match_number)
-	Snapshot.write(p, sim, seats, _used, _placed)
-	mail.write(p)
-	net.send(p.bytes, false)
+	var who: Person = g.person
+	if who == null:
+		return
+	match what:
+		Say.INPUT:
+			if who.in_match and p.get_u8() == match_number:
+				g.hear_inputs(p)
+		Say.PICK:
+			_take_pick(g, p)
+		Say.GUEST:
+			g.star = CreatedPlayer.read(p)
+		Say.STAGE:
+			_hear_stage(g, p)
+		Say.SIDE:
+			var team: int = p.get_u8()
+			if not p.bad and team <= 1:
+				choose_side(who, team)
+			# Always an answer, even if there was no room.
+			_changed = true
+		Say.BYE:
+			_lose(g, "left")
+		Say.READY, Say.PAUSE, Say.SEEN, Say.SKIP:
+			_hear_flag(who, what, p)
 
 
-func _hear(what: int, p: Packet) -> void:
-	super._hear(what, p)
-	if what == Say.HELLO and not connected:
-		_greet(p)
-	elif what == Say.INPUT and connected and p.get_u8() == match_number and side != null:
-		_take_inputs(p)
-	elif what == Say.PICK and connected:
-		_take_pick(p)
-	elif what == Say.GUEST and connected:
-		guest = CreatedPlayer.read(p)
+func _hear_flag(who: Person, what: int, p: Packet) -> void:
+	var number: int = p.get_u8()
+	var on: bool = p.get_u8() == 1
+	if p.bad or number != match_number or not who.in_match:
+		return
+	_changed = true
+	match what:
+		Say.READY:
+			who.ready = true
+		Say.PAUSE:
+			who.paused = on
+			friend_paused.emit(on)
+		Say.SEEN:
+			who.seen = true
+		Say.SKIP:
+			if on:
+				who.skip = true
+			else:
+				who.hurry = true
 
 
-func _take_pick(p: Packet) -> void:
+func _hear_stage(g: Guest, p: Packet) -> void:
+	var in_number: int = p.get_u8()
+	var saw: int = p.get_u8()
+	var stage: int = p.get_u8()
+	var name: String = Person.read_name(p)
+	if p.bad or stage >= Stage.size():
+		return
+	g.person.name = _own_name(name, g.person)
+	# Said before he heard that a match began: he is in it by now.
+	if in_number == match_number or not g.person.in_match:
+		g.person.stage = stage as Stage
+		if g.person.stage == Stage.READY and saw != setup_number:
+			g.person.stage = Stage.LOBBY
+		if g.person.stage in [Stage.LOBBY, Stage.READY]:
+			g.person.in_match = false
+	_changed = true
+	lobby_changed.emit()
+
+
+## Two people with one name could not be told apart.
+func _own_name(name: String, who: Person) -> String:
+	var tried: String = name
+	var number: int = 1
+	while people.any(func(other: Person) -> bool: return other != who and other.name == tried):
+		number += 1
+		tried = "%s %d" % [name.left(GameSettings.NAME_LENGTH - 2), number]
+	return tried
+
+
+func _take_pick(g: Guest, p: Packet) -> void:
 	var number: int = p.get_u8()
 	var team: int = p.get_u8()
 	var jersey: int = p.get_u8()
 	if p.bad or team >= League.size() or jersey >= League.Wear.size() or setup == null:
 		return
-	_pick = number
-	var choosing: bool = stage_there in [Stage.LOBBY, Stage.READY] and stage_here in [Stage.LOBBY, Stage.READY]
-	if choosing and setup.mode == Mode.VERSUS:
+	g.pick = number
+	if g.person.team == 1 and g.person.stage in [Stage.LOBBY, Stage.READY] and myself.stage in [Stage.LOBBY, Stage.READY]:
 		friend_picked.emit(team, jersey)
 	# Always an answer, even if nothing came of it, or he would wait for it forever.
-	_send_setup()
+	_send_setup(g)
 
 
 ## Lets go at once, so he can come straight back in.
-func _lose(why: String) -> void:
-	net.drop()
-	super._lose(why)
+func _lose(g: Guest, why: String) -> void:
+	guests.erase(g)
+	g.net.drop()
+	if g.person == null:
+		if g.called:
+			out_of_reach.emit()
+		return
+	people.erase(g.person)
+	g.person.in_match = false
+	g.person.paused = false
+	_changed = true
+	if not myself.in_match:
+		_follow_sides()
+	friend_left.emit(g.person, why)
+	lobby_changed.emit()
 
 
-func _greet(p: Packet) -> void:
+func _greet(g: Guest, p: Packet) -> void:
 	var magic: int = p.get_u32()
 	var protocol: int = p.get_u16()
 	var theirs: String = p.get_text()
 	var their_code: int = p.get_u32()
 	var why: String = ""
-	if p.bad or magic != MAGIC or their_code != code:
+	if p.bad or magic != MAGIC or their_code != g.code:
 		why = "That invite is not for this game. Ask for a new one."
 	elif protocol != PROTOCOL or theirs != version():
 		why = "You have different versions of the game. The host has %s." % version()
+	elif people.size() >= MOST_PEOPLE:
+		why = "That game is full. %d can play." % MOST_PEOPLE
 	refused = why
 	if why != "":
 		var no := Packet.new()
 		no.put_u8(Say.REFUSE)
 		no.put_text(why)
-		net.send(no.bytes, true)
-		net.drop()
+		g.net.send(no.bytes, true)
+		_lose(g, why)
 		return
-	connected = true
-	paused_there = false
-	name_there = ""
-	stage_there = Stage.LOBBY
-	_pick = 0
-	guest = null
-	_send(Say.WELCOME)
-	_send_setup()
-	send_stage()
-	friend_joined.emit()
+	var place: int = 1
+	while people.any(func(who: Person) -> bool: return who.place == place):
+		place += 1
+	g.person = Person.new(place, _open_side())
+	people.append(g.person)
+	people.sort_custom(func(a: Person, b: Person) -> bool: return a.place < b.place)
+	var yes := Packet.new()
+	yes.put_u8(Say.WELCOME)
+	yes.put_u8(place)
+	g.net.send(yes.bytes, true)
+	if not myself.in_match:
+		_follow_sides()
+	_send_setup(g)
+	friend_joined.emit(g.person)
+	_send_people()
 
 
-func _take_inputs(p: Packet) -> void:
-	var got_events: int = p.get_u32()
-	var first: int = p.get_u32()
-	var count: int = p.get_u8()
-	if count > JoinLink.REPEATS:
-		return
-	var frames: Array[InputFrame] = []
-	for i: int in count:
-		frames.append(InputFrame.read(p, first + i))
-	if p.bad:
-		return
-	mail.confirm(got_events)
-	for f: InputFrame in frames:
-		if f.number > _used and f.number <= _used + FURTHEST:
-			_frames[f.number] = f
-			_newest = maxi(_newest, f.number)
+func _send_flag(g: Guest, what: Say, on: bool) -> void:
+	var p := Packet.new()
+	p.put_u8(what)
+	p.put_u8(match_number)
+	p.put_u8(int(on))
+	g.net.send(p.bytes, true)
+
+
+func leave() -> void:
+	for g: Guest in guests:
+		if g.person != null:
+			var p := Packet.new()
+			p.put_u8(Say.BYE)
+			g.net.send(p.bytes, true)
+			g.net.poll(_now)
+		g.net.drop()
+		if g.called:
+			g.net.close()
+	guests.clear()
+	people = [myself]
+	myself.in_match = false
+	if _call != null:
+		_call.close()
+		_call = null
+	net.close()
+
+
+## The worst of them.
+func ping() -> float:
+	var worst: float = 0.0
+	for g: Guest in guests:
+		if g.person != null and (g.person.in_match or not myself.in_match):
+			worst = maxf(worst, g.net.ping())
+	return worst
+
+
+func level() -> LineQuality.Level:
+	var worst: int = 0
+	for g: Guest in guests:
+		if g.is_playing():
+			worst = maxi(worst, g.line.level)
+	return worst as LineQuality.Level
+
+
+func summary() -> String:
+	var lines := PackedStringArray()
+	for g: Guest in guests:
+		if g.is_playing():
+			var words: String = g.line.summary("" if crew.size() == 2 else g.person.title())
+			if words != "":
+				lines.append(words)
+	return "\n".join(lines)

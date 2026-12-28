@@ -48,6 +48,13 @@ func join(addresses: PackedStringArray, port: int) -> Error:
 	return error
 
 
+func arrivals() -> Array[Transport]:
+	var got: Array[Transport] = []
+	for line: Transport in inner.arrivals():
+		got.append(BadNet.new(line, tuning, _rng.randi()))
+	return got
+
+
 func send(data: PackedByteArray, reliable: bool) -> void:
 	var wait: float = _delay()
 	if _rng.randf() * 100.0 < tuning.fake_loss:
@@ -112,6 +119,10 @@ func close() -> void:
 
 func ping() -> float:
 	return inner.ping() + tuning.fake_ping
+
+
+func wobble() -> float:
+	return inner.wobble() + tuning.fake_jitter * 0.5
 
 
 func _delay() -> float:

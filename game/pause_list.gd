@@ -27,7 +27,7 @@ func build(men: MenuMen) -> void:
 	var stage: Control = _scene.build(men)
 	UiKit.placed(stage, "Paused", 144, Rect2(560, 62, 800, 150), Color.WHITE, UiKit.HEAVY)
 	_time = UiKit.placed(stage, "", 42, Rect2(560, 216, 800, 52), UiKit.SOFT)
-	_friend = UiKit.placed(stage, "", 38, Rect2(560, 268, 800, 48), Color.WHITE)
+	_friend = UiKit.placed(stage, "", 38, Rect2(260, 268, 1400, 48), Color.WHITE)
 	for i: int in WORDS.size():
 		var button: Button = UiKit.pill(stage, WORDS[i], 86, Rect2(600, 0, 720, ROW), Color.WHITE, UiKit.INK, 0)
 		button.mouse_entered.connect(func() -> void:
@@ -65,7 +65,7 @@ func close() -> void:
 	_scene.close()
 
 
-## The friend's name and what he is doing, or nothing.
+## Everybody else in the game and what they are doing, or nothing.
 func show_friend(words: String) -> void:
 	_friend.text = words
 

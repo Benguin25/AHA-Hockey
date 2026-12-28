@@ -8,6 +8,8 @@ signal clicked
 signal finished
 ## The button at the bottom left, online.
 signal left_pressed
+## Online: you want to play for the other team.
+signal side_pressed
 
 const NAME_LETTERS: int = 125
 const NAME_ROOM: float = 556.0
@@ -18,6 +20,9 @@ const WHEEL_GAP_MSEC: int = 110
 const PLATE := Color(0.03, 0.05, 0.08, 0.75)
 const INK := UiKit.INK
 const TAG_TOP: float = 48.0
+## The people of an online game, under the tag of their side.
+const ROW_TOP: float = 118.0
+const ROW: float = 52.0
 
 
 ## One side of the screen.
@@ -25,6 +30,8 @@ class Half:
 	extends RefCounted
 	var photo: TextureRect
 	var tag: Label
+	## A name and a status for each person.
+	var rows: Array[Array] = []
 	var city: Label
 	var name: Label
 	var ratings: Array[Label] = []
@@ -35,15 +42,15 @@ class Half:
 	var slide: Tween
 
 
-## What a game with a friend shows here, and which sides are yours to pick.
+## What an online game shows here, and which sides are yours to pick.
 class Table:
 	extends RefCounted
-	var names: Array[String] = ["You", ""]
+	var names: Array[String] = ["Your side", "Other side"]
 	var hands: Array[bool] = [true, false]
-	## How far the friend is, whose side he is on, and whether that is good news.
-	var state: String = ""
-	var state_side: int = 1
-	var state_good: bool = false
+	## Who plays on each side, and which of them is you.
+	var sides: Array[Array] = [[], []]
+	var myself: Person
+	var can_switch: bool = true
 	var rules: String = ""
 	var hint: String = ""
 	var left_words: String = ""
@@ -63,7 +70,8 @@ var _rules: Label
 var _hint: Label
 ## Which keys change the jersey.
 var _keys: Label
-var _state: Label
+var _side: Button
+var _side_key: Label
 var _swap: Button
 var _next: Button
 var _ask: Label
@@ -106,14 +114,16 @@ func build(p_settings: GameSettings, men: MenuMen) -> void:
 		_build_half(stage, i)
 	_ask = UiKit.placed(stage, "", 62, Rect2(660, 41, 600, 70), Color.WHITE, UiKit.HEAVY)
 	UiKit.placed(stage, "VS", 67, Rect2(860, 451, 200, 80), Color.WHITE, UiKit.HEAVY)
-	_rules = UiKit.placed(stage, "", 32, Rect2(500, 112, 920, 92), UiKit.SOFT)
+	_rules = UiKit.placed(stage, "", 32, Rect2(640, 112, 640, 92), UiKit.SOFT)
 	_hint = UiKit.placed(stage, "", 34, Rect2(560, 896, 800, 52), Color.WHITE)
 	for label: Label in [_rules, _hint]:
 		label.add_theme_constant_override("outline_size", 12)
 		label.add_theme_color_override("font_outline_color", Color(UiKit.NIGHT, 0.6))
 	for label: Label in [_rules, _hint]:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_state = UiKit.placed(stage, "", 38, Rect2(0, TAG_TOP, 0, 55), Color.WHITE)
+	_side = UiKit.pill(stage, "Switch side", 32, Rect2(865, 224, 190, 58), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
+	_side.pressed.connect(switch_side)
+	_side_key = UiKit.placed(stage, "Tab", 30, Rect2(865, 284, 190, 40), UiKit.SOFT)
 	_swap = UiKit.pill(stage, "Swap sides", 41, Rect2(67, 955, 270, 67), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
 	_swap.pressed.connect(func() -> void:
 		if _table != null:
@@ -129,6 +139,8 @@ func build(p_settings: GameSettings, men: MenuMen) -> void:
 func _build_half(stage: Control, i: int) -> void:
 	var half: Half = _halves[i]
 	half.tag = UiKit.placed(stage, "", 38, Rect2(67, TAG_TOP, 0, 55), Color.WHITE)
+	for k: int in Link.MOST_PEOPLE:
+		half.rows.append([UiKit.placed(stage, "", 32, Rect2(67, 0, 0, 44), Color.WHITE), UiKit.placed(stage, "", 28, Rect2(67, 0, 0, 44), Color.WHITE)])
 	half.city = UiKit.placed(stage, "", 52, Rect2(67, 734, 786, 60), Color.WHITE, UiKit.BOLD, _align(i))
 	half.name = UiKit.placed(stage, "", NAME_LETTERS, Rect2(67, 776, 786, 130), Color.WHITE, UiKit.HEAVY, _align(i))
 	for label: Label in [half.city, half.name]:
@@ -261,9 +273,7 @@ func refresh() -> void:
 			half.ratings[k].text = str([kit.offense(), kit.defense(), kit.goalie()][k])
 		half.tag.text = (["You", "Computer"][side] if _table == null else _table.names[side]) + (", home" if i == 0 else ", away")
 		_put_tag(half.tag, i, 0.0, Color.WHITE if picked else PLATE, INK if picked else Color.WHITE)
-		if _table != null and side == _table.state_side:
-			_state.text = _table.state
-			_put_tag(_state, i, half.tag.size.x + 14.0, UiKit.GREEN if _table.state_good else UiKit.GOLD, INK)
+		_show_people(half, i, side)
 		half.crests[0].texture = League.club(League.next(_team(side), -1)).crest
 		half.crests[1].texture = kit.crest
 		half.crests[2].texture = League.club(League.next(_team(side), 1)).crest
@@ -282,10 +292,11 @@ func refresh() -> void:
 
 func _show_table() -> void:
 	var online: bool = _table != null
-	for label: Label in [_rules, _hint, _state]:
+	for label: Label in [_rules, _hint]:
 		label.visible = online
 	_keys.visible = _may(0)
-	_state.visible = online and _table.state != ""
+	_side.visible = online and _table.can_switch
+	_side_key.visible = _side.visible
 	_swap.text = _table.left_words if online else "Swap sides"
 	_next.text = _table.next_words if online else "Next"
 	_next.disabled = online and not _table.can_go
@@ -294,17 +305,49 @@ func _show_table() -> void:
 		_rules.text = _table.rules.replace("\n", ".  ")
 		_hint.text = _table.hint.replace("\n", " ")
 		if not _table.hands[0]:
-			_ask.text = "Your friend picks"
+			_ask.text = "The host picks" if _table.myself == null or _table.myself.team == 0 else "Your friend picks"
+
+
+## Everybody on this side: his name on the colour of his ring, how far he is, and his connection.
+func _show_people(half: Half, i: int, side: int) -> void:
+	for k: int in half.rows.size():
+		var name: Label = half.rows[k][0]
+		var state: Label = half.rows[k][1]
+		var there: bool = _table != null and k < _table.sides[side].size()
+		name.visible = there
+		state.visible = there
+		if not there:
+			continue
+		var who_it_is: Person = _table.sides[side][k]
+		var you: bool = who_it_is == _table.myself
+		name.text = who_it_is.title() + (" (you)" if you else "")
+		_put_tag(name, i, 0.0, SkaterView.YOUR_RING if you else SkaterView.FRIEND_RINGS[who_it_is.place], Color.WHITE, 44.0)
+		var status: String = who_it_is.status()
+		state.text = status.left(1) + status.substr(1).to_lower()
+		if who_it_is.place == 0:
+			state.text += ", host"
+		elif who_it_is.ping > 0:
+			state.text += ",  %d ms  %s" % [who_it_is.ping, LineQuality.WORDS[who_it_is.line].to_lower()]
+		var fine: bool = status == "READY"
+		_put_tag(state, i, name.size.x + 8.0, UiKit.GREEN if fine else UiKit.GOLD, INK, 44.0)
+		name.position.y = ROW_TOP + k * ROW
+		state.position.y = name.position.y
+
+
+func switch_side() -> void:
+	if _table != null and _table.can_switch:
+		clicked.emit()
+		side_pressed.emit()
 
 
 ## A word on a plate, this far in from the edge of its half.
-func _put_tag(tag: Label, i: int, from_edge: float, colour: Color, ink: Color) -> void:
+func _put_tag(tag: Label, i: int, from_edge: float, colour: Color, ink: Color, tall: float = 55.0) -> void:
 	var plate: StyleBoxFlat = UiKit.panel(colour)
 	plate.content_margin_left = 22
 	plate.content_margin_right = 22
 	tag.add_theme_stylebox_override("normal", plate)
 	tag.add_theme_color_override("font_color", ink)
-	tag.size = Vector2(tag.get_minimum_size().x, 55)
+	tag.size = Vector2(tag.get_minimum_size().x, tall)
 	tag.position.x = 67.0 + from_edge if i == 0 else 1853.0 - from_edge - tag.size.x
 
 

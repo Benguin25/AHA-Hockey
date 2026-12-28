@@ -45,6 +45,14 @@ static func good_teams(ours: int, theirs: int, jerseys: Vector2i) -> bool:
 	return ours < League.size() and theirs < League.size() and maxi(jerseys.x, jerseys.y) < League.Wear.size()
 
 
+func copy() -> LobbySetup:
+	var made := LobbySetup.new()
+	for name: StringName in [&"mode", &"team", &"foe", &"wear", &"minutes", &"level", &"teams_open"]:
+		made.set(name, get(name))
+	made.rules = rules.duplicate()
+	return made
+
+
 func same(other: LobbySetup) -> bool:
 	return other != null and _values() == other._values()
 

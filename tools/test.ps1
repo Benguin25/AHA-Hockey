@@ -7,7 +7,7 @@ Invoke-Godot @("--headless", "--import", "--quiet")
 $godot = Find-Godot
 $logs = Join-Path $Project ".tools\test-logs"
 New-Item -ItemType Directory -Force $logs | Out-Null
-$slow = "test_net_play.gd", "test_goalies.gd", "test_puck.gd", "test_shifts.gd", "test_pro.gd", "test_smash.gd", "test_penalties.gd"
+$slow = "test_net_play.gd", "test_net.gd", "test_people.gd", "test_fight.gd", "test_goalies.gd", "test_puck.gd", "test_shifts.gd", "test_pro.gd", "test_smash.gd", "test_penalties.gd"
 $jobs = foreach ($file in Get-ChildItem "$Project\tests\test_*.gd" | Where-Object Name -ne "test_case.gd" |
     Sort-Object Name) {
     if ($file.Name -in $slow) {
@@ -16,7 +16,7 @@ $jobs = foreach ($file in Get-ChildItem "$Project\tests\test_*.gd" | Where-Objec
     } else { $file.Name }
 }
 # The longest first, so nothing is left waiting for one of them at the end.
-$long = "test_a_shout", "test_whole_games", "test_net_play", "test_pro", "test_fight", "test_rules", "test_net.gd", "test_goalies"
+$long = "test_four_people", "test_one_bad", "test_a_shout", "test_whole_games", "test_net_play", "test_pro", "test_fight", "test_rules", "test_the_friends_replay", "test_ai_fights", "test_no_two", "test_goalies"
 $jobs = $jobs | Sort-Object { $job = $_; $at = 0; while ($at -lt $long.Count -and $job -notlike "*$($long[$at])*") { $at++ }; $at }
 # Leave a couple of cores for everything else on the PC.
 $limit = [Math]::Max(1, [Environment]::ProcessorCount - 2)
@@ -36,7 +36,10 @@ foreach ($run in $runs) {
     Get-Content $run.Log | Where-Object { $_ -and $_ -notmatch "^Godot Engine" }
     $errors = Get-Content "$($run.Log).err"
     $errors
-    if ($run.Process.ExitCode -ne 0 -or ($errors -match "ERROR")) { $failed++ }
+    if ($run.Process.ExitCode -ne 0 -or ($errors -match "ERROR")) {
+        $failed++
+        Write-Output "FAILED: $($run.Name), exit code $($run.Process.ExitCode)"
+    }
 }
 if ($failed) { Write-Output "FAILED: $failed test file(s)"; exit 1 }
 Write-Output "ALL TESTS PASSED"

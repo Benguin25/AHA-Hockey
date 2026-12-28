@@ -8,6 +8,8 @@ const WORDS: Array[String] = ["GOOD", "UNSTABLE", "BAD"]
 ## The worst of this many seconds is shown, so it does not flicker.
 const REMEMBER: int = 3
 const SECOND: float = 1000.0
+## A late message is about this many times as late as the ping usually varies.
+const SWINGS: float = 2.0
 
 var level: Level = Level.GOOD
 var _tuning: NetTuning
@@ -21,6 +23,14 @@ var _ping_sum: float = 0.0
 
 func _init(tuning: NetTuning) -> void:
 	_tuning = tuning
+
+
+## While nothing is being sent, as in the lobby: from the ping and how much it goes up and down.
+static func guess(ping: float, wobble: float, limits: NetTuning) -> Level:
+	var gap: float = SECOND / MatchSim.TICKS_PER_SECOND * limits.send_every + wobble * SWINGS
+	if ping > limits.bad_ping or gap > limits.bad_gap:
+		return Level.BAD
+	return Level.UNSTABLE if ping > limits.good_ping or gap > limits.good_gap else Level.GOOD
 
 
 func heard(now: float) -> void:
@@ -58,10 +68,12 @@ func step(now: float, ping: float, running: bool) -> void:
 	level = _lately.max() as Level
 
 
-## For after the game. Empty if there was hardly any of it.
-func summary() -> String:
+## For after the game. Empty if there was hardly any of it. With a name it is one short line.
+func summary(who: String = "") -> String:
 	var all: int = _seconds[0] + _seconds[1] + _seconds[2]
 	if all < 5:
 		return ""
+	if who != "":
+		return "%s: %d ms, good %d%% of the game" % [who, roundi(_ping_sum / all), roundi(_seconds[0] * 100.0 / all)]
 	return "Connection: %d ms on average\nGood %d%%, unstable %d%%, bad %d%% of the game" % [roundi(_ping_sum / all),
 		roundi(_seconds[0] * 100.0 / all), roundi(_seconds[1] * 100.0 / all), roundi(_seconds[2] * 100.0 / all)]

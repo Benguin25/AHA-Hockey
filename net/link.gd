@@ -1,23 +1,30 @@
 class_name Link
 extends RefCounted
-## What the host's and the friend's end have in common: hello, ready, pause and
-## goodbye. HostLink and JoinLink add their half of the match.
+## What the host's and a friend's end have in common: who is in, and who is ready,
+## paused or watching a replay. HostLink and JoinLink add their half of the match.
+## The host knows everybody and tells everybody. Friends only talk to him.
 
-signal friend_joined
-signal friend_left(why: String)
+signal friend_joined(who: Person)
+## Somebody left. The game goes on without him.
+signal friend_left(who: Person, why: String)
 signal friend_paused(on: bool)
+## The host is gone, so the game is over for us.
+signal host_lost(why: String)
 signal failed(why: String)
 ## The host says it is time for a replay.
 signal replay_called
-## A name, a status or what the host picked is different now.
+## A name, a side, a status or what the host picked is different now.
 signal lobby_changed
 
-enum Say { HELLO, WELCOME, REFUSE, START, READY, INPUT, SNAPSHOT, PAUSE, BYE, SETUP, STAGE, REPLAY, SEEN, SKIP, KNOCK, PICK, GUEST }
+enum Say { HELLO, WELCOME, REFUSE, START, READY, INPUT, SNAPSHOT, PAUSE, BYE, SETUP, STAGE, REPLAY, SEEN, SKIP, KNOCK, PICK, GUEST, PEOPLE, SIDE }
 ## Where somebody is. Loading and paused follow from the match itself.
 enum Stage { LOBBY, READY, PLAYING, RESULTS }
+## Whether anybody plays against the host.
 enum Mode { VERSUS, COOP }
 ## Sent many times a second, so losing one does not matter.
 const STREAMS: Array[int] = [Say.INPUT, Say.SNAPSHOT]
+## The host and his friends.
+const MOST_PEOPLE: int = 4
 const PORT: int = 24816
 ## Where a friend waits when the host is the one who calls.
 const FRIEND_PORT: int = 24817
@@ -25,47 +32,41 @@ const FRIEND_PORT: int = 24817
 const HELLO_MSEC: float = 4000.0
 ## Change this whenever messages or rules change, so two different versions
 ## never try to play each other.
-const PROTOCOL: int = 21
+const PROTOCOL: int = 22
 const MAGIC: int = 0x41484121
 
 var net: Transport
 var tuning: NetTuning
-var line: LineQuality
 ## From the invite or the friend code. Whoever does not know it stays out.
 var code: int = 0
-var mode: Mode = Mode.VERSUS
-var side: Side
 ## Counts matches, so late messages from the last one are ignored.
 var match_number: int = 0
-var ready_here: bool = false
-var ready_there: bool = false
-var paused_here: bool = false
-var paused_there: bool = false
-var connected: bool = false
-var name_here: String = "PLAYER"
-## Empty until he has said it.
-var name_there: String = ""
-var stage_here: Stage = Stage.LOBBY
-var stage_there: Stage = Stage.LOBBY
-## What the host picked. Null on the friend's side until he hears it.
+## This PC's own player, who is also one of the people.
+var myself := Person.new()
+## Everybody who is in, by place. The host is always the first.
+var people: Array[Person] = [myself]
+## Who plays in this match, in the order of the seats. Somebody who left keeps his spot.
+var crew: Array[Person] = []
+## What the host picked. Null on a friend's side until he hears it.
 var setup: LobbySetup
 ## Counts changes to its rules, so READY never counts for something he had not seen yet.
 var setup_number: int = 0
-## Who is done with the replay, or wants to skip it.
-var seen_here: bool = true
-var seen_there: bool = true
-var skip_here: bool = false
-var skip_there: bool = false
-## Who wants to skip the men who mend the glass.
-var hurry_here: bool = false
-var hurry_there: bool = false
+## Somebody else is here. In a match, somebody who plays in it.
+var connected: bool:
+	get:
+		return _has_company()
+var name_here: String:
+	get:
+		return myself.name
+	set(value):
+		myself.name = value.left(GameSettings.NAME_LENGTH)
 var _now: float = 0.0
 
 
 func _init(p_net: Transport, p_tuning: NetTuning) -> void:
 	net = p_net
 	tuning = p_tuning
-	line = LineQuality.new(tuning)
+	myself.name = "PLAYER"
 
 
 static func version() -> String:
@@ -74,208 +75,157 @@ static func version() -> String:
 
 func poll(now: float) -> void:
 	_now = now
-	net.poll(now)
-	for data: PackedByteArray in net.receive():
-		if data.is_empty():
-			continue
-		var p: Packet = Packet.from(data)
-		if data[0] in STREAMS:
-			line.heard(now)
-		_hear(p.get_u8(), p)
-	if connected and net.state != Transport.State.OPEN:
-		_lose("The connection was lost.")
-	line.step(now, ping(), playing() and not paused() and not in_replay() and stage_here == Stage.PLAYING and stage_there == Stage.PLAYING)
 
 
-## Both games are drawn and their intros are over.
+func _has_company() -> bool:
+	return false
+
+
+## Everybody but this PC's own player.
+func others() -> Array[Person]:
+	var found: Array[Person] = []
+	for who: Person in people:
+		if who != myself:
+			found.append(who)
+	return found
+
+
+## Those in this match, or everybody while there is none.
+func _players() -> Array[Person]:
+	if not myself.in_match:
+		return people
+	return people.filter(func(who: Person) -> bool: return who.in_match)
+
+
+func mode() -> Mode:
+	for who: Person in _players():
+		if who.team == 1:
+			return Mode.VERSUS
+	return Mode.COOP
+
+
+func count_on(team: int) -> int:
+	var count: int = 0
+	for who: Person in people:
+		count += int(who.team == team)
+	return count
+
+
+## No side has more people than skaters.
+func fits() -> bool:
+	return setup == null or maxi(count_on(0), count_on(1)) <= setup.size()
+
+
+## Everybody's game is drawn and the intros are over.
 func playing() -> bool:
-	return connected and ready_here and ready_there
+	return connected and myself.in_match and _players().all(func(who: Person) -> bool: return who.ready)
 
 
 func paused() -> bool:
-	return paused_here or paused_there
+	return _players().any(func(who: Person) -> bool: return who.paused)
+
+
+## Nobody plays on until all have seen the replay.
+func in_replay() -> bool:
+	return connected and not _players().all(func(who: Person) -> bool: return who.seen)
+
+
+## Everybody has had enough.
+func skipped() -> bool:
+	return _players().all(func(who: Person) -> bool: return who.skip)
+
+
+func hurried() -> bool:
+	return _players().all(func(who: Person) -> bool: return who.hurry)
+
+
+## The names of the others in this match of whom something is, or is not, true.
+func names_of(flag: StringName, wanted: bool) -> String:
+	var names := PackedStringArray()
+	for who: Person in _players():
+		if who != myself and bool(who.get(flag)) == wanted:
+			names.append(who.title())
+	return list_names(names)
+
+
+static func list_names(names: PackedStringArray) -> String:
+	if names.size() < 2:
+		return names[0] if names.size() == 1 else "Your friends"
+	return ", ".join(names.slice(0, -1)) + " and " + names[-1]
 
 
 func set_ready() -> void:
-	if ready_here:
-		return
-	ready_here = true
-	_send_flag(Say.READY, true)
+	if not myself.ready:
+		myself.ready = true
+		_tell(Say.READY, true)
 
 
 func set_paused(on: bool) -> void:
-	if paused_here != on:
-		paused_here = on
-		_send_flag(Say.PAUSE, on)
-
-
-## Nobody plays on until both have seen the replay.
-func in_replay() -> bool:
-	return connected and not (seen_here and seen_there)
-
-
-## Both have had enough.
-func skipped() -> bool:
-	return skip_here and skip_there
-
-
-func call_replay() -> void:
-	_start_replay()
-	_send_flag(Say.REPLAY, true)
-
-
-func _start_replay() -> void:
-	seen_here = false
-	seen_there = false
-	skip_here = false
-	skip_there = false
+	if myself.paused != on:
+		myself.paused = on
+		_tell(Say.PAUSE, on)
 
 
 func set_seen() -> void:
-	if not seen_here:
-		seen_here = true
-		_send_flag(Say.SEEN, true)
+	if not myself.seen:
+		myself.seen = true
+		_tell(Say.SEEN, true)
 
 
 func set_skip() -> void:
-	if not skip_here and not seen_here:
-		skip_here = true
-		_send_flag(Say.SKIP, true)
+	if not myself.skip and not myself.seen:
+		myself.skip = true
+		_tell(Say.SKIP, true)
 
 
 ## The same for the glass. A skip that is not about a replay.
 func set_hurry() -> void:
-	if not hurry_here:
-		hurry_here = true
-		_send_flag(Say.SKIP, false)
-
-
-func hurried() -> bool:
-	return hurry_here and hurry_there
+	if not myself.hurry:
+		myself.hurry = true
+		_tell(Say.SKIP, false)
 
 
 func forget_hurry() -> void:
-	hurry_here = false
-	hurry_there = false
+	for who: Person in people:
+		who.hurry = false
 
 
 func set_stage(stage: Stage) -> void:
-	if stage_here != stage:
-		stage_here = stage
-		send_stage()
+	if myself.stage != stage:
+		myself.stage = stage
+		if stage == Stage.LOBBY:
+			myself.in_match = false
+		_say_stage()
 		lobby_changed.emit()
 
 
-func send_stage() -> void:
-	if not connected:
-		return
-	var p := Packet.new()
-	p.put_u8(Say.STAGE)
-	for value: int in [match_number, setup_number, stage_here]:
-		p.put_u8(value)
-	var name: String = name_here.left(GameSettings.NAME_LENGTH)
-	p.put_u8(name.length())
-	for letter: String in name:
-		p.put_u16(mini(letter.unicode_at(0), 0xffff))
-	net.send(p.bytes, true)
+## Something about our own player changed.
+func _tell(_what: Say, _on: bool) -> void:
+	pass
 
 
-func _hear_stage(p: Packet) -> void:
-	var in_match: int = p.get_u8()
-	var seen: int = p.get_u8()
-	var stage: int = p.get_u8()
-	var count: int = p.get_u8()
-	if count > GameSettings.NAME_LENGTH:
-		return
-	var words: String = ""
-	for i: int in count:
-		var letter: int = p.get_u16()
-		# Half of a character is none.
-		if letter >= 32 and (letter < 0xd800 or letter > 0xdfff):
-			words += char(letter)
-	if p.bad or stage >= Stage.size():
-		return
-	name_there = GameSettings.clean_name(words)
-	# Said before he heard that a match began: he is in it by now.
-	if in_match == match_number:
-		stage_there = stage as Stage
-		if stage_there == Stage.READY and seen != setup_number:
-			stage_there = Stage.LOBBY
-	lobby_changed.emit()
+func _say_stage() -> void:
+	pass
+
+
+func _start_replay() -> void:
+	for who: Person in _players():
+		who.seen = false
+		who.skip = false
 
 
 func leave() -> void:
-	if connected:
-		_send(Say.BYE)
-		net.poll(_now)
-	connected = false
-	net.drop()
-	net.close()
+	pass
 
 
 func ping() -> float:
-	return net.ping()
+	return 0.0
 
 
-func _hear(what: int, p: Packet) -> void:
-	if not connected:
-		return
-	match what:
-		Say.READY:
-			if p.get_u8() == match_number:
-				ready_there = true
-		Say.PAUSE:
-			p.get_u8()
-			paused_there = p.get_u8() == 1
-			friend_paused.emit(paused_there)
-		Say.REPLAY:
-			if p.get_u8() == match_number:
-				_start_replay()
-				replay_called.emit()
-		Say.SEEN:
-			if p.get_u8() == match_number:
-				seen_there = true
-		Say.SKIP:
-			if p.get_u8() == match_number:
-				if p.get_u8() == 1:
-					skip_there = true
-				else:
-					hurry_there = true
-		Say.STAGE:
-			_hear_stage(p)
-		Say.BYE:
-			_lose("Your friend left.")
+func level() -> LineQuality.Level:
+	return LineQuality.Level.GOOD
 
 
-func _lose(why: String) -> void:
-	connected = false
-	paused_there = false
-	seen_there = true
-	friend_left.emit(why)
-
-
-func _begin_match() -> void:
-	line = LineQuality.new(tuning)
-	stage_here = Stage.PLAYING
-	stage_there = Stage.PLAYING
-	ready_here = false
-	ready_there = false
-	paused_here = false
-	paused_there = false
-	forget_hurry()
-	seen_here = true
-	seen_there = true
-
-
-func _send(what: Say) -> void:
-	var p := Packet.new()
-	p.put_u8(what)
-	net.send(p.bytes, true)
-
-
-func _send_flag(what: Say, on: bool) -> void:
-	var p := Packet.new()
-	p.put_u8(what)
-	p.put_u8(match_number)
-	p.put_u8(int(on))
-	net.send(p.bytes, true)
+## How the connection was, for after the game.
+func summary() -> String:
+	return ""

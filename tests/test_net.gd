@@ -101,13 +101,13 @@ func test_junk_messages_are_ignored() -> void:
 	var m := NetMatch.new(0.0, 0.0, 0.0)
 	for i: int in 3000:
 		var junk := PackedByteArray()
-		junk.append(rng.randi_range(0, 12))
+		junk.append(rng.randi_range(0, Link.Say.size()))
 		junk.append(m.host.match_number)
 		for k: int in rng.randi_range(0, 400):
 			junk.append(rng.randi() & 0xff)
 		# A real goodbye is not junk.
 		if junk[0] != Link.Say.BYE and junk[0] != Link.Say.START and junk[0] != Link.Say.REFUSE and junk[0] != Link.Say.PAUSE:
-			m.host._hear(junk[0], _after_type(junk))
+			m.host._hear(m.host.guests[0], junk[0], _after_type(junk))
 			m.friend._hear(junk[0], _after_type(junk))
 		if i % 20 == 0:
 			m.tick()
@@ -149,17 +149,16 @@ func test_a_press_whose_messages_were_lost_still_happens() -> void:
 
 
 func test_lobby_names_ready_and_changes() -> void:
-	var ends: Array[LoopTransport] = LoopTransport.pair()
+	var hall: LoopTransport = LoopTransport.hall()
 	var t: NetTuning = load("res://tuning/net.tres") as NetTuning
 	var a := Online.new(t)
 	var b := Online.new(t)
-	a.host = HostLink.new(ends[0], t)
-	b.join = JoinLink.new(ends[1], t)
-	ends[0].state = Transport.State.OPENING
+	a.host = HostLink.new(hall, t)
 	check(a.status_there() == "OPEN", "an empty spot is " + a.status_there())
 	a.mark_invited()
 	check(a.status_there() == "INVITED", "after copying it is " + a.status_there())
-	ends[0].state = Transport.State.OPEN
+	b.join = JoinLink.new(hall.let_in(), t)
+	a.host.poll(0.0)
 	check(a.status_there() == "JOINING", "on his way in he is " + a.status_there())
 	a.host.name_here = "ANNA"
 	b.join.name_here = "a very\nlong name indeed"
@@ -187,7 +186,7 @@ func test_lobby_names_ready_and_changes() -> void:
 	check(b.setup().size() == 5 and not b.setup().teams_open and b.setup().rules == other.rules, "the change did not arrive")
 	b.join.set_stage(Link.Stage.READY)
 	talk.call()
-	a.host.start_match(Link.Mode.VERSUS, League.Matchup.new(), 4, 1, other.rules, GameSettings.config_for(4, other.rules), load("res://tuning/sim.tres") as SimTuning)
+	a.host.start_match(League.Matchup.new(), 4, 1, other.rules, GameSettings.config_for(4, other.rules), load("res://tuning/sim.tres") as SimTuning)
 	talk.call()
 	check(a.status_there() == "LOADING" and b.status_there() == "LOADING", "not loading but " + a.status_there())
 	b.join.set_ready()
@@ -204,10 +203,10 @@ func test_lobby_names_ready_and_changes() -> void:
 
 
 func test_the_friend_picks_his_own_team_and_jersey() -> void:
-	var ends: Array[LoopTransport] = LoopTransport.pair()
+	var hall: LoopTransport = LoopTransport.hall()
 	var t: NetTuning = load("res://tuning/net.tres") as NetTuning
-	var a := HostLink.new(ends[0], t)
-	var b := JoinLink.new(ends[1], t)
+	var a := HostLink.new(hall, t)
+	var b := JoinLink.new(hall.let_in(), t)
 	var lineup := GameSettings.new()
 	var offer := func(mode: Link.Mode) -> void:
 		var next := LobbySetup.new()
@@ -238,7 +237,7 @@ func test_the_friend_picks_his_own_team_and_jersey() -> void:
 	offer.call(Link.Mode.VERSUS)
 	talk.call()
 	check(b.setup.team == 3 and b.is_settled(), "the host's new team did not arrive")
-	check(a.stage_there == Link.Stage.READY and b.stage_here == Link.Stage.READY, "another team made him not ready")
+	check(a.others()[0].stage == Link.Stage.READY and b.myself.stage == Link.Stage.READY, "another team made him not ready")
 	# Both may have the same team.
 	b.pick(3, League.Wear.HOME)
 	talk.call()
@@ -248,7 +247,7 @@ func test_the_friend_picks_his_own_team_and_jersey() -> void:
 	# In co-op the host picks both teams.
 	offer.call(Link.Mode.COOP)
 	talk.call()
-	check(a.stage_there != Link.Stage.READY, "still ready for another mode")
+	check(a.others()[0].stage != Link.Stage.READY, "still ready for another mode")
 	b.pick(6, League.Wear.HOME)
 	talk.call()
 	check(b.is_settled(), "he still waits for an answer in co-op")
@@ -295,12 +294,13 @@ func _wait_for(both: Array[Online], done: Callable) -> void:
 
 func test_wrong_code_or_version_is_refused() -> void:
 	for wrong: String in ["code", "version"]:
-		var ends: Array[LoopTransport] = LoopTransport.pair()
+		var hall: LoopTransport = LoopTransport.hall()
+		var end: LoopTransport = hall.let_in()
 		var t: NetTuning = load("res://tuning/net.tres") as NetTuning
-		var host := HostLink.new(ends[0], t)
+		var host := HostLink.new(hall, t)
 		host.code = 5
 		var said := PackedStringArray()
-		var friend := JoinLink.new(ends[1], t)
+		var friend := JoinLink.new(end, t)
 		friend.failed.connect(func(why: String) -> void: said.append(why))
 		var hello := Packet.new()
 		hello.put_u8(Link.Say.HELLO)
@@ -309,7 +309,7 @@ func test_wrong_code_or_version_is_refused() -> void:
 		hello.put_text(Link.version() if wrong == "code" else "0.0.1")
 		hello.put_u32(6 if wrong == "code" else 5)
 		friend._said_hello = true
-		ends[1].send(hello.bytes, true)
+		end.send(hello.bytes, true)
 		host.poll(0.0)
 		friend.poll(0.0)
 		check(not host.connected and not friend.connected, "let in with the wrong " + wrong)
@@ -321,14 +321,14 @@ func test_ai_minds_the_skater_while_the_friend_is_silent() -> void:
 	var m := NetMatch.new(60.0, 0.0, 0.0)
 	for i: int in 200:
 		m.tick()
-	check(m.host.take_order() != null, "the friend had no control to begin with")
+	check(m.host.take_orders()[1] != null, "the friend had no control to begin with")
 	for i: int in 120:
 		m.now += 1000.0 / 60.0
 		m._tick_host()
-	check(m.host.take_order() == null, "nobody took over the silent friend's skater")
+	check(m.host.take_orders()[1] == null, "nobody took over the silent friend's skater")
 	for i: int in 60:
 		m.tick()
-	check(m.host.take_order() != null, "he did not get his skater back")
+	check(m.host.take_orders()[1] != null, "he did not get his skater back")
 
 
 ## The same connection the real game uses, on this PC only.
@@ -341,13 +341,17 @@ func test_two_ends_meet_over_enet() -> void:
 	check(b.join(["127.0.0.3", "127.0.0.1"], port) == OK, "could not join")
 	var heard: Array[PackedByteArray] = []
 	var sent: bool = false
+	var line: Transport
 	for i: int in 300:
 		a.poll(0.0)
 		b.poll(0.0)
+		for came: Transport in a.arrivals():
+			line = came
 		if b.state == Transport.State.OPEN and not sent:
 			sent = true
 			b.send(PackedByteArray([1, 2, 3]), true)
-		heard.append_array(a.receive())
+		if line != null:
+			heard.append_array(line.receive())
 		if not heard.is_empty():
 			break
 		OS.delay_msec(5)
@@ -355,10 +359,10 @@ func test_two_ends_meet_over_enet() -> void:
 	b.close()
 	for i: int in 100:
 		a.poll(0.0)
-		if a.state != Transport.State.OPEN:
+		if line != null and line.state != Transport.State.OPEN:
 			break
 		OS.delay_msec(5)
-	check(a.state == Transport.State.OPENING, "the host did not notice him leave")
+	check(line != null and line.state == Transport.State.CLOSED and a.state == Transport.State.OPENING, "the host did not notice him leave")
 	a.close()
 
 
@@ -384,7 +388,7 @@ func test_the_host_can_call_a_friend_with_his_code() -> void:
 		_wait_for([a, b], a.can_start)
 		check(a.can_start(), "visit %d: ready did not count" % round_number)
 		b.close()
-		_wait_for([a, b], func() -> bool: return a.host.net.state == Transport.State.OPENING)
+		_wait_for([a, b], func() -> bool: return a.host.guests.is_empty())
 		check(not a.connected() and not a.host.calling and a.status.contains("left"), "after he left: '%s'" % a.status)
 	# His own invite works again afterwards.
 	var c := Online.new(t)

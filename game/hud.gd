@@ -40,6 +40,33 @@ class Marker:
 			draw_rect(Rect2(-39, -43, 78 * charge, 6), UiKit.GOLD.lerp(Color(1.0, 0.25, 0.12), charge))
 
 
+## Online: who somebody else is, over his head.
+class NameTag:
+	extends RefCounted
+	var words: String
+	var colour: Color
+	var at: Vector2
+
+	func _init(p_words: String, p_colour: Color, p_at: Vector2) -> void:
+		words = p_words
+		colour = p_colour
+		at = p_at
+
+
+class NameTags:
+	extends Control
+	const LETTERS: int = 22
+	var tags: Array[NameTag] = []
+	var _font: Font = load(UiKit.HEAVY) as Font
+
+	func _draw() -> void:
+		for tag: NameTag in tags:
+			var wide: float = _font.get_string_size(tag.words, HORIZONTAL_ALIGNMENT_LEFT, -1, LETTERS).x
+			var box := Rect2(tag.at + Vector2(-wide * 0.5 - 9.0, -30.0), Vector2(wide + 18.0, 28.0))
+			draw_rect(box, Color(tag.colour, 0.85))
+			draw_string(_font, box.position + Vector2(9.0, 22.0), tag.words, HORIZONTAL_ALIGNMENT_LEFT, -1, LETTERS, Color.WHITE)
+
+
 var tutorial: bool = false
 ## Online: the ping, and anything your friend is doing that holds up the game.
 var ping: float = -1.0
@@ -79,6 +106,7 @@ var _title: Control
 var _practice_line: Label
 var _practice: bool = false
 var _marker := Marker.new()
+var _names := NameTags.new()
 var _hint: Control
 var _hint_key: Label
 var _hint_text: Label
@@ -111,6 +139,9 @@ func build() -> void:
 	add_child(_root)
 	_marker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_names.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_names.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_names)
 	_root.add_child(_marker)
 
 
@@ -126,7 +157,7 @@ func _show_hold(sim: MatchSim) -> void:
 func new_match(practice: bool) -> void:
 	_practice = practice
 	for child: Node in _root.get_children():
-		if child != _marker:
+		if child != _marker and child != _names:
 			child.queue_free()
 	_scores.clear()
 	_shot_counts.clear()
@@ -187,6 +218,13 @@ func show_keys() -> void:
 	_fight_shown = ""
 	if _celly.get_child_count() > 0:
 		ask_celly(true)
+
+
+func show_names(tags: Array[NameTag]) -> void:
+	if tags.is_empty() and _names.tags.is_empty():
+		return
+	_names.tags = tags
+	_names.queue_redraw()
 
 
 ## Only the score bug and banners stay up while another camera is showing.
@@ -360,7 +398,10 @@ func tick(dt: float) -> void:
 	_ping_box.position.x = _middle() * 2.0 - 310.0
 	_notice_left -= dt
 	_wait.visible = waiting_for != "" or _notice_left > 0.0
-	_wait_text.text = waiting_for if waiting_for != "" else _notice
+	var words: String = waiting_for if waiting_for != "" else _notice
+	if words != _wait_text.text:
+		_wait_text.text = words
+		_fit(_wait_text, 800.0, 44)
 	_wait.position = Vector2(_middle(), _bottom() - 110.0 if _notice_low and waiting_for == "" else _bottom() * 0.42)
 	_call_left -= dt
 	_call.visible = _call_left > 0.0 and not _banner.visible and not _break.visible

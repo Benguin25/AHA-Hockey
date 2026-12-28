@@ -279,6 +279,11 @@ func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed:
 		return
+	if _page == Page.TEAMS and _shared and key.physical_keycode == KEY_TAB:
+		if not key.echo:
+			_teams.switch_side()
+		get_viewport().set_input_as_handled()
+		return
 	if _page == Page.TEAMS and key.physical_keycode in [KEY_Q, KEY_E]:
 		_teams.change(1 if key.physical_keycode == KEY_E else -1)
 		get_viewport().set_input_as_handled()
@@ -385,6 +390,7 @@ func _build_teams() -> void:
 	_teams.left_pressed.connect(func() -> void:
 		clicked.emit()
 		_leave_lobby())
+	_teams.side_pressed.connect(_switch_side)
 	_teams.finished.connect(func() -> void:
 		clicked.emit()
 		if not _shared:
@@ -422,7 +428,7 @@ func _build_lists() -> void:
 		MenuList.Row.new("Icing", "icing", "Whistle if you fire the puck the length of the ice.",
 			func() -> String: return on_off.call(settings.icing[settings.players]), _next_icing)]
 	# The same rules for a game with a friend, who sees them change.
-	var shared: Array[MenuList.Row] = [MenuList.Row.new("Mode", "versus", "Against each other, or on the same team.",
+	var shared: Array[MenuList.Row] = [MenuList.Row.new("Mode", "versus", "Against each other, or all on one team. Everybody can switch sides later.",
 		func() -> String: return "Versus" if mode == Link.Mode.VERSUS else "Co-op", func(_way: int) -> void:
 			mode = Link.Mode.COOP if mode == Link.Mode.VERSUS else Link.Mode.VERSUS
 			_changed())]
@@ -505,7 +511,7 @@ func _open_sliders() -> void:
 ## What the host is setting, on his friend's screen.
 func _build_rules() -> void:
 	var shows := func(words: String, picture: String, value: Callable) -> MenuList.Row:
-		return MenuList.Row.new(words, picture, "Your friend is setting the rules. The teams are next.", func() -> String:
+		return MenuList.Row.new(words, picture, "The host is setting the rules. The teams are next.", func() -> String:
 			var setup: LobbySetup = _online.setup() if _online != null else null
 			return value.call(setup) if setup != null else "", func(_way: int) -> void: pass)
 	var rows: Array[MenuList.Row] = [
@@ -706,9 +712,9 @@ func _build_result() -> void:
 			play_chosen.emit())
 
 
-# ---- playing with a friend ----
+# ---- playing with friends ----
 
-## Host: the invite, then the match settings, then the teams. Friend: the invite,
+## Host: the invite, then the match settings, then the teams. Friends: the invite,
 ## then the teams.
 func _build_online() -> void:
 	_online_boxes = OnlineBoxes.new()
@@ -789,14 +795,14 @@ func open_shared() -> void:
 	_let_friend_pick(false)
 
 
-## Tells the friend whether to look at the rules or pick his team.
+## Tells the friends whether to look at the rules or at the teams.
 func _let_friend_pick(on: bool) -> void:
 	teams_open = on
 	if _online != null and _online.host != null:
 		settings_changed.emit()
 
 
-## The last step, for both: teams and jerseys.
+## The last step, for everybody: sides, teams and jerseys.
 func open_lobby() -> void:
 	_shared = true
 	_set_table()
@@ -812,6 +818,13 @@ func _leave_lobby() -> void:
 	else:
 		online_closed.emit()
 		_show(Page.ONLINE)
+
+
+func _switch_side() -> void:
+	if _online.host != null:
+		_online.host.choose_side(_online.host.myself, 1)
+	elif _online.join != null and _online.join.connected:
+		_online.join.ask_side(1 - _online.join.myself.team)
 
 
 ## You changed a team or jersey for the game with your friend.
@@ -837,36 +850,38 @@ func friend_picked(team: int, jersey: int) -> void:
 ## What the host says goes, turned round if you play against him.
 func _hear_lineup() -> void:
 	var join: JoinLink = _online.join
-	var versus: bool = join.setup.mode == Link.Mode.VERSUS
-	if versus and not join.has_picked():
+	var turned: bool = join.myself.team == 1
+	# The first one there brings his own team.
+	var alone: bool = join.others().all(func(who: Person) -> bool: return who.team == 0 or who.place > join.myself.place)
+	if turned and alone and not join.has_picked():
 		join.pick(settings.team, League.Wear.AWAY)
 	if not join.is_settled():
 		return
 	var teams := Vector2i(join.setup.team, join.setup.foe)
 	var wear: Vector2i = join.setup.wear
-	lineup.away = versus
-	lineup.team = teams.y if versus else teams.x
-	lineup.foe = teams.x if versus else teams.y
-	lineup.wear = Vector2i(wear.y, wear.x) if versus else wear
+	lineup.away = turned
+	lineup.team = teams.y if turned else teams.x
+	lineup.foe = teams.x if turned else teams.y
+	lineup.wear = Vector2i(wear.y, wear.x) if turned else wear
 
 
 func _set_table() -> void:
 	var setup: LobbySetup = _online.setup()
 	if setup == null:
 		return
+	var link: Link = _online.link()
 	var hosting: bool = _online.host != null
-	var versus: bool = setup.mode == Link.Mode.VERSUS
-	var friend: String = _online.friend_name()
+	var ours: int = link.myself.team
 	var table := TeamSelect.Table.new()
-	table.names[0] = "You" if versus else "You and " + friend
-	table.names[1] = friend if versus else "Computer"
-	# In co-op there is one team to pick for both of you, and the host does it.
-	table.hands[0] = versus or hosting
-	table.hands[1] = not versus and hosting
-	var ready: bool = (_online.status_there() if hosting else _online.status_here()) == "READY"
-	table.state = _plain(_online.status_there() if hosting else _online.status_here())
-	table.state_side = 0 if not versus or not hosting else 1
-	table.state_good = ready
+	table.myself = link.myself
+	for who: Person in link.people:
+		table.sides[0 if who.team == ours else 1].append(who)
+	var versus: bool = not table.sides[1].is_empty()
+	table.names[1] = "Other side" if versus else "Computer"
+	# The host picks for his side, and those who play against him for theirs.
+	table.hands[0] = hosting or ours == 1
+	table.hands[1] = hosting and not versus
+	var ready: bool = _online.status_here() == "READY"
 	table.rules = setup.words()
 	table.hint = _online.status
 	table.left_words = "Match settings" if hosting else "Leave"
@@ -884,18 +899,27 @@ func show_online(online: Online) -> void:
 	_online = online
 	var hosting: bool = online.host != null
 	var together: bool = online.connected()
-	var known: bool = together and online.link().name_there != ""
-	_host.say(online.friend_name() + " is in" if known else "Host a game",
+	var known: bool = together and online.link().others().any(func(who: Person) -> bool: return who.name != "")
+	var in_now: int = online.link().people.size() if together else 1
+	if hosting and in_now > 1 and online.setup() != null:
+		mode = online.setup().mode
+	_host.say(online.friend_name() + (" is in" if in_now == 2 else " are in") if known else "Host a game",
 		"Your invite is ready" if online.invite != "" else "Getting your invite..." if hosting else "No invite",
-		"Copied" if online.invited else "Copy", online.invite != "", "Not working? Paste a friend code",
-		"Next are the match settings, then the teams." if known else online.status, known)
+		"Copied" if online.invited else "Copy", online.invite != "", "Not working? Paste a friend code" if in_now < Link.MOST_PEOPLE else "",
+		("%d of %d people are in. The same invite is for everybody." % [in_now, Link.MOST_PEOPLE] if hosting and not online.host.calling else online.status) if known else online.status, known)
 	if _has_door():
 		_join.say("Join a friend", "Your friend code is ready" if online.invite != "" else "Getting your code...",
 			"Copied" if online.invited else "Copy", online.invite != "", "I have an invite after all", online.status)
 	else:
 		_join.ask("Join a friend", "Paste the invite here", "Not working? Make a friend code",
 			online.status if online.status != "" else "Copy the message your friend sent you first.")
-	_pause.show_friend("%s: %s, %d ms" % [online.friend_name(), _plain(online.status_there()).to_lower(), roundi(online.link().ping() / 5.0) * 5] if together else "")
+	var words := PackedStringArray()
+	if together:
+		for who: Person in online.link().others():
+			words.append("%s: %s%s" % [who.title(), who.status().to_lower(), ", %d ms" % (roundi(who.ping / 5.0) * 5) if who.place > 0 else ""])
+		if online.join != null:
+			words.append("you: %d ms" % (roundi(online.link().ping() / 5.0) * 5))
+	_pause.show_friend("    ".join(words))
 	if online.join != null and together and online.setup() != null:
 		_hear_lineup()
 	if not visible:

@@ -22,8 +22,10 @@ const DETAILS: Array[String] = [
 	"landed", "blocked", "grab", "knockout", "decision",
 	"fight", "on", "no"]
 const SIZE: int = 18
-## Fits in one message together with the snapshot.
 const MOST: int = 32
+## One message with the snapshot in it stays under this many bytes, so it travels as one packet
+## everywhere, also over Tailscale. More events than fit go with the next one.
+const ROOM: int = 1200
 
 ## Host: not confirmed yet, oldest first. The first one has this number.
 var _waiting: Array[SimEvent] = []
@@ -47,7 +49,7 @@ func waiting() -> int:
 
 
 func write(p: Packet) -> void:
-	var count: int = mini(_waiting.size(), MOST)
+	var count: int = clampi((ROOM - p.bytes.size() - 5) / SIZE, 1, mini(_waiting.size(), MOST)) if not _waiting.is_empty() else 0
 	p.put_u32(_first)
 	p.put_u8(count)
 	for i: int in count:

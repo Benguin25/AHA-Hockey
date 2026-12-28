@@ -31,7 +31,26 @@
 - **Sound and music, Be a Pro fixes, skipped games play out (Ben's list):** version 0.23.1, protocol 21. See below. Waiting for Ben to play it.
 - **Changeable controls (Ben's ask):** version 0.24.0, protocol 21. See below. Waiting for Ben to play it.
 - **Player ratings from three seasons, a rink and a horn for each team (Ben's asks):** version 0.25.0, protocol 21. See below. Waiting for Ben to play it.
+- **Up to four people in one online game (Ben's ask):** version 0.26.0, protocol 22. See below. Waiting for Ben to play it.
 - **Order from here:** Ben's feedback, the two-house test for 5.
+
+## Version 0.26.0: up to four people online
+
+Protocol 22. The host's PC still runs the game and everybody else shows it. Nothing in `sim/` changed.
+
+- **One invite for up to four.** In the lobby everybody picks a side (Tab or the button). A side has no more people than skaters, so four on one side needs 5-on-5. All on one side is co-op, otherwise it is versus. The host picks for his side, whoever is on the other side picks for theirs.
+- **The lobby shows** each person's side, status, ping and connection. Whoever joins during a game waits there for the next one.
+- **Rings and names:** yours is blue, and everybody else has his own colour and his name over his head, also your opponents.
+- **Leaving:** the AI plays on for whoever leaves or crashes (a crash is noticed after 8 to 13 seconds, but the AI minds his skater after 0.75). If the host leaves, everybody lands back in the menu with a message. Before, a friend played on against the computer.
+- **How it works:** the host has a line of its own for each person (`net/guest.gd`): inputs, catch-up, events, ping. `net/person.gd` is what everybody knows about everybody. The snapshot is written once and only one number and the events differ per friend. Events wait for the next message if it would grow over 1200 bytes.
+- The host calls people with a friend code one at a time, and the invite keeps working meanwhile.
+- **Fixed:** your own skater could blink to the bench for two frames when your PC wrongly guessed that a pane broke.
+
+Lag with two people before and after, median and worst 5% from key to the host's game, with 2% lost: 60 ms ping 67/83 ms, 120 ms ping 100/117, 200 ms ping 150/167, the same in both. Others are shown 113, 147 and 191 ms behind, the same in both. (`tools/net_lag.gd` prints 17 ms less for the key, because it counts from the tick itself.) With four people every friend gets the same numbers as with one. With one friend on a terrible line (250 ms, 8% lost, stalls), the other two did not change.
+
+Size: 3-on-3 about 320 bytes a message, 5-on-5 about 450, never over 1000. The host sends 11 KB/s with one friend and 33 to 45 KB/s (0.4 Mbit/s) with three.
+
+Checked: all tests, with new ones for the lobby, sides, leaving, one bad line and never two people on one skater. Ten minutes with four people at 120 ms and 2% lost: no press lost, every screen the same. Four real copies on this PC: versus and co-op, 3-on-3 and 5-on-5, somebody leaving, crashing, the host leaving, and one coming in by friend code. **Not checked: two PCs, or two houses. Never tried, not even with two people.**
 
 ## Version 0.25.0: a rink and a horn for each team
 
@@ -562,6 +581,8 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 | Make the sounds again (needs Python with numpy, ffmpeg, and the downloads in `ASSETS.md` put in `.tools\audio_src`) | `python tools\make_sounds.py`, then `python tools\cut_sounds.py` |
 | Check the sound in the real game | `godot --path . --windowed --resolution 1920x1080 res://tools/sound_check.tscn` |
 | Two real copies playing each other on this PC, with fake ping. Pictures in `screenshots\online` | `powershell -ExecutionPolicy Bypass -File tools\online_check.ps1 -Mode versus -Ping 120 -Leaver friend` (or `coop`, and `host` or `crash`) |
+| The same with four people | the same with `-People 4` (and `-Way door` for a friend code) |
+| Lag, message size and upload for any number of friends (about a minute) | `godot --headless --path . -s res://tools/net_lag.gd -- 120 2 0 3 101 60` (ping, loss, 5-on-5, seed, sides, seconds) |
 | Play the whole tutorial with fake keys and mouse (about a minute). Pictures in `screenshots` | `godot --path . --windowed --resolution 1920x1080 res://tools/tutorial_check.tscn` |
 | Play a whole career in the real game with fake keys and check it (Linux, no window, 40 seconds) | `godot --headless --fixed-fps 60 --path . res://tools/pro_check.tscn` |
 | Pictures of Be a Pro, and a film strip of the opening (Linux) | `FIXED=1 tools/draw.sh res://tools/pro_look.tscn menus` (or `game`, `pages`), `FIXED=1 tools/draw.sh res://tools/opening_look.tscn` |
@@ -599,6 +620,8 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 - **Play a game on Sim and one on Arcade** and say whether they feel different enough, and whether 1.1x is too fast.
 - **Pick a mockup** for Online, Lobby, Join a friend, Pause, Controls and Final score.
 - **Try the new menus and jerseys** and say which special jerseys are not cool enough.
+- **Four people:** try it with friends, first 3-on-3 two against two, then 5-on-5 all against the computer. Say whether the names over the heads are in the way.
+- **Listen to the horns** and say which don't fit.
 - **Two-house test with Zach:** both ways, with Zach hosting by friend code once. One full versus game and one full co-op game. Both need the same `AHAHockey.exe`. Write down what the host screen says about the router and the ping shown top right.
 - **Same-house test with his brother:** host and join as normal, no Tailscale needed. If Windows asks about network access, allow it. Never tried between two real PCs yet.
 - **Play 3-on-3 and 5-on-5** and say whether the loose pucks, the penalties (how many, how fair) and the big rink feel right.
@@ -735,6 +758,8 @@ Measured, Pro vs Pro, 100 games of 3-on-3 in two runs: 3.1 and 3.4 goals per tea
 
 ## Online (milestone 5)
 
+Up to four people since 0.26.0, see there. "The friend" below is each of them.
+
 - The host runs the real sim. The friend sends his keys every tick with the last 12 repeated, and every press is also counted, so a lost message never eats a shot.
 - The friend's game never runs the match. `net/playback.gd` shows the host's snapshots (30 a second) a few ticks late. `net/forecast.gd` takes the newest one and runs the real rules forward with his own keys, so his skater, shots, passes and dekes answer at once.
 - **Changed from the plan:** the plan said to show everyone else in the past. At 120 ms that made the friend chase where the puck used to be. Now whoever is within 5 m is shown where he should be by now, beyond 14 m in the past, and blended in between. In a rough test with the computer playing the friend, using the present instead of the past gave about twice the shots and completed passes. The puck works the same way, and goalies share the puck's time.
@@ -744,7 +769,7 @@ Measured, Pro vs Pro, 100 games of 3-on-3 in two runs: 3.1 and 3.4 goals per tea
 - One invite holds every address of the host (opened router port, Tailscale, house), the port and a secret code. The friend's game tries all of them at once.
 - Same version needed on both sides (`config/version` in `project.godot` and `PROTOCOL` in `net/link.gd`). **Raise `PROTOCOL` whenever messages or rules change.**
 - Pausing pauses both. No slow motion on goals online, because both games must run at the same speed.
-- If someone leaves, the AI takes his skater and the other plays on, on either side. A crash is noticed after about 7 s, and the AI covers for him after 0.75 s of silence. Coming back into a running game is not possible yet.
+- If someone leaves, the AI takes his skater and the others play on. If the host leaves, the game is over (since 0.26.0). A crash is noticed after about 7 s, and the AI covers for him after 0.75 s of silence. Coming back into a running game is not possible yet.
 - Lobby (Ben asked for it): `game/lobby_view.gd` draws both teams with a slot per skater. Statuses: open, invited, joining, not ready, ready, loading, playing, paused, after game, left. "Invited" means you copied the invite. The game cannot know whether you sent it.
 - The host can only start once the friend is READY. Any change to the rules takes his READY back. After a game both go BACK TO LOBBY. If the friend leaves the lobby, the same invite still works.
 - Names are typed in PLAY ONLINE and start as PLAYER. They never come from the PC, so no real name gets out by itself.
@@ -823,10 +848,9 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 - Have the joke names and logos checked by somebody before the game is ever sold.
 - Easier hosting in one house: the game finds the other PC by itself, no invite (Ben asked if it was possible, not for it to be built).
 - A how-to-host page (Ben: later).
-- More than two humans online.
+- **Controller support, so a PS4 pad works on the PC (Ben's brother wants to try it).** The game itself can't go on a normal PS4: it only runs games signed by Sony, and becoming a developer there costs money for the Godot part.
 - Rejoining a game after losing the connection.
 - Getting through routers when neither one opens a port (hole punching or Steam).
-- Changing the controls in the menu.
 - See-through shot cone from the look reference in `SPEC.md` section 14.
 - The same new look for Online, Rules, Controls, Pause and the final score.
 - Created goalies, and more than one created player on your team.
