@@ -1,8 +1,10 @@
-[gd_resource type="Resource" script_class="TeamData" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="TeamData" load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://data/team.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/textures/crest_pancakes.png" id="2"]
 [ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+[ext_resource type="Script" path="res://data/rink_look.gd" id="4"]
+[ext_resource type="Texture2D" path="res://assets/textures/patterns/pancakes.png" id="5"]
 
 [sub_resource type="Resource" id="special"]
 script = ExtResource("3")
@@ -17,6 +19,35 @@ helmet_colour = Color(0.3, 0.12, 0.03, 1)
 glove_colour = Color(0.3, 0.12, 0.03, 1)
 print_colour = Color(0.94, 0.95, 0.96, 1)
 print_edge = Color(0.3, 0.12, 0.03, 1)
+
+[sub_resource type="Resource" id="rink"]
+script = ExtResource("4")
+pattern = ExtResource("5")
+pattern_size = 3.4
+paint = 6
+ice_one = Color(0.9686, 0.8157, 0.4784, 1)
+ice_two = Color(0.8784, 0.5686, 0.2275, 1)
+ice_strength = 0.44
+ring = Color(0.9098, 0.6588, 0.2353, 1)
+ring_pattern = Color(0.4784, 0.2275, 0.0627, 1)
+boards = Color(1, 0.9412, 0.7843, 1)
+kick_plate = Color(0.949, 0.698, 0.2431, 1)
+ledge = Color(0.7843, 0.1255, 0.2275, 1)
+panel = Color(0.7843, 0.1255, 0.2275, 1)
+panel_pattern = Color(1, 0.8431, 0.4784, 1)
+seats = Color(0.0685, 0.0091, 0.0052, 1)
+shirt_one = Color(0.7843, 0.1255, 0.2275, 1)
+shirt_two = Color(0.949, 0.698, 0.2431, 1)
+crowd = 3
+walls = Color(0.0296, 0.0091, 0.0037, 1)
+steps = Color(0.8879, 0.4452, 0.0482, 1)
+stand_light = Color(1, 0.8863, 0.6275, 1)
+stand_glow = 0.66
+lamps = Color(1, 0.9725, 0.902, 1)
+banner = 0
+banner_one = Color(0.7843, 0.1255, 0.2275, 1)
+banner_two = Color(0.949, 0.698, 0.2431, 1)
+horn = "res://assets/audio/horns/pancakes.ogg"
 
 [resource]
 script = ExtResource("1")
@@ -35,6 +66,7 @@ brand_colour = Color(0.72, 0.06, 0.12, 1)
 glow_colour = Color(1, 0.55, 0.4, 1)
 crest = ExtResource("2")
 special = SubResource("special")
+rink = SubResource("rink")
 goalie_skills = PackedInt32Array(69, 69, 69)
 player_names = PackedStringArray("RAINHEART", "MARSHMAN", "TKACHUNK", "FROSTLING", "JONESING", "EGGSBENNETT", "LOOSETARINEN", "LAUNDRELL", "EKBLAND", "VERHAGGLE", "GREASER", "SOMESANDWICH", "RODEOGUEZ", "BOOKFIST", "COONSKIN", "MICROLA", "BALLINSKIS", "SOMBRERO", "BLOBROVSKY", "TARRAGON")
 player_numbers = PackedInt32Array(13, 63, 19, 42, 3, 9, 27, 15, 5, 23, 10, 11, 17, 70, 71, 77, 26, 73, 72, 40)

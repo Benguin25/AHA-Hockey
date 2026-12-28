@@ -30,7 +30,29 @@
 - **Five visual ideas (Ben picked all of them):** version 0.22.0, protocol 21. See below. Waiting for Ben to play it.
 - **Sound and music, Be a Pro fixes, skipped games play out (Ben's list):** version 0.23.1, protocol 21. See below. Waiting for Ben to play it.
 - **Changeable controls (Ben's ask):** version 0.24.0, protocol 21. See below. Waiting for Ben to play it.
+- **Player ratings from three seasons, a rink and a horn for each team (Ben's asks):** version 0.25.0, protocol 21. See below. Waiting for Ben to play it.
 - **Order from here:** Ben's feedback, the two-house test for 5.
+
+## Version 0.25.0: a rink and a horn for each team
+
+Protocol 21. Looks and sound only. Nothing in `sim/` changed.
+
+- **Rinks:** same building and size, every home team its own ice art, ring round the crest, boards, foot plate, seats, crowd shirts, stand light and hanging banners. Every team has a pattern from its joke (waffles of the Krackers, checks of the Strangers' taxis, stitches of the Jorts).
+- **All of it is data:** the `rink` part of each file in `data/teams/`, see `data/rink_look.gd`. `tests/test_rinks.gd` fails if two rinks look alike or if the ice, the ring or the foot of the boards gets dark enough to hide the puck.
+- **Horns:** 32, each built as its own instrument by `tools/make_horns.py`, all about as loud (-10 LUFS). Our goal gets our horn, home or away, also in Season's sim show. Theirs gets the buzzer and a groan. The game ends on the buzzer now, not the horn. The goal song waits for the horn: 3.2 to 4.2 s.
+- **Menu:** the rink pictures are photographs of the real rinks, all 32.
+- The LED boards of the three teams with two-word names (Blue Jorts, Golden Knits, Maple Leaks) were blank. Fixed.
+
+Checked: tests, all 32 rinks looked at from the play camera, two from the seats. Time to draw a frame at 1920x1080 on High (graphics card, best of two runs): play 8.9 to 10.4 ms before, 8.5 to 9.7 after. **Nobody has listened to the horns.** The closest pair by numbers is the Hot Wings and the Quacks (0.80, where 1 is the same sound).
+
+## Better ratings (Ben: the player stats aren't right)
+
+- Skaters and goalies are now rated on their last three real seasons, the newest counting most, not on one season alone. A star's bad or injured year no longer drags him down, and a good player on a weak team is no longer marked down for the team.
+- The Leaks' MATTRESSES, as speed, shooting, passing, hands, checking, stealing: from 69/85/73/82/72/79 to 73/98/83/90/76/85. The five best in the league are now MACKINNUGGET, MCDIVOT, MACARONI, DRYCYCLE and COUCHEROV.
+- The order of the lines and which way a man shoots come from the same numbers.
+- `tools/rate_careers.py` has the last word on ratings. `rate_league.py` can't fetch any more, because the NHL's pages now refuse scripts, so skating speed, checking and stealing are the 2025-26 measurements, kept in `tools/measured.json`.
+- Stars score more, so games between real teams have more goals. Same 16 games before and after: Avalunch against Coconuts 4.28 to 5.13 goals a team, saves 75.6 to 72.5%, and the Leaks against the Knits 3.59 to 4.22, 76.6 to 74.9%. The league's average is the same 75, so average men play as before (40 games: 3.84 goals, saves 76.7%). Saves are under the 78% target, as they were before. Goalies were left alone.
+- 21 bench men have no three-season record we could find and are rated on last season alone.
 
 ## Version 0.24.0: changeable controls
 
@@ -175,7 +197,7 @@ Protocol 20. Older copies cannot join.
 **Teams**
 - 24 new teams, so every real one has its joke twin: names, logo, three jerseys, arena colours, 9 skaters and a goalie. Eight new jersey patterns.
 - Skills of all 32 are worked out from the real 2025-26 season (`tools/rate_league.py`, `tools/league.json`). The old legends made way for today's players.
-- The new teams' arena pictures in the menus are worked out from the eight old ones (`tools/tint_rinks.py`). All 32 show the Krackers' rink in the team's light, as the old eight always did.
+- The new teams' arena pictures in the menus are worked out from the eight old ones (a script since removed). All 32 show the Krackers' rink in the team's light, as the old eight always did.
 - Long names on team select shrink a little, so they stay off the ratings.
 
 | 3-on-3, Pro vs Pro, real skills | Games | Wins | Goals | Saves |
@@ -523,8 +545,10 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 |---|---|
 | Play | double-click `play.bat` |
 | Tests | `powershell -ExecutionPolicy Bypass -File tools\test.ps1` |
-| Rate all 32 teams again from the real season (needs the internet) | `python tools/rate_league.py` |
-| Arena pictures for new teams, from the old ones | `python tools/tint_rinks.py`, then import |
+| Rate every man again from his last three seasons (needs the internet, slow the first time) | `python -X utf8 tools/rate_careers.py` (add `--dry --show leaks` to only look) |
+| Rinks as they look in a game, into `screenshots/rinks` | `godot --path . --windowed --resolution 1920x1080 res://tools/rink_look.tscn` (add `-- leaks` for one team up close) |
+| Goal horns, rink patterns | `python tools/make_horns.py`, `python tools/make_patterns.py`, then import |
+| Time to draw a frame | `godot --path . --windowed --resolution 1920x1080 res://tools/frame_time.tscn` |
 | Every team's jerseys, into `screenshots/kits` | `godot --path . --windowed --resolution 640x360 res://tools/kit_look.tscn` |
 | Play season games in the real game and check they count (4 seconds) | `godot --headless --path . res://tools/season_check.tscn` |
 | Pictures of the season screens | `godot --path . --windowed --resolution 1920x1080 res://tools/season_look.tscn` |
@@ -796,7 +820,6 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 - Be a Pro as a goalie. Awards and records (Ben: not now).
 - The joke players' stat lines (goals, assists) on the Players page. Offered to Ben, not picked.
 - Season extras: player stats, trades, more than one season in a row, conferences.
-- Real photographs of every team's own rink for the menus. Needs a PC with a graphics card (`tools/menu_photos.tscn`, which has to load each team's own arena).
 - Have the joke names and logos checked by somebody before the game is ever sold.
 - Easier hosting in one house: the game finds the other PC by itself, no invite (Ben asked if it was possible, not for it to be built).
 - A how-to-host page (Ben: later).

@@ -169,16 +169,6 @@ def sounds():
     # Small crowds, each laid over itself a few times to fill a building.
     save("ooh", echo(faded(many(rec(324898, 0.78, 2.3, True), 5, 0.12), 0.05, 0.7), 0.6, 1.8, 0.26), -12)
     save("groan", echo(faded(many(rec(324893, 0.7, 4.4, True), 4, 0.25), 0.05, 1.4), 0.6, 1.8, 0.26), -13)
-    # An air horn off an oil rig. Its steady part is laid end to end for the long blasts,
-    # and three of them a chord apart make the one in the rafters.
-    steady = loop(rec(131930, 0.55, 1.75), 0.25)
-    start = rec(131930, 0.36, 0.55)
-    def blast(seconds):
-        x = np.concatenate([start] + [steady] * 4)[:int(seconds * 1.6 * RATE)]
-        return faded(mix(*[(pitched(x, k)[:int(seconds * RATE)], 1.0) for k in (1.0, 1.26, 0.75)]), 0.03, 0.12)
-    gap = np.zeros(int(0.13 * RATE))
-    horn = np.concatenate([blast(1.9), gap, blast(0.75), gap, blast(1.5)])
-    save("horn", echo(np.stack([horn, np.roll(horn, 90)], axis=1), 0.7, 2.2, 0.3), -8)
 
     # Menus: a soft tick to move, a puck on the boards to choose, a stick tap to go back.
     save("move", rec("tick_002"), -24)

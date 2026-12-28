@@ -13,6 +13,13 @@ uniform float away_noise = 0.0;
 // and only one of the two is ever shown.
 uniform bool standing = false;
 
+// Whether the crowd wears the team's T-shirts, and in what order (RinkLook.Crowd).
+uniform int dressed = 0;
+uniform vec3 shirt_one : source_color = vec3(1.0);
+uniform vec3 shirt_two : source_color = vec3(1.0);
+uniform vec2 half_size = vec2(13.0, 30.0);
+
+varying flat vec4 shirt;
 varying flat vec4 who;
 varying vec3 body;
 varying vec3 place;
@@ -24,6 +31,22 @@ vec3 pick(float t, vec3 a, vec3 b, vec3 c, vec3 d) {
 
 void vertex() {
 	who = INSTANCE_CUSTOM;
+	vec3 seat = MODEL_MATRIX[3].xyz;
+	float along = abs(seat.x) / half_size.x > abs(seat.z) / half_size.y ? seat.z : seat.x;
+	float row = floor((seat.y + 0.1) / 0.4);
+	bool second = false;
+	if (dressed == 2) {
+		second = mod(floor(along / 8.0), 2.0) > 0.5;
+	} else if (dressed == 3) {
+		second = mod(floor(row / 3.0), 2.0) > 0.5;
+	} else if (dressed == 4) {
+		second = mod(floor(along / 3.2), 2.0) > 0.5;
+	} else if (dressed == 5) {
+		second = mod(floor(along / 3.2) + floor(row / 4.0), 2.0) > 0.5;
+	}
+	// A few forgot theirs, and nobody sits in the away team's jersey with it on.
+	bool wears = dressed > 0 && fract(who.y * 13.0) < 0.86 && !(who.x >= 0.40 && who.x < 0.44);
+	shirt = vec4(second ? shirt_two : shirt_one, wears ? 1.0 : 0.0);
 	body = VERTEX;
 	float rate = 0.7 + who.x * 0.9;
 	float beat = TIME * rate + who.y * 40.0;
@@ -115,7 +138,9 @@ void fragment() {
 	} else if (part == 1) {
 		float kind = who.x;
 		float crease = creases(rest);
-		if (kind < 0.44) {
+		if (shirt.a > 0.5) {
+			c = shirt.rgb;
+		} else if (kind < 0.44) {
 			// A jersey: stripes round the waist and sleeves, a crest, and a yoke on some.
 			vec3 main = kind < 0.31 ? team_colour * 0.75 : kind < 0.40 ? team_trim : away_colour * 0.7;
 			vec3 trim = kind < 0.31 ? team_trim * 0.85 : kind < 0.40 ? team_colour : vec3(0.72);

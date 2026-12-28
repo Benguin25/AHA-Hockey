@@ -230,7 +230,7 @@ Ben shared an NHL 25 screenshot as roughly how the camera, graphics and on-ice p
 **Graphics**
 - Bright, slightly grey ice with skate scratches, snow, and soft reflections of the arena lights.
 - Realistic player proportions, big jersey numbers and soft shadows. One team in dark jerseys and one in white unless the player picks otherwise, and never two that look alike, so they read instantly. Every team has a home, an away and a special jersey.
-- White boards with a yellow kick plate, clear glass, and a full crowd and benches close behind it.
+- Every home team has its own ice art, boards, seats, crowd colours, light and banners, and its own goal horn, so you can tell whose rink it is by eye and by ear. The building and the rink are the same everywhere, and the puck and lines stay easy to see. Clear glass, and a full crowd and benches close behind it.
 - A ref on the ice (needed from milestone 6).
 
 **Scoreboard**

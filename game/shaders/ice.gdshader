@@ -24,6 +24,18 @@ uniform sampler2D centre_crest : source_color, filter_linear_mipmap_anisotropic,
 uniform sampler2D mirror : filter_linear, repeat_disable;
 uniform float mirrored = 0.0;
 
+// The home team's own paint (data/rink_look.gd). White in the pattern is the second colour.
+uniform sampler2D pattern : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float pattern_size = 3.0;
+uniform int where = 0;
+uniform vec3 paint_one : source_color = vec3(1.0);
+uniform vec3 paint_two : source_color = vec3(1.0);
+uniform float strength = 0.0;
+uniform vec3 ring_colour : source_color = vec3(1.0);
+uniform vec3 ring_pattern : source_color = vec3(1.0);
+uniform vec3 board_colour : source_color = vec3(0.80, 0.81, 0.82);
+uniform vec3 kick_colour : source_color = vec3(0.80, 0.52, 0.015);
+
 const vec3 ICE = vec3(0.84, 0.87, 0.88);
 const vec3 RED = vec3(0.56, 0.010, 0.025);
 const vec3 BLUE = vec3(0.015, 0.075, 0.42);
@@ -56,6 +68,29 @@ float boards(vec2 p) {
 	return length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - corner;
 }
 
+// How much of the team's paint lies here. The order is RinkLook.Paint.
+float team_paint(vec2 p) {
+	vec2 a = abs(p);
+	float from = length(p);
+	float middle = fill(a.y - blue_z);
+	if (where == 0) {
+		return middle;
+	} else if (where == 1) {
+		return fill(abs(a.y - blue_z * 0.55) - 1.5);
+	} else if (where == 2) {
+		return middle * fill((abs(fract(atan(p.y, p.x) / 6.28319 * 12.0) - 0.5) - 0.25) * from * 0.52);
+	} else if (where == 3) {
+		return fill(half_size.x - 3.2 - a.x);
+	} else if (where == 4) {
+		return fill(goal_z - a.y);
+	} else if (where == 5) {
+		return middle * fill((abs(fract((p.x + p.y) / 7.0) - 0.5) - 0.25) * 4.9);
+	} else if (where == 6) {
+		return middle * fill((abs(fract((from - circle_r) / 3.4 - 0.25) - 0.5) - 0.25) * 3.4);
+	}
+	return middle * fill(p.x * sign(p.y));
+}
+
 void fragment() {
 	vec2 a = abs(spot);
 	float edge = boards(spot);
@@ -72,6 +107,8 @@ void fragment() {
 	// ---- paint, under the ice ----
 	vec3 paint = ICE;
 	float painted = 0.0;
+	float drawn = texture(pattern, spot / pattern_size).r;
+	paint = mix(paint, mix(paint_one, paint_two, drawn), team_paint(spot) * strength);
 
 	// Crease: straight sides, then an arc.
 	float out_z = goal_z - a.y;
@@ -102,6 +139,9 @@ void fragment() {
 	float broken = smoothstep(-0.05, 0.05, abs(fract(spot.x / 0.6) - 0.5) - 0.10);
 	paint = mix(paint, RED, line(spot.y, 0.3) * mix(1.0, broken, line(spot.y, 0.12)));
 	float centre = length(spot);
+	float round_it = fill(abs(centre - (circle_r + 3.72) * 0.5) - (circle_r - 3.72) * 0.5);
+	float turned = texture(pattern, vec2(atan(spot.y, spot.x) / 6.28319 * 24.0, (centre - 3.72) / (circle_r - 3.72)) * 1.0).r;
+	paint = mix(paint, mix(ring_colour, ring_pattern, turned), round_it * 0.80);
 	vec4 crest = texture(centre_crest, spot / 7.4 + 0.5);
 	paint = mix(paint, crest.rgb, crest.a * 0.92 * step(centre, 3.7));
 	paint = mix(paint, BLUE, line(centre - circle_r, 0.075));
@@ -149,7 +189,7 @@ void fragment() {
 	}
 	float height = far * r.y / max(length(r.xz), 0.001);
 	float soft = 0.03 + far * 0.10;
-	vec3 wall = mix(vec3(0.62, 0.46, 0.04), vec3(0.62, 0.64, 0.66), smoothstep(0.2 - soft, 0.2 + soft, height));
+	vec3 wall = mix(kick_colour * 0.8, board_colour * 0.8, smoothstep(0.2 - soft, 0.2 + soft, height));
 	wall *= 1.0 - smoothstep(board_height - soft, board_height + soft, height);
 	glow += wall * (0.06 + 0.7 * grazing) * clean * exp(-far * 0.5) * (1.0 - mirrored);
 

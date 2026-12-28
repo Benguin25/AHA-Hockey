@@ -1,12 +1,13 @@
 class_name SoundBoard
 extends Node
 ## Turns sim events into sound. Everything in assets/audio comes from real recordings
-## (tools/cut_sounds.py) or is made (tools/make_sounds.py). Things on the ice are heard from where they happen.
+## (tools/cut_sounds.py) or is made (tools/make_sounds.py). Every team has its own goal horn
+## (tools/make_horns.py), loaded when it is first needed. Things on the ice are heard from where they happen.
 
 const FOLDER := "res://assets/audio/"
 ## Sounds with three takes each.
 const TAKES: Array[String] = ["pass", "catch", "shot", "slap", "stick", "boards", "glass", "hit", "hit_big", "stop", "stride", "punch"]
-const SINGLE: Array[String] = ["post", "net", "pad", "glove", "whistle", "drop", "horn", "buzzer", "cheer", "ooh", "groan",
+const SINGLE: Array[String] = ["post", "net", "pad", "glove", "whistle", "drop", "buzzer", "cheer", "ooh", "groan",
 	"claps", "click", "back", "move", "shatter", "clatter", "sweep"]
 ## These come from the stands and follow the crowd slider.
 const STANDS: Array[String] = ["cheer", "ooh", "groan", "claps"]
@@ -119,12 +120,20 @@ func hush() -> void:
 	_glide.volume_db = SILENT
 
 
-## Loudness is 0 to 1. With a place, it comes from there.
+## Gets a team's goal horn ready, so the first goal does not have to wait for the disk.
+func learn_horn(kit: TeamData) -> void:
+	if kit.rink.horn not in _sounds:
+		_sounds[kit.rink.horn] = [load(kit.rink.horn) as AudioStream]
+
+
+## A name from the lists above, or the file of a horn. Loudness is 0 to 1. With a place, it comes from there.
 func play(sound: String, loudness: float = 1.0, pitch_spread: float = 0.05, at := Vector3.INF, slower: float = 1.0) -> void:
 	var now: float = Time.get_ticks_msec() / 1000.0
 	if loudness < 0.03 or now - _last_played.get(sound, -1.0) < REPEAT_GAP:
 		return
 	_last_played[sound] = now
+	if sound not in _sounds:
+		_sounds[sound] = [load(sound) as AudioStream]
 	# Never the same take twice running.
 	var takes: Array = _sounds[sound]
 	var take: int = (_last_take.get(sound, 0) + randi_range(1, maxi(takes.size() - 1, 1))) % takes.size()
@@ -236,7 +245,7 @@ func on_event(e: SimEvent, our_team: int) -> void:
 			if e.team == our_team:
 				_excitement = 1.0
 				_hold = 4.0
-				play("horn", 0.85, 0.0)
+				play(League.team(our_team).rink.horn, 1.0, 0.0)
 				play("cheer", 1.0)
 			else:
 				_excitement = 0.1
@@ -246,7 +255,7 @@ func on_event(e: SimEvent, our_team: int) -> void:
 			play("buzzer", 0.8, 0.0)
 			play("cheer", 0.35)
 		SimEvent.GAME_END:
-			play("horn", 0.6, 0.0)
+			play("buzzer", 0.8, 0.0)
 			play("cheer", 0.8)
 
 

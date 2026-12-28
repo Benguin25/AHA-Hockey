@@ -23,6 +23,8 @@ const CORE: int = 9
 ## The light on it in the menus.
 @export var glow_colour := Color.WHITE
 @export var crest: Texture2D
+## Its own building and goal horn.
+@export var rink: RinkLook
 @export var special: Jersey
 ## Filled in when the special jersey is worn.
 @export var design: Jersey.Design = Jersey.Design.PLAIN

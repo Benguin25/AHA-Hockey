@@ -1,8 +1,10 @@
-[gd_resource type="Resource" script_class="TeamData" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="TeamData" load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://data/team.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/textures/crest_savers.png" id="2"]
 [ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+[ext_resource type="Script" path="res://data/rink_look.gd" id="4"]
+[ext_resource type="Texture2D" path="res://assets/textures/patterns/savers.png" id="5"]
 
 [sub_resource type="Resource" id="special"]
 script = ExtResource("3")
@@ -17,6 +19,35 @@ helmet_colour = Color(0.35, 0.08, 0.18, 1)
 glove_colour = Color(0.35, 0.08, 0.18, 1)
 print_colour = Color(0.94, 0.95, 0.96, 1)
 print_edge = Color(0.45, 0.08, 0.22, 1)
+
+[sub_resource type="Resource" id="rink"]
+script = ExtResource("4")
+pattern = ExtResource("5")
+pattern_size = 4.4
+paint = 5
+ice_one = Color(0.6627, 0.7686, 1, 1)
+ice_two = Color(1, 0.8392, 0.2902, 1)
+ice_strength = 0.38
+ring = Color(0.1686, 0.3843, 0.8627, 1)
+ring_pattern = Color(1, 0.8392, 0.2902, 1)
+boards = Color(0.9412, 0.9529, 0.9843, 1)
+kick_plate = Color(1, 0.7608, 0.102, 1)
+ledge = Color(0.102, 0.2471, 0.6275, 1)
+panel = Color(0.102, 0.2471, 0.6275, 1)
+panel_pattern = Color(1, 0.7608, 0.102, 1)
+seats = Color(0.0056, 0.0194, 0.107, 1)
+shirt_one = Color(0.1686, 0.3843, 0.8627, 1)
+shirt_two = Color(1, 0.7608, 0.102, 1)
+crowd = 3
+walls = Color(0.0044, 0.008, 0.0296, 1)
+steps = Color(1, 0.5395, 0.0103, 1)
+stand_light = Color(1, 0.9412, 0.7529, 1)
+stand_glow = 0.6
+lamps = Color(1, 0.9922, 0.949, 1)
+banner = 4
+banner_one = Color(0.102, 0.2471, 0.6275, 1)
+banner_two = Color(1, 0.7608, 0.102, 1)
+horn = "res://assets/audio/horns/savers.ogg"
 
 [resource]
 script = ExtResource("1")
@@ -35,6 +66,7 @@ brand_colour = Color(0.04, 0.22, 0.6, 1)
 glow_colour = Color(0.35, 0.5, 1, 1)
 crest = ExtResource("2")
 special = SubResource("special")
+rink = SubResource("rink")
 goalie_skills = PackedInt32Array(76, 76, 76)
 player_names = PackedStringArray("DAHLING", "THUMPSON", "TOUCHY", "DOANUT", "SAMOSASON", "MCCLOUDY", "QUINNOA", "ZUCKERPUNCH", "BUYRAM", "BENCHSON", "CRABS", "SNORRIS", "TOASTLUND", "MELONSTAIN", "CARSICK", "POWERNAP", "TINMEN", "FLATSTANLEY", "LYONDOWN", "LUKEWARMEN")
 player_numbers = PackedInt32Array(26, 72, 89, 91, 23, 71, 22, 17, 4, 6, 19, 9, 86, 29, 39, 25, 21, 64, 34, 1)

@@ -219,7 +219,7 @@ func _tell(it: SimStory.Moment, quiet: bool = false) -> void:
 	_pop = POP_TIME if goal else POP_TIME * 0.75
 	match it.kind:
 		SimStory.Kind.GOAL:
-			heard.emit("horn" if ours else "buzzer", 0.7 if ours else 0.35)
+			heard.emit(kit.rink.horn if ours else "buzzer", 0.8 if ours else 0.35)
 			heard.emit("cheer" if ours else "groan", 0.9)
 		SimStory.Kind.SAVE:
 			heard.emit("glove", 0.7)

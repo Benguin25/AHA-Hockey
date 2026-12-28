@@ -1,8 +1,10 @@
-[gd_resource type="Resource" script_class="TeamData" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="TeamData" load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://data/team.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/textures/crest_knits.png" id="2"]
 [ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+[ext_resource type="Script" path="res://data/rink_look.gd" id="4"]
+[ext_resource type="Texture2D" path="res://assets/textures/patterns/knits.png" id="5"]
 
 [sub_resource type="Resource" id="special"]
 script = ExtResource("3")
@@ -17,6 +19,35 @@ helmet_colour = Color(0.03, 0.16, 0.09, 1)
 glove_colour = Color(0.03, 0.16, 0.09, 1)
 print_colour = Color(0.94, 0.95, 0.96, 1)
 print_edge = Color(0.03, 0.16, 0.09, 1)
+
+[sub_resource type="Resource" id="rink"]
+script = ExtResource("4")
+pattern = ExtResource("5")
+pattern_size = 2.6
+paint = 0
+ice_one = Color(0.8863, 0.7882, 0.5294, 1)
+ice_two = Color(0.7059, 0.6039, 0.3529, 1)
+ice_strength = 0.4
+ring = Color(0.7608, 0.6314, 0.3059, 1)
+ring_pattern = Color(0.2275, 0.2471, 0.2784, 1)
+boards = Color(0.9255, 0.8941, 0.8157, 1)
+kick_plate = Color(0.7608, 0.6314, 0.3059, 1)
+ledge = Color(0.2275, 0.2471, 0.2784, 1)
+panel = Color(0.2275, 0.2471, 0.2784, 1)
+panel_pattern = Color(0.8471, 0.7176, 0.3686, 1)
+seats = Color(0.0273, 0.0232, 0.0116, 1)
+shirt_one = Color(0.7608, 0.6314, 0.3059, 1)
+shirt_two = Color(0.549, 0.5647, 0.5961, 1)
+crowd = 5
+walls = Color(0.0144, 0.0152, 0.0137, 1)
+steps = Color(0.6867, 0.4735, 0.1119, 1)
+stand_light = Color(1, 0.9137, 0.6902, 1)
+stand_glow = 0.5
+lamps = Color(1, 0.9804, 0.9333, 1)
+banner = 4
+banner_one = Color(0.2275, 0.2471, 0.2784, 1)
+banner_two = Color(0.8471, 0.7176, 0.3686, 1)
+horn = "res://assets/audio/horns/knits.ogg"
 
 [resource]
 script = ExtResource("1")
@@ -35,6 +66,7 @@ brand_colour = Color(0.56, 0.43, 0.17, 1)
 glow_colour = Color(1, 0.85, 0.5, 1)
 crest = ExtResource("2")
 special = SubResource("special")
+rink = SubResource("rink")
 goalie_skills = PackedInt32Array(71, 71, 71)
 player_names = PackedStringArray("KIDNEYSTONE", "MARINATOR", "ICICLE", "HANDYFIN", "UNDERSSON", "BARBECUE", "HURTLE", "DOORFRAME", "THEADORABLE", "WORDSMITH", "CEREALBOWMAN", "HOWDY", "COLDSORE", "SCISSORS", "DOWDY", "POPCORNZAK", "BUTTON", "MCGRAB", "SCHMEAR", "DOWNTHEHILL")
 player_numbers = PackedInt32Array(61, 93, 9, 15, 4, 49, 48, 16, 27, 19, 42, 21, 55, 10, 26, 6, 17, 3, 40, 33)

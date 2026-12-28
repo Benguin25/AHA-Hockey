@@ -6,6 +6,9 @@ extends Node3D
 const ICE_LAYER: int = 1
 
 var _lamps: Array[DirectionalLight3D] = []
+## What each lamp has by itself, before the home team's rink leans it a little.
+var _plain: Array[Color] = []
+var _spill: DirectionalLight3D
 var _picture: Environment
 ## The one in the ice, once there is ice, and whether this graphics level has it.
 var mirror: IceMirror
@@ -33,6 +36,14 @@ func set_quality(level: int) -> void:
 	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096][level], true)
 
 
+## The light of the home team's own building.
+func wear(look: RinkLook) -> void:
+	_spill.light_color = look.stand_light
+	_spill.light_energy = look.stand_glow
+	for i: int in _lamps.size():
+		_lamps[i].light_color = _plain[i] * look.lamps
+
+
 func picture() -> Environment:
 	return _picture
 
@@ -45,10 +56,10 @@ func _ready() -> void:
 	# The stands get what spills off the ice.
 	var spill := DirectionalLight3D.new()
 	spill.rotation_degrees = Vector3(-58, 0, 0)
-	spill.light_energy = 0.55
-	spill.light_color = Color(0.86, 0.92, 1.0)
 	spill.light_cull_mask = ArenaView.STANDS_LAYER
 	add_child(spill)
+	_spill = spill
+	wear(RinkLook.new())
 
 	var picture := Environment.new()
 	_picture = picture
@@ -87,3 +98,4 @@ func _lamp(turn: Vector3, energy: float, colour: Color, softness: float) -> void
 	lamp.shadow_normal_bias = 1.6
 	add_child(lamp)
 	_lamps.append(lamp)
+	_plain.append(colour)

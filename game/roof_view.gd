@@ -8,6 +8,10 @@ const BOARD_SIZE := Vector3(7.4, 4.2, 7.4)
 const ROOF: float = 25.5
 const LAMPS_AT: float = 21.0
 const FACE := Vector2i(1024, 580)
+## The banners: how many in a row on each side, how big, and where they hang.
+const BANNERS: int = 7
+const BANNER := Vector2(2.6, 5.2)
+const BANNERS_FROM_MIDDLE: float = 13.5
 const FONT := "res://assets/fonts/BarlowCondensed-ExtraBold.ttf"
 const NUMBERS := "res://assets/fonts/SairaCondensed-ExtraBold.ttf"
 
@@ -49,6 +53,7 @@ func build(rink: RinkSpec, teams: Array[TeamData], home: TeamData) -> void:
 		var wire: MeshInstance3D = Materials.add(self, Materials.cylinder(0.04, 1.0, 6), shell)
 		Materials.span(wire, Vector3(corner.x * 3.2, BOARD_BOTTOM + BOARD_SIZE.y, corner.y * 3.2), Vector3(corner.x * 2.2, ROOF, corner.y * 2.2))
 	_build_roof(rink)
+	_build_banners(rink, home)
 	for node: Node in find_children("*", "GeometryInstance3D", true, false):
 		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -79,6 +84,49 @@ func _build_roof(rink: RinkSpec) -> void:
 			for k: int in 3:
 				Materials.add(self, Materials.box(Vector3(0.6, 0.12, 2.1)), lit, at + Vector3((k - 1) * 1.25, 0, 0))
 				Materials.add(self, Materials.box(Vector3(0.75, 0.4, 2.3)), steel, at + Vector3((k - 1) * 1.25, 0.28, 0))
+
+
+## The outline of a banner, across and down from its top left corner, 0 to 1.
+static func _cut(shape: RinkLook.Banner) -> PackedVector2Array:
+	match shape:
+		RinkLook.Banner.POINTED:
+			return PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 0.68), Vector2(0.5, 1), Vector2(0, 0.68)])
+		RinkLook.Banner.SWALLOWTAIL:
+			return PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0.5, 0.78), Vector2(0, 1)])
+		RinkLook.Banner.SHIELD:
+			return PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 0.55), Vector2(0.88, 0.76), Vector2(0.5, 1), Vector2(0.12, 0.76), Vector2(0, 0.55)])
+		RinkLook.Banner.ROUND:
+			var round_foot := PackedVector2Array([Vector2(0, 0), Vector2(1, 0)])
+			for i: int in 9:
+				var turn: float = PI * i / 8.0
+				round_foot.append(Vector2(0.5 + 0.5 * cos(turn), 0.74 + 0.26 * sin(turn)))
+			return round_foot
+	return PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
+
+
+## Two rows of the home team's cloth under the roof, all in one mesh.
+func _build_banners(rink: RinkSpec, home: TeamData) -> void:
+	var look: RinkLook = home.rink
+	var outline: PackedVector2Array = _cut(look.banner)
+	var parts: PackedInt32Array = Geometry2D.triangulate_polygon(outline)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side: float in [-1.0, 1.0]:
+		for i: int in BANNERS:
+			var z: float = (i - (BANNERS - 1) * 0.5) * rink.length / BANNERS
+			tool.set_color(Color((i + (1 if side > 0.0 else 0)) * 0.125, 0, 0))
+			for at: int in parts:
+				tool.set_uv(outline[at])
+				tool.set_normal(Vector3(0, 0, 1))
+				tool.add_vertex(Vector3(side * BANNERS_FROM_MIDDLE + (outline[at].x - 0.5) * BANNER.x, ROOF - 0.2 - outline[at].y * BANNER.y, z))
+	var cloth := ShaderMaterial.new()
+	cloth.shader = load("res://game/shaders/banner.gdshader") as Shader
+	cloth.set_shader_parameter("one", look.banner_one)
+	cloth.set_shader_parameter("two", look.banner_two)
+	cloth.set_shader_parameter("pattern", look.pattern)
+	cloth.set_shader_parameter("crest", home.crest)
+	cloth.set_shader_parameter("tall", BANNER.y / BANNER.x)
+	Materials.add(self, tool.commit(), cloth)
 
 
 func _build_face(teams: Array[TeamData]) -> void:

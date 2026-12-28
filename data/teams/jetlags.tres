@@ -1,8 +1,10 @@
-[gd_resource type="Resource" script_class="TeamData" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="TeamData" load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://data/team.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/textures/crest_jetlags.png" id="2"]
 [ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+[ext_resource type="Script" path="res://data/rink_look.gd" id="4"]
+[ext_resource type="Texture2D" path="res://assets/textures/patterns/jetlags.png" id="5"]
 
 [sub_resource type="Resource" id="special"]
 script = ExtResource("3")
@@ -17,6 +19,35 @@ helmet_colour = Color(0.04, 0.04, 0.06, 1)
 glove_colour = Color(0.04, 0.04, 0.06, 1)
 print_colour = Color(0.94, 0.95, 0.96, 1)
 print_edge = Color(0.4, 0.02, 0.04, 1)
+
+[sub_resource type="Resource" id="rink"]
+script = ExtResource("4")
+pattern = ExtResource("5")
+pattern_size = 5.2
+paint = 3
+ice_one = Color(0.6588, 0.7843, 0.9098, 1)
+ice_two = Color(1, 1, 1, 1)
+ice_strength = 0.42
+ring = Color(0.3098, 0.5765, 0.8235, 1)
+ring_pattern = Color(1, 1, 1, 1)
+boards = Color(0.8353, 0.8863, 0.9333, 1)
+kick_plate = Color(0.3098, 0.5765, 0.8235, 1)
+ledge = Color(0.0431, 0.1216, 0.2353, 1)
+panel = Color(0.0431, 0.1216, 0.2353, 1)
+panel_pattern = Color(0.4353, 0.6902, 0.9176, 1)
+seats = Color(0.0052, 0.0168, 0.0497, 1)
+shirt_one = Color(0.949, 0.9608, 0.9725, 1)
+shirt_two = Color(0.3529, 0.6471, 0.8863, 1)
+crowd = 4
+walls = Color(0.0048, 0.0103, 0.0212, 1)
+steps = Color(0.159, 0.4342, 0.8228, 1)
+stand_light = Color(0.6588, 0.7843, 1, 1)
+stand_glow = 0.48
+lamps = Color(0.949, 0.9686, 1, 1)
+banner = 1
+banner_one = Color(0.1412, 0.3137, 0.498, 1)
+banner_two = Color(0.8353, 0.8863, 0.9333, 1)
+horn = "res://assets/audio/horns/jetlags.ogg"
 
 [resource]
 script = ExtResource("1")
@@ -35,6 +66,7 @@ brand_colour = Color(0.05, 0.26, 0.52, 1)
 glow_colour = Color(0.45, 0.7, 1, 1)
 crest = ExtResource("2")
 special = SubResource("special")
+rink = SubResource("rink")
 goalie_skills = PackedInt32Array(85, 85, 85)
 player_names = PackedStringArray("CORNER", "MORRISSNEEZE", "SHEEPFULL", "PERCONFETTI", "SANDBAG", "VILARDY", "IFALLOVER", "TOES", "DEMELLOW", "BARNACLE", "LOWRIDER", "NEEDARIDER", "COPYCATKE", "NAMESTICKER", "SHYQUIST", "PEEONK", "SHUN", "FLURRY", "HELLOBUCK", "COMBTREE")
 player_numbers = PackedInt32Array(81, 44, 55, 91, 54, 13, 9, 19, 2, 36, 17, 62, 45, 7, 14, 4, 5, 24, 37, 1)

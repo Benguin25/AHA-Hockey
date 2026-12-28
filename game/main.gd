@@ -1394,6 +1394,8 @@ func _build_world(rink: RinkSpec, players: int) -> void:
 	_built_for = _matchup
 	_built_rink = rink
 	var home: TeamData = League.team(League.now.home)
+	light.wear(home.rink)
+	sounds.learn_horn(League.team(HUMAN_TEAM))
 	rink_view = RinkView.new()
 	_world.add_child(rink_view)
 	rink_view.build(rink, home)

@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 // A row of lit boxes behind dark glass. UV = (metres along, 0 to 1 up).
+uniform vec3 light : source_color = vec3(1.0);
+
 void fragment() {
 	float room = floor(UV.x / 4.2);
 	float x = fract(UV.x / 4.2);
@@ -23,6 +25,6 @@ void fragment() {
 	}
 	vec2 tv = abs(vec2(fract(x + luck * 0.5) - 0.5, UV.y - 0.80)) - vec2(0.09, 0.09);
 	c = mix(c, vec3(0.25, 0.42, 0.60) * (0.8 + 0.2 * sin(TIME * 2.0 + room)), step(max(tv.x, tv.y), 0.0) * step(0.3, luck));
-	c *= 0.62;
+	c *= 0.62 * light;
 	ALBEDO = c + vec3(0.008, 0.010, 0.014);
 }

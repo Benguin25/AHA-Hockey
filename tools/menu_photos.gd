@@ -1,5 +1,5 @@
 extends Node
-## Photographs the empty rink in every team's light, for behind the men on team
+## Photographs every team's empty rink in its own light, for behind the men on team
 ## select (game/menu_men.gd). Run it again when the arena changes, or a team is added:
 ## godot --path . --windowed --resolution 640x360 res://tools/menu_photos.tscn
 ## Name teams after "--" to do only those.
@@ -15,14 +15,28 @@ var _stage: Node3D
 
 
 func _ready() -> void:
+	GameSettings.keep_file = true
 	_main = (load("res://game/main.tscn") as PackedScene).instantiate() as Main
 	add_child(_main)
 	await get_tree().process_frame
-	_main.settings.team = 0
-	_main.settings.foe = 1
-	_main.settings.away = false
-	_main.start(false)
 	AudioServer.set_bus_mute(0, true)
+	_build_camera()
+	var only: PackedStringArray = OS.get_cmdline_user_args()
+	for which: int in League.size():
+		var file: String = League.CLUBS[which].get_file().get_basename()
+		if only.is_empty() or file in only:
+			await _open_rink(which)
+			await _photograph(which, "rink_" + file)
+	get_tree().quit()
+
+
+## The home team's own building, with nobody on the ice.
+func _open_rink(which: int) -> void:
+	_main.settings.team = which
+	_main.settings.foe = (which + 1) % League.size()
+	_main.settings.away = false
+	_main.process_mode = Node.PROCESS_MODE_INHERIT
+	_main.start(false)
 	for i: int in 5:
 		await get_tree().process_frame
 	_main.process_mode = Node.PROCESS_MODE_DISABLED
@@ -33,14 +47,7 @@ func _ready() -> void:
 	for node: Node in _main.find_children("*", "Node3D", true, false):
 		if node is Officials or node is GoalieView or node is PuckView or node is GPUParticles3D:
 			(node as Node3D).visible = false
-	_build_camera()
 	_dim_the_arena()
-	var only: PackedStringArray = OS.get_cmdline_user_args()
-	for which: int in League.size():
-		var file: String = League.CLUBS[which].get_file().get_basename()
-		if only.is_empty() or file in only:
-			await _photograph(which, "rink_" + file)
-	get_tree().quit()
 
 
 func _build_camera() -> void:

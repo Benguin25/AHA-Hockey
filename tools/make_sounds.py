@@ -281,10 +281,7 @@ def main():
         out = np.tanh(out / np.abs(out).max() * drive)
         return out * np.clip(y / 0.07, 0, 1) * np.clip((seconds - y) / 0.15, 0, 1)
 
-    # The goal horn: three air horns a chord apart, one long blast and two short.
-    chord = [116.5, 174.6, 220.0, 293.7]
-    blast = np.concatenate([horn(1.9, chord, 3.0), np.zeros(int(0.16 * RATE)), horn(0.75, chord, 3.0), np.zeros(int(0.12 * RATE)), horn(1.5, chord, 3.0)])
-    save("horn", hall(np.stack([blast, np.roll(blast, 90)], axis=1), 0.7, seconds=2.4), 0.9, 0.3)
+    # The goal horns are in tools/make_horns.py.
     save("buzzer", arena(horn(1.3, [146.8, 155.6], 4.0), 0.4, 1.6), 0.65, 0.1)
 
     # The crowd, one voice at a time.

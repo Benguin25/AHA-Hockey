@@ -15,7 +15,7 @@ const DROP_FADE: float = 0.12
 ## Seconds after each before the song starts. The horn or the crowd goes first.
 const AFTER_WHISTLE: float = 0.7
 const AFTER_PERIOD: float = 1.6
-const AFTER_OUR_GOAL: float = 3.2
+const AFTER_OUR_GOAL: float = 4.2
 const AFTER_THEIR_GOAL: float = 4.5
 const NEVER: float = -1.0
 

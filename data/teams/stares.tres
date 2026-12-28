@@ -1,8 +1,10 @@
-[gd_resource type="Resource" script_class="TeamData" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="TeamData" load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://data/team.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/textures/crest_stares.png" id="2"]
 [ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+[ext_resource type="Script" path="res://data/rink_look.gd" id="4"]
+[ext_resource type="Texture2D" path="res://assets/textures/patterns/stares.png" id="5"]
 
 [sub_resource type="Resource" id="special"]
 script = ExtResource("3")
@@ -17,6 +19,35 @@ helmet_colour = Color(0.02, 0.025, 0.022, 1)
 glove_colour = Color(0.02, 0.025, 0.022, 1)
 print_colour = Color(0.94, 0.95, 0.96, 1)
 print_edge = Color(0, 0.27, 0.16, 1)
+
+[sub_resource type="Resource" id="rink"]
+script = ExtResource("4")
+pattern = ExtResource("5")
+pattern_size = 4.4
+paint = 2
+ice_one = Color(0.5608, 0.8627, 0.698, 1)
+ice_two = Color(0.9098, 0.8627, 0.7529, 1)
+ice_strength = 0.42
+ring = Color(0.0588, 0.6039, 0.3529, 1)
+ring_pattern = Color(1, 1, 1, 1)
+boards = Color(0.902, 0.8627, 0.7686, 1)
+kick_plate = Color(0.6588, 0.4784, 0.2902, 1)
+ledge = Color(0.0392, 0.2902, 0.1882, 1)
+panel = Color(0.0392, 0.3529, 0.2275, 1)
+panel_pattern = Color(0.9098, 0.8627, 0.7529, 1)
+seats = Color(0.003, 0.0343, 0.016, 1)
+shirt_one = Color(0.0588, 0.5412, 0.3216, 1)
+shirt_two = Color(0.9098, 0.8627, 0.7529, 1)
+crowd = 4
+walls = Color(0.0232, 0.0144, 0.008, 1)
+steps = Color(0.0048, 0.3231, 0.1022, 1)
+stand_light = Color(1, 0.8784, 0.6588, 1)
+stand_glow = 0.46
+lamps = Color(1, 0.9725, 0.9255, 1)
+banner = 0
+banner_one = Color(0.0392, 0.3529, 0.2275, 1)
+banner_two = Color(0.9098, 0.8627, 0.7529, 1)
+horn = "res://assets/audio/horns/stares.ogg"
 
 [resource]
 script = ExtResource("1")
@@ -35,6 +66,7 @@ brand_colour = Color(0.02, 0.4, 0.25, 1)
 glow_colour = Color(0.3, 1, 0.6, 1)
 crest = ExtResource("2")
 special = SubResource("special")
+rink = SubResource("rink")
 goalie_skills = PackedInt32Array(77, 77, 77)
 player_names = PackedStringArray("ROBBERTSON", "TAKEAHINTZ", "RANTALOT", "HEISTCANNON", "HARDLY", "YAWNSTON", "DUCHEESE", "BORK", "LENTIL", "BEAN", "STOLEN", "HICKORYWIAN", "SEQUIN", "FAXMACHINE", "BLACKWHALE", "LUNCHKVIST", "PETROLVIC", "BICYCLE", "OATINGER", "BLACKSMITH")
 player_numbers = PackedInt32Array(21, 24, 96, 4, 55, 53, 95, 22, 23, 14, 18, 49, 91, 12, 15, 5, 28, 6, 29, 1)

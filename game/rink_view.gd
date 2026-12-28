@@ -19,7 +19,7 @@ func build(rink: RinkSpec, home: TeamData) -> void:
 	add_child(snow)
 	snow.build(rink, CORNER_STEPS)
 	_build_ice(rink, home)
-	_build_boards(rink)
+	_build_boards(rink, home)
 	for end: float in [-1.0, 1.0]:
 		var net := NetView.new()
 		add_child(net)
@@ -45,6 +45,17 @@ func _build_ice(rink: RinkSpec, home: TeamData) -> void:
 	material.set_shader_parameter("centre_crest", home.crest)
 	material.set_shader_parameter("marks", marks.get_texture())
 	material.set_shader_parameter("ice_ads", load("res://assets/textures/ice_ads.png"))
+	var look: RinkLook = home.rink
+	material.set_shader_parameter("pattern", look.pattern)
+	material.set_shader_parameter("pattern_size", look.pattern_size)
+	material.set_shader_parameter("where", look.paint)
+	material.set_shader_parameter("paint_one", look.ice_one)
+	material.set_shader_parameter("paint_two", look.ice_two)
+	material.set_shader_parameter("strength", look.ice_strength)
+	material.set_shader_parameter("ring_colour", look.ring)
+	material.set_shader_parameter("ring_pattern", look.ring_pattern)
+	material.set_shader_parameter("board_colour", look.boards)
+	material.set_shader_parameter("kick_colour", look.kick_plate)
 	_ice_paint = material
 	Materials.add(self, mesh, material).layers = IceMirror.FLAT_LAYER
 
@@ -58,7 +69,7 @@ func make_mirror(light: ArenaLight) -> void:
 	mirror.turn_on(light.mirrors)
 
 
-func _build_boards(rink: RinkSpec) -> void:
+func _build_boards(rink: RinkSpec, home: TeamData) -> void:
 	var loop: PackedVector2Array = rink.perimeter(CORNER_STEPS)
 	var top: float = rink.board_height
 	var tool := SurfaceTool.new()
@@ -75,6 +86,13 @@ func _build_boards(rink: RinkSpec) -> void:
 	paint.set_shader_parameter("snow_height", BoardSnow.HEIGHT)
 	paint.set_shader_parameter("ads", load("res://assets/textures/board_ads.png"))
 	paint.set_shader_parameter("wear", load("res://assets/textures/ice_wear.png"))
+	var look: RinkLook = home.rink
+	paint.set_shader_parameter("plastic", look.boards)
+	paint.set_shader_parameter("kick_plate", look.kick_plate)
+	paint.set_shader_parameter("panel", look.panel)
+	paint.set_shader_parameter("panel_pattern", look.panel_pattern)
+	paint.set_shader_parameter("pattern", look.pattern)
+	paint.set_shader_parameter("crest", home.crest)
 	# The lamps stand outside the boards, so these would only throw a stray line.
 	Materials.add(self, tool.commit(), paint).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -92,7 +110,7 @@ func _build_boards(rink: RinkSpec) -> void:
 			for v: Vector3 in [a, b, c, a, c, d]:
 				ledge.add_vertex(v)
 	ledge.generate_normals()
-	var cap: StandardMaterial3D = Materials.flat(Color(0.02, 0.07, 0.24), 0.35)
+	var cap: StandardMaterial3D = Materials.flat(look.ledge, 0.35)
 	cap.cull_mode = BaseMaterial3D.CULL_DISABLED
 	Materials.add(self, ledge.commit(), cap).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

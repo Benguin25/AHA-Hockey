@@ -20,15 +20,14 @@ const SIDE_PARTS: int = 6
 const STEPS_ALONG: int = 6
 ## Metres of ribbon board one run of the message covers.
 const MESSAGE: float = 26.0
-const CONCRETE := Color(0.23, 0.235, 0.25)
+const BARE := Color(0.23, 0.235, 0.25)
 const STAIR := Color(0.33, 0.33, 0.34)
-const NOSING := Color(0.55, 0.42, 0.05)
-const SEAT_COLOUR := Color(0.025, 0.05, 0.13)
 ## How deep the team benches and penalty boxes are, in rows of seats.
 const BENCH_ROWS: int = 3
 ## Share of the fans who get out of their seats when it gets loud.
 const STANDERS: float = 0.5
-const DARK := Color(0.035, 0.038, 0.048)
+## How much of the walls' colour the bare concrete takes on.
+const TINT: float = 0.45
 
 
 ## One block of seats between two aisles: a straight run or part of a corner.
@@ -59,6 +58,8 @@ class Block:
 
 
 var _rink: RinkSpec
+var _look: RinkLook
+var _concrete: Color
 var _home: TeamData
 var _away: TeamData
 var _blocks: Array[Block] = []
@@ -87,6 +88,8 @@ var _shards: GlassShards
 func build(rink: RinkSpec, home: TeamData, away: TeamData) -> void:
 	_rink = rink
 	_home = home
+	_look = home.rink
+	_concrete = BARE.lerp(_look.walls * 2.5, TINT)
 	_away = away
 	_rng.seed = 11
 	_wear = load("res://assets/textures/ice_wear.png") as Texture2D
@@ -315,11 +318,11 @@ func _build_steps() -> void:
 	var tool: SurfaceTool = _start()
 	for block: Block in _blocks:
 		# Floor between the boards and the front row.
-		_level(tool, block, 0.12, row_offset(block.first) - 0.35, 0.02, CONCRETE)
+		_level(tool, block, 0.12, row_offset(block.first) - 0.35, 0.02, _concrete)
 		for row: int in range(block.first, ROWS):
 			var near: float = row_offset(row) - 0.35
-			_riser(tool, block, near, row_height(row - 1) if row > block.first else 0.0, row_height(row), CONCRETE * 0.8)
-			_level(tool, block, near, near + ROW_DEPTH, row_height(row), CONCRETE)
+			_riser(tool, block, near, row_height(row - 1) if row > block.first else 0.0, row_height(row), _concrete * 0.8)
+			_level(tool, block, near, near + ROW_DEPTH, row_height(row), _concrete)
 	_finish(tool)
 
 
@@ -336,11 +339,11 @@ func _build_stairs() -> void:
 				var h: float = row_height(row) + ROW_RISE * 0.5 * part
 				var edge: float = half / block.length(d)
 				_patch(tool, block, 0.0, edge, d, d + ROW_DEPTH * 0.5, h + 0.012, STAIR)
-				_patch(tool, block, 0.0, edge, d - 0.005, d + 0.07, h + 0.016, NOSING)
+				_patch(tool, block, 0.0, edge, d - 0.005, d + 0.07, h + 0.016, _look.steps)
 				_face(tool, block, 0.0, edge, d, h - ROW_RISE * 0.5, h + 0.012, STAIR * 0.7)
 				edge = 1.0 - edge
 				_patch(tool, block, edge, 1.0, d, d + ROW_DEPTH * 0.5, h + 0.012, STAIR)
-				_patch(tool, block, edge, 1.0, d - 0.005, d + 0.07, h + 0.016, NOSING)
+				_patch(tool, block, edge, 1.0, d - 0.005, d + 0.07, h + 0.016, _look.steps)
 				_face(tool, block, edge, 1.0, d, h - ROW_RISE * 0.5, h + 0.012, STAIR * 0.7)
 		# A handrail up the middle of the aisle, in short lengths.
 		var pieces: int = ROWS / 3
@@ -368,26 +371,27 @@ func _build_upper() -> void:
 	var suites: SurfaceTool = _start()
 	var lip: float = back - 2.2
 	for block: Block in _blocks:
-		_riser(walls, block, back, base, base + 3.2, DARK)
+		_riser(walls, block, back, base, base + 3.2, _look.walls)
 		_strip(suites, block, back - 0.05, base + 1.0, base + 3.1)
 		# The balcony front hangs forward over the back rows.
-		_level(walls, block, lip, back, base + 3.2, DARK)
-		_riser(walls, block, lip, base + 3.2, base + 4.6, DARK)
+		_level(walls, block, lip, back, base + 3.2, _look.walls)
+		_riser(walls, block, lip, base + 3.2, base + 4.6, _look.walls)
 		_strip(ribbons, block, lip - 0.04, base + 3.35, base + 4.35)
 		for row: int in UPPER_ROWS:
 			var near: float = lip + 0.3 + ROW_DEPTH * row
 			var low: float = base + 4.3 + 0.52 * row
-			_riser(walls, block, near, low - 0.52, low, CONCRETE * 0.6)
-			_level(walls, block, near, near + ROW_DEPTH, low, CONCRETE * 0.7)
+			_riser(walls, block, near, low - 0.52, low, _concrete * 0.6)
+			_level(walls, block, near, near + ROW_DEPTH, low, _concrete * 0.7)
 		var far: float = lip + 0.3 + ROW_DEPTH * UPPER_ROWS
-		_riser(walls, block, far, base + 4.0, base + 18.0, DARK * 0.7)
+		_riser(walls, block, far, base + 4.0, base + 18.0, _look.walls * 0.7)
 	_finish(walls)
 	var led := ShaderMaterial.new()
 	led.shader = load("res://game/shaders/ribbon.gdshader") as Shader
-	led.set_shader_parameter("message", load("res://assets/textures/ribbon_%s.png" % _home.nickname.to_lower().replace(" ", "")))
+	led.set_shader_parameter("message", load(_home.crest.resource_path.replace("crest_", "ribbon_")))
 	_finish(ribbons, led)
 	var rooms := ShaderMaterial.new()
 	rooms.shader = load("res://game/shaders/suites.gdshader") as Shader
+	rooms.set_shader_parameter("light", _look.stand_light)
 	_finish(suites, rooms)
 
 
@@ -408,9 +412,13 @@ func _build_crowd() -> void:
 	_fan_paint.set_shader_parameter("team_colour", _home.brand_colour)
 	_fan_paint.set_shader_parameter("team_trim", _home.trim_colour)
 	_fan_paint.set_shader_parameter("away_colour", _away.brand_colour)
+	_fan_paint.set_shader_parameter("dressed", _look.crowd)
+	_fan_paint.set_shader_parameter("shirt_one", _look.shirt_one)
+	_fan_paint.set_shader_parameter("shirt_two", _look.shirt_two)
+	_fan_paint.set_shader_parameter("half_size", Vector2(_rink.half_width(), _rink.half_length()))
 	_stand_paint = _fan_paint.duplicate() as ShaderMaterial
 	_stand_paint.set_shader_parameter("standing", true)
-	var chair: Mesh = _seat_mesh()
+	var chair: Mesh = _seat_mesh(_look.seats)
 	var cloth := Materials.painted(0.6)
 	for block: Block in _blocks:
 		_fill(block, kinds, shares, chair, cloth, 0, ROWS)
@@ -485,11 +493,11 @@ func _place(mesh: Mesh, spots: Array, paint: Material, dressed: bool) -> void:
 	_in_stands(node)
 
 
-static func _seat_mesh() -> Mesh:
+static func _seat_mesh(colour: Color) -> Mesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_box(tool, Vector3(0, 0.42, -0.06), Vector3(0.46, 0.05, 0.40), SEAT_COLOUR)
-	_box(tool, Vector3(0, 0.66, 0.17), Vector3(0.46, 0.46, 0.05), SEAT_COLOUR)
+	_box(tool, Vector3(0, 0.42, -0.06), Vector3(0.46, 0.05, 0.40), colour)
+	_box(tool, Vector3(0, 0.66, 0.17), Vector3(0.46, 0.46, 0.05), colour)
 	_box(tool, Vector3(0, 0.20, 0.10), Vector3(0.05, 0.40, 0.05), Color(0.10, 0.10, 0.11))
 	tool.generate_normals()
 	return tool.commit()
