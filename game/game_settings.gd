@@ -10,13 +10,20 @@ const MOST_MADE: int = 8
 const MINUTES: Array[int] = [2, 3, 4, 5, 8, 10]
 const PLAYERS: Array[int] = [3, 5]
 const CONFIGS: Array[String] = ["res://tuning/match.tres", "res://tuning/match_5.tres"]
-## How much the referee lets go, and the share of fouls he calls.
-const REFS: Array[String] = ["Off", "Lenient", "Normal", "Strict"]
-const STRICTNESS: Array[float] = [0.0, 0.4, 0.7, 1.0]
+## The share of fouls the referee calls, for penalties at 0, 25, 50, 75 and 100.
+const STRICTNESS: Array[float] = [0.0, 0.4, 0.7, 0.85, 1.0]
+## One press moves a slider this far.
+const STEP: int = 5
 const PRESETS: Array[String] = ["res://tuning/preset_sim.tres", "res://tuning/preset_normal.tres", "res://tuning/preset_arcade.tres"]
 const NORMAL: int = 1
 ## In rules(), the sliders come after this many others.
 const PLAIN_RULES: int = 4
+## Sliders named one by one on the friend's screen.
+const MOST_SAID: int = 5
+## Where the named positions of before stand now.
+const OLD_PLACES: Dictionary[String, Array] = {
+	"refs": [0, 25, 50, 100], "hits": [35, 50, 65], "glass": [0, 25, 50, 65], "over": [0, 25, 50, 75],
+	"injuries": [0, 25, 50, 75], "goalie": [0, 25, 50, 75], "speed": [25, 50, 75, 100]}
 const GRAPHICS: Array[String] = ["Low", "Medium", "High"]
 
 ## The check tools set this, so they never change the player's own settings.
@@ -27,8 +34,9 @@ var level: int = 1
 var minutes: int = 4
 ## Which of PLAYERS: 3 on 3 or 5 on 5.
 var players: int = 0
-var refs: int = 2
-## Where each slider of tuning/sliders.tres stands.
+## How much the referee calls, 0 to 100.
+var refs: int = 50
+## Where each slider of tuning/sliders.tres stands, 0 to 100.
 var picks: Array[int] = preset(NORMAL).picks.duplicate()
 ## The last mix of his own, referee first, so trying a preset never loses it.
 var custom: Array[int] = []
@@ -129,7 +137,11 @@ static func slider_words(all: Array[int]) -> String:
 	for i: int in usual.size():
 		var slider: RuleSlider = sliders().all[i]
 		if all[PLAIN_RULES + i] != usual[i]:
-			said.append("%s %s" % [slider.words.to_lower(), slider.steps[all[PLAIN_RULES + i]].to_lower()])
+			said.append("%s %s" % [slider.words.to_lower(), slider.shown(all[PLAIN_RULES + i]).to_lower()])
+	if said.size() > MOST_SAID:
+		var more: int = said.size() - MOST_SAID
+		said.resize(MOST_SAID)
+		said.append("and %d more" % more)
 	return "" if said.is_empty() else (said[0].left(1).to_upper() + ", ".join(said).substr(1))
 
 
@@ -147,13 +159,31 @@ func next_style(way: int) -> void:
 
 
 func turn_slider(which: int, way: int) -> void:
-	picks[which] = posmod(picks[which] + way, sliders().all[which].steps.size())
-	keep_mix()
+	set_slider(which, picks[which] + way * STEP)
 
 
 func turn_refs(way: int) -> void:
-	refs = posmod(refs + way, REFS.size())
+	set_refs(refs + way * STEP)
+
+
+func set_slider(which: int, to: int) -> void:
+	picks[which] = clampi(to, 0, RuleSlider.MOST)
 	keep_mix()
+
+
+func set_refs(to: int) -> void:
+	refs = clampi(to, 0, RuleSlider.MOST)
+	keep_mix()
+
+
+static func refs_shown(at: int) -> String:
+	return "Off" if at == 0 else str(at)
+
+
+static func strictness(at: int) -> float:
+	var place: float = at / float(RuleSlider.MOST) * (STRICTNESS.size() - 1)
+	var below: int = mini(floori(place), STRICTNESS.size() - 2)
+	return lerpf(STRICTNESS[below], STRICTNESS[below + 1], place - below)
 
 
 func keep_mix() -> void:
@@ -182,13 +212,13 @@ func config(players: int = 0) -> MatchConfig:
 
 
 static func good_rules(all: Array[int]) -> bool:
-	return all.size() == rule_count() and sliders().good(all.slice(PLAIN_RULES)) and all[0] < PLAYERS.size() and all[1] < REFS.size() and all[2] < 2 and all[3] < 2
+	return all.size() == rule_count() and sliders().good(all.slice(PLAIN_RULES)) and all[0] < PLAYERS.size() and all[1] >= 0 and all[1] <= RuleSlider.MOST and all[2] < 2 and all[3] < 2
 
 
 static func config_for(period_minutes: int, all: Array[int]) -> MatchConfig:
 	var made: MatchConfig = (load(CONFIGS[all[0]]) as MatchConfig).duplicate() as MatchConfig
 	made.period_seconds = period_minutes * 60.0
-	made.ref_strictness = STRICTNESS[all[1]]
+	made.ref_strictness = strictness(all[1])
 	made.offside = all[2] == 1
 	made.icing = all[3] == 1
 	return made
@@ -243,24 +273,42 @@ func read() -> void:
 				starring = made.size()
 			made.append(player)
 	players = clampi(_whole(file, "rules", "players", players), 0, PLAYERS.size() - 1)
-	refs = clampi(_whole(file, "rules", "refs", refs), 0, REFS.size() - 1)
-	var kept: Array[int] = [clampi(_whole(file, "custom", "refs", -1), -1, REFS.size() - 1)]
-	for i: int in picks.size():
-		var slider: RuleSlider = sliders().all[i]
-		picks[i] = clampi(_whole(file, "sliders", slider.key, picks[i]), 0, slider.steps.size() - 1)
-		kept.append(clampi(_whole(file, "custom", slider.key, picks[i]), 0, slider.steps.size() - 1))
-	custom.clear()
-	if kept[0] >= 0:
-		custom = kept
+	_read_sliders(file)
 	keep_mix()
 	for i: int in PLAYERS.size():
 		offside[i] = _yes(file, "rules", "offside_%d" % PLAYERS[i], offside[i])
 		icing[i] = _yes(file, "rules", "icing_%d" % PLAYERS[i], icing[i])
-	volume = clampi(_whole(file, "sound", "volume", volume), 0, 10)
+	# The scale moved, so what was kept under the old name would be far too quiet.
+	volume = clampi(_whole(file, "sound", "loudness", volume), 0, 10)
 	crowd = clampi(_whole(file, "sound", "crowd", crowd), 0, 10)
 	music = clampi(_whole(file, "sound", "music", music), 0, 10)
 	graphics = clampi(_whole(file, "picture", "graphics", graphics), 0, GRAPHICS.size() - 1)
 	fullscreen = _yes(file, "picture", "fullscreen", fullscreen)
+
+
+## Until version 0.27 each slider had three or four named positions.
+func _read_sliders(file: ConfigFile) -> void:
+	var old: bool = file.has_section("sliders")
+	var from: String = "sliders" if old else "levels"
+	var mixed: String = "custom" if old else "own_levels"
+	refs = _place(file, "rules" if old else from, "refs", refs, old)
+	custom.clear()
+	var mix: Array[int] = [_place(file, mixed, "refs", refs, old)]
+	for i: int in picks.size():
+		var key: String = sliders().all[i].key
+		picks[i] = _place(file, from, key, picks[i], old)
+		mix.append(_place(file, mixed, key, picks[i], old))
+	if file.has_section_key(mixed, "refs"):
+		custom = mix
+
+
+static func _place(file: ConfigFile, section: String, key: String, usual: int, old: bool) -> int:
+	if not file.has_section_key(section, key):
+		return usual
+	var kept: int = _whole(file, section, key, -1)
+	if old:
+		return OLD_PLACES[key][kept] if OLD_PLACES.has(key) and kept >= 0 and kept < OLD_PLACES[key].size() else usual
+	return kept if kept >= 0 and kept <= RuleSlider.MOST else usual
 
 
 func write() -> void:
@@ -280,17 +328,17 @@ func write() -> void:
 	for i: int in made.size():
 		file.set_value("players", "player_%d" % i, made[i].to_save())
 	file.set_value("rules", "players", players)
-	file.set_value("rules", "refs", refs)
+	file.set_value("levels", "refs", refs)
 	for i: int in picks.size():
-		file.set_value("sliders", sliders().all[i].key, picks[i])
+		file.set_value("levels", sliders().all[i].key, picks[i])
 		if not custom.is_empty():
-			file.set_value("custom", sliders().all[i].key, custom[i + 1])
+			file.set_value("own_levels", sliders().all[i].key, custom[i + 1])
 	if not custom.is_empty():
-		file.set_value("custom", "refs", custom[0])
+		file.set_value("own_levels", "refs", custom[0])
 	for i: int in PLAYERS.size():
 		file.set_value("rules", "offside_%d" % PLAYERS[i], offside[i])
 		file.set_value("rules", "icing_%d" % PLAYERS[i], icing[i])
-	file.set_value("sound", "volume", volume)
+	file.set_value("sound", "loudness", volume)
 	file.set_value("sound", "crowd", crowd)
 	file.set_value("sound", "music", music)
 	file.set_value("picture", "graphics", graphics)

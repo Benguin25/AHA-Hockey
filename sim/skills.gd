@@ -46,7 +46,8 @@ static func edge(all: PackedInt32Array, which: int, t: SimTuning) -> float:
 ## The computer's goalie, a little better or worse than his level says.
 ## The help is for every goalie alike (AiTuning.goalie_help).
 static func goalie_level(level: AiLevel, all: PackedInt32Array, t: SimTuning, help: float = 0.0) -> AiLevel:
-	if all.is_empty() and help == 0.0:
+	help += t.goalie_skill - 1.0
+	if all.is_empty() and is_zero_approx(help):
 		return level
 	var made: AiLevel = level.duplicate() as AiLevel
 	var quick: float = edge(all, Goalie.REFLEXES, t) * t.skill_goalie + help

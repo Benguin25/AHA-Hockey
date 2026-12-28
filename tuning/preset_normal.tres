@@ -5,5 +5,5 @@
 [resource]
 script = ExtResource("1")
 words = "Normal"
-refs = 2
-picks = Array[int]([1, 2, 2, 2, 2, 1])
+refs = 50
+picks = Array[int]([50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50])

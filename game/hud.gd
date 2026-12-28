@@ -9,6 +9,7 @@ const FIGHT_WIDE: float = 480.0
 const OFFER_WIDE: float = 640.0
 const HOLD_WIDE: float = 660.0
 ## What to call a stop, if it is not just a whistle.
+const CELLIES: Array[String] = ["FIST PUMP", "AIR GUITAR", "DANCE", "FLIP"]
 const WHISTLES: Dictionary[String, String] = {"offside": "OFFSIDE", "icing": "ICING", "glass": "BROKEN GLASS", "injury": "INJURY", "fight": "GLOVES OFF"}
 const TUTORIAL: Array[Array] = [
 	["{skate}", "to skate. Hold {sprint} to sprint"],
@@ -124,6 +125,8 @@ var _replay_text: Label
 var _fight: Control
 ## Which keys celebrate, until he has picked one.
 var _celly: Control
+var _celly_left: Panel
+var _celly_wide: float = 0.0
 ## Both men's health and breath, and what the fight sign was last built for.
 var _fight_bars: Array[Panel] = []
 var _fight_text: Label
@@ -406,8 +409,10 @@ func tick(dt: float) -> void:
 	_call_left -= dt
 	_call.visible = _call_left > 0.0 and not _banner.visible and not _break.visible
 	_call.position = Vector2(_middle(), 24.0)
-	_banner_left -= dt
-	_banner.visible = _banner_left > 0.0
+	# The goal banner waits until he has picked his celebration.
+	if not asks_celly():
+		_banner_left -= dt
+	_banner.visible = _banner_left > 0.0 and not asks_celly()
 	if _banner.visible:
 		# Slides in from the left and leaves the same way.
 		var shown: float = minf(BANNER_TIME - _banner_left, _banner_left)
@@ -562,18 +567,39 @@ func _build_fight(sim: MatchSim, f: Fight, mine: int, second_right: bool) -> voi
 			Rect2(_middle() - 560, y + 120, 1120, 50), UiKit.GOLD, UiKit.BOLD)
 
 
-## Your man scored: these are the keys.
+## Your man scored: four big cards to pick from, and how long is left.
 func ask_celly(on: bool) -> void:
 	_clear(_celly)
+	_celly_left = null
 	if not on:
 		return
-	var wide: float = 1120.0
+	const CARD := Vector2(330, 210)
+	const GAP: float = 24.0
+	var wide: float = CARD.x * 4 + GAP * 3
 	var x: float = _middle() - wide * 0.5
-	var y: float = _bottom() - 78.0
-	UiKit.plate(_celly, Rect2(x, y, wide, 58), UiKit.DARK)
-	var words: Array[String] = ["{celly_1}  FIST PUMP", "{celly_2}  AIR GUITAR", "{celly_3}  DANCE", "{celly_4}  FLIP"]
-	for i: int in words.size():
-		_fit(UiKit.placed(_celly, _caps(words[i]), 38, Rect2(x + i * wide / 4.0, y, wide / 4.0, 58), UiKit.GOLD, UiKit.HEAVY), wide / 4.0 - 16.0)
+	var y: float = _bottom() - CARD.y - 76.0
+	UiKit.plate(_celly, Rect2(x - 26, y - 92, wide + 52, CARD.y + 146), Color(UiKit.DARK, 0.80), 0.0)
+	UiKit.placed(_celly, "PICK YOUR CELLY", 66, Rect2(x, y - 86, wide, 76), Color.WHITE, UiKit.HEAVY)
+	for i: int in CELLIES.size():
+		var at := Vector2(x + i * (CARD.x + GAP), y)
+		UiKit.plate(_celly, Rect2(at, CARD), UiKit.RAISED, 0.0)
+		UiKit.plate(_celly, Rect2(at, Vector2(CARD.x, 8)), UiKit.GOLD, 0.0)
+		_fit(UiKit.placed(_celly, _caps("{celly_%d}" % (i + 1)), 118, Rect2(at + Vector2(0, 14), Vector2(CARD.x, 116)), UiKit.GOLD, UiKit.HEAVY), CARD.x - 30.0)
+		UiKit.placed(_celly, CELLIES[i], 54, Rect2(at + Vector2(0, 132), Vector2(CARD.x, 62)), Color.WHITE, UiKit.HEAVY)
+	UiKit.plate(_celly, Rect2(x, y + CARD.y + 20, wide, 14), Color(1, 1, 1, 0.15), 0.0)
+	_celly_left = UiKit.plate(_celly, Rect2(x, y + CARD.y + 20, wide, 14), UiKit.GOLD, 0.0)
+	_celly_wide = wide
+
+
+func asks_celly() -> bool:
+	return _celly_left != null
+
+
+## How much of the time to pick is left, 0 to 1.
+func count_celly(left: float) -> void:
+	if _celly_left != null:
+		_celly_left.size.x = _celly_wide * clampf(left, 0.0, 1.0)
+		_celly_left.modulate = UiKit.RED if left < 0.3 else Color.WHITE
 
 
 static func _short_time(seconds: float) -> String:

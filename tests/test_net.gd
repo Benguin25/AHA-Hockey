@@ -178,7 +178,10 @@ func test_lobby_names_ready_and_changes() -> void:
 	b.join.set_stage(Link.Stage.LOBBY)
 	b.join.set_stage(Link.Stage.READY)
 	var other := LobbySetup.new()
-	other.rules = [1, 3, 1, 1, 2, 3, 0, 3, 1, 2]
+	var plain: Array[int] = [1, 100, 1, 1]
+	other.rules = plain
+	for i: int in GameSettings.sliders().all.size():
+		other.rules.append(i * 5)
 	other.teams_open = false
 	a.host.propose(other)
 	talk.call()

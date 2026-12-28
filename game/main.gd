@@ -225,7 +225,7 @@ func _use_settings() -> void:
 	song_card.show_key()
 	if lessons != null:
 		hud.show_lesson(lessons)
-	SoundBoard.set_volume(settings.volume / 10.0)
+	SoundBoard.set_volume(settings.volume / 10.0 * SoundBoard.FULL)
 	sounds.crowd_level = settings.crowd / 10.0
 	music.level = settings.music / 10.0
 	light.set_quality(settings.graphics)
@@ -338,7 +338,7 @@ func _start_demo() -> void:
 ## Hands the picture to another camera, or back to the play camera.
 func _cut_to(show: CameraShots.Show) -> void:
 	# Two games have to run at the same speed.
-	Engine.time_scale = CameraShots.GOAL_SPEED if show == CameraShots.Show.GOAL and not online.connected() and sim.celly == Celly.Kind.NONE else 1.0
+	Engine.time_scale = CameraShots.GOAL_SPEED if show == CameraShots.Show.GOAL and not online.connected() and sim.celly == Celly.Kind.NONE and not hud.asks_celly() else 1.0
 	if show != CameraShots.Show.GOAL:
 		hud.ask_celly(false)
 	var playing: bool = show == CameraShots.Show.NONE
@@ -1172,6 +1172,8 @@ func _process(delta: float) -> void:
 		if _until_goal_shot <= 0.0:
 			_cut_to(CameraShots.Show.GOAL)
 	hud.tick(delta)
+	if hud.asks_celly():
+		hud.count_celly(1.0 - sim.celly_clock / Celly.wait(sim) if Celly.is_on(sim) else 0.0)
 	if _replay.showing:
 		_show_replay(delta)
 		return
@@ -1335,6 +1337,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _until_result > 0.0:
 		if any and _until_result < RESULT_WAIT - RESULT_GUARD:
 			_open_result()
+		return
+	if any and not menu.visible and hud.asks_celly() and not event.is_action_pressed(&"pause"):
+		# He was still shooting when it went in. That must not skip the picking.
 		return
 	if any and not menu.visible and shots.showing in [CameraShots.Show.INTRO, CameraShots.Show.GOAL, CameraShots.Show.REPLAY, CameraShots.Show.REPAIR]:
 		_skip_shot()

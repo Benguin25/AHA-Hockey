@@ -40,8 +40,9 @@ static func steer(sim: MatchSim, inputs: Array[SkaterInput]) -> void:
 		if s.team == star.team and sim.played[s.id]:
 			asked = maxi(asked, clampi(inputs[s.id].celly, 0, COUNT))
 	sim.celly_clock += MatchSim.DT
-	if sim.celly == Kind.NONE and star.stun_left == 0.0 and (asked != Kind.NONE or sim.celly_clock >= sim.tuning.celly_wait):
+	if sim.celly == Kind.NONE and star.stun_left == 0.0 and (asked != Kind.NONE or sim.celly_clock >= wait(sim)):
 		sim.celly = asked if asked != Kind.NONE else sim.rng.randi_range(1, COUNT)
+		sim.dead_timer = minf(sim.dead_timer, sim.tuning.celly_show + sim.mend_time())
 		sim.emit(SimEvent.CELLY, sim.on_ice(star.pos), star.id, float(sim.celly), "", star.team)
 	inputs[star.id] = SkaterInput.new()
 	var mates: Array[SkaterState] = _mates(sim, star)
@@ -55,10 +56,18 @@ static func steer(sim: MatchSim, inputs: Array[SkaterInput]) -> void:
 		inputs[s.id] = input
 
 
+## How long he glides before it is picked for him. In a career you only pick your own.
+static func wait(sim: MatchSim) -> float:
+	for s: SkaterState in sim.skaters:
+		if s.team == sim.skaters[sim.star].team and s.id < sim.played.size() and sim.played[s.id] and (sim.shifts == null or s.id == sim.star):
+			return sim.tuning.celly_wait
+	return sim.tuning.celly_wait_computer
+
+
 ## Slows the scorer down and turns him round, and turns whoever has reached him to face him.
 static func settle(sim: MatchSim) -> void:
 	var star: SkaterState = sim.skaters[sim.star]
-	star.vel = star.vel.move_toward(Vector2.ZERO, sim.tuning.celly_brake * MatchSim.DT)
+	star.vel = star.vel.move_toward(Vector2.ZERO, (sim.tuning.celly_glide if sim.celly == Kind.NONE else sim.tuning.celly_brake) * MatchSim.DT)
 	# Round to the open ice, where everybody can see him.
 	var open := Vector2(-star.pos.x * 0.5, -star.pos.y)
 	if open.length() > 1.0 and star.stun_left == 0.0:

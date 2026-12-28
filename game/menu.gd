@@ -66,7 +66,7 @@ var _match_list: MenuList
 var _shared_list: MenuList
 var _rules_list: MenuList
 var _settings_list: MenuList
-var _slider_list: MenuList
+var _slider_list: SliderPage
 ## The line of the friend's list that sums up the sliders.
 var _style_row: MenuList.Row
 var _controls: ControlsPage
@@ -421,7 +421,7 @@ func _build_lists() -> void:
 		MenuList.Row.new("Periods", "periods", "How long each of the three periods lasts.",
 			func() -> String: return "%d min" % settings.minutes, _next_minutes),
 		_style(),
-		MenuList.Row.new("Sliders", "hits", "Set hits, glass, injuries and more one by one.",
+		MenuList.Row.new("Sliders", "hits", "Hits, glass, speed, shots, goalies and more, each from 0 to 100.",
 			func() -> String: return "", func(_way: int) -> void: _open_sliders()),
 		MenuList.Row.new("Offside", "offside", "Whistle if you cross the blue line before the puck.",
 			func() -> String: return on_off.call(settings.offside[settings.players]), _next_offside),
@@ -433,10 +433,10 @@ func _build_lists() -> void:
 			mode = Link.Mode.COOP if mode == Link.Mode.VERSUS else Link.Mode.VERSUS
 			_changed())]
 	shared.append_array(rows)
-	shared.append(MenuList.Row.new("Level", "level", "How good the other team is, in co-op.",
-		func() -> String: return GameSettings.LEVEL_NAMES[settings.level] if mode == Link.Mode.COOP else "Co-op only", func(way: int) -> void:
-			if mode == Link.Mode.COOP:
-				_next_level(way)))
+	var co_op_level := MenuList.Row.new("Level", "level", "How good the other team is, in co-op.",
+		func() -> String: return GameSettings.LEVEL_NAMES[settings.level], _next_level)
+	co_op_level.usable = func() -> bool: return mode == Link.Mode.COOP
+	shared.append(co_op_level)
 	_shared_list = _list(Page.SHARED, "Match settings", shared, "Next")
 	_shared_list.finished.connect(open_lobby)
 	_build_rules()
@@ -487,18 +487,11 @@ func _style() -> MenuList.Row:
 
 
 func _build_sliders() -> void:
-	var rows: Array[MenuList.Row] = [_style()]
-	var all: Array[RuleSlider] = GameSettings.sliders().all
-	for i: int in all.size():
-		rows.append(MenuList.Row.new(all[i].words, all[i].picture, all[i].help,
-			func() -> String: return all[i].steps[settings.picks[i]], func(way: int) -> void:
-				settings.turn_slider(i, way)
-				_changed()))
-	rows.append(MenuList.Row.new("Penalties", "penalties", "How much the referee calls.",
-		func() -> String: return GameSettings.REFS[settings.refs], func(way: int) -> void:
-			settings.turn_refs(way)
-			_changed()))
-	_slider_list = _list(Page.SLIDERS, "Sliders", rows, "Back")
+	_slider_list = SliderPage.new()
+	_fill(Page.SLIDERS, _slider_list)
+	_slider_list.build_for(settings)
+	_slider_list.clicked.connect(func() -> void: clicked.emit())
+	_slider_list.changed.connect(_changed)
 	_slider_list.finished.connect(func() -> void: go_back())
 
 
@@ -519,10 +512,11 @@ func _build_rules() -> void:
 		shows.call("Players", "players", func(s: LobbySetup) -> String: return "%d on %d" % [s.size(), s.size()]),
 		shows.call("Periods", "periods", func(s: LobbySetup) -> String: return "%d min" % s.minutes),
 		shows.call("Style", "style", func(s: LobbySetup) -> String: return GameSettings.style_name(s.rules)),
-		shows.call("Penalties", "penalties", func(s: LobbySetup) -> String: return GameSettings.REFS[s.rules[1]]),
+		shows.call("Penalties", "penalties", func(s: LobbySetup) -> String: return GameSettings.refs_shown(s.rules[1])),
 		shows.call("Offside", "offside", func(s: LobbySetup) -> String: return "On" if s.rules[2] else "Off"),
 		shows.call("Icing", "icing", func(s: LobbySetup) -> String: return "On" if s.rules[3] else "Off"),
-		shows.call("Level", "level", func(s: LobbySetup) -> String: return GameSettings.LEVEL_NAMES[s.level] if s.mode == Link.Mode.COOP else "Co-op only")]
+		shows.call("Level", "level", func(s: LobbySetup) -> String: return GameSettings.LEVEL_NAMES[s.level])]
+	rows[-1].usable = func() -> bool: return _online == null or _online.setup() == null or _online.setup().mode == Link.Mode.COOP
 	_style_row = rows[3]
 	_rules_list = _list(Page.RULES, "Match settings", rows, "Leave")
 	_rules_list.watching = true

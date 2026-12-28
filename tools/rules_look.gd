@@ -13,7 +13,7 @@ func _play() -> void:
 	await _press("RULES", _main.menu)
 	await _shot("20_rules")
 	_main.menu.go_back()
-	_main.settings.refs = 3
+	_main.settings.refs = 100
 	for five: int in 2:
 		var name: String = ["21_three", "22_five"][five]
 		_main.settings.players = five

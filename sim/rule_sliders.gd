@@ -6,12 +6,11 @@ extends Resource
 @export var all: Array[RuleSlider]
 
 
-## Every pick has to be a position its slider has.
 func good(picks: Array[int]) -> bool:
 	if picks.size() != all.size():
 		return false
-	for i: int in all.size():
-		if picks[i] < 0 or picks[i] >= all[i].steps.size():
+	for pick: int in picks:
+		if pick < 0 or pick > RuleSlider.MOST:
 			return false
 	return true
 
@@ -23,4 +22,4 @@ func apply(base: SimTuning, picks: Array[int], into: SimTuning) -> void:
 			into.set(p["name"], base.get(p["name"]))
 	for i: int in all.size():
 		for value: StringName in all[i].factors:
-			into.set(value, float(into.get(value)) * all[i].factors[value][picks[i]])
+			into.set(value, float(into.get(value)) * all[i].factor(value, picks[i]))

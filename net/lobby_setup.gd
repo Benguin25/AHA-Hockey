@@ -68,7 +68,7 @@ func size() -> int:
 
 func words() -> String:
 	return "%s, %d on %d\n%d min periods\n%s, penalties %s\nOffside %s, icing %s" % [
-		"Versus" if mode == Link.Mode.VERSUS else "Co-op", size(), size(), minutes, GameSettings.style_name(rules), GameSettings.REFS[rules[1]].to_lower(),
+		"Versus" if mode == Link.Mode.VERSUS else "Co-op", size(), size(), minutes, GameSettings.style_name(rules), GameSettings.refs_shown(rules[1]).to_lower(),
 		"on" if rules[2] else "off", "on" if rules[3] else "off"]
 
 

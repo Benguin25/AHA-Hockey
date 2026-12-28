@@ -260,7 +260,7 @@ func _pick_target(sim: MatchSim, s: SkaterState) -> Vector3:
 		if room > best_room:
 			best_room = room
 			best = spot
-	var miss: float = sim.levels[s.team].shot_aim_error
+	var miss: float = sim.levels[s.team].shot_aim_error * sim.tuning.computer_miss
 	return Vector3(best.x * sim.rink.net_width * 0.5 + sim.rng.randfn(0.0, miss),
 		maxf(best.y * sim.rink.net_height + sim.rng.randfn(0.0, miss * 0.6), 0.0), net.y)
 

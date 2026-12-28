@@ -265,10 +265,10 @@ extends Resource
 @export_group("Glass, boards and injuries")
 ## Slides into the glass faster than this may break it. 0 chance turns it off.
 @export_range(0, 20, 0.1) var glass_break_speed: float
-@export_range(0, 1, 0.01) var glass_break_chance: float
+@export_range(0, 1, 0.001) var glass_break_chance: float
 ## The same for a puck.
 @export_range(10, 45, 0.5) var glass_shot_speed: float
-@export_range(0, 1, 0.01) var glass_shot_chance: float
+@export_range(0, 1, 0.001) var glass_shot_chance: float
 ## Slides into the boards faster than this may go over them, into the bench or
 ## through the broken glass.
 @export_range(0, 20, 0.1) var over_speed: float
@@ -375,10 +375,15 @@ extends Resource
 ## The 1 is for a sim.tres somebody saved before this existed.
 @export_range(0.5, 1.5, 0.05) var game_speed: float = 1.0
 @export_range(0.5, 6, 0.1) var goal_pause: float
-## Added to that in a real match, for the celebration.
+## Added to that in a real match, for the celebration. Less of it once he has picked.
 @export_range(0, 8, 0.1) var celly_time: float
-## He has this long to pick one before it is picked for him.
-@export_range(0.2, 3, 0.05) var celly_wait: float
+## Somebody at the controls has this long to pick one before it is picked for him, and
+## the computer this long.
+@export_range(0.2, 8, 0.05) var celly_wait: float
+@export_range(0.2, 3, 0.05) var celly_wait_computer: float
+## Once it is picked, how long until the stop is over. Until then he glides, slowing down this hard.
+@export_range(1, 8, 0.1) var celly_show: float
+@export_range(0, 10, 0.1) var celly_glide: float
 ## How far from him his teammates stop, and how hard he slows down.
 @export_range(0.8, 3, 0.05) var celly_gap: float
 @export_range(1, 20, 0.5) var celly_brake: float
@@ -502,3 +507,9 @@ extends Resource
 ## Stealing: how much more often a poke or a stick lift works.
 @export_range(0, 0.9, 0.01) var skill_steal: float
 @export_range(0, 0.6, 0.01) var skill_goalie: float
+
+@export_group("Sliders")
+## Only there for the sliders: how good every goalie is, 1 as his level says, and how
+## far the computer's shooters miss.
+@export_range(0.5, 1.5, 0.01) var goalie_skill: float = 1.0
+@export_range(0.2, 3, 0.01) var computer_miss: float = 1.0

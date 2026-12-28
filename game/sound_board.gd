@@ -19,6 +19,8 @@ const CROWD_QUIET: float = -20.0
 const CROWD_LOUD: float = -11.0
 const ROAR_LOUD: float = -9.0
 const SILENT: float = -60.0
+## How loud the sound setting at 10 is. 7 is what 2 was before this.
+const FULL: float = 2.0 / 7.0
 const GLIDE_LOUD: float = -21.0
 ## Seconds until the stands are quiet behind a menu, or loud again.
 const HUSH_TIME: float = 0.6

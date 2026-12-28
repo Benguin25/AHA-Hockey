@@ -20,20 +20,20 @@ func test_every_position_gives_sane_values() -> void:
 	for slider: RuleSlider in GameSettings.sliders().all:
 		for name: StringName in slider.factors:
 			check(limits.has(name), "%s changes %s, which does not exist" % [slider.key, name])
-			check(slider.factors[name].size() == slider.steps.size(), "%s: %s has another number of steps" % [slider.key, name])
-			for factor: float in slider.factors[name]:
-				var value: float = float(tuning().get(name)) * factor
-				check(value >= float(limits[name][0]) and value <= float(limits[name][1]), "%s puts %s at %f" % [slider.key, name, value])
+			for at: int in range(0, RuleSlider.MOST + 1, GameSettings.STEP):
+				var value: float = float(tuning().get(name)) * slider.factor(name, at)
+				check(value >= float(limits[name][0]) and value <= float(limits[name][1]), "%s at %d puts %s at %f" % [slider.key, at, name, value])
+			check(slider.factor(name, 0) != slider.factor(name, 100) or slider.factors[name].size() > 3, "%s does nothing to %s" % [slider.key, name])
 		check(ResourceLoader.exists("res://assets/menu/%s.jpg" % slider.picture), "no picture for " + slider.key)
 
 
 func test_presets_are_real_positions_and_never_turn_anything_off() -> void:
 	for i: int in GameSettings.PRESETS.size():
 		var preset: RulePreset = GameSettings.preset(i)
-		check(GameSettings.sliders().good(preset.picks) and preset.refs < GameSettings.REFS.size(), preset.words + " is not valid")
+		check(GameSettings.sliders().good(preset.picks) and preset.refs <= RuleSlider.MOST, preset.words + " is not valid")
 		check(preset.refs > 0, preset.words + " has no referee")
 		for k: int in preset.picks.size():
-			check(GameSettings.sliders().all[k].steps[preset.picks[k]] != "Off", "%s turns off %s" % [preset.words, GameSettings.sliders().all[k].key])
+			check(preset.picks[k] > 0, "%s turns off %s" % [preset.words, GameSettings.sliders().all[k].key])
 
 
 func test_applying_twice_does_not_add_up() -> void:
@@ -64,6 +64,36 @@ func test_your_own_mix_survives_trying_the_presets() -> void:
 func test_rules_from_a_friend_with_a_wrong_slider_are_refused() -> void:
 	var rules: Array[int] = GameSettings.new().rules()
 	check(GameSettings.good_rules(rules), "good rules refused")
-	rules[-1] = 9
+	rules[-1] = 101
 	check(not GameSettings.good_rules(rules), "a position that does not exist got through")
 	check(not GameSettings.good_rules([0, 2, 0, 0] as Array[int]), "rules without sliders got through")
+
+
+func test_old_settings_keep_their_place() -> void:
+	var file := ConfigFile.new()
+	file.set_value("rules", "refs", 1)
+	for key: String in ["hits", "glass", "over", "injuries", "goalie", "speed"]:
+		file.set_value("sliders", key, {"hits": 2, "glass": 3, "over": 3, "injuries": 2, "goalie": 3, "speed": 2}[key])
+	var s := GameSettings.new()
+	s._read_sliders(file)
+	check(GameSettings.style_name(s.rules()) == "Arcade", "Arcade from before is now " + GameSettings.style_name(s.rules()))
+	file.set_value("sliders", "glass", 77)
+	s._read_sliders(file)
+	check(GameSettings.sliders().good(s.picks), "a strange position got through")
+
+
+func test_more_goalie_skill_makes_better_goalies() -> void:
+	var made := SimTuning.new()
+	var picks: Array[int] = GameSettings.preset(GameSettings.NORMAL).picks.duplicate()
+	var which: int = -1
+	for i: int in picks.size():
+		if GameSettings.sliders().all[i].key == "saves":
+			which = i
+	var pro: AiLevel = load("res://tuning/ai_pro.tres") as AiLevel
+	var before: float = INF
+	for at: int in [0, 50, 100]:
+		picks[which] = at
+		GameSettings.sliders().apply(tuning(), picks, made)
+		var level: AiLevel = Skills.goalie_level(pro, PackedInt32Array(), made)
+		check(level.goalie_reaction < before, "no quicker at %d" % at)
+		before = level.goalie_reaction

@@ -22,6 +22,7 @@ const ARROW: float = 60.0
 const FADE_TIME: float = 0.4
 const DIM := Color(0.82, 0.82, 0.82)
 const RESTING := Color(1, 1, 1, 0.55)
+const OFF := Color(0.6, 0.65, 0.75, 0.30)
 
 
 class Row:
@@ -33,6 +34,8 @@ class Row:
 	var value: Callable
 	## Changes it, one step this way. A line that opens something ignores the way.
 	var turn: Callable
+	## Whether it counts right now. Greyed out and skipped when not. Always does if empty.
+	var usable: Callable
 
 	func _init(p_words: String, p_picture: String, p_help: String, p_value: Callable, p_turn: Callable) -> void:
 		words = p_words
@@ -40,6 +43,9 @@ class Row:
 		help = p_help
 		value = p_value
 		turn = p_turn
+
+	func works() -> bool:
+		return not usable.is_valid() or usable.call()
 
 
 ## The same as rows.size() on the last line.
@@ -83,7 +89,7 @@ func build(title: String, rows: Array[Row], last_words: String, value_wide: floa
 		var button: Button = UiKit.clear_button(stage, rows[i].words, box.grow_individual(20, 0, 20, 0))
 		button.mouse_entered.connect(_hover.bind(i))
 		button.pressed.connect(func() -> void:
-			if not watching:
+			if not watching and rows[i].works():
 				_go_to(i)
 				accept())
 	for i: int in 2:
@@ -134,7 +140,7 @@ func refresh() -> void:
 			moved = true
 			if i != line:
 				_go_to.call_deferred(i)
-		_names[i].modulate = Color.WHITE if i == line else RESTING
+		_names[i].modulate = OFF if not _rows[i].works() else Color.WHITE if i == line else RESTING
 		_values[i].modulate = _names[i].modulate
 	var on_row: bool = line < _rows.size()
 	var chosen: String = _values[line].text if on_row else ""
@@ -152,7 +158,7 @@ func refresh() -> void:
 
 ## A mouse that was already lying there when the screen opened picks nothing.
 func _hover(to: int) -> void:
-	if not watching and Time.get_ticks_msec() - _opened_at > UiKit.SETTLE_MSEC:
+	if not watching and Time.get_ticks_msec() - _opened_at > UiKit.SETTLE_MSEC and (to >= _rows.size() or _rows[to].works()):
 		_go_to(to)
 
 
@@ -175,7 +181,10 @@ func steer(way: Vector2i) -> void:
 	if watching:
 		return
 	if way.y != 0:
-		_go_to(posmod(line + way.y, _rows.size() + 1))
+		var to: int = posmod(line + way.y, _rows.size() + 1)
+		while to < _rows.size() and not _rows[to].works():
+			to = posmod(to + way.y, _rows.size() + 1)
+		_go_to(to)
 	elif line < _rows.size() and _values[line].text != "":
 		UiKit.tick()
 		_rows[line].turn.call(way.x)

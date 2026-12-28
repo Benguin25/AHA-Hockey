@@ -47,7 +47,9 @@ func test_the_other_team_cannot_pick_and_nothing_pressed_is_random() -> void:
 		var inputs: Array[SkaterInput] = _blank(sim)
 		inputs[4] = SkaterInput.new()
 		inputs[4].celly = 2
-		var early: int = _picked(sim, inputs, int(sim.tuning.celly_wait * 60.0) - 2)
+		inputs[1] = SkaterInput.new() if seed_value % 2 == 0 else null
+		var wait: float = sim.tuning.celly_wait if seed_value % 2 == 0 else sim.tuning.celly_wait_computer
+		var early: int = _picked(sim, inputs, int(wait * 60.0) - 2)
 		check(early == 0, "picked before the time was up")
 		var got: int = _picked(sim, inputs, 5)
 		check(got >= 1 and got <= Celly.COUNT, "nothing was picked")
@@ -58,8 +60,10 @@ func test_the_other_team_cannot_pick_and_nothing_pressed_is_random() -> void:
 func test_teammates_mob_him_and_the_game_goes_on() -> void:
 	var sim: MatchSim = _scored()
 	var inputs: Array[SkaterInput] = _blank(sim)
-	for i: int in int((sim.dead_timer - 0.6) * 60.0):
+	for i: int in 600:
 		sim.tick(inputs)
+		if sim.dead_timer < 0.6:
+			break
 	var star: SkaterState = sim.skaters[0]
 	check(star.vel.length() < 0.5, "he never stopped")
 	for id: int in [1, 2]:
@@ -67,6 +71,17 @@ func test_teammates_mob_him_and_the_game_goes_on() -> void:
 	for i: int in 60:
 		sim.tick(inputs)
 	check(sim.phase == MatchSim.Phase.FACEOFF and sim.star == -1, "no faceoff after it")
+
+
+func test_an_early_pick_does_not_make_the_stop_longer() -> void:
+	for wait: int in [5, 200]:
+		var sim: MatchSim = _scored()
+		var inputs: Array[SkaterInput] = _blank(sim)
+		inputs[0] = SkaterInput.new()
+		_picked(sim, inputs, wait)
+		inputs[0].celly = 3
+		check(_picked(sim, inputs, 3) == 3, "the pick did not count after %d ticks" % wait)
+		check(absf(sim.dead_timer - sim.tuning.celly_show) < 0.1, "%.1f s left after picking" % sim.dead_timer)
 
 
 func test_the_pick_crosses_the_network() -> void:
