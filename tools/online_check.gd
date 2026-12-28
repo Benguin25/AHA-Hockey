@@ -21,7 +21,7 @@ class Bot:
 		return used
 
 
-const NAMES: Dictionary[String, String] = {"host": "HOSTY", "friend": "BUDDY", "friend2": "PALTWO", "friend3": "PALTHREE"}
+const NAMES: Dictionary[String, String] = {"alone": "ALONE", "host": "HOSTY", "friend": "BUDDY", "friend2": "PALTWO", "friend3": "PALTHREE"}
 var _main: Main
 var _args: PackedStringArray
 var _folder: String

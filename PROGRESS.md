@@ -59,7 +59,18 @@ Tuning, from and to:
 | Volume: 7 is as loud as this used to be | 7 | 2 |
 | New | | `injury_stretcher` 0.5, `carry_time` 6, `carry_drop_chance` 0.4, `carry_thumb_chance` 0.5 |
 
-CHECKED_HERE
+Checked: all tests, new ones for the controller, the stretcher and the online fixes. The controller with made-up button presses in the real game. Two real copies of the game on one machine at 100 ms: same man, same way, same drop, and skipping together. Pictures of the crew, the knockout, the stretcher and the controls page. 80 computer games:
+
+| | Normal | Arcade |
+|---|---|---|
+| Goals per team | 3.7 | 3.7 |
+| Saves | 78% | 77% (target 78) |
+| Pass completion | 68% | 69% |
+| Fights per game | 1.6 | 2.0 |
+| Injuries per game | 0.3 | 0.3 |
+| Glass per game | 1 in 40 games | 1 in 40 games |
+
+**Not checked:** a real controller, two houses, the captured (Mixamo) moves with the new knockout, and nobody has listened to it. How often glass breaks when Ben plays (1 in 3 in Arcade, 1 in 8 in Normal) is a guess from how much more he hits than the computer.
 
 **Later (ideas):** controller rumble, changing the controller's buttons.
 
@@ -626,6 +637,9 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 | Only the logo and the ice adverts again | `python tools/make_textures.py mark` |
 | On Linux (cloud): tests, AI games, a scene with pictures | `tools/test.sh`, `tools/ai_games.sh 40 pro pro [five] [seed]`, `tools/draw.sh res://tools/SCENE.tscn [args]` |
 | Film strips of big hits, replays and fights (Linux) | `tools/draw.sh` with `smash_look`, `replay_look` or `fight_look` |
+| Try the menus and the game with a made-up controller, in seconds | `godot --headless --fixed-fps 60 --path . res://tools/pad_look.tscn` |
+| The stretcher in two real copies online | `tools/stops_check.sh online none 100 hurt` |
+| Film strips of a knockout and the stretcher, and pictures of the glass crew | `tools/draw.sh res://tools/carry_look.tscn dropped` (or `knockout`, `stretcher`, `walk`, `stumble`), `tools/crew_look.tscn` |
 | Time replays in two real copies online, no window (Linux) | `tools/stops_check.sh online none` (or `one`, `both` for who skips) |
 | Build `build\AHAHockey.exe` | `powershell -ExecutionPolicy Bypass -File tools\export.ps1` |
 | Look screenshots with close-ups, plus drawing speed | `godot --path . --windowed --resolution 1920x1080 res://tools/look.tscn -- name 3` |
