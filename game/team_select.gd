@@ -73,6 +73,8 @@ var _keys: Label
 var _side: Button
 var _side_key: Label
 var _swap: Button
+## What does the same as the button at the bottom left.
+var _swap_key: Label
 var _next: Button
 var _ask: Label
 var _turned_at: int = 0
@@ -123,14 +125,14 @@ func build(p_settings: GameSettings, men: MenuMen) -> void:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_side = UiKit.pill(stage, "Switch side", 32, Rect2(865, 224, 190, 58), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
 	_side.pressed.connect(switch_side)
-	_side_key = UiKit.placed(stage, "Tab", 30, Rect2(865, 284, 190, 40), UiKit.SOFT)
+	_side_key = UiKit.placed(stage, "", 30, Rect2(865, 284, 190, 40), UiKit.SOFT)
 	_swap = UiKit.pill(stage, "Swap sides", 41, Rect2(67, 955, 270, 67), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
 	_swap.pressed.connect(func() -> void:
 		if _table != null:
 			left_pressed.emit()
 			return
-		settings.swap_sides()
-		_tell())
+		switch_side())
+	_swap_key = UiKit.placed(stage, "", 38, Rect2(345, 955, 144, 67), UiKit.SOFT)
 	_keys = UiKit.placed(stage, "", 38, Rect2(888, 955, 144, 67), UiKit.SOFT)
 	name_keys()
 	_next = UiKit.pill(stage, "Next", 67, Rect2(1641, 938, 212, 101), Color.WHITE, INK, 0)
@@ -300,6 +302,7 @@ func _show_table() -> void:
 	_side.visible = online and _table.can_switch
 	_side_key.visible = _side.visible
 	_swap.text = _table.left_words if online else "Swap sides"
+	name_keys()
 	_next.text = _table.next_words if online else "Next"
 	_next.disabled = online and not _table.can_go
 	_next.modulate.a = 0.35 if _next.disabled else 1.0
@@ -336,8 +339,12 @@ func _show_people(half: Half, i: int, side: int) -> void:
 		state.position.y = name.position.y
 
 
+## Online you go to the other team. On your own the two teams trade places, home and away.
 func switch_side() -> void:
-	if _table != null and _table.can_switch:
+	if _table == null:
+		settings.swap_sides()
+		_tell()
+	elif _table.can_switch:
 		clicked.emit()
 		side_pressed.emit()
 
@@ -433,6 +440,9 @@ func go_back() -> bool:
 	return true
 
 
-## What changes the team.
+## Which keys or buttons change the jersey, the sides and go back.
 func name_keys() -> void:
+	var side: String = Pad.name_of(JOY_BUTTON_X) if Pad.on else "Tab"
+	_side_key.text = side
+	_swap_key.text = side if _table == null else Pad.name_of(Pad.BACK) if Pad.on else "Esc"
 	_keys.text = "%s  %s" % [Pad.name_of(JOY_BUTTON_LEFT_SHOULDER), Pad.name_of(JOY_BUTTON_RIGHT_SHOULDER)] if Pad.on else "Q  E"

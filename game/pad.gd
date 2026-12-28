@@ -37,7 +37,7 @@ const STICKS: Dictionary[StringName, String] = {
 	&"skate": "Left stick", &"skate_up": "Left stick up", &"skate_left": "left", &"skate_down": "Left stick down", &"skate_right": "right",
 	&"aim": "Left stick", &"shoot": "Right stick", &"deke": "Right stick"}
 const NAMES: Dictionary[int, Array] = {
-	JOY_BUTTON_A: ["A", "Cross"], JOY_BUTTON_B: ["B", "Circle"], JOY_BUTTON_X: ["X", "Square"], JOY_BUTTON_Y: ["Y", "Triangle"],
+	JOY_BUTTON_A: ["A", "X"], JOY_BUTTON_B: ["B", "Circle"], JOY_BUTTON_X: ["X", "Square"], JOY_BUTTON_Y: ["Y", "Triangle"],
 	JOY_BUTTON_BACK: ["View", "Create"], JOY_BUTTON_START: ["Menu", "Options"],
 	JOY_BUTTON_LEFT_STICK: ["LS click", "L3"], JOY_BUTTON_RIGHT_STICK: ["RS click", "R3"],
 	JOY_BUTTON_LEFT_SHOULDER: ["LB", "L1"], JOY_BUTTON_RIGHT_SHOULDER: ["RB", "R1"],

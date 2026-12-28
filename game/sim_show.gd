@@ -125,7 +125,7 @@ func open(season: Season, games: Array[Season.Game], club: int, story: SimStory 
 	_pushed_at = Time.get_ticks_msec()
 	_banner.visible = false
 	_tally.text = ""
-	_hint.text = "Click to skip"
+	name_keys()
 	for child: Node in _dots.get_children():
 		child.queue_free()
 	_photo.texture = load(TeamSelect.rink_picture(games[0].clubs.x)) as Texture2D
@@ -304,7 +304,7 @@ func _finish() -> void:
 	if _over:
 		return
 	_over = true
-	_hint.text = "Click to go on"
+	name_keys()
 	if _story != null:
 		while _next < _story.moments.size():
 			_next += 1
@@ -344,6 +344,11 @@ func _show_last() -> void:
 		_numbers[side].modulate.a = 1.0 if game.clubs[side] == game.winner() else 0.55
 	_clock.text = ("Win" if game.winner() == _club else "Loss") + (" in OT" if game.late else "")
 	_period.text = "Last game"
+
+
+## The controller was picked up, or put down.
+func name_keys() -> void:
+	_hint.text = Keys.fill("{skip} to go on" if _over else "{skip} to skip")
 
 
 ## To the end of the show, or out of it. Any click or key.

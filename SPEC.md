@@ -97,7 +97,7 @@ Keyboard and mouse. Every key and button can be changed on the Controls page (ma
 | Right stick left or right | Deke to that side | |
 | RT / R2 | Pass, hold for harder | Switch player |
 | RB / R1 | Saucer pass | Poke check |
-| A / Cross | Saucer pass | Stick lift |
+| A / X | Saucer pass | Stick lift |
 | LB / L1 | Toe drag | |
 | B / Circle | Spin move | |
 | Y / Triangle | Protect the puck | Accept a fight |

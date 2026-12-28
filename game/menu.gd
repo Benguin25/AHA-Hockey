@@ -312,7 +312,7 @@ func _take_pad(event: InputEvent) -> bool:
 				_teams.change(1 if button.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1)
 			return true
 		JOY_BUTTON_X:
-			if _page == Page.TEAMS and _shared:
+			if _page == Page.TEAMS:
 				_teams.switch_side()
 			return true
 	return false
@@ -331,6 +331,9 @@ func _pad_steer(way: Vector2i) -> void:
 func name_keys() -> void:
 	_teams.name_keys()
 	_controls.refresh()
+	_season.name_keys()
+	_pro.name_keys()
+	_join.name_keys()
 
 
 ## Nothing here has focus: keys steer the screen directly, unless he is typing.
@@ -355,7 +358,7 @@ func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed:
 		return
-	if _page == Page.TEAMS and _shared and key.physical_keycode == KEY_TAB:
+	if _page == Page.TEAMS and key.physical_keycode == KEY_TAB:
 		if not key.echo:
 			_teams.switch_side()
 		get_viewport().set_input_as_handled()

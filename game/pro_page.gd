@@ -406,6 +406,11 @@ func _draw_table() -> void:
 	SeasonPage.draw_table(_sheet, career.season, Rect2(RIGHT, TOP, WIDE, 0))
 
 
+## The controller was picked up, or put down.
+func name_keys() -> void:
+	_show.name_keys()
+
+
 func steer(way: Vector2i) -> void:
 	if _show.visible:
 		return

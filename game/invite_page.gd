@@ -19,6 +19,8 @@ var _status: Label
 var _other: Button
 var _ring: ButtonRing
 var _was_in: bool = false
+## The last invite he tried.
+var _tried: String = ""
 
 
 func build(picture: String) -> void:
@@ -74,9 +76,10 @@ func _press_main() -> void:
 	if not _box.visible:
 		main_pressed.emit()
 		return
-	if _box.text.strip_edges() == "":
+	if _wants_paste():
 		_fill_box()
 	_box.release_focus()
+	_tried = _box.text
 	entered.emit(_box.text)
 
 
@@ -85,8 +88,19 @@ func _fill_box() -> void:
 	_name_main()
 
 
+## A controller cannot empty the box, so after a try it pastes again.
+func _wants_paste() -> bool:
+	return _box.text.strip_edges() == "" or Pad.on and _box.text == _tried
+
+
 func _name_main() -> void:
-	_main.text = "Paste" if _box.text.strip_edges() == "" else "Join"
+	_main.text = "Paste" if _wants_paste() else "Join"
+
+
+## The controller was picked up, or put down.
+func name_keys() -> void:
+	if _box.visible:
+		_name_main()
 
 
 ## Ctrl+V works without a click in the box first.

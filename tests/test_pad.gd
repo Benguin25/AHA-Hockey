@@ -124,7 +124,7 @@ func test_names_on_the_screen() -> void:
 	for make: Pad.Make in [Pad.Make.XBOX, Pad.Make.PLAYSTATION]:
 		Pad.make = make
 		var words: String = Keys.fill("Hold {pass_puck}, {stick_lift}, {shoot}")
-		check(words == ("Hold RT, A, right stick" if make == Pad.Make.XBOX else "Hold R2, Cross, right stick"), words)
+		check(words == ("Hold RT, A, right stick" if make == Pad.Make.XBOX else "Hold R2, X, right stick"), words)
 		for action: StringName in Keys.USUAL:
 			check(Pad.named(action) != "", "%s has no button" % action)
 		for l: Lesson in (load("res://data/tutorial.tres") as LessonPlan).lessons:

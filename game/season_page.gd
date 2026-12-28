@@ -422,6 +422,11 @@ func end_show() -> bool:
 	return true
 
 
+## The controller was picked up, or put down.
+func name_keys() -> void:
+	_show.name_keys()
+
+
 func steer(way: Vector2i) -> void:
 	if _show.visible:
 		return
