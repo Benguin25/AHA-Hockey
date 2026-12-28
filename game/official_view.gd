@@ -39,6 +39,11 @@ func build_crew(which: int) -> void:
 	_blade.visible = false
 
 
+## Where the middle of his glove is, in the world.
+func hand_at(i: int) -> Vector3:
+	return global_transform * _rig.held_point(i)
+
+
 func stooped() -> float:
 	return _stooped
 

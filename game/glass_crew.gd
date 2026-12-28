@@ -19,13 +19,16 @@ const NEAR: float = 0.42
 const CARRIED: float = 0.74
 const OVER: float = 0.10
 const DROP: float = 0.14
-## Each man's place: past the end of the pane, and this far in from it.
-const PAST: float = 0.10
-const OFF: float = 0.40
-## Where his hands go: one under the bottom edge this far in from the end, one on
-## the end itself this far above that.
-const UNDER: float = 0.14
-const UPPER: float = 0.62
+## Each man's place: behind his half of the pane, this far from the middle of it and from the glass.
+const APART: float = 0.60
+const OFF: float = 0.56
+## The handles on suckers he holds it by: this far from the middle of the pane, inside and
+## outside, and this far above its foot. His arms never have to cross anything.
+const INNER: float = 0.27
+const OUTER: float = 0.55
+const GRIP: float = 0.27
+## The handle stands this far off the glass.
+const HANDLE: float = 0.07
 
 signal pane_in
 
@@ -34,6 +37,8 @@ var _men: Array[OfficialView] = []
 var _now: Array[SkaterState] = []
 var _before: Array[SkaterState] = []
 var _pane: MeshInstance3D
+## The handles, two for each man, left hand first.
+var _suckers: Array[Node3D] = []
 var _rink: RinkSpec
 ## The first picture: their bodies settle before anybody sees them.
 var _warm: bool = false
@@ -67,6 +72,16 @@ func build(rink: RinkSpec) -> void:
 		end.position.x = side * (ArenaView.PANE * 0.5 - 0.02)
 		var edge: MeshInstance3D = Materials.add(_pane, Materials.box(Vector3(ArenaView.PANE - 0.03, 0.018, 0.026)), rim)
 		edge.position.y = side * rink.glass_height * 0.5
+	var rubber: StandardMaterial3D = Materials.flat(Color(0.05, 0.05, 0.06), 0.6)
+	var bar: StandardMaterial3D = Materials.flat(Color(0.85, 0.25, 0.10), 0.4)
+	for i: int in 4:
+		var sucker := Node3D.new()
+		add_child(sucker)
+		for end: float in [-1.0, 1.0]:
+			Materials.add(sucker, Materials.box(Vector3(0.075, 0.075, 0.03)), rubber, Vector3(end * 0.065, 0.0, -HANDLE + 0.02))
+			Materials.add(sucker, Materials.box(Vector3(0.022, 0.022, HANDLE)), bar, Vector3(end * 0.065, 0.0, -HANDLE * 0.4))
+		Materials.add(sucker, Materials.box(Vector3(0.152, 0.026, 0.026)), bar)
+		_suckers.append(sucker)
 	visible = false
 
 
@@ -113,33 +128,37 @@ func work(part: float, tuning: SimTuning, dt: float, scene: SkaterView.Scene) ->
 			_now[i].vel = (_now[i].pos - _before[i].pos) / dt
 		var side: float = -1.0 if i == 0 else 1.0
 		var bottom: Vector3 = _pane.global_position + Vector3.DOWN * half
-		var end: Vector3 = along * side * ArenaView.PANE * 0.5
-		var let_go: float = 1.0 - smoothstep(IN + 0.10, IN + 0.15, part)
-		# Facing the boards, the first man has the pane on his left. Once it is in, both
-		# lean on it to seat it.
-		var seated: float = smoothstep(IN - 0.02, IN + 0.03, part)
-		var under: int = i
-		_men[i].hands[under] = (bottom + end - along * side * UNDER + Vector3.DOWN * 0.03).lerp(bottom + end - along * side * 0.30 + _into * 0.05 + Vector3.UP * 0.22, seated)
-		_men[i].palms[under] = Vector3.UP.lerp(-_into, seated)
-		_men[i].hands[1 - under] = (bottom + end + along * side * 0.03 + Vector3.UP * UPPER).lerp(bottom + end + along * side * 0.05 + _into * 0.05 + Vector3.UP * 0.46, seated)
-		_men[i].palms[1 - under] = (-along * side).lerp(-_into, seated)
+		var let_go: float = 1.0 - smoothstep(IN + 0.07, IN + 0.12, part)
+		# Once it is in they lean on it twice to seat it.
+		var press: float = sin(clampf((part - IN) / 0.07, 0.0, 1.0) * TAU * 1.5) * 0.03 if part > IN else 0.0
 		for h: int in 2:
+			# Facing the boards, along is to the right. The first man has the left half.
+			var across: float = side * (OUTER if (h == 0) == (i == 0) else INNER)
+			var grip: Vector3 = bottom + along * across + Vector3.UP * GRIP + _into * HANDLE
+			_men[i].hands[h] = grip + _into * (0.02 + press)
+			_men[i].palms[h] = (Vector3.DOWN - _into * lerpf(0.5, 1.6, lift)).normalized()
 			_men[i].held[h] = let_go
+			_suckers[i * 2 + h].global_transform = Transform3D(Basis(along, Vector3.UP, _into), grip)
 		_men[i].carries = 1.0 - 0.6 * back
 		_men[i].lifts = lift * (1.0 - 0.5 * down)
 		_men[i].show_state(_now[i], _now[i], 1.0, tuning, dt, scene)
 		if _warm:
 			for k: int in 30:
 				_men[i].show_state(_now[i], _now[i], 1.0, tuning, 0.05, scene)
+		if let_go < 1.0:
+			# He takes the handles with him.
+			for h: int in 2:
+				var sucker: Node3D = _suckers[i * 2 + h]
+				sucker.global_position = sucker.global_position.lerp(_men[i].hand_at(h), 1.0 - let_go)
 	_warm = false
 
 
 ## Each has his own end of the pane, and faces the boards.
 func _place(i: int, part: float, walk: float, back: float) -> void:
 	var along: Vector3 = _into.cross(Vector3.UP).normalized()
-	var at: Vector3 = _hole + _into * (lerpf(FROM, NEAR, walk) + OFF + BACK * back - (NEAR - 0.02) * smoothstep(THERE - 0.06, THERE + 0.10, part) * (1.0 - back)) + _aside * (1.0 - walk) + along * (-1.0 if i == 0 else 1.0) * (ArenaView.PANE * 0.5 + PAST)
+	var at: Vector3 = _hole + _into * (lerpf(FROM, NEAR, walk) + OFF + BACK * back - (NEAR - 0.02) * smoothstep(THERE - 0.06, THERE + 0.10, part) * (1.0 - back)) + _aside * (1.0 - walk) + along * (-1.0 if i == 0 else 1.0) * APART
 	_now[i].id = -1
 	_now[i].pos = Vector2(at.x, at.z)
 	# Half turned to where he is going until he is there.
-	var way: Vector3 = -_into - _aside.normalized() * 0.7 * (1.0 - smoothstep(0.75, 1.0, walk))
+	var way: Vector3 = -_into - _aside.normalized() * 0.45 * (1.0 - smoothstep(0.70, 1.0, walk))
 	_now[i].facing = Vector2(way.x, way.z).angle()
