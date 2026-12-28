@@ -159,7 +159,7 @@ func refresh() -> void:
 	var on_row: bool = line < _rows.size()
 	var chosen: String = _values[line].text if on_row else ""
 	for i: int in 2:
-		_arrows[i].visible = chosen != "" and not watching
+		_arrows[i].visible = chosen != "" and not watching and _rows[line].works()
 		_arrow_buttons[i].visible = _arrows[i].visible
 		if on_row:
 			_arrows[i].position.y = TOP + line * _row

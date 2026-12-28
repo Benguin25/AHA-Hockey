@@ -520,6 +520,11 @@ func _open_teams(who: int = 0) -> void:
 	_teams.open(who)
 
 
+## Which of GameSettings.PLAYERS the rules on the screen are for. Four people on one team need five a side.
+func _size() -> int:
+	return GameSettings.PLAYERS.size() - 1 if _page == Page.MATCH and settings.is_crowded() else settings.players
+
+
 func _build_lists() -> void:
 	var on_off := func(on: bool) -> String: return "On" if on else "Off"
 	var loud := func(level: int) -> String: return "Off" if level == 0 else str(level)
@@ -527,16 +532,16 @@ func _build_lists() -> void:
 		func() -> String: return GameSettings.LEVEL_NAMES[settings.level], _next_level)
 	var rows: Array[MenuList.Row] = [
 		MenuList.Row.new("Players", "players", "Three skaters a side, or the full five.",
-			func() -> String: return "%d on %d" % [GameSettings.PLAYERS[settings.players], GameSettings.PLAYERS[settings.players]], _next_players),
+			func() -> String: return "%d on %d" % [GameSettings.PLAYERS[_size()], GameSettings.PLAYERS[_size()]], _next_players),
 		MenuList.Row.new("Periods", "periods", "How long each of the three periods lasts.",
 			func() -> String: return "%d min" % settings.minutes, _next_minutes),
 		_style(),
 		MenuList.Row.new("Sliders", "hits", "Hits, glass, speed, shots, goalies and more, each from 0 to 100.",
 			func() -> String: return "", func(_way: int) -> void: _open_sliders()),
 		MenuList.Row.new("Offside", "offside", "Whistle if you cross the blue line before the puck.",
-			func() -> String: return on_off.call(settings.offside[settings.players]), _next_offside),
+			func() -> String: return on_off.call(settings.offside[_size()]), _next_offside),
 		MenuList.Row.new("Icing", "icing", "Whistle if you fire the puck the length of the ice.",
-			func() -> String: return on_off.call(settings.icing[settings.players]), _next_icing)]
+			func() -> String: return on_off.call(settings.icing[_size()]), _next_icing)]
 	# The same rules for a game with a friend, who sees them change.
 	var shared: Array[MenuList.Row] = [MenuList.Row.new("Mode", "versus", "Against each other, or all on one team. Everybody can switch sides later.",
 		func() -> String: return "Versus" if mode == Link.Mode.VERSUS else "Co-op", func(_way: int) -> void:
@@ -552,7 +557,10 @@ func _build_lists() -> void:
 	_build_rules()
 	_build_sliders()
 	rows.insert(1, level)
-	_match_list = _list(Page.MATCH, "Match settings", rows, "Start")
+	var here: Array[MenuList.Row] = rows.duplicate()
+	here[0] = MenuList.Row.new("Players", "players", "Three skaters a side, or the full five.", rows[0].value, _next_players)
+	here[0].usable = func() -> bool: return not settings.is_crowded()
+	_match_list = _list(Page.MATCH, "Match settings", here, "Start")
 	_match_list.finished.connect(func() -> void: play_chosen.emit())
 	_season_rules = _list(Page.SEASON_RULES, "Match settings", rows, "Back")
 	_season_rules.finished.connect(func() -> void: go_back())
@@ -1064,12 +1072,12 @@ func _next_players(way: int = 1) -> void:
 
 
 func _next_offside(_way: int = 1) -> void:
-	settings.offside[settings.players] = not settings.offside[settings.players]
+	settings.offside[_size()] = not settings.offside[_size()]
 	_changed()
 
 
 func _next_icing(_way: int = 1) -> void:
-	settings.icing[settings.players] = not settings.icing[settings.players]
+	settings.icing[_size()] = not settings.icing[_size()]
 	_changed()
 
 

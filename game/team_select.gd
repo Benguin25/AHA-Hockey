@@ -318,8 +318,10 @@ static func _half_of(chip: SidePicker.Chip) -> int:
 func _seat() -> void:
 	var all: Array[SidePicker.Chip] = picker.who_plays()
 	settings.holding.clear()
+	settings.sitting.clear()
 	for chip: SidePicker.Chip in all:
 		settings.holding.append(chip.device)
+		settings.sitting.append(int(chip.place != all[0].place))
 	settings.sharing = GameSettings.Sharing.OFF if all.size() < 2 else GameSettings.Sharing.VERSUS if picker.is_versus() else GameSettings.Sharing.COOP
 	if not all.is_empty():
 		settings.take_side(all[0].place > 0)
@@ -328,7 +330,7 @@ func _seat() -> void:
 	changed.emit()
 
 
-## Two against each other each pick their own team, both at once.
+## Against each other each side picks its own team, both at once.
 func _is_versus() -> bool:
 	return _table == null and settings.sharing == GameSettings.Sharing.VERSUS
 
@@ -342,8 +344,8 @@ func _side_to_pick() -> int:
 		return -1
 	if not _is_versus():
 		return who
-	var side: int = picker.number_of(hand)
-	return -1 if _locked[_sider(side)] else side
+	var half: int = _half_of(picker.chip_of(hand))
+	return -1 if _locked[half] else _sider(half)
 
 
 ## The mouse picks any team, unless its owner plays against somebody. If nobody plays yet,
@@ -352,7 +354,7 @@ func _click(i: int, what: Callable) -> void:
 	if _table == null:
 		if _is_empty():
 			_go_to(-1 if i == 0 else 1)
-		if _is_playing() and _is_versus() and picker.number_of(hand) != _sider(i) or _locked[i]:
+		if _is_playing() and _is_versus() and _half_of(picker.chip_of(hand)) != i or _locked[i]:
 			return
 	what.call()
 
@@ -455,7 +457,7 @@ func refresh() -> void:
 		var shown: Array[int] = kit.shown_ratings()
 		for k: int in shown.size():
 			half.ratings[k].text = str(shown[k])
-		half.tag.text = ([["You", "Computer"], ["Player 1", "Player 2"], ["You two", "Computer"]][settings.sharing][side] if _table == null else _table.names[side]) + (", home" if i == 0 else ", away")
+		half.tag.text = (_name_side(side) if _table == null else _table.names[side]) + (", home" if i == 0 else ", away")
 		if empty:
 			half.tag.text = "Home" if i == 0 else "Away"
 		if locked:
@@ -499,6 +501,19 @@ func _show_table() -> void:
 		_hint.text = _table.hint.replace("\n", " ")
 		if not _table.hands[0]:
 			_ask.text = "The host picks" if _table.myself == null or _table.myself.team == 0 else "Your friend picks"
+
+
+## Who plays for this side of a game at this PC.
+func _name_side(side: int) -> String:
+	var who: Array[String] = []
+	for i: int in settings.sitting.size():
+		if settings.sitting[i] == side:
+			who.append(str(i + 1))
+	if who.is_empty():
+		return "Computer"
+	if settings.sharing == GameSettings.Sharing.VERSUS:
+		return "Player " + who[0] if who.size() == 1 else "Players " + ", ".join(who.slice(0, -1)) + " and " + who[-1]
+	return ["You", "You two", "You three", "You four"][who.size() - 1]
 
 
 ## Everybody on this side: his name on the colour of his ring, how far he is, and his connection.
@@ -644,7 +659,7 @@ func _go_on(mouse: bool) -> void:
 		return
 	if _is_versus():
 		if playing:
-			_locked[_sider(picker.number_of(hand))] = true
+			_locked[_half_of(picker.chip_of(hand))] = true
 		else:
 			_locked = [true, true]
 		if _locked[0] and _locked[1]:
@@ -665,7 +680,7 @@ func go_back() -> bool:
 	if _table != null:
 		return false
 	var number: int = picker.number_of(hand)
-	var half: int = _sider(maxi(number, 0) if _is_versus() else 0)
+	var half: int = _half_of(picker.chip_of(hand)) if _is_versus() else _sider(0)
 	if _locked[half] and (number >= 0 or not _is_versus()):
 		_locked[half] = false
 	elif number >= 0 and settings.sharing != GameSettings.Sharing.OFF:

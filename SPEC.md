@@ -88,7 +88,7 @@ Keyboard and mouse. Every key and button can be changed on the Controls page (ma
 
 **Shooting:** aim with the cursor and click. In the attacking zone the cursor picks a spot on the net. On a controller it is NHL's skill stick, below.
 
-**Controller (Ben's call, like Chel):** Xbox and PlayStation, one each for two people at one PC. The screen shows the right button names, for whatever was touched last. The buttons can't be changed.
+**Controller (Ben's call, like Chel):** Xbox and PlayStation, one each for up to four people at one PC. The screen shows the right button names, for whatever was touched last. The buttons can't be changed.
 
 | Input | With the puck | Without the puck |
 |---|---|---|
@@ -109,7 +109,7 @@ Keyboard and mouse. Every key and button can be changed on the Controls page (ma
 | LB + View / L1 + touchpad (or Create) | Pull the goalie, or bring him back | The same |
 | X / Square | New practice puck, or the bench in Be a Pro | |
 
-**Two on one PC (Ben's call):** on one shared screen. Before the teams, every controller that is plugged in and the keyboard start in the middle, and each on a row of its own between the two teams, and each person pushes theirs to a side and back: two sides is versus, the same side is together, one alone plays the computer, the middle is not playing. Up and down pick the team, L1 and R1 (Q and E) the jersey, Square (Tab) a random team. In versus both pick their own team at once. In versus the picture turns round every period, so each of you attacks up the screen part of the time **[default]**. Whoever attacks down the screen has the shot stick the other way round: up to wind up, down to shoot. If a controller comes unplugged the game pauses, and the computer has that skater until one is back.
+**Two to four on one PC (Ben's call):** on one shared screen, with up to four controllers, one of which can be the keyboard and mouse. Any split works: one against one, two against two, one against three, or all on one team. Four on one team always play 5 on 5. Before the teams, every controller that is plugged in and the keyboard start in the middle, and each on a row of its own between the two teams, and each person pushes theirs to a side and back: people on two sides is versus, the same side is together, one alone plays the computer, the middle is not playing. Up and down pick the team, L1 and R1 (Q and E) the jersey, Square (Tab) a random team. In versus each side picks its own team at once, and anybody on a side picks and locks in for it. Everybody has a number and a colour: over his head, round his feet, and on his name and stamina in the corner. With three or four the picture moves further back when they are far apart. In versus the picture turns round every period, so everybody attacks up the screen part of the time **[default]**. Whoever attacks down the screen has the shot stick the other way round: up to wind up, down to shoot. If a controller comes unplugged the game pauses, and the computer has that skater until one is back.
 
 **End of a period (Ben's call):** the last ten seconds are counted down in big numbers with a beep each, tenths on the clock, then a horn, the words, and the table a moment later.
 
@@ -233,7 +233,7 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 
 **Opening:** every start of the game plays a slow-motion hit that ends in the logo, under 5 seconds. Any key or click skips it.
 
-**Later:** franchise, ranked, unlocks, two people on one PC, commentary.
+**Later:** franchise, ranked, unlocks, commentary.
 
 ## 13. Online
 

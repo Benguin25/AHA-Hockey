@@ -41,7 +41,10 @@ func test_everybody_pushes_himself_to_a_side() -> void:
 	check(picker.who_plays().size() == 1 and picker.number_of(4) == 0 and not picker.is_versus(), "one alone")
 	picker.put(5, -1)
 	check(picker.is_versus() and picker.number_of(5) == 0 and picker.number_of(4) == 1, "the left one is player 1")
-	check(not picker.put(LocalInput.KEYS, 1) and picker.who_plays().size() == 2, "a third one has no room")
+	check(picker.put(6, 1) and picker.put(7, 1) and picker.is_versus() and picker.who_plays().size() == 4, "one against three")
+	check(not picker.put(LocalInput.KEYS, 1) and picker.who_plays().size() == 4, "a fifth one has no room")
+	check(picker.put(5, 0) and not picker.is_versus() and picker.who_plays().size() == 3, "three together")
+	check(picker.put(5, -1) and picker.put(6, 0) and picker.put(7, 0) and picker.is_versus(), "two again")
 	picker.put(5, 1)
 	check(picker.who_plays().size() == 2 and not picker.is_versus(), "together on the right")
 	check(not picker.put(5, 1), "no further than that")
@@ -174,5 +177,48 @@ func test_two_seats_play_a_game() -> void:
 				seat.follow_play(sim)
 			if seats[0].skater == seats[1].skater or sim.skaters[seats[1].skater].team != team:
 				check(false, "tick %d: %d and %d" % [i, seats[0].skater, seats[1].skater])
+				break
+		HumanSeat.part(seats)
+
+
+## Four on one team need five a side. What was picked stays picked.
+func test_four_together_play_five_a_side() -> void:
+	var s := GameSettings.new()
+	s.players = 0
+	for sitting: Array in [[0, 0, 0, 0], [0, 0, 0], [0, 1, 1, 1], [0, 0, 1, 1], [0, 1]]:
+		s.sitting.assign(sitting)
+		s.sharing = GameSettings.Sharing.VERSUS if 1 in sitting else GameSettings.Sharing.COOP
+		check(s.config_here().skaters_team_0 == (5 if sitting == [0, 0, 0, 0] else 3), "%s" % [sitting])
+		check(s.players == 0, "changed what was picked")
+	s.sharing = GameSettings.Sharing.OFF
+	s.sitting.assign([0, 0, 0, 0])
+	check(not s.is_crowded(), "somebody alone is not a crowd")
+
+
+## However four sit down, each has a man of his own on his own team, all game long.
+func test_four_seats_play_a_game() -> void:
+	for teams: Array in [[0, 0, 1, 1], [0, 1, 1, 1], [0, 0, 0, 0]]:
+		var config := load("res://tuning/match.tres" if 1 in teams else "res://tuning/match_5.tres") as MatchConfig
+		var sim: MatchSim = match_sim(4, config, load(config.rink_file) as RinkSpec)
+		var seats: Array[HumanSeat] = []
+		for team: int in teams:
+			seats.append(HumanSeat.new(team, sim.centre_of(team).id))
+		HumanSeat.share(seats, sim)
+		for i: int in 1200:
+			var inputs: Array[SkaterInput] = []
+			inputs.resize(sim.skaters.size())
+			for seat: HumanSeat in seats:
+				inputs[seat.skater] = SkaterInput.new()
+				seat.assist(inputs[seat.skater], sim)
+				if i % 97 == 40:
+					seat.switch_player(sim)
+			sim.tick(inputs)
+			var men: Dictionary[int, bool] = {}
+			for seat: HumanSeat in seats:
+				seat.follow_play(sim)
+			for seat: HumanSeat in seats:
+				men[seat.skater] = sim.skaters[seat.skater].team == seat.team
+			if men.size() < 4 or false in men.values():
+				check(false, "%s, tick %d: %s" % [teams, i, men])
 				break
 		HumanSeat.part(seats)

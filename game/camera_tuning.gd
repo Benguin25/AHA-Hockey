@@ -24,6 +24,14 @@ extends Resource
 @export_range(0, 40, 0.5) var puck_margin: float
 ## How much further away it is with two people at one PC. 1 is no further.
 @export_range(1, 2, 0.01) var two_back: float
+## With three or four: the furthest it goes back, when they are far apart. Up to crowd_near metres
+## between the puck and the one furthest from it, it stays where it is for two.
+@export_range(1, 2, 0.01) var crowd_back: float
+@export_range(0, 40, 0.5) var crowd_near: float
+@export_range(0, 60, 0.5) var crowd_far: float
+## With three or four against each other: how far short of the puck the picture may stop, for
+## whoever is left behind.
+@export_range(0, 18, 0.5) var crowd_margin: float
 ## Two against each other: how far it moves towards the end nearest the camera, so that the one
 ## who attacks that way sees what is ahead of him too. All of it from that blue line on.
 @export_range(0, 20, 0.5) var versus_shift: float
@@ -31,6 +39,9 @@ extends Resource
 @export_range(0, 1, 0.01) var lead_time: float
 ## Never further than this from centre ice.
 @export_range(25, 60, 0.5) var furthest_back: float
+## Higher up it sees less of the ice right below it. For each metre higher it may go this much
+## further back, so the near end stays in the picture.
+@export_range(0, 1, 0.01) var back_per_height: float
 ## Never closer to the other team's net than this. 0 is centre ice.
 @export_range(-20, 20, 0.5) var furthest_forward: float
 ## Metres the view jumps on the biggest hits. 0 turns shaking off.

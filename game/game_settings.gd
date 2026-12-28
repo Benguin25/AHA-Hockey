@@ -38,11 +38,13 @@ var level: int = 1
 var minutes: int = 4
 ## Which of PLAYERS: 3 on 3 or 5 on 5.
 var players: int = 0
-## Two people at this PC. It goes back to off with every start of the game.
+## Several people at this PC. It goes back to off with every start of the game.
 enum Sharing { OFF, VERSUS, COOP }
 var sharing: Sharing = Sharing.OFF
 ## What each of them plays with, as LocalInput.only. Not kept either.
 var holding: Array[int] = []
+## Whose team each of them is on, 0 or 1. The first is always on 0.
+var sitting: Array[int] = []
 ## How much the referee calls, 0 to 100.
 var refs: int = 50
 ## Where each slider of tuning/sliders.tres stands, 0 to 100.
@@ -237,6 +239,21 @@ func config(players: int = 0) -> MatchConfig:
 	var all: Array[int] = rules()
 	if players > 0:
 		all[0] = PLAYERS.find(players)
+	return config_for(minutes, all)
+
+
+## More people on one team than it has men on the ice in the size that was picked.
+func is_crowded() -> bool:
+	return sharing != Sharing.OFF and maxi(sitting.count(0), sitting.count(1)) > PLAYERS[players]
+
+
+## For a game at this PC: as many a side as it takes for everybody to play.
+func config_here() -> MatchConfig:
+	var all: Array[int] = rules()
+	if is_crowded():
+		all[0] = PLAYERS.size() - 1
+		all[2] = int(offside[all[0]])
+		all[3] = int(icing[all[0]])
 	return config_for(minutes, all)
 
 

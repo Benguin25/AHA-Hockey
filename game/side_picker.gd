@@ -2,7 +2,7 @@ class_name SidePicker
 extends Control
 ## Everything somebody can play with, each on a row of its own between the two crests of team
 ## select. All start in the middle, which is not playing, and push themselves next to a team and
-## back. Two at the most: against each other on two sides, together on one.
+## back. Four at the most: against each other on two sides, together on one.
 
 const MIDDLE := Vector2(960.0, 499.0)
 ## Next to a crest is this far from the middle.
@@ -13,9 +13,8 @@ const TALL: float = 84.0
 const TIGHT: float = 56.0
 const SMALL: float = 0.6
 const BIG: float = 0.8
-const MOST: int = 2
+const MOST: int = LocalPlayer.MOST
 const WAITING := Color(0.68, 0.76, 0.87, 0.55)
-const COLOURS: Array[Color] = [UiKit.ICE, UiKit.GREEN]
 
 
 ## One controller, or the keyboard and mouse.
@@ -90,7 +89,7 @@ func who_plays() -> Array[Chip]:
 	return found
 
 
-## Which of the two he is, or -1.
+## Which of them he is, or -1.
 func number_of(device: int) -> int:
 	var all: Array[Chip] = who_plays()
 	for i: int in all.size():
@@ -101,7 +100,7 @@ func number_of(device: int) -> int:
 
 func is_versus() -> bool:
 	var all: Array[Chip] = who_plays()
-	return all.size() == MOST and all[0].place != all[1].place
+	return not all.is_empty() and all[0].place != all[-1].place
 
 
 ## What it is, and which one if there are more like it.
@@ -149,7 +148,7 @@ func _draw() -> void:
 	var full: bool = who_plays().size() >= MOST
 	for chip: Chip in chips:
 		var number: int = number_of(chip.device)
-		draw_device(self, chip.device, chip.at + Vector2(sin(chip.shake * 25.0) * 12.0 * chip.shake, 0), chip.size, WAITING if number < 0 else COLOURS[number])
+		draw_device(self, chip.device, chip.at + Vector2(sin(chip.shake * 25.0) * 12.0 * chip.shake, 0), chip.size, WAITING if number < 0 else LocalPlayer.COLOURS[number])
 		# Where he can go: to both sides, or back to the middle.
 		for way: int in [-1, 1]:
 			if chip.place == 0 and not full or chip.place == -way:

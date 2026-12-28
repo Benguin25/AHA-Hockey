@@ -1,12 +1,19 @@
 class_name LocalPlayer
 extends RefCounted
-## Somebody at this PC: who they play, what they hold, and what they point at. There are two
-## of them when two people share the screen.
+## Somebody at this PC: who they play, what they hold, and what they point at. Up to four of them
+## share the screen.
+
+const MOST: int = 4
+## Each one's colour on the screen, and the darker one of his ring on the ice.
+const COLOURS: Array[Color] = [UiKit.ICE, UiKit.GREEN, UiKit.GOLD, Color(1.0, 0.48, 0.72)]
+const RINGS: Array[Color] = [SkaterView.YOUR_RING, SkaterView.FRIEND_RINGS[0], SkaterView.FRIEND_RINGS[3], SkaterView.FRIEND_RINGS[2]]
 
 var seat: HumanSeat
 var keys: LocalInput
 var preview: AimPreview
-## 0 for the first, 1 for the second.
+## Round his stick when it lies somewhere.
+var ring: FaceoffRing
+## 0 for the first.
 var number: int = 0
 ## Only their own skater, and never the goalie: Be a Pro.
 var one_man: bool = false

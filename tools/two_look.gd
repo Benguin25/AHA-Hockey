@@ -76,10 +76,10 @@ func _open_up(sharing: GameSettings.Sharing, first: int) -> void:
 	_main.settings.sharing = sharing
 	_main.start(false, false, sharing)
 	_main._keys.only = first
-	_main._second_keys.only = MADE_UP + 1
+	_main._others[0].keys.only = MADE_UP + 1
 	_main.seat.gone = false
-	_main._second.seat.gone = false
-	_main._name_for_two()
+	_main._others[0].seat.gone = false
+	_main._name_for_first()
 	_main._tell_who = true
 
 
@@ -89,7 +89,7 @@ func _face(at: PackedVector2Array, who: int, two: bool = true) -> void:
 	_main.sim.arrange(at, who)
 	_main.seat.skater = 0
 	if two:
-		_main._second.seat.skater = 3 if _main._second.seat.team == 1 else 1
+		_main._others[0].seat.skater = 3 if _main._others[0].seat.team == 1 else 1
 	_main._remember()
 
 
@@ -153,8 +153,6 @@ func _pick() -> void:
 	await _button(0, JOY_BUTTON_DPAD_LEFT)
 	await _button(0, JOY_BUTTON_DPAD_LEFT)
 	await _button(1, JOY_BUTTON_DPAD_RIGHT)
-	await _button(2, JOY_BUTTON_DPAD_LEFT)
-	_check(teams.picker.chip_of(MADE_UP + 2).place == 0, "a third one has no room")
 	_check(s.sharing == GameSettings.Sharing.VERSUS and s.holding == ([MADE_UP, MADE_UP + 1] as Array[int]), "against each other: %s" % [s.holding])
 	s.team = 0
 	s.foe = 1
@@ -234,7 +232,7 @@ func _play() -> void:
 			_check((sim.skaters[scorer * 3].pos.x - x) * -_main._attack_dir() > 0.2, "%d: right on the stick is right on the screen" % scorer)
 			_check((sim.skaters[3 - scorer * 3].pos.x - other) * -_main._attack_dir() < -0.2, "%d: and the other one goes left" % scorer)
 			_check(sim.skaters[scorer * 3].windup > 0.2, "%d winds up" % scorer)
-			var mark: Vector3 = (_main._you if scorer == 0 else _main._second).net_point(_main._attack_dir())
+			var mark: Vector3 = (_main._you if scorer == 0 else _main._others[0]).net_point(_main._attack_dir())
 			_check(mark.x * -_main._attack_dir() > 0.3 and signf(mark.z) == end, "%d aims at the right corner of the right net" % scorer)
 			await _picture("shot_%d%s" % [scorer, "_turned" if turned else ""])
 			_axis(scorer, JOY_AXIS_RIGHT_Y, -pull)
@@ -277,18 +275,18 @@ func _play() -> void:
 	await _ticks(4)
 	_axis(1, JOY_AXIS_TRIGGER_RIGHT, 0.0)
 	await _ticks(6)
-	_check(_main.seat.skater != _main._second.seat.skater, "still two men")
+	_check(_main.seat.skater != _main._others[0].seat.skater, "still two men")
 	_axis(1, JOY_AXIS_LEFT_X, 0.0)
 	# His controller goes. A real one that is plugged in would take its place.
-	_main._second_keys.only = 77
+	_main._others[0].keys.only = 77
 	_main._on_pads_changed()
 	print("Real controllers: %s" % [Pad.plugged()])
-	_check(_main._second.seat.gone == Pad.plugged().is_empty() and _main.menu.visible == Pad.plugged().is_empty(), "without a controller it pauses, and the computer has his man")
+	_check(_main._others[0].seat.gone == Pad.plugged().is_empty() and _main.menu.visible == Pad.plugged().is_empty(), "without a controller it pauses, and the computer has his man")
 	_main._resume()
 	await _ticks(10)
 	await _picture("lost")
 	_main.start(false)
-	_check(_main._second == null and _main._keys.only == LocalInput.ANY and not _main.hud._second_marker.visible, "a game alone is as before")
+	_check(_main._others.is_empty() and _main._keys.only == LocalInput.ANY and _main.hud._plates.is_empty(), "a game alone is as before")
 	await _ticks(10)
 	await _picture("alone")
 	# A helmet through a replay, as Main does it.

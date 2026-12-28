@@ -37,8 +37,25 @@
 - **The rest of that list (Mixamo falls and injuries, lost sticks and helmets, 12 cellies, team celebrations, tap L2 to spin, two people on one PC):** version 0.29.0, protocol 25. See below. Waiting for Ben to play it.
 - **Ben's list after 0.29 (pick sides with controllers, two-player camera and stick, faceoff buttons, X to skip, sticks in replays, pulled goalie, goal replays):** version 0.30.0, protocol 26. See below. Waiting for Ben to play it.
 - **Ben's list after 0.30 (one replay per stoppage, sprint only while held, one team screen, button pictures, saucer by holding, faster countdown):** version 0.31.0, protocol 27. See below. Waiting for Ben to play it.
+- **Up to four people on one PC (Ben's ask):** version 0.32.0, protocol 27. See below. Waiting for Ben to play it.
 - **Steam or Epic:** Ben would probably sell it, but that is for later. The names and the numbers taken from real players would be a legal risk then. He said to leave both as they are for now.
 - **Order from here:** Ben's feedback, the two-house test for 5.
+
+## Version 0.32.0: up to four on one PC
+
+Protocol 27, the same as 0.31.
+
+- **Up to four controllers, or three and the keyboard.** 1v1, 2v2, 1v3, 1v2, or two to four together. Pushing to sides works as before, a fifth one shakes. Player 1 is the first on the left.
+- **Several on a side:** anybody of a side picks its team and jersey, and one press locks it in for all of them.
+- **Four on one team is always 5 on 5,** because 3 on 3 has three skaters. The Players row shows 5 on 5 and cannot be turned (rows that cannot be turned have no arrows any more). What was picked comes back afterwards (`GameSettings.config_here`).
+- **Colours:** blue, green, gold, pink. The same one for his controller on team select, the mark over his head, the ring round his feet and his plate (`LocalPlayer.COLOURS` and `RINGS`). Against each other every team has its own corner. The plates are three quarters the size with three or four.
+- **Camera with three or four:** `crowd_back` 1.45 at the furthest (two have `two_back` 1.2), growing while the furthest man is 8 to 24 m from the puck (`crowd_near`, `crowd_far`). Against each other it leans back up to 9 m for whoever is behind (`crowd_margin`).
+- **Camera with two as well:** it stops further behind the near net the higher it is (`back_per_height` 0.5), because the near end was cut off. For two that is 1.5 m further back than before. Alone nothing changed.
+- **The code:** `Main._second` is now `_others`, a list. The seats are the same ones that online uses.
+- **Celly:** the scorer picks, or else the first of his team.
+- **Unplugging:** the game pauses, the computer has that man, and the others keep theirs.
+
+Checked with made-up controllers (`tools/four_look.tscn`, in four parts that can run side by side): 2v2, 1v3, four together and three together, everybody moves only his own man, never two on one man. In that test, where the made-up people only chase the puck, somebody was out of the picture 12% of the time in 2v2 and 3 to 5% in 1v3 and with three, and never in 5 on 5. That is always somebody over 18 m behind the puck, and his mark slides along the edge. **Not checked:** real controllers, more than two of them in one PC, and whether four people find themselves quickly enough.
 
 ## Version 0.31.1: team select again
 
@@ -1056,7 +1073,6 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 
 ## Later (ideas, not built)
 
-- Four people on one PC (Ben asked if it is hard). The sim can, online does it. `Main._second` and the HUD would become a list, and the shared camera has to fit four.
 - The computer pulls its goalie when it is a goal down in the last minute. Now it only does so on delayed penalties and injuries.
 - The backup goalie starts some games, or comes in when the starter lets in too many.
 - Picking your own lines, and seeing them on the roster page.

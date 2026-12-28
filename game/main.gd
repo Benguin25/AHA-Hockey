@@ -51,11 +51,10 @@ var _matchup := League.Matchup.new()
 ## Online, for the host: everybody's, in the order of the crew. Yours is the first.
 var _seats: Array[HumanSeat] = []
 var _you := LocalPlayer.new(0, null, null)
-## Somebody else at this PC, or null.
-var _second: LocalPlayer
-var _second_keys: LocalInput
-var _second_preview: AimPreview
-var _second_ring: FaceoffRing
+## The other people at this PC in this match, and everybody there could be. Those wait with their
+## keys, and hear nothing.
+var _others: Array[LocalPlayer] = []
+var _spare: Array[LocalPlayer] = []
 ## Set until the screen has said who holds what.
 var _tell_who: bool = false
 ## 1 while your team attacks up the screen. Two people against each other trade every period.
@@ -98,7 +97,6 @@ var _panes := PackedFloat32Array()
 var _fight_spot := Vector3.ZERO
 var _replay_time: float = 0.0
 ## The last punch of a fight runs this slow, for this many real seconds.
-const SECOND_RING: Color = SkaterView.FRIEND_RINGS[0]
 const KNOCKOUT_SPEED: float = 0.28
 const KNOCKOUT_SLOW: float = 2.2
 ## The sim is held for the replay when this little of the stop is left.
@@ -150,13 +148,14 @@ func _ready() -> void:
 	_keys = LocalInput.new()
 	add_child(_keys)
 	_keys.device_changed.connect(_on_device_changed)
-	_second_keys = LocalInput.new()
-	_second_keys.only = LocalInput.NOTHING
-	_second_keys.tells = false
-	add_child(_second_keys)
-	_second_preview = AimPreview.new()
-	add_child(_second_preview)
-	_second_preview.visible = false
+	for i: int in range(1, LocalPlayer.MOST):
+		var one := LocalPlayer.new(i, LocalInput.new(), AimPreview.new())
+		one.keys.only = LocalInput.NOTHING
+		one.keys.tells = false
+		add_child(one.keys)
+		add_child(one.preview)
+		one.preview.visible = false
+		_spare.append(one)
 	Input.joy_connection_changed.connect(func(_device: int, _on: bool) -> void: _on_pads_changed())
 	hud = Hud.new()
 	add_child(hud)
@@ -282,7 +281,8 @@ func _use_settings() -> void:
 	_propose()
 	_name_keys()
 	_keys.cellies = settings.cellies
-	_second_keys.cellies = settings.cellies
+	for one: LocalPlayer in _spare:
+		one.keys.cellies = settings.cellies
 	hud.cellies = settings.cellies
 	SoundBoard.set_volume(SoundBoard.gain_of(settings.volume))
 	sounds.crowd_level = settings.crowd / 10.0
@@ -419,7 +419,8 @@ func _cut_to(show: CameraShots.Show) -> void:
 	hud.visible = show != CameraShots.Show.MENU and show != CameraShots.Show.FINAL
 	hud.show_title(show == CameraShots.Show.INTRO, _title())
 	_preview.visible = playing
-	_second_preview.visible = playing and _second != null
+	for one: LocalPlayer in _others:
+		one.preview.visible = playing
 	_puck_view.show_mark(playing)
 	effects.show_trail(playing)
 
@@ -461,7 +462,7 @@ func _skip_shot() -> void:
 
 ## Starts a new match with the menu's settings, or a practice. The level is the
 ## opponents'. Your own team always plays at Pro.
-## With sharing two people play at this PC, against each other or together.
+## With sharing several people play at this PC, against each other or together.
 func start(practice: bool, intro: bool = false, sharing: GameSettings.Sharing = GameSettings.Sharing.OFF) -> void:
 	online.close()
 	_matchup = settings.matchup()
@@ -469,75 +470,100 @@ func start(practice: bool, intro: bool = false, sharing: GameSettings.Sharing = 
 	if practice:
 		_matchup.home = HUMAN_TEAM
 	var levels: Array[AiLevel] = [_level(1), _level(1 if practice or sharing == GameSettings.Sharing.VERSUS else settings.level)]
-	var config: MatchConfig = load("res://tuning/practice.tres") as MatchConfig if practice else settings.config()
+	var config: MatchConfig = load("res://tuning/practice.tres") as MatchConfig if practice else settings.config() if sharing == GameSettings.Sharing.OFF else settings.config_here()
 	_use_sliders(settings.picks.duplicate())
 	_open_match(_new_sim(config, levels, _played), practice, intro)
 	if sharing != GameSettings.Sharing.OFF:
-		_sit_down_together(sharing == GameSettings.Sharing.VERSUS)
-	hud.tutorial = not practice and _second == null and not settings.taught
+		var versus: bool = sharing == GameSettings.Sharing.VERSUS
+		var picked: bool = settings.sitting.size() > 1 and settings.sitting.has(1) == versus
+		var teams: Array[int] = [0, int(versus)]
+		if picked:
+			teams = settings.sitting.duplicate()
+		_sit_down_together(teams)
+	hud.tutorial = not practice and _others.is_empty() and not settings.taught
 
 
-## Two people at one PC.
-func _sit_down_together(versus: bool) -> void:
-	var team: int = 1 - HUMAN_TEAM if versus else HUMAN_TEAM
-	_second = LocalPlayer.new(1, _second_keys, _second_preview)
-	_second.use(sim, camera, _camera_tuning)
-	_second.seat = HumanSeat.new(team, sim.centre_of(team).id)
-	_seats = [seat, _second.seat]
+## Several people at one PC: whose team each of them is on.
+func _sit_down_together(teams: Array[int]) -> void:
+	_seats = [seat]
+	for i: int in range(1, mini(teams.size(), LocalPlayer.MOST)):
+		var one: LocalPlayer = _spare[i - 1]
+		one.use(sim, camera, _camera_tuning)
+		one.seat = HumanSeat.new(teams[i], sim.centre_of(teams[i]).id)
+		one.keys.cellies = settings.cellies
+		_others.append(one)
+		_seats.append(one.seat)
 	HumanSeat.share(_seats, sim)
-	_second_keys.cellies = settings.cellies
-	camera.two = true
-	camera.versus = versus
-	hud.share([_you, _second])
+	camera.people = _seats.size()
+	camera.versus = _is_against()
+	hud.share(_everybody())
 	_tell_who = true
 	_hand_out(true)
 	_update_mouse()
+
+
+func _everybody() -> Array[LocalPlayer]:
+	var all: Array[LocalPlayer] = [_you]
+	all.append_array(_others)
+	return all
+
+
+## The people at this PC are not all on one team.
+func _is_against() -> bool:
+	return _others.any(func(one: LocalPlayer) -> bool: return one.seat.team != seat.team)
+
+
+func _all_hold() -> Array[int]:
+	var all: Array[int] = []
+	for one: LocalPlayer in _everybody():
+		all.append(one.keys.only)
+	return all
 
 
 ## Who plays with what, as they chose it when they picked sides. In the middle of a game
 ## nobody's is taken away.
 func _hand_out(all: bool) -> void:
 	var pads: Array[int] = Pad.plugged()
-	var both: Array[LocalInput] = [_keys, _second_keys]
-	if all:
-		for i: int in 2:
-			both[i].only = settings.holding[i] if i < settings.holding.size() else LocalInput.NOTHING
-	for one: LocalInput in both:
-		if one.only >= 0 and one.only not in pads:
-			one.only = LocalInput.NOTHING
-	for i: int in 2:
-		if both[i].only == LocalInput.NOTHING:
+	var here: Array[LocalPlayer] = _everybody()
+	for i: int in here.size():
+		if all:
+			here[i].keys.only = settings.holding[i] if i < settings.holding.size() else LocalInput.NOTHING
+		if here[i].keys.only >= 0 and here[i].keys.only not in pads:
+			here[i].keys.only = LocalInput.NOTHING
+	for one: LocalPlayer in here:
+		if one.keys.only == LocalInput.NOTHING:
 			for device: int in pads:
-				if both[1 - i].only != device:
-					both[i].only = device
+				if device not in _all_hold():
+					one.keys.only = device
 					break
 	# Somebody is always at the keyboard if there is no controller for him.
-	if _keys.only == LocalInput.NOTHING and _second_keys.only != LocalInput.KEYS:
+	if _keys.only == LocalInput.NOTHING and LocalInput.KEYS not in _all_hold():
 		_keys.only = LocalInput.KEYS
 	# The computer plays for whoever holds nothing.
-	seat.gone = _keys.only == LocalInput.NOTHING
-	_second.seat.gone = _second_keys.only == LocalInput.NOTHING
+	for one: LocalPlayer in here:
+		one.seat.gone = one.keys.only == LocalInput.NOTHING
 
 
 func _on_pads_changed() -> void:
-	if _second == null:
+	if _others.is_empty():
 		return
-	var before: Array[int] = [_keys.only, _second_keys.only]
+	var before: Array[int] = _all_hold()
 	_hand_out(false)
-	if before == [_keys.only, _second_keys.only]:
+	var now: Array[int] = _all_hold()
+	if before == now:
 		return
 	_tell_who = true
-	_name_for_two()
-	if LocalInput.NOTHING in [_keys.only, _second_keys.only] or LocalInput.KEYS in [_keys.only, _second_keys.only] and LocalInput.KEYS not in before:
+	_name_for_first()
+	if now.count(LocalInput.NOTHING) > before.count(LocalInput.NOTHING) or LocalInput.KEYS in now and LocalInput.KEYS not in before:
 		if not menu.visible and sim.phase != MatchSim.Phase.OVER:
 			menu.open_pause(_role(), sim)
 			_update_mouse()
 
 
 ## The keys on the screen are the first one's while the game is on.
-func _name_for_two() -> void:
-	_keys.tells = _second == null or menu.visible
-	if _second == null or menu.visible:
+func _name_for_first() -> void:
+	_keys.tells = _others.is_empty() or menu.visible
+	if _keys.tells:
 		return
 	Pad.on = _keys.on_pad()
 	if _keys.only >= 0:
@@ -548,24 +574,31 @@ func _name_for_two() -> void:
 func _say_who() -> void:
 	_tell_who = false
 	var parts: Array[String] = []
-	for one: LocalPlayer in [_you, _second]:
-		parts.append("%s: %s" % [one.title(), one.keys.holds()])
+	for one: LocalPlayer in _everybody():
+		if _others.size() == 1:
+			parts.append("%s: %s" % [one.title(), one.keys.holds()])
+		else:
+			parts.append("P%d: %s" % [one.number + 1, one.keys.holds().trim_suffix(" CONTROLLER").trim_suffix(" AND MOUSE")])
 	hud.notice("     ".join(parts), 7.0, true)
 
 
-## Two people against each other share one picture, so they trade ends of it every period.
+## People against each other share one picture, so they trade ends of it every period.
 func _turn_view() -> void:
-	var now: float = -1.0 if _second != null and _second.seat.team != seat.team and sim.period % 2 == 0 else 1.0
+	var now: float = -1.0 if _is_against() and sim.period % 2 == 0 else 1.0
 	if now == _turned:
 		return
 	_turned = now
 	camera.setup(_camera_tuning, _attack_dir(), sim.faceoff_spot)
-	hud.notice("%s GOES UP THE SCREEN NOW" % (_you if _turned > 0.0 else _second).title(), 5.0, true)
+	var up: Array[String] = []
+	for one: LocalPlayer in _everybody():
+		if one.way() == _attack_dir():
+			up.append(str(one.number + 1))
+	hud.notice("PLAYER %s GOES UP THE SCREEN NOW" % up[0] if up.size() == 1 else "PLAYERS %s GO UP THE SCREEN NOW" % " AND ".join(up), 5.0, true)
 
 
 func _forget_keys() -> void:
-	_keys.forget()
-	_second_keys.forget()
+	for one: LocalPlayer in _everybody():
+		one.keys.forget()
 
 
 ## The next game of the season, by your own match settings.
@@ -695,8 +728,13 @@ func _new_sim(config: MatchConfig, levels: Array[AiLevel], tuning: SimTuning, ri
 
 
 func _title() -> String:
-	if _second != null:
-		return "Player 1 against Player 2" if _second.seat.team != seat.team else "Two players, one team"
+	if not _others.is_empty():
+		var with_you: int = _seats.filter(func(one: HumanSeat) -> bool: return one.team == seat.team).size()
+		if not _is_against():
+			return ["Two", "Three", "Four"][with_you - 2] + " players, one team"
+		if _seats.size() == 2:
+			return "Player 1 against Player 2"
+		return "%d against %d" % [with_you, _seats.size() - with_you]
 	if not online.connected():
 		return GameSettings.LEVEL_NAMES[settings.level]
 	return "Online versus" if online.link().mode() == Link.Mode.VERSUS else "Online co-op"
@@ -721,14 +759,15 @@ func _open_match(p_sim: MatchSim, practice: bool, intro: bool) -> void:
 	_until_result = 0.0
 	HumanSeat.part(_seats)
 	_seats.clear()
-	_second = null
+	for one: LocalPlayer in _others:
+		one.keys.only = LocalInput.NOTHING
+		one.preview.visible = false
+	_others.clear()
 	_turned = 1.0
 	_tell_who = false
 	_keys.only = LocalInput.ANY
 	_keys.tells = true
-	_second_keys.only = LocalInput.NOTHING
-	_second_preview.visible = false
-	camera.two = false
+	camera.people = 1
 	camera.versus = false
 	hud.share([])
 	if not _matchup.same(_built_for) or _built_rink != p_sim.rink:
@@ -855,10 +894,10 @@ func _build_players() -> void:
 	_stick_ring = FaceoffRing.new()
 	_players.add_child(_stick_ring)
 	_stick_ring.build()
-	_second_ring = FaceoffRing.new()
-	_players.add_child(_second_ring)
-	_second_ring.build()
-	_second_ring.visible = false
+	for one: LocalPlayer in _spare:
+		one.ring = FaceoffRing.new()
+		_players.add_child(one.ring)
+		one.ring.build()
 	effects = Effects.new()
 	_players.add_child(effects)
 	effects.build(sim.skaters.size())
@@ -913,22 +952,24 @@ func _physics_process(_delta: float) -> void:
 		return
 	if _keys.take_switch():
 		seat.switch_player(sim)
-	if _second != null:
-		if _tell_who:
-			_say_who()
-		if _second_keys.take_switch():
-			_second.seat.switch_player(sim)
+	if _tell_who:
+		_say_who()
+	for one: LocalPlayer in _others:
+		if one.keys.take_switch():
+			one.seat.switch_player(sim)
 	for i: int in orders.size():
 		if orders[i] != null and orders[i].switched:
 			_seats[i].switch_player(sim)
 	if night != null and not (seat as ProSeat).out:
 		_step(inputs)
 		return
-	if _second != null and not _second.seat.gone:
-		var other: SkaterInput = _second.read(_attack_dir())
+	for one: LocalPlayer in _others:
+		if one.seat.gone or one.seat.is_watching(sim):
+			continue
+		var other: SkaterInput = one.read(_attack_dir())
 		other.call_puck = false
-		_second.seat.assist(other, sim)
-		inputs[_second.seat.skater] = other
+		one.seat.assist(other, sim)
+		inputs[one.seat.skater] = other
 	if seat.gone:
 		_step(inputs)
 		return
@@ -1357,8 +1398,9 @@ func _show_event(e: SimEvent) -> void:
 			if not _demo and sim.config.periods > 0 and e.detail != "shootout":
 				_until_goal_shot = CameraShots.GOAL_DELAY
 			benches.cheer(e.team)
-			if _second != null and sim.star >= 0 and e.team == _second.seat.team and (e.team != seat.team or sim.star == _second.seat.skater):
-				hud.ask_celly(true, 1)
+			var picks: int = _who_picks(e.team)
+			if picks > 0:
+				hud.ask_celly(true, picks)
 			elif not _demo and sim.star >= 0 and e.team == HUMAN_TEAM and (night == null or sim.star == seat.skater and (seat as ProSeat).out):
 				hud.ask_celly(true)
 			for i: int in _goalie_views.size():
@@ -1470,16 +1512,16 @@ func _process(delta: float) -> void:
 	_help_off(delta)
 	box_men.show_state(delta)
 	var me: SkaterState = sim.skaters[seat.skater]
-	camera.follow(puck_at, sim.puck.vel,
-		_drawn_spot(me, blend), delta, _drawn_spot(_second.me(), blend) if _second != null else Vector2.INF)
+	var spots: Array[Vector2] = []
+	for one: LocalPlayer in _others:
+		spots.append(_drawn_spot(one.me(), blend))
+	camera.follow(puck_at, sim.puck.vel, _drawn_spot(me, blend), delta, spots)
 	var draws: bool = sim.phase == MatchSim.Phase.FACEOFF and shots.showing == CameraShots.Show.NONE and not menu.visible and not _demo \
 		and sim.centre_of(HUMAN_TEAM) == me
 	hud.follow_faceoff(sim, me, draws, delta)
 	_draw_ring.show_state(sim, draws, hud.drew_early())
-	if _second != null:
-		_second_ring.show_stick(_second.me(), sim.phase == MatchSim.Phase.PLAY and shots.showing == CameraShots.Show.NONE and not menu.visible, Time.get_ticks_msec() * 0.001)
-	else:
-		_second_ring.visible = false
+	for one: LocalPlayer in _others:
+		one.ring.show_stick(one.me(), sim.phase == MatchSim.Phase.PLAY and shots.showing == CameraShots.Show.NONE and not menu.visible, Time.get_ticks_msec() * 0.001)
 	_stick_ring.show_stick(me, sim.phase == MatchSim.Phase.PLAY and shots.showing == CameraShots.Show.NONE and not menu.visible and not _demo, Time.get_ticks_msec() * 0.001)
 	camera.frame_faceoff(sim.phase == MatchSim.Phase.FACEOFF and sim.faceoff_timer > 0.0, delta)
 	if shots.showing == CameraShots.Show.FIGHT and sim.fight != null:
@@ -1502,7 +1544,11 @@ func _process(delta: float) -> void:
 			var at := Vector2(view.global_position.x, view.global_position.z)
 			if at.distance_to(centre) > _sim_tuning.fight_gap * 2.0 and Geometry2D.get_closest_point_to_segment(at, eye, centre).distance_to(at) < SkaterView.TOO_CLOSE * 0.6:
 				view.visible = false
-	hud.show_fight(_second.seat.skater if _second != null and sim.fight != null and sim.fight.side_of(me.id) < 0 else me.id if night == null or (seat as ProSeat).out else -1, sim, shots.second_on_right())
+	var fighter: int = me.id
+	for one: LocalPlayer in _others:
+		if sim.fight != null and sim.fight.side_of(fighter) < 0:
+			fighter = one.seat.skater
+	hud.show_fight(fighter if night == null or (seat as ProSeat).out else -1, sim, shots.second_on_right())
 	if night != null:
 		var gate := Vector3(sim.rink.bench_x(0.0), 1.0, sim.bench_spot(me).y)
 		pro_hud.show_state(night, seat as ProSeat, sim, shots.showing, camera.unproject_position(gate), _skipping, delta)
@@ -1511,10 +1557,10 @@ func _process(delta: float) -> void:
 		settings.taught = true
 		settings.write()
 	_you.show_aim(_attack_dir(), puck_at)
-	if _second != null:
-		var him: SkaterState = _second.me()
-		hud.show_second(him, sim, camera.unproject_position(_skater_views[him.id].global_position + Vector3(0, 2.15, 0)))
-		_second.show_aim(_attack_dir(), puck_at)
+	for one: LocalPlayer in _others:
+		var him: SkaterState = one.me()
+		hud.show_other(one.number, him, sim, camera.unproject_position(_skater_views[him.id].global_position + Vector3(0, 2.15, 0)))
+		one.show_aim(_attack_dir(), puck_at)
 
 
 ## Everyone and the puck, somewhere between the last tick and this one. Returns
@@ -1598,14 +1644,24 @@ func _open_result() -> void:
 	_update_mouse()
 
 
+## Which of the others here picks the celly: the scorer, or the first of his team. 0 is you, or nobody.
+func _who_picks(team: int) -> int:
+	var best: int = 0 if team == seat.team else -1
+	for one: LocalPlayer in _others:
+		if sim.star >= 0 and one.seat.team == team and (best < 0 or sim.star == one.seat.skater):
+			best = one.number
+	return maxi(best, 0)
+
+
 func _drawn_spot(s: SkaterState, blend: float) -> Vector2:
 	return _before_skaters[s.id].pos.lerp(s.pos, blend) if s.place == SkaterState.Place.ICE else sim.puck.flat_pos()
 
 
 func _mark_skaters() -> void:
 	var target: SkaterState = _you.pass_target(_attack_dir())
-	if target == null and _second != null:
-		target = _second.pass_target(_attack_dir())
+	for one: LocalPlayer in _others:
+		if target == null:
+			target = one.pass_target(_attack_dir())
 	# Everybody else in the game has a ring in his own colour, and his name over his head.
 	var rings: Dictionary[int, Color] = {}
 	var names: Array[Hud.NameTag] = []
@@ -1624,8 +1680,9 @@ func _mark_skaters() -> void:
 				names.append(Hud.NameTag.new(who.title(), rings[man.id], camera.unproject_position(head)))
 		if playing_now and seat.is_watching(sim):
 			hud.notice("YOU ARE BACK IN AS SOON AS THERE IS A FREE MAN", 0.2, true)
-	if _second != null and sim.skaters[_second.seat.skater].place == SkaterState.Place.ICE:
-		rings[_second.seat.skater] = SECOND_RING
+	for one: LocalPlayer in _others:
+		if one.me().place == SkaterState.Place.ICE:
+			rings[one.seat.skater] = LocalPlayer.RINGS[one.number]
 	hud.show_names(names)
 	for i: int in _skater_views.size():
 		var playing: bool = playing_now and sim.skaters[i].place == SkaterState.Place.ICE
@@ -1697,10 +1754,10 @@ static func _is_back(event: InputEvent) -> bool:
 ## another screen.
 func _update_mouse() -> void:
 	var held: bool = not panel.visible and not menu.visible
-	_name_for_two()
+	_name_for_first()
 	var mouse: bool = not Pad.on
-	if _second != null and not menu.visible:
-		mouse = LocalInput.KEYS in [_keys.only, _second_keys.only]
+	if not _others.is_empty() and not menu.visible:
+		mouse = LocalInput.KEYS in _all_hold()
 	if not mouse:
 		Input.mouse_mode = Input.MOUSE_MODE_CONFINED_HIDDEN if held else Input.MOUSE_MODE_HIDDEN
 	else:
