@@ -5,7 +5,10 @@
 Every joke team stands in for a real one (`stands_for` in tools/league.json) and every joke
 player for a real player, by his number at the NHL (`names`). Real names are never written
 anywhere. The statistics come from the NHL's public web pages and are kept in .tools/nhl,
-which git ignores. Order of the skills: see sim/skills.gd.
+which git ignores.
+
+The NHL's pages refuse scripts now, and tools/rate_careers.py has the last word on ratings:
+run that after this one. Order of the skills: see sim/skills.gd.
 """
 import argparse, collections, json, math, os, re, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor

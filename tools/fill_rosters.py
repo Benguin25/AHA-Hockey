@@ -10,6 +10,7 @@ and save percentage for a goalie. Real names are never written anywhere.
 Nobody counts hits, takeaways or skating speed there, so checking and stealing are read
 from penalties, plus/minus and the job, and speed is close to the middle. Run it again
 after rate_league.py. The order of the skills is in sim/skills.gd.
+tools/rate_careers.py has the last word on ratings: run it after this one.
 """
 import math, os, re
 
