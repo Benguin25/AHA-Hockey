@@ -5,6 +5,8 @@ extends RefCounted
 
 ## The last seconds of a period are counted out loud.
 const COUNTED: float = 10.0
+## And from here on the seconds are counted down in big numbers, with ticks.
+const COUNTED_LOUD: float = 5.0
 const TICKS_PER_SECOND: int = 60
 const DT: float = 1.0 / TICKS_PER_SECOND
 const SEPARATE_ROUNDS: int = 4
@@ -439,6 +441,7 @@ func _wait_for_restart(inputs: Array[SkaterInput]) -> void:
 	for s: SkaterState in skaters:
 		s.windup = 0.0
 		s.pass_charge = 0.0
+		s.saucer_charge = 0.0
 	dead_timer -= DT
 	if fight != null:
 		dead_timer = maxf(dead_timer, tuning.fight_hold + mend_time() + Carry.time(self))
@@ -616,7 +619,7 @@ func blow(seconds: float, spot: Vector2, why: String = "") -> void:
 
 ## 10 to 1 in the last ten seconds of a period while the clock runs, or else 0.
 func last_second() -> int:
-	return ceili(clock) if phase == Phase.PLAY and config.periods > 0 and solo == null and clock <= COUNTED else 0
+	return ceili(clock) if phase == Phase.PLAY and config.periods > 0 and solo == null and clock <= COUNTED_LOUD else 0
 
 
 func _run_clock() -> void:
@@ -836,9 +839,14 @@ func _shoot(s: SkaterState, aim: Vector3, kind: String, assist: bool = false) ->
 func _update_pass(s: SkaterState, input: SkaterInput) -> void:
 	if puck.carrier != s.id or s.windup > 0.0:
 		s.pass_charge = 0.0
+		s.saucer_charge = 0.0
 		return
-	if input.saucer and not s.saucer_was_down:
-		_pass(s, input.aim, tuning.saucer_speed, true)
+	# Both go when he lets go, and harder the longer he held it.
+	if input.saucer and (s.saucer_charge > 0.0 or not s.saucer_was_down):
+		s.saucer_charge += DT
+		s.pass_charge = 0.0
+	elif s.saucer_charge > 0.0:
+		_pass(s, input.aim, Passing.saucer_speed_for(s.saucer_charge, tuning), true)
 	elif input.pass_puck:
 		if s.pass_charge > 0.0 or not s.pass_was_down:
 			s.pass_charge += DT
@@ -853,6 +861,7 @@ func _pass(s: SkaterState, aim: Vector3, speed: float, saucer: bool) -> void:
 		target = Passing.lead(puck.flat_pos(), mate, speed, self)
 	release_puck(s)
 	s.pass_charge = 0.0
+	s.saucer_charge = 0.0
 	puck.vel = Passing.release(puck.pos, target, speed, saucer, tuning, rng, Skills.edge(s.skills, Skills.Skater.PASSING, tuning))
 	puck.pass_from = s.id
 	puck.pass_team = s.team
@@ -1137,6 +1146,7 @@ func lose_puck(s: SkaterState) -> void:
 	release_puck(s)
 	s.windup = 0.0
 	s.pass_charge = 0.0
+	s.saucer_charge = 0.0
 	s.protecting = false
 	puck.vel = puck.vel.limit_length(tuning.fumble_speed)
 	emit(SimEvent.PUCK_LOST, puck.pos, s.id)

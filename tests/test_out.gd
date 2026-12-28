@@ -123,3 +123,17 @@ func test_it_never_flies_further_than_a_snapshot_can_say() -> void:
 			var back := Packet.new()
 			back.bytes = p.bytes
 			check(absf(back.get_pos() - sim.puck.pos.z) < 0.002, "%.1f m does not fit" % sim.puck.pos.z)
+
+
+## One tick at 5 and at 4, then two, three and four in a second, evenly spread.
+func test_the_last_seconds_tick_quicker_and_quicker() -> void:
+	var heard: Dictionary[int, int] = {}
+	var before: int = 0
+	for i: int in range(6 * 60, 0, -1):
+		var clock: float = i / 60.0
+		var second: int = ceili(clock) if clock <= MatchSim.COUNTED_LOUD else 0
+		var now: int = SoundBoard.tick_of(second, clock)
+		if now != before and now > 0:
+			heard[second] = heard.get(second, 0) + 1
+		before = now
+	check(heard == ({5: 1, 4: 1, 3: 2, 2: 3, 1: 4} as Dictionary[int, int]), "ticks %s" % heard)

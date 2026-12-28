@@ -510,7 +510,7 @@ static func clock_text(sim: MatchSim) -> String:
 	return "%d:%02d" % [seconds / 60, seconds % 60]
 
 
-## The last ten seconds: tenths on the clock, and each second in big numbers low in the picture.
+## The last ten seconds: tenths on the clock. The last five: big numbers low in the picture as well.
 func _show_count(sim: MatchSim) -> void:
 	var close: bool = sim.clock > 0.0 and sim.clock <= MatchSim.COUNTED and sim.solo == null
 	_clock.text = "%.1f" % (ceilf(sim.clock * 10.0) / 10.0) if close else clock_text(sim)

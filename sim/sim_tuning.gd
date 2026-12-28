@@ -150,7 +150,9 @@ extends Resource
 ## A teammate within this many degrees of the cursor gets the pass.
 @export_range(0, 90, 1) var pass_assist_angle: float
 @export_range(0, 8, 0.05) var pass_error: float
+## A tap, and held as long as the hardest pass.
 @export_range(6, 30, 0.5) var saucer_speed: float
+@export_range(6, 30, 0.5) var saucer_speed_max: float
 ## Share of the distance a saucer pass flies before it lands.
 @export_range(0.1, 1, 0.01) var saucer_flight: float
 @export_range(0.2, 3, 0.05) var saucer_max_height: float

@@ -50,6 +50,8 @@ var pickup_wait: float = 0.0
 var fumble_left: float = 0.0
 ## Seconds the pass button has been held with the puck.
 var pass_charge: float = 0.0
+## The same for a saucer pass.
+var saucer_charge: float = 0.0
 var pass_was_down: bool = false
 ## Pressed shoot or pass just before the puck got here: seconds it still counts.
 var early_shot: float = 0.0
@@ -131,6 +133,7 @@ func stand_ready(p_facing: float) -> void:
 	windup = 0.0
 	swing = 0.0
 	pass_charge = 0.0
+	saucer_charge = 0.0
 	deke_left = 0.0
 	protecting = false
 	one_timer_ready = false
@@ -183,6 +186,7 @@ func copy_from(other: SkaterState) -> void:
 	pickup_wait = other.pickup_wait
 	fumble_left = other.fumble_left
 	pass_charge = other.pass_charge
+	saucer_charge = other.saucer_charge
 	pass_was_down = other.pass_was_down
 	early_shot = other.early_shot
 	early_pass = other.early_pass

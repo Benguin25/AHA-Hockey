@@ -52,6 +52,31 @@ func test_pass_and_saucer_reach_the_teammate() -> void:
 		check(done >= 38, "saucer %s: %d of 40 arrived" % [saucer, done])
 
 
+## Nothing leaves the stick until he lets go, and the longer he holds the faster it is.
+func test_a_saucer_goes_when_he_lets_go() -> void:
+	var speeds: Array[float] = []
+	for held: int in [1, 40]:
+		var sim: MatchSim = _practice()
+		var inputs: Array[SkaterInput] = _blank(sim)
+		inputs[0].call_puck = true
+		inputs[0].aim = Vector3(4, 0, 0)
+		sim.tick(inputs)
+		inputs[0].call_puck = false
+		for i: int in 30:
+			sim.tick(inputs)
+		inputs[0].saucer = true
+		for i: int in held:
+			sim.tick(inputs)
+			check(sim.puck.carrier == 0, "it left while he held it")
+		inputs[0].saucer = false
+		sim.tick(inputs)
+		for e: SimEvent in sim.events:
+			if e.type == SimEvent.PASS:
+				check(e.detail == "saucer" and sim.puck.vel.y > 0.0, "it should fly")
+				speeds.append(e.power)
+	check(speeds.size() == 2 and speeds[1] > speeds[0] + 3.0, "speeds %s" % [speeds])
+
+
 func test_holding_shoot_as_the_pass_arrives_is_a_one_timer() -> void:
 	var seen: Dictionary[StringName, SimEvent] = _pass_across(_practice(), false, true)
 	check(seen.has(SimEvent.SHOT) and seen[SimEvent.SHOT].detail == "one_timer", "no one-timer")

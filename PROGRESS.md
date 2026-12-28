@@ -36,8 +36,39 @@
 - **Ben's list after 0.27 (controller menus, Back buttons, louder scale, puck over the glass, clear faceoffs, silly injuries):** version 0.28.0, protocol 24. See below. Waiting for Ben to play it.
 - **The rest of that list (Mixamo falls and injuries, lost sticks and helmets, 12 cellies, team celebrations, tap L2 to spin, two people on one PC):** version 0.29.0, protocol 25. See below. Waiting for Ben to play it.
 - **Ben's list after 0.29 (pick sides with controllers, two-player camera and stick, faceoff buttons, X to skip, sticks in replays, pulled goalie, goal replays):** version 0.30.0, protocol 26. See below. Waiting for Ben to play it.
+- **Ben's list after 0.30 (one replay per stoppage, sprint only while held, new home screen pictures, one team screen, button pictures, saucer by holding, faster countdown):** version 0.31.0, protocol 27. See below. Waiting for Ben to play it.
 - **Steam or Epic:** Ben would probably sell it, but that is for later. The names and the numbers taken from real players would be a legal risk then. He said to leave both as they are for now.
 - **Order from here:** Ben's feedback, the two-house test for 5.
+
+## Version 0.31.0: Ben's list after 0.30
+
+Protocol 27 (the saucer's charge is sent), so everybody needs the new game.
+
+- **One replay per stoppage.** A goal beats everything. Then a called penalty beats hits, glass and injuries (`game/replay.gd`).
+- **Sprint** is on only while L3 is held in. It stops when he lets go, and does not follow him to the next player.
+- **Home screen:** eight new action pictures, `assets/menu/home_*.jpg`, taken in the real game by `tools/home_photos.tscn`. The old pictures stay, other pages use them.
+- **Team select is one screen:** the controller sits over the team. Left/right is the side, up/down the team, L1/R1 the jersey, X locks in, then the same buttons pick the CPU's team. Circle goes back one step. In co-op either player picks and one lock-in counts for both.
+- **Button pictures** instead of words like "Circle": menus, hints, tutorial and Controls. They are letters in a font of our own, `assets/fonts/Buttons.ttf`, from `tools/make_button_font.py`.
+- **Saucer pass:** hold and let go, like R2. Longer is harder. A tap is what it was.
+- **Last five seconds of a period** in big numbers. Ticks: 1 at 5, 1 at 4, 2 at 3, 3 at 2, 4 at 1, all the same pitch. The red tenths still start at 10.
+
+| Value | From | To |
+|---|---|---|
+| New: `saucer_speed_max` (full hold; a tap stays 15) | | 19.0 m/s (R2 is 20 to 26) |
+| Big countdown starts at (`COUNTED_LOUD`) | 10 s | 5 s |
+
+| Pro v Pro, 40 games each | Arcade | Normal | Sim |
+|---|---|---|---|
+| Goals per team | 4.03 | 3.69 | 3.74 |
+| Saves (target 78) | 75.5% | 78.0% | 76.9% |
+| Passes | 69.0% | 69.1% | 69.4% |
+| Puck still, longest | 1.63 s | 1.63 s | 1.63 s |
+
+Saves in Arcade and Sim are just under the target, as in 0.30. The computer still taps its saucers, so its play should not have changed.
+
+Checked: all tests, `two_look`, `pad_menus`, `pad_look`, the keys check, and two copies online on this PC. Pictures of the home screen, team select, Controls and all 17 lessons looked at (`tools/hint_look.tscn`).
+
+**Not checked:** real controllers (made-up ones were used), how the ticks sound, how the harder saucer feels, and online between two PCs.
 
 ## Version 0.30.0: Ben's list after 0.29
 

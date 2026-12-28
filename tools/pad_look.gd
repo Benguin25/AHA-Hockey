@@ -87,26 +87,21 @@ func _play_menu() -> void:
 	await _button(JOY_BUTTON_DPAD_LEFT)
 	await _button(JOY_BUTTON_A)
 	_check(Pad.on and menu._page == Menu.Page.TEAMS, "A opens the teams")
-	_check(menu._teams.picking, "first he picks a side")
-	await _button(JOY_BUTTON_DPAD_LEFT)
-	await _button(JOY_BUTTON_A)
-	_check(not menu._teams.picking and _main.settings.sharing == GameSettings.Sharing.OFF, "one alone, on the left")
+	_check(_main.settings.sharing == GameSettings.Sharing.OFF, "one alone")
 	var who: int = menu._teams.who
 	var wear: int = _main.settings.wear[who]
 	await _button(JOY_BUTTON_RIGHT_SHOULDER)
 	_check(_main.settings.wear[who] != wear, "RB changes the jersey")
 	await _button(JOY_BUTTON_B)
-	_check(menu._teams.picking, "B goes back to the sides")
-	await _button(JOY_BUTTON_B)
-	_check(menu._page == Menu.Page.MAIN, "and B again to the main menu")
+	_check(menu._page == Menu.Page.MAIN, "B goes back to the main menu")
 	menu._show(Menu.Page.SETTINGS)
 	var list: MenuList = menu._screens[Menu.Page.SETTINGS]
 	list.open(0)
 	_axis(JOY_AXIS_LEFT_Y, 1.0)
 	await _frames(2)
 	_check(list.line == 1, "one push is one line")
-	await get_tree().create_timer(1.0).timeout
-	_check(list.line != 1, "held down it goes on")
+	await get_tree().create_timer(0.7).timeout
+	_check(list.line != 1, "held down it goes on: %d of %d" % [list.line, list._rows.size()])
 	_axis(JOY_AXIS_LEFT_Y, 0.0)
 	Pad.make = Pad.Make.PLAYSTATION
 	menu.name_keys()

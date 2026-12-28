@@ -20,11 +20,11 @@ const ALWAYS: Array[Array] = [
 ## The same three lists for a controller. These stay as they are.
 const PAD_WITH: Array[Array] = [
 	["Right stick back, then forward", "Slap shot"], ["Right stick up", "Wrist shot"], ["Right stick left or right", "Deke"],
-	["{pass_puck}", "Pass, hold for harder"], ["{saucer}", "Saucer pass"], ["{toe_drag}", "Toe drag"], ["{spin}", "Spin move"], ["{one_hand}", "One-hand reach"], ["{protect}", "Protect the puck"]]
+	["{pass_puck}", "Pass, hold for harder"], ["{saucer}", "Saucer pass, hold for harder"], ["{toe_drag}", "Toe drag"], ["{spin}", "Spin move"], ["{one_hand}", "One-hand reach"], ["{protect}", "Protect the puck"]]
 const PAD_WITHOUT: Array[Array] = [
 	["Right stick", "Body check"], ["{stick_move}", "Poke check"], ["{stick_lift}", "Stick lift"], ["{pass_puck}", "Switch player"], ["{protect}", "Accept a fight"]]
 const PAD_ALWAYS: Array[Array] = [
-	["Left stick", "Skate and aim"], ["{sprint}", "Sprint, until you let go of the stick"], ["{backwards}", "Skate backwards"], ["D-pad", "Celly after a goal"],
+	["Left stick", "Skate and aim"], ["{sprint}", "Hold it in to sprint"], ["{backwards}", "Skate backwards"], ["D-pad", "Celly after a goal"],
 	["{call_puck}", "New practice puck"], ["{pull_goalie}", "Pull the goalie"], ["{skip_lesson}", "Skip a lesson"], ["{next_song}", "Next song in the menus"], ["{pause}", "Pause"]]
 const PAD_NOTES: String = "Pass coming to you: hold the right stick back for a one-timer, {pass_puck} for a one-touch pass.   Let go of the stick without pushing it to keep the puck.\nFaceoff: flick the right stick right after the puck drops.   Fight: right stick to punch, {pass_puck} to block, {stick_move} to grab.\nBe a Pro: {pass_puck} without the puck calls for a pass, {call_puck} sends you to the bench, {stick_move} skips to your next shift."
 const NOTES: String = "Pass coming to you: hold {shoot} for a one-timer, {pass_puck} for a one-touch pass.\nFaceoff: {shoot} right after the puck drops.   Your goalie has it: {pass_puck} to pass, or he covers it.\nBe a Pro: {pass_puck} without the puck calls for a pass, {call_puck} sends you to the bench, {stick_move} skips to your next shift."
@@ -38,6 +38,8 @@ const CAP: float = 48.0
 ## Four keys in a row have to share this much each.
 const SMALL_CAP: float = 62.0
 const LETTERS: int = 33
+## A button of a controller needs no key round it.
+const PICTURE: int = 46
 const PAD_WORDS_IN: float = 150.0
 const CAP_FACE := Color(0.95, 0.96, 0.98)
 const CAP_EDGE := Color(0.55, 0.60, 0.69)
@@ -151,7 +153,10 @@ func _pad_list(title: String, rows: Array[Array], x: float) -> void:
 		var words: String = Keys.fill(rows[i][0])
 		var wide: float = maxf(CAP, 28.0 + (load(UiKit.HEAVY) as Font).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, LETTERS).x)
 		var at := Vector2(x, TOP + i * ROW)
-		_draw_cap(words, at, wide, CAP_FACE)
+		if Pad.is_picture(words):
+			UiKit.placed(_keys, words, PICTURE, Rect2(at, Vector2(wide, CAP)), Color.WHITE, UiKit.HEAVY)
+		else:
+			_draw_cap(words, at, wide, CAP_FACE)
 		UiKit.placed(_keys, rows[i][1], 38, Rect2(at.x + maxf(wide + 18.0, PAD_WORDS_IN), at.y, 640, CAP), Color.WHITE, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
 
 

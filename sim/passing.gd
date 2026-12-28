@@ -27,6 +27,10 @@ static func speed_for(charge: float, t: SimTuning) -> float:
 	return lerpf(t.pass_speed_min, t.pass_speed_max, clampf(charge / t.pass_full_time, 0.0, 1.0))
 
 
+static func saucer_speed_for(charge: float, t: SimTuning) -> float:
+	return lerpf(t.saucer_speed, t.saucer_speed_max, clampf(charge / t.pass_full_time, 0.0, 1.0))
+
+
 ## Where the receiver's blade will be when the puck gets there.
 static func lead(from: Vector2, mate: SkaterState, speed: float, sim: MatchSim) -> Vector2:
 	var blade: Vector2 = Skating.blade(mate, sim.tuning)

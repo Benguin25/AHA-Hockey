@@ -92,7 +92,7 @@ func show_aim(up: float, puck_at: Vector3) -> void:
 	var man: SkaterState = me()
 	var has_puck: bool = _sim.puck.carrier == man.id
 	var shoots: bool = _is_one_timer(false) or _is_shooting(false)
-	var passes: bool = has_puck and man.pass_charge > 0.0
+	var passes: bool = has_puck and (man.pass_charge > 0.0 or man.saucer_charge > 0.0)
 	var near: bool = has_puck and Aiming.near_net(man.pos, way(), _sim.rink)
 	preview.show_shot(shoots or near and not passes, net_point(up), shoots)
 	var ice: Vector3 = aim_point(up)

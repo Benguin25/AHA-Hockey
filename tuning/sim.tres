@@ -95,6 +95,7 @@ pass_full_time = 0.45
 pass_assist_angle = 28.0
 pass_error = 0.8
 saucer_speed = 15.0
+saucer_speed_max = 19.0
 saucer_flight = 0.75
 saucer_max_height = 1.2
 receive_assist = 0.35

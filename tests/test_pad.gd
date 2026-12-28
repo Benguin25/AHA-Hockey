@@ -80,11 +80,15 @@ func test_sticks_and_buttons_become_the_same_input() -> void:
 	var i: SkaterInput = hands.read(Vector3.ZERO, -1.0)
 	check(i.move.distance_to(Vector2.UP) < 0.01 and not i.sprint, "up the screen, not %s" % i.move)
 	_press(hands, JOY_BUTTON_LEFT_STICK, true)
+	check(hands.read(Vector3.ZERO, -1.0).sprint and hands.read(Vector3.ZERO, -1.0).sprint, "held in he should sprint")
 	_press(hands, JOY_BUTTON_LEFT_STICK, false)
-	check(hands.read(Vector3.ZERO, -1.0).sprint and hands.read(Vector3.ZERO, -1.0).sprint, "a click should keep him sprinting")
-	_push(hands, JOY_AXIS_LEFT_Y, 0.05)
 	i = hands.read(Vector3.ZERO, -1.0)
-	check(not i.sprint and i.move == Vector2.ZERO, "until he lets go of the stick")
+	check(not i.sprint and i.move != Vector2.ZERO, "and stop when he lets go, still skating")
+	_push(hands, JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	_push(hands, JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	check(hands.take_switch() and not hands.read(Vector3.ZERO, -1.0).sprint, "the next man does not sprint by himself")
+	_push(hands, JOY_AXIS_LEFT_Y, 0.05)
+	hands.read(Vector3.ZERO, -1.0)
 	# A trigger tells about every bit it moves, but it is one press.
 	for part: float in [0.2, 0.5, 0.8, 1.0, 0.9]:
 		_push(hands, JOY_AXIS_TRIGGER_RIGHT, part)
@@ -141,7 +145,7 @@ func test_names_on_the_screen() -> void:
 	Pad.on = true
 	for make: Pad.Make in [Pad.Make.XBOX, Pad.Make.PLAYSTATION]:
 		Pad.make = make
-		var words: String = Keys.fill("Hold {pass_puck}, {stick_lift}, {shoot}")
+		var words: String = Pad.in_words(Keys.fill("Hold {pass_puck}, {stick_lift}, {shoot}"))
 		check(words == ("Hold RT, A, right stick" if make == Pad.Make.XBOX else "Hold R2, X, right stick"), words)
 		for action: StringName in Keys.USUAL:
 			check(Pad.named(action) != "", "%s has no button" % action)
@@ -149,6 +153,11 @@ func test_names_on_the_screen() -> void:
 			check(l.pad_words.is_empty() or l.pad_words.size() == l.words.size(), l.title)
 			for word: String in l.keys + l.words + l.pad_words:
 				check(not "{" in Keys.fill(word), "%s: nobody knows %s" % [l.title, word])
+		for code: int in Pad.NAMES:
+			for face: String in [UiKit.BOLD, UiKit.HEAVY, UiKit.LIGHT, UiKit.NUMBERS]:
+				var font := load(face) as Font
+				check(Pad.is_picture(Pad.name_of(code)) and font.fallbacks.any(func(f: Font) -> bool: return f.has_char(Pad.name_of(code).unicode_at(0))), "no picture of %s in %s" % [Pad.NAMES[code][make], face])
+	UiKit.panel(Color.WHITE)
 	Pad.on = false
 	Pad.make = Pad.Make.XBOX
 	check(Pad.make_from("DualSense Wireless Controller", 0) == Pad.Make.PLAYSTATION and Pad.make_from("Whatever", 0x054c) == Pad.Make.PLAYSTATION, "that is a PlayStation one")

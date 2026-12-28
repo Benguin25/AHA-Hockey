@@ -93,56 +93,83 @@ func _face(at: PackedVector2Array, who: int, two: bool = true) -> void:
 	_main._remember()
 
 
-## The side picking with real presses, from the main menu to the match settings.
+## Sides and teams with real presses, from the main menu to the match settings.
 func _pick() -> void:
 	var teams: TeamSelect = _main.menu._teams
+	var menu: Menu = _main.menu
 	var s: GameSettings = _main.settings
-	teams.pick_sides(true)
 	s.away = false
 	s.team = 0
 	s.foe = 1
+	# With the mouse on PLAY, and then a controller.
+	teams.hand = LocalInput.KEYS
+	teams.gather()
+	await _button(0, JOY_BUTTON_DPAD_DOWN)
+	_check(s.holding == ([MADE_UP] as Array[int]) and s.team == League.next(0, 1) and s.foe == 1, "he takes the place of the mouse and picks at once: %s" % [s.holding])
 	await _ticks(30)
 	await _picture("sides_0")
 	await _button(1, JOY_BUTTON_A)
-	_check(teams.picking, "without a side he cannot go on")
+	_check(not teams._locked[0] and menu._page == Menu.Page.TEAMS, "without a side he cannot go on")
+	var left: int = s.team
+	await _button(0, JOY_BUTTON_DPAD_RIGHT)
+	_check(s.away and s.team == 1 and s.foe == left, "to the right he has the team that was there")
+	await _button(0, JOY_BUTTON_RIGHT_SHOULDER)
+	await _button(0, JOY_BUTTON_A)
+	_check(teams._locked[1] and teams.who == 1, "his team is locked in, now the other one")
 	await _button(0, JOY_BUTTON_DPAD_LEFT)
+	await _button(0, JOY_BUTTON_DPAD_DOWN)
+	_check(s.away and s.team == 1 and s.foe == League.next(left, 1), "locked in he stays where he is, and picks for the computer")
 	await _ticks(30)
 	await _picture("sides_1")
-	await _button(1, JOY_BUTTON_DPAD_RIGHT)
+	await _button(0, JOY_BUTTON_B)
+	_check(not teams._locked[1] and teams.who == 0, "Circle unlocks his own")
+	await _button(0, JOY_BUTTON_A)
+	await _button(1, JOY_BUTTON_DPAD_LEFT)
+	_check(s.sharing == GameSettings.Sharing.VERSUS and s.holding == ([MADE_UP + 1, MADE_UP] as Array[int]) and not s.away and s.foe == 1 and teams._locked[1] and not teams._locked[0],
+		"the second one joins against him, who stays locked in: %s" % [s.holding])
 	await _ticks(30)
 	await _picture("sides_2")
-	await _button(1, JOY_BUTTON_A)
-	_check(not teams.picking and s.sharing == GameSettings.Sharing.VERSUS and s.holding == ([MADE_UP, MADE_UP + 1] as Array[int]), "against each other: %s" % [s.holding])
+	await _button(1, JOY_BUTTON_B)
+	_check(s.sharing == GameSettings.Sharing.OFF and s.away and teams.who == 1, "and leaves again")
+	await _button(0, JOY_BUTTON_B)
+	await _button(0, JOY_BUTTON_DPAD_LEFT)
+	await _button(1, JOY_BUTTON_DPAD_RIGHT)
+	_check(s.sharing == GameSettings.Sharing.VERSUS and s.holding == ([MADE_UP, MADE_UP + 1] as Array[int]), "against each other: %s" % [s.holding])
+	s.team = 0
+	s.foe = 1
 	await _button(0, JOY_BUTTON_DPAD_DOWN)
 	await _button(1, JOY_BUTTON_DPAD_DOWN)
 	await _button(1, JOY_BUTTON_DPAD_DOWN)
 	_check(s.team == League.next(0, 1) and s.foe == League.next(League.next(1, 1), 1), "each picks his own team: %d and %d" % [s.team, s.foe])
 	await _button(1, JOY_BUTTON_A)
 	await _button(1, JOY_BUTTON_DPAD_DOWN)
-	_check(_main.menu._page == Menu.Page.TEAMS and s.foe == League.next(League.next(1, 1), 1), "the second is ready, and it waits")
+	_check(menu._page == Menu.Page.TEAMS and s.foe == League.next(League.next(1, 1), 1), "the second is ready, and it waits")
 	await _ticks(20)
 	await _picture("teams")
 	await _button(1, JOY_BUTTON_B)
-	_check(not teams._set[1] and not teams.picking, "Circle: not ready after all")
+	_check(not teams._locked[1] and _main.settings.sharing == GameSettings.Sharing.VERSUS, "Circle: not ready after all")
 	await _button(1, JOY_BUTTON_A)
 	await _button(0, JOY_BUTTON_A)
-	_check(_main.menu._page == Menu.Page.MATCH, "both ready: on to the match settings")
+	_check(menu._page == Menu.Page.MATCH, "both ready: on to the match settings")
 	await _button(0, JOY_BUTTON_B)
-	await _button(0, JOY_BUTTON_X)
-	_check(teams.picking and teams.picker.who_plays().size() == 2, "Square picks sides again")
+	_check(menu._page == Menu.Page.TEAMS and s.sharing == GameSettings.Sharing.VERSUS and not teams._locked[0], "and back, both still there")
 	await _button(0, JOY_BUTTON_DPAD_RIGHT)
-	await _button(0, JOY_BUTTON_DPAD_RIGHT)
-	var right: int = s.foe
-	await _button(0, JOY_BUTTON_A)
+	var right: int = League.next(League.next(1, 1), 1)
 	_check(s.sharing == GameSettings.Sharing.COOP and s.away and s.team == right, "together on the right, with the team that was there")
+	await _button(1, JOY_BUTTON_DPAD_DOWN)
+	await _button(0, JOY_BUTTON_DPAD_DOWN)
+	_check(s.team == League.next(League.next(right, 1), 1), "either picks")
 	await _ticks(20)
 	await _picture("teams_together")
-	await _button(0, JOY_BUTTON_X)
-	await _button(1, JOY_BUTTON_DPAD_LEFT)
-	await _button(0, JOY_BUTTON_A)
-	_check(s.sharing == GameSettings.Sharing.OFF and s.holding.size() == 1, "one alone")
+	await _button(1, JOY_BUTTON_A)
+	_check(teams.who == 1, "one of them locks it in for both")
+	await _button(0, JOY_BUTTON_B)
+	await _button(1, JOY_BUTTON_B)
+	_check(s.sharing == GameSettings.Sharing.OFF and s.holding == ([MADE_UP] as Array[int]), "one alone")
 	await _ticks(20)
 	await _picture("teams_alone")
+	await _button(0, JOY_BUTTON_B)
+	_check(menu._page == Menu.Page.MAIN, "and out")
 	s.away = false
 
 

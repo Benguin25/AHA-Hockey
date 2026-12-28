@@ -14,6 +14,9 @@ const STANDS: Array[String] = ["cheer", "ooh", "groan", "claps"]
 const VOICES: int = 24
 ## Milliseconds in which the end of a period and of the game share one horn.
 const HORN_AGAIN: int = 15000
+## Ticks in the last second of a period, in the one before it, and so on.
+const TICKS: Array[int] = [4, 3, 2, 1, 1]
+const TICK_LOUD: float = 0.6
 ## The same sound again sooner than this is skipped, so a puck scraping along
 ## the boards does not machine-gun.
 const REPEAT_GAP: float = 0.07
@@ -52,8 +55,8 @@ var crowd_level: float = 0.7:
 			AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(value / 0.7, 0.001)))
 
 
-## Which of the last seconds it is, or 0, and when the horn went.
-var _second: int = 0
+## Which tick of the last seconds it is, or 0, and when the horn went.
+var _tick: int = 0
 var _horn_at: int = -HORN_AGAIN
 
 
@@ -117,7 +120,7 @@ func follow_play(sim: MatchSim, you: SkaterState, in_menu: bool, dt: float) -> v
 	_count_down(sim, playing and not in_menu and you != null)
 	var depth: float = absf(sim.puck.pos.z) / sim.rink.goal_line_z()
 	var target: float = smoothstep(0.5, 1.0, depth) * 0.6 if playing else 0.12
-	if _second > 0:
+	if _tick > 0:
 		target = maxf(target, 0.55)
 	_hold = maxf(_hold - dt, 0.0)
 	if _hold == 0.0:
@@ -132,12 +135,20 @@ func follow_play(sim: MatchSim, you: SkaterState, in_menu: bool, dt: float) -> v
 	_glide.pitch_scale = 0.75 + 0.5 * speed
 
 
-## A beep for each of the last seconds of a period, higher and louder for the last three.
+## Ticks for the last seconds of a period, always the same one, but quicker and quicker.
 func _count_down(sim: MatchSim, on: bool) -> void:
-	var second: int = sim.last_second() if on else 0
-	if second != _second and second > 0:
-		play("second", 0.75 if second <= 3 else 0.4, 0.0, Vector3.INF, 1.26 if second <= 3 else 1.0)
-	_second = second
+	var now: int = tick_of(sim.last_second(), sim.clock) if on else 0
+	if now != _tick and now > 0:
+		play("second", TICK_LOUD, 0.0)
+	_tick = now
+
+
+## Every tick has a number of its own. 0 outside the last seconds.
+static func tick_of(second: int, clock: float) -> int:
+	if second <= 0:
+		return 0
+	var many: int = TICKS[mini(second, TICKS.size()) - 1]
+	return second * 10 + mini(floori((second - clock) * many), many - 1)
 
 
 ## No blades and no play. For when the game stops behind a menu.

@@ -75,7 +75,7 @@ Keyboard and mouse. Every key and button can be changed on the Controls page (ma
 | Space | Quick deke to the side you steer | Poke check |
 | Q | Toe drag | |
 | C | Spin move | |
-| E | Saucer pass | Stick lift |
+| E | Saucer pass: hold for a harder one, goes when you let go | Stick lift |
 | F | Protect the puck | Accept a fight when you are asked |
 | Holding left click as a pass arrives | One-timer | |
 | Right click while your goalie holds the puck | He passes it. After 3 seconds he covers it | |
@@ -93,12 +93,12 @@ Keyboard and mouse. Every key and button can be changed on the Controls page (ma
 | Input | With the puck | Without the puck |
 |---|---|---|
 | Left stick | Skate, and aim passes and shots | Skate |
-| Left stick click | Sprint until you let go of the stick | The same |
+| Left stick click | Sprint while you hold it in | The same |
 | Right stick back, then forward | Slap shot. Let go without pushing: he keeps the puck | |
 | Right stick up | Wrist shot | Body check (also to the sides) |
 | Right stick left or right | Deke to that side | |
 | RT / R2 | Pass, hold for harder | Switch player |
-| RB / R1 | Saucer pass | Poke check |
+| RB / R1 | Saucer pass: hold for a harder one, goes when you let go | Poke check |
 | A / X | Saucer pass | Stick lift |
 | LB / L1 | Toe drag | |
 | B / Circle | One-hand reach | |

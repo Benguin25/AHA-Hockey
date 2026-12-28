@@ -45,7 +45,16 @@ func test_an_old_hit_is_not_shown() -> void:
 	check(not replay.ready(), "18 seconds is too long ago")
 
 
-func test_every_called_foul_is_shown_with_its_name() -> void:
+func _shown(replay: Replay) -> Array[String]:
+	var seen: Array[String] = []
+	while replay.ready():
+		seen.append(replay.best.foul if replay.best.foul != "" else String(replay.best.kind))
+		replay.begin()
+		replay.finish()
+	return seen
+
+
+func test_one_replay_a_stop() -> void:
 	var sim: MatchSim = _playing()
 	var replay := Replay.new(sim)
 	_record(replay, sim, 100)
@@ -55,12 +64,27 @@ func test_every_called_foul_is_shown_with_its_name() -> void:
 	_record(replay, sim, 60 * 20)
 	_record(replay, sim, 100, [_event(SimEvent.GOAL)])
 	_record(replay, sim, 60, [_event(SimEvent.PENALTY, "hooking", 1, -1), _event(SimEvent.PENALTY, "boarding", 0, -1)])
-	var seen: Array[String] = []
-	while replay.ready():
-		seen.append(replay.best.foul if replay.best.foul != "" else String(replay.best.kind))
-		replay.begin()
-		replay.finish()
-	check(seen == ["goal", "hooking", "boarding"], "showed %s" % [seen])
+	var seen: Array[String] = _shown(replay)
+	check(seen == ["goal"], "a goal beats them all, showed %s" % [seen])
+	# The next stop: a huge hit after a foul by somebody else.
+	_record(replay, sim, 100, [_event(SimEvent.FACEOFF_SET)])
+	_record(replay, sim, 100, [_event(SimEvent.ARM_UP, "hooking", 1, 4)])
+	_record(replay, sim, 100, [_event(SimEvent.HIT, "smash")])
+	_record(replay, sim, 60, [_event(SimEvent.PENALTY, "hooking", 1, -1)])
+	seen = _shown(replay)
+	check(seen == ["hooking"], "the penalty and nothing else, showed %s" % [seen])
+	# One nobody called loses to the hit.
+	_record(replay, sim, 100, [_event(SimEvent.FACEOFF_SET)])
+	_record(replay, sim, 100, [_event(SimEvent.ARM_UP, "hooking", 1, 4)])
+	_record(replay, sim, 100, [_event(SimEvent.HIT, "smash")])
+	seen = _shown(replay)
+	check(seen == ["hit"], "only the hit, showed %s" % [seen])
+	# A long delayed penalty, that was a huge hit too.
+	_record(replay, sim, 100, [_event(SimEvent.FACEOFF_SET)])
+	_record(replay, sim, 60 * 20, [_event(SimEvent.ARM_UP, "boarding"), _event(SimEvent.HIT, "smash")])
+	_record(replay, sim, 60, [_event(SimEvent.PENALTY, "boarding", 0, -1)])
+	seen = _shown(replay)
+	check(seen == ["boarding"], "even 20 seconds later, showed %s" % [seen])
 
 
 func test_a_huge_hit_that_was_a_foul_is_shown_once() -> void:

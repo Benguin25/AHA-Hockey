@@ -54,7 +54,7 @@ var _device: int = -1
 var _axes: Dictionary[int, float] = {}
 ## Triggers that are down: they tell about every bit they move.
 var _pulled: Dictionary[int, bool] = {}
-## A click on the left stick sprints until he lets go of it.
+## The left stick is pushed in. He sprints for exactly that long.
 var _running: bool = false
 ## Seconds backwards has been held, and ticks a spin is still asked for.
 var _back_for: float = 0.0
@@ -125,7 +125,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_switch_pressed = _switch_pressed or action == &"pass_puck"
 	var button := event as InputEventJoypadButton
 	if button != null and button.button_index == Pad.SPRINT:
-		_running = not _running
+		_running = true
 
 
 func _input(event: InputEvent) -> void:
@@ -145,6 +145,9 @@ func _input(event: InputEvent) -> void:
 			_axes[pull.axis] = pull.axis_value
 		if pull.axis_value < Pad.TRIGGER_AT:
 			_pulled.erase(pull.axis)
+	var button := event as InputEventJoypadButton
+	if button != null and button.button_index == Pad.SPRINT and not button.pressed:
+		_running = false
 	# Releases are caught here so letting go over the tuning panel still counts.
 	for action: StringName in PRESSES:
 		if event.is_action_released(action):
@@ -180,6 +183,7 @@ func _use_pad(on: bool) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_down.clear()
+		_running = false
 
 
 ## Drops what was pressed in the menu, so it does not become a shot or a pass.
@@ -285,7 +289,6 @@ func _add_sticks(input: SkaterInput, attack_dir: float) -> void:
 	if input.move == Vector2.ZERO:
 		input.move = left * -attack_dir
 	_tap_to_spin(input)
-	_running = _running and left != Vector2.ZERO
 	input.sprint = input.sprint or _running
 	_skill.read(Vector2(_axes.get(JOY_AXIS_RIGHT_X, 0.0), _axes.get(JOY_AXIS_RIGHT_Y, 0.0)), play, MatchSim.DT, down_ice)
 	input.shoot = input.shoot or _skill.shoot

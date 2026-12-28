@@ -1200,7 +1200,7 @@ func _smooth(before: SkaterState, now: SkaterState, t: SimTuning, dt: float, sce
 		back *= 1.0 - down * down
 	_charge = _ease(_charge, sqrt(back), 13.0 if back > _charge else 42.0, dt)
 	_coil = _ease(_coil, sqrt(coil), 11.0 if coil > _coil else 30.0, dt)
-	var loads: bool = scene.carrier == now.id and back == 0.0 and (now.windup > 0.0 or now.pass_charge > 0.0)
+	var loads: bool = scene.carrier == now.id and back == 0.0 and (now.windup > 0.0 or now.pass_charge > 0.0 or now.saucer_charge > 0.0)
 	_load = _ease(_load, 1.0 if loads else 0.0, 20.0 if loads else 14.0, dt)
 
 	var to_puck: Vector3 = transform.affine_inverse() * scene.puck
@@ -1261,7 +1261,7 @@ func _work_stick(now: SkaterState, stick: float, t: SimTuning, scene: Scene, dt:
 	# Stickhandling: the blade crosses over the puck and pulls it back and forth.
 	var quick: float = lerpf(2.3, 1.5, clampf(now.vel.length() / t.sprint_speed, 0.0, 1.0))
 	var tap: float = sin(_clock * TAU * quick)
-	var calm: float = _carry * (1.0 - _charge) * (0.0 if now.windup > 0.0 or now.pass_charge > 0.0 or now.deke_left > 0.0 else 1.0)
+	var calm: float = _carry * (1.0 - _charge) * (0.0 if now.windup > 0.0 or now.pass_charge > 0.0 or now.saucer_charge > 0.0 or now.deke_left > 0.0 else 1.0)
 	var across: Vector3 = swing * Vector3.RIGHT
 	tip += across * tap * 0.12 * calm + Vector3.UP * 0.035 * absf(cos(_clock * TAU * quick)) * calm
 	var sway: Vector3 = across * sin(_clock * TAU * quick - 0.75) * 0.07 * calm

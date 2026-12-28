@@ -440,7 +440,7 @@ func _open_box(which: MenuBoxes.Box) -> void:
 	match which:
 		MenuBoxes.Box.PLAY:
 			_open_teams()
-			_teams.pick_sides(true)
+			_teams.gather()
 		MenuBoxes.Box.PRO:
 			open_pro()
 		MenuBoxes.Box.SEASON:

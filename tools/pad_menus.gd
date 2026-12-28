@@ -123,21 +123,18 @@ func _teams() -> void:
 	_menu._open_teams()
 	await _shot("teams")
 	var s: GameSettings = _menu.settings
-	for who: int in 2:
-		_menu._teams.who = who
-		_check(not _menu._teams.picking, "the teams are open, team %d" % who)
-		await _press(JOY_BUTTON_X)
-		_check(_menu._teams.picking, "X picks sides again, team %d" % who)
-		await _press(JOY_BUTTON_DPAD_RIGHT if who == 0 else JOY_BUTTON_DPAD_LEFT)
-		await _press(JOY_BUTTON_DPAD_RIGHT if who == 0 else JOY_BUTTON_DPAD_LEFT)
-		await _press(JOY_BUTTON_A)
-		_check(not _menu._teams.picking and s.away == (who == 0), "side %d with the arrows" % who)
-		if who == 0:
-			await _shot("teams_swapped")
-	_check(_menu._teams._side_key.text == "Square" and _menu._teams._left_key.text == "Circle", "says Square and Circle")
+	await _press(JOY_BUTTON_DPAD_RIGHT)
+	_check(s.away, "to the right side with the arrows")
+	await _shot("teams_swapped")
+	await _press(JOY_BUTTON_A)
+	_check(_menu._teams.who == 1 and _menu._page == Menu.Page.TEAMS, "locked in, then the CPU's team")
+	_menu.go_back()
+	await _press(JOY_BUTTON_DPAD_LEFT)
+	_check(not s.away and _menu._teams.who == 0, "and back to the left")
+	_check(Pad.in_words(_menu._teams._left.text) == "Circle  Back" and Pad.in_words(_menu._teams._next.text) == "X  Lock in", "shows Circle and Cross")
 	Pad.on = false
 	_menu.name_keys()
-	_check(_menu._teams._side_key.text == "Tab" and _menu._teams._left_key.text == "Esc", "says Tab and Esc")
+	_check(_menu._teams._left_key.text == "Esc" and _menu._teams._left.text == "Back", "says Esc")
 	Pad.on = true
 	_menu.name_keys()
 
@@ -146,15 +143,13 @@ func _teams() -> void:
 func _backs() -> void:
 	_menu._open_teams()
 	_menu._teams._left.pressed.emit()
-	_check(_menu._page == Menu.Page.TEAMS and _menu._teams.picking, "Back on the teams goes to the sides")
-	_menu._teams._left.pressed.emit()
-	_check(_menu._page == Menu.Page.MAIN, "Back on the sides")
+	_check(_menu._page == Menu.Page.MAIN, "Back on the teams")
 	_menu._open_teams()
 	_menu._teams.finished.emit()
 	_check(_menu._page == Menu.Page.MATCH, "match settings are open")
 	await _shot("match")
 	for list: MenuList in [_menu._match_list, _menu._shared_list, _menu._new_season]:
-		_check(list._back_key != null and list._back_key.text == "Circle", "a list that goes on has a Back button")
+		_check(list._back_key != null and Pad.in_words(list._back_key.text) == "Circle", "a list that goes on has a Back button")
 	await _press(JOY_BUTTON_B)
 	_menu.go_back()
 	_check(_menu._page == Menu.Page.TEAMS, "back from the match settings")

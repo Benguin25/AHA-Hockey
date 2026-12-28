@@ -1,7 +1,8 @@
 class_name TeamSelect
 extends Control
-## First everybody picks a side with his controller, then the teams: your own and the one you
-## play, or each his own when two play against each other. A living man from each stands face to face, and
+## Sides, teams and jerseys on one screen. Every controller stands over its team: left and right
+## change the side, up and down the team, and then he locks it in. Alone or together against the
+## computer, its team comes after that. A living man from each stands face to face, and
 ## each side has a column of crests to cycle up and down, and three jerseys. The home team is on the left.
 
 signal changed
@@ -37,23 +38,10 @@ class Half:
 	var name: Label
 	var ratings: Array[Label] = []
 	var column: Control
-	## What the people on this side play with, next to the tag.
-	var icons: Icons
 	var crests: Array[TextureRect] = []
 	var arrows: Array[Button] = []
 	var jerseys: Array[Button] = []
 	var slide: Tween
-
-
-## Small controllers in a row.
-class Icons:
-	extends Control
-	var devices: Array[int] = []
-	var colours: Array[Color] = []
-
-	func _draw() -> void:
-		for i: int in devices.size():
-			SidePicker.draw_device(self, devices[i], Vector2(48 + i * 92, 28), 0.72, colours[i])
 
 
 ## What an online game shows here, and which sides are yours to pick.
@@ -77,11 +65,9 @@ var settings: GameSettings
 var who: int = 0
 ## Whose press this is: the number of a controller, or LocalInput.KEYS.
 var hand: int = LocalInput.KEYS
-## They are still picking sides.
-var picking: bool = false
 var picker: SidePicker
-## Two against each other: who is happy with his team, by side.
-var _set: Array[bool] = [false, false]
+## Which half of the screen is locked in, left and right.
+var _locked: Array[bool] = [false, false]
 var _halves: Array[Half] = []
 var _versus_sign: Label
 var _men: MenuMen
@@ -133,8 +119,8 @@ func build(p_settings: GameSettings, men: MenuMen) -> void:
 		var side: Button = UiKit.clear_button(stage, "Left team" if i == 0 else "Right team", Rect2(i * 960, 0, 960, 912))
 		side.mouse_entered.connect(func() -> void: _look_at(_sider(i)))
 		side.pressed.connect(func() -> void:
-			if picking:
-				_push(-1 if i == 0 else 1, true)
+			if _table == null:
+				_push(-1 if i == 0 else 1)
 			else:
 				_look_at(_sider(i)))
 	for i: int in 2:
@@ -155,26 +141,22 @@ func build(p_settings: GameSettings, men: MenuMen) -> void:
 	stage.add_child(picker)
 	Input.joy_connection_changed.connect(_on_pads_changed)
 	_side_key = UiKit.placed(stage, "", 30, Rect2(865, 284, 190, 40), UiKit.SOFT)
-	_left = UiKit.pill(stage, "Back", 41, Rect2(67, 955, 270, 67), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
+	_left = UiKit.pill(stage, "Back", 41, Rect2(67, 955, 310, 67), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
 	_left.pressed.connect(func() -> void: left_pressed.emit())
-	_left_key = UiKit.placed(stage, "", 38, Rect2(345, 955, 144, 67), UiKit.SOFT)
+	_left_key = UiKit.placed(stage, "", 38, Rect2(385, 955, 90, 67), UiKit.SOFT)
 	_keys = UiKit.placed(stage, "", 38, Rect2(888, 955, 144, 67), UiKit.SOFT)
-	name_keys()
-	_next = UiKit.pill(stage, "Next", 67, Rect2(1641, 938, 212, 101), Color.WHITE, INK, 0)
+	_next = UiKit.pill(stage, "Next", 54, Rect2(1573, 938, 280, 101), Color.WHITE, INK, 0)
 	_next.pressed.connect(func() -> void:
-		if picking:
-			_sit_down()
+		if _table == null:
+			_go_on(true)
 		else:
 			finished.emit())
+	name_keys()
 
 
 func _build_half(stage: Control, i: int) -> void:
 	var half: Half = _halves[i]
 	half.tag = UiKit.placed(stage, "", 38, Rect2(67, TAG_TOP, 0, 55), Color.WHITE)
-	half.icons = Icons.new()
-	half.icons.size = Vector2(190, 56)
-	half.icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stage.add_child(half.icons)
 	for k: int in Link.MOST_PEOPLE:
 		half.rows.append([UiKit.placed(stage, "", 32, Rect2(67, 0, 0, 44), Color.WHITE), UiKit.placed(stage, "", 28, Rect2(67, 0, 0, 44), Color.WHITE)])
 	half.city = UiKit.placed(stage, "", 52, Rect2(67, 734, 786, 60), Color.WHITE, UiKit.BOLD, _align(i))
@@ -194,7 +176,7 @@ func _build_half(stage: Control, i: int) -> void:
 		half.crests.append(UiKit.picture(half.column, null, boxes[k]))
 		if k != 1:
 			var hit: Button = UiKit.clear_button(half.column, "", boxes[k])
-			hit.pressed.connect(func() -> void: cycle(_sider(i), k - 1))
+			hit.pressed.connect(func() -> void: _click(i, func() -> void: cycle(_sider(i), k - 1)))
 			hit.mouse_entered.connect(func() -> void: _look_at(_sider(i)))
 	for way: int in [-1, 1]:
 		var arrow: Button = UiKit.pill(half.column, "", 40, Rect2(120, 0 if way < 0 else 515, 120, 55), Color(0.03, 0.05, 0.09, 0.72), Color.WHITE)
@@ -207,7 +189,7 @@ func _build_half(stage: Control, i: int) -> void:
 		line.end_cap_mode = Line2D.LINE_CAP_ROUND
 		line.antialiased = true
 		arrow.add_child(line)
-		arrow.pressed.connect(func() -> void: cycle(_sider(i), way))
+		arrow.pressed.connect(func() -> void: _click(i, func() -> void: cycle(_sider(i), way)))
 		arrow.mouse_entered.connect(func() -> void: _look_at(_sider(i)))
 		half.arrows.append(arrow)
 	for k: int in 4:
@@ -218,7 +200,7 @@ func _build_half(stage: Control, i: int) -> void:
 		var words: String = ["Home", "Away", "Special"][k]
 		var jersey: Button = UiKit.pill(stage, words, 38, Rect2((528 if i == 0 else 1032) + k * 122, 955, 116, 67), PLATE, Color.WHITE, 0)
 		jersey.accessibility_name = "%s jersey, %s" % [words, "left" if i == 0 else "right"]
-		jersey.pressed.connect(func() -> void: _put_on(_sider(i), k))
+		jersey.pressed.connect(func() -> void: _click(i, func() -> void: _put_on(_sider(i), k)))
 		half.jerseys.append(jersey)
 
 
@@ -236,17 +218,28 @@ func use(p_settings: GameSettings, table: Table, star: CreatedPlayer) -> void:
 	settings = p_settings
 	_star = star
 	_table = table
-	if table != null:
-		picking = false
 
 
-## Everybody pushes himself to a side. Fresh: they all start in the middle.
-func pick_sides(fresh: bool) -> void:
-	picking = true
-	who = 0
-	_set = [false, false]
-	picker.list_devices(fresh)
+## Somebody starts a new game here: he plays, and the others wait in the middle.
+func gather() -> void:
+	picker.list_devices(true)
+	picker.chip_of(hand)
+	_locked = [false, false]
+	_fill_seat()
 	refresh()
+
+
+## Somebody has to play: whoever pressed the last button.
+func _fill_seat() -> void:
+	if picker.who_plays().is_empty():
+		var chip: SidePicker.Chip = picker.chips[0]
+		for other: SidePicker.Chip in picker.chips:
+			if other.device == hand:
+				chip = other
+		chip.place = 1 if settings.away else -1
+		# Many click PLAY with the mouse and then pick up a controller.
+		chip.guessed = chip.device == LocalInput.KEYS
+	_seat()
 
 
 ## Somebody unplugged his controller, or one more is there.
@@ -255,44 +248,79 @@ func _on_pads_changed(device: int, on: bool) -> void:
 		picker.forget(device)
 	if _table != null or not is_visible_in_tree():
 		return
-	var before: int = picker.who_plays().size()
 	picker.list_devices()
-	if not picking and picker.who_plays().size() != before:
-		pick_sides(false)
+	_fill_seat()
 	refresh()
 
 
-func _push(way: int, all_the_way: bool = false) -> void:
-	if picker.put(hand, way) if all_the_way else picker.push(hand, way):
-		UiKit.tick()
-	refresh()
-
-
-## The sides are picked: who plays with what, and against whom.
-func _sit_down() -> void:
+## True if whoever pressed this plays. If the game only guessed who does, it is him.
+func _is_playing() -> bool:
 	var all: Array[SidePicker.Chip] = picker.who_plays()
-	if all.is_empty():
+	var chip: SidePicker.Chip = picker.chip_of(hand)
+	if chip.place == 0 and all.size() == 1 and all[0].guessed:
+		chip.place = all[0].place
+		all[0].place = 0
+		_seat()
+		refresh()
+	chip.guessed = false
+	return chip.place != 0
+
+
+## To the left or the right side.
+func _push(way: int) -> void:
+	_is_playing()
+	var chip: SidePicker.Chip = picker.chip_of(hand)
+	if chip.place == way:
 		return
-	clicked.emit()
+	if chip.place != 0 and _locked[_half_of(chip)]:
+		chip.shake = 1.0
+	elif picker.put(hand, way):
+		UiKit.tick()
+		_seat()
+	refresh()
+
+
+static func _half_of(chip: SidePicker.Chip) -> int:
+	return int(chip.place > 0)
+
+
+## Who plays with what, and against whom. The teams stay where they are on the screen.
+func _seat() -> void:
+	var all: Array[SidePicker.Chip] = picker.who_plays()
 	settings.holding.clear()
 	for chip: SidePicker.Chip in all:
 		settings.holding.append(chip.device)
 	settings.sharing = GameSettings.Sharing.OFF if all.size() < 2 else GameSettings.Sharing.VERSUS if picker.is_versus() else GameSettings.Sharing.COOP
 	settings.take_side(all[0].place > 0)
-	picking = false
-	who = 0
+	for i: int in 2:
+		_locked[i] = _locked[i] and all.any(func(chip: SidePicker.Chip) -> bool: return _half_of(chip) == i)
 	changed.emit()
-	refresh()
 
 
 ## Two against each other each pick their own team, both at once.
 func _is_versus() -> bool:
-	return _table == null and not picking and settings.sharing == GameSettings.Sharing.VERSUS
+	return _table == null and settings.sharing == GameSettings.Sharing.VERSUS
 
 
-## Whose team this press is about, or -1 if it is somebody who does not play.
-func _side_of_hand() -> int:
-	return picker.number_of(hand)
+## Which team this press is about, or -1 if it is somebody who has none to pick.
+func _side_to_pick() -> int:
+	if _table != null:
+		return who
+	if not _is_playing():
+		picker.chip_of(hand).shake = 1.0
+		return -1
+	if not _is_versus():
+		return who
+	var side: int = picker.number_of(hand)
+	return -1 if _locked[_sider(side)] else side
+
+
+## The mouse picks any team, unless its owner plays against somebody.
+func _click(i: int, what: Callable) -> void:
+	if _table == null:
+		if _is_playing() and _is_versus() and picker.number_of(hand) != _sider(i) or _locked[i]:
+			return
+	what.call()
 
 
 func _may(side: int) -> bool:
@@ -302,13 +330,18 @@ func _may(side: int) -> bool:
 ## Every picture starts loading at once, so cycling never waits.
 func open(p_who: int = 0) -> void:
 	who = p_who
-	_set = [false, false]
 	_opened_at = Time.get_ticks_msec()
 	for which: int in League.size():
 		var file: String = rink_picture(which)
 		if not _kept.has(file):
 			_kept[file] = null
 			ResourceLoader.load_threaded_request(file)
+	if _table == null:
+		picker.list_devices()
+		_fill_seat()
+		_locked = [false, false]
+		if p_who == 1 and not _is_versus():
+			_locked[_sider(0)] = true
 	refresh()
 	_men.sit(_slot)
 	_men.open(true)
@@ -343,18 +376,20 @@ func _team(side: int) -> int:
 
 
 func refresh() -> void:
-	if not _may(who):
+	if _table == null:
+		who = int(not _is_versus() and _locked[_sider(0)])
+	elif not _may(who):
 		who = 0
-	_ask.text = "Pick your side" if picking else "Pick your teams" if _is_versus() else "Pick your team" if who == 0 else "Who do you play?"
-	picker.visible = picking
-	_versus_sign.visible = not picking
+	_ask.text = "Pick your teams" if _is_versus() else "Pick your team" if who == 0 else "Pick the CPU's team" if _table == null else "Who do you play?"
+	picker.visible = _table == null
 	_show_table()
 	for i: int in 2:
 		var side: int = _sider(i)
 		var half: Half = _halves[i]
 		var kit: TeamData = League.club(_team(side))
+		var locked: bool = _table == null and _locked[i]
 		var picked: bool = side == who and _may(side) or _is_versus()
-		var mine: bool = _may(side) and not picking
+		var mine: bool = _may(side) and not locked
 		half.photo.texture = _photo(_team(side))
 		_men.dress(i, _team(side), settings.wear[side] as League.Wear)
 		half.city.text = kit.city
@@ -368,21 +403,10 @@ func refresh() -> void:
 		var shown: Array[int] = kit.shown_ratings()
 		for k: int in shown.size():
 			half.ratings[k].text = str(shown[k])
-		var here: Array[int] = []
-		if _table == null:
-			for chip: SidePicker.Chip in picker.who_plays():
-				if chip.place == (-1 if i == 0 else 1):
-					here.append(chip.device)
-		if picking:
-			half.tag.text = "Home" if i == 0 else "Away"
-			picked = not here.is_empty()
-		else:
-			half.tag.text = ([["You", "Computer"], ["Player 1", "Player 2"], ["You two", "Computer"]][settings.sharing][side] if _table == null else _table.names[side]) + (", home" if i == 0 else ", away")
-		var happy: bool = _is_versus() and _set[side]
-		if happy:
-			half.tag.text += ", ready"
-		_put_tag(half.tag, i, 0.0, UiKit.GREEN if happy else Color.WHITE if picked else PLATE, INK if picked else Color.WHITE)
-		_show_icons(half, i, [] as Array[int] if picking else here)
+		half.tag.text = ([["You", "Computer"], ["Player 1", "Player 2"], ["You two", "Computer"]][settings.sharing][side] if _table == null else _table.names[side]) + (", home" if i == 0 else ", away")
+		if locked:
+			half.tag.text += ", locked in"
+		_put_tag(half.tag, i, 0.0, UiKit.GREEN if locked else Color.WHITE if picked else PLATE, INK if picked or locked else Color.WHITE)
 		_show_people(half, i, side)
 		half.crests[0].texture = League.club(League.next(_team(side), -1)).crest
 		half.crests[1].texture = kit.crest
@@ -390,42 +414,29 @@ func refresh() -> void:
 		for k: int in [0, 2]:
 			half.crests[k].modulate.a = 0.7 if picked else 0.22
 			half.crests[k].visible = mine
-		half.crests[1].visible = not picking
 		for arrow: Button in half.arrows:
 			arrow.modulate.a = 1.0 if picked else 0.45
 			arrow.visible = mine
 		for k: int in half.jerseys.size():
 			var worn: bool = k == settings.wear[side]
 			UiKit.tint(half.jerseys[k], Color.WHITE if worn else PLATE, INK if worn else Color.WHITE)
-			half.jerseys[k].modulate.a = 1.0 if picked else 0.6
-			half.jerseys[k].visible = (mine or worn) and not picking
-
-
-func _show_icons(half: Half, i: int, devices: Array[int]) -> void:
-	half.icons.devices = devices
-	half.icons.colours.clear()
-	for device: int in devices:
-		half.icons.colours.append(SidePicker.COLOURS[maxi(picker.number_of(device), 0)])
-	half.icons.position = Vector2(half.tag.position.x + half.tag.size.x + 10.0 if i == 0 else half.tag.position.x - 10.0 - 92.0 * devices.size(), TAG_TOP)
-	half.icons.queue_redraw()
+			half.jerseys[k].modulate.a = 1.0 if picked or locked else 0.6
+			half.jerseys[k].visible = mine or worn
 
 
 func _show_table() -> void:
 	var online: bool = _table != null
 	_rules.visible = online
-	_hint.visible = online or picking
-	_keys.visible = _may(0) and not picking
-	_side.visible = _table.can_switch if online else not picking
-	_side.text = "Switch side" if online else "Pick sides"
+	_keys.visible = _may(0)
+	_side.visible = online and _table.can_switch
+	_side.text = "Switch side"
 	_side_key.visible = _side.visible
-	_left.text = _table.left_words if online else "Back"
 	name_keys()
-	_next.text = _table.next_words if online else "Next"
-	var playing: Array[SidePicker.Chip] = picker.who_plays()
-	_next.disabled = not _table.can_go if online else picking and playing.is_empty()
-	if picking:
-		_hint.text = "Push left or right to pick a side" if playing.is_empty() else "Against the computer. Somebody else can join in" if playing.size() == 1 \
-			else "Against each other" if picker.is_versus() else "Together against the computer"
+	_next.disabled = online and not _table.can_go
+	if not online:
+		_hint.text = "Up or down: their team" if who == 1 else "Against each other. Each picks his own team" if _is_versus() \
+			else "Together against the computer" if settings.sharing == GameSettings.Sharing.COOP \
+			else "Left or right: side.   Up or down: team.   Others can join in"
 	_next.modulate.a = 0.35 if _next.disabled else 1.0
 	if online:
 		_rules.text = _table.rules.replace("\n", ".  ")
@@ -460,13 +471,9 @@ func _show_people(half: Half, i: int, side: int) -> void:
 		state.position.y = name.position.y
 
 
-## Online you go to the other team. Here everybody picks a side again.
+## Online you go to the other team. Here left and right do that.
 func switch_side() -> void:
-	if _table == null:
-		if not picking:
-			clicked.emit()
-			pick_sides(false)
-	elif _table.can_switch:
+	if _table != null and _table.can_switch:
 		clicked.emit()
 		side_pressed.emit()
 
@@ -500,14 +507,9 @@ func cycle(side: int, way: int) -> void:
 
 ## The next jersey for the side being picked.
 func change(way: int) -> void:
-	if picking:
-		return
-	if _is_versus():
-		var side: int = _side_of_hand()
-		if side >= 0 and not _set[side]:
-			_put_on(side, settings.wear[side] + way)
-		return
-	_put_on(who, settings.wear[who] + way)
+	var side: int = _side_to_pick()
+	if side >= 0:
+		_put_on(side, settings.wear[side] + way)
 
 
 func _put_on(side: int, jersey: int) -> void:
@@ -527,22 +529,19 @@ func _tell() -> void:
 
 func _look_at(side: int) -> void:
 	# A mouse that was already lying there when the screen opened picks nothing.
-	if side != who and _may(side) and not picking and not _is_versus() and Time.get_ticks_msec() - _opened_at > UiKit.SETTLE_MSEC:
+	if _table != null and side != who and _may(side) and Time.get_ticks_msec() - _opened_at > UiKit.SETTLE_MSEC:
 		who = side
 		UiKit.tick()
 		refresh()
 
 
 func steer(way: Vector2i) -> void:
-	if picking:
-		if way.x != 0:
-			_push(way.x)
-	elif _is_versus():
-		var side: int = _side_of_hand()
-		if side >= 0 and not _set[side] and way.y != 0:
+	if way.y != 0:
+		var side: int = _side_to_pick()
+		if side >= 0:
 			cycle(side, way.y)
-	elif way.y != 0:
-		cycle(who, way.y)
+	elif _table == null:
+		_push(way.x)
 	elif way.x != 0:
 		_look_at(_sider(1 if way.x > 0 else 0))
 
@@ -556,48 +555,60 @@ func roll(way: int) -> void:
 
 
 func accept() -> void:
-	if _table != null:
-		if _table.can_go:
-			finished.emit()
-	elif picking:
-		if picker.number_of(hand) >= 0:
-			_sit_down()
-		else:
-			# He has no side yet.
-			picker.chip_of(hand).shake = 1.0
-	elif _is_versus():
-		var side: int = _side_of_hand()
-		if side < 0 or _set[side]:
-			return
-		_set[side] = true
-		clicked.emit()
-		refresh()
-		if _set[0] and _set[1]:
-			finished.emit()
-	elif who == 0:
-		who = 1
-		clicked.emit()
-		refresh()
-	else:
+	if _table == null:
+		_go_on(false)
+	elif _table.can_go:
 		finished.emit()
 
 
-## True if there was a step back to take on this screen.
+## Locks a team in, and goes on when all are. The Next button works for everybody.
+func _go_on(mouse: bool) -> void:
+	var playing: bool = _is_playing()
+	if not playing and not mouse:
+		# He has no side yet.
+		picker.chip_of(hand).shake = 1.0
+		return
+	if _is_versus():
+		if playing:
+			_locked[_sider(picker.number_of(hand))] = true
+		else:
+			_locked = [true, true]
+		if _locked[0] and _locked[1]:
+			finished.emit()
+			return
+	elif who == 1:
+		finished.emit()
+		return
+	else:
+		_locked[_sider(0)] = true
+	clicked.emit()
+	refresh()
+
+
+## True if there was a step back to take on this screen: he unlocks his team, or the second
+## one leaves.
 func go_back() -> bool:
-	if picking or _table != null:
+	if _table != null:
 		return false
-	var side: int = _side_of_hand()
-	if _is_versus() and side >= 0 and _set[side]:
-		_set[side] = false
-	elif who == 0:
-		pick_sides(false)
-	who = 0
+	var number: int = picker.number_of(hand)
+	var half: int = _sider(maxi(number, 0) if _is_versus() else 0)
+	if _locked[half] and (number >= 0 or not _is_versus()):
+		_locked[half] = false
+	elif number >= 0 and settings.sharing != GameSettings.Sharing.OFF:
+		picker.put(hand, 0)
+		_seat()
+	else:
+		return false
 	refresh()
 	return true
 
 
-## Which keys or buttons change the jersey, the sides and go back.
+## Which keys or buttons change the jersey, the sides, go back and go on.
 func name_keys() -> void:
+	var back: String = _table.left_words if _table != null else "Back"
+	var next: String = _table.next_words if _table != null else "Next" if who == 1 else "Lock in"
 	_side_key.text = Pad.name_of(JOY_BUTTON_X) if Pad.on else "Tab"
-	_left_key.text = Pad.back_name()
+	_left.text = "%s  %s" % [Pad.back_name(), back] if Pad.on else back
+	_left_key.text = "" if Pad.on else "Esc"
+	_next.text = "%s  %s" % [Pad.name_of(Pad.ACCEPT), next] if Pad.on else next
 	_keys.text = "%s  %s" % [Pad.name_of(JOY_BUTTON_LEFT_SHOULDER), Pad.name_of(JOY_BUTTON_RIGHT_SHOULDER)] if Pad.on else "Q  E"

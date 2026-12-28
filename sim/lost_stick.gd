@@ -21,6 +21,7 @@ static func lose(sim: MatchSim, s: SkaterState, way: Vector2, huge: bool) -> voi
 	s.stick_turn = sim.rng.randf_range(-PI, PI)
 	s.windup = 0.0
 	s.pass_charge = 0.0
+	s.saucer_charge = 0.0
 	sim.emit(SimEvent.STICK_LOST, sim.on_ice(at), s.id, 0.0, "", s.team)
 
 

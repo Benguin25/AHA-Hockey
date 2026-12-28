@@ -38,6 +38,7 @@ const BUTTONS: Dictionary[StringName, int] = {
 const STICKS: Dictionary[StringName, String] = {
 	&"skate": "Left stick", &"skate_up": "Left stick up", &"skate_left": "left", &"skate_down": "Left stick down", &"skate_right": "right",
 	&"aim": "Left stick", &"shoot": "Right stick", &"deke": "Right stick"}
+## In words. The pictures in assets/fonts/Buttons.ttf (tools/make_button_font.py) are in the same order.
 const NAMES: Dictionary[int, Array] = {
 	JOY_BUTTON_A: ["A", "X"], JOY_BUTTON_B: ["B", "Circle"], JOY_BUTTON_X: ["X", "Square"], JOY_BUTTON_Y: ["Y", "Triangle"],
 	JOY_BUTTON_BACK: ["View", "Create"], JOY_BUTTON_START: ["Menu", "Options"],
@@ -45,6 +46,9 @@ const NAMES: Dictionary[int, Array] = {
 	JOY_BUTTON_LEFT_SHOULDER: ["LB", "L1"], JOY_BUTTON_RIGHT_SHOULDER: ["RB", "R1"],
 	JOY_BUTTON_DPAD_UP: ["Up", "Up"], JOY_BUTTON_DPAD_DOWN: ["Down", "Down"], JOY_BUTTON_DPAD_LEFT: ["Left", "Left"], JOY_BUTTON_DPAD_RIGHT: ["Right", "Right"],
 	TRIGGER + JOY_AXIS_TRIGGER_LEFT: ["LT", "L2"], TRIGGER + JOY_AXIS_TRIGGER_RIGHT: ["RT", "R2"]}
+
+const FIRST_PICTURE: int = 0xE100
+const PICTURES_EACH: int = 32
 
 ## He is playing with it right now.
 static var on: bool = false
@@ -86,8 +90,22 @@ static func make_from(name: String, vendor: int) -> Make:
 	return Make.XBOX
 
 
+## A picture of the button, as one letter: UiKit puts the font with them behind all others.
 static func name_of(code: int) -> String:
-	return NAMES[code][make]
+	return String.chr(FIRST_PICTURE + make * PICTURES_EACH + NAMES.keys().find(code))
+
+
+## Nothing but a picture.
+static func is_picture(words: String) -> bool:
+	return words.length() == 1 and words.unicode_at(0) >= FIRST_PICTURE and words.unicode_at(0) < FIRST_PICTURE + PICTURES_EACH * Make.size()
+
+
+## The same with the names of the buttons, for tests and anything that is read out.
+static func in_words(words: String) -> String:
+	for i: int in NAMES.size():
+		for which: int in Make.size():
+			words = words.replace(String.chr(FIRST_PICTURE + which * PICTURES_EACH + i), NAMES.values()[i][which])
+	return words
 
 
 ## What goes one step back in the menus.

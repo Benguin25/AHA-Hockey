@@ -8,6 +8,7 @@ const BOLD := "res://assets/fonts/BarlowCondensed-Bold.ttf"
 const HEAVY := "res://assets/fonts/BarlowCondensed-ExtraBold.ttf"
 const LIGHT := "res://assets/fonts/BarlowCondensed-SemiBold.ttf"
 const NUMBERS := "res://assets/fonts/SairaCondensed-ExtraBold.ttf"
+const BUTTONS := "res://assets/fonts/Buttons.ttf"
 const DARK := Color(0.022, 0.032, 0.062, 0.94)
 const RAISED := Color(0.07, 0.10, 0.17, 0.94)
 const ICE := Color(0.29, 0.74, 0.97)
@@ -22,6 +23,18 @@ const SLANT: float = 0.16
 
 ## Called whenever the arrow keys or the mouse move to something else, or a value turns.
 static var on_move: Callable
+static var _faces: Array[Font] = []
+
+
+## Every face can show the buttons of a controller.
+static func _static_init() -> void:
+	var buttons := load(BUTTONS) as Font
+	for face: String in [BOLD, HEAVY, LIGHT, NUMBERS]:
+		var font := load(face) as Font
+		if buttons not in font.fallbacks:
+			font.fallbacks = font.fallbacks + ([buttons] as Array[Font])
+		# Kept, or it would be loaded again without them.
+		_faces.append(font)
 
 
 static func panel(colour: Color, slant: float = 0.0, margin: float = 0.0) -> StyleBoxFlat:
