@@ -41,6 +41,11 @@ func angle(value: float) -> float:
 	return wrapf(value + PI, -PI, PI) if turned else value
 
 
+## The same rink from this side: turned round, the benches are across the ice.
+func rink(theirs: RinkSpec) -> RinkSpec:
+	return theirs.seen_from_behind() if turned else theirs
+
+
 ## The same match from this side.
 func config(theirs: MatchConfig) -> MatchConfig:
 	var ours: MatchConfig = theirs.duplicate() as MatchConfig

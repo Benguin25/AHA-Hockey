@@ -54,7 +54,7 @@ func _seat(m: Sitter, sim: MatchSim) -> void:
 	# Penalties fill the box from the gate, these from the far end.
 	var spot: Vector2 = Referee.box_spot(sim, m.team) - Vector2(0.0, 0.9 * (beside + 1) * -MatchSim.attack_dir(m.team))
 	m.place.position = Vector3(spot.x, 0.0, spot.y)
-	m.place.rotation.y = PI * 0.5
+	m.place.rotation.y = -PI * 0.5 * sim.rink.bench_side
 
 
 func show_state(dt: float) -> void:

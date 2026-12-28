@@ -263,7 +263,7 @@ func _swap(sim: MatchSim, s: SkaterState, at_stop: bool) -> void:
 	s.winded = false
 	if not at_stop:
 		s.stand_ready(s.facing)
-		s.pos.x = -sim.rink.half_width() + sim.tuning.skater_radius
+		s.pos.x = sim.rink.bench_x(-sim.tuning.skater_radius)
 		sim.plans[s.team].rethink()
 	sim.emit(SimEvent.LINE_CHANGE, sim.on_ice(s.pos), s.id, 0.0, "stop" if at_stop else "", s.team, off)
 

@@ -201,7 +201,7 @@ func advance(dt: float, subject: Vector3) -> bool:
 		# Room for the coach's panel on the right.
 		h_offset = 0.6
 		var middle: float = (_rink.half_length() - _rink.corner_radius) / 6.0
-		look_at_from_position(Vector3(-_rink.half_width() - BENCH_SEAT.x, BENCH_SEAT.y, middle + BENCH_SEAT.z), _seen + Vector3(0, 0.4, 0))
+		look_at_from_position(Vector3(_rink.bench_x(BENCH_SEAT.x), BENCH_SEAT.y, middle + BENCH_SEAT.z), _seen + Vector3(0, 0.4, 0))
 		return true
 	if showing == Show.REPLAY:
 		_seen = _seen.lerp(subject, 1.0 - exp(-9.0 * dt))

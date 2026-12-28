@@ -178,7 +178,7 @@ func _let_out(sim: MatchSim, boxed: Array[SkaterState]) -> void:
 			out = s
 	out.place = SkaterState.Place.ICE
 	out.stand_ready(PI)
-	out.pos = Vector2(sim.rink.half_width() - sim.tuning.skater_radius - 0.3, box_spot(sim, out.team).y)
+	out.pos = Vector2(sim.rink.box_x(-sim.tuning.skater_radius - 0.3), box_spot(sim, out.team).y)
 	sim.count_players()
 	sim.emit(SimEvent.PENALTY_OVER, sim.on_ice(out.pos), out.id, 0.0, "", out.team)
 
@@ -274,7 +274,7 @@ func line_up(sim: MatchSim) -> void:
 			else:
 				s.place = SkaterState.Place.BENCH
 				s.stand_ready(0.0)
-				s.pos = Vector2(-sim.rink.half_width() - sim.rink.box_outside, box_spot(sim, team).y)
+				s.pos = Vector2(sim.rink.bench_x(sim.rink.box_outside), box_spot(sim, team).y)
 	sim.count_players()
 
 
@@ -294,4 +294,4 @@ static func _in_order(sim: MatchSim, team: int) -> Array[SkaterState]:
 
 ## The seat in the box, across from the team's own bench.
 static func box_spot(sim: MatchSim, team: int) -> Vector2:
-	return Vector2(sim.rink.half_width() + sim.rink.box_outside, -MatchSim.attack_dir(team) * sim.rink.box_from_centre)
+	return Vector2(sim.rink.box_x(sim.rink.box_outside), -MatchSim.attack_dir(team) * sim.rink.box_from_centre)

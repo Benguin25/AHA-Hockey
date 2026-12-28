@@ -512,13 +512,14 @@ func _start_as_friend(offer: JoinLink.Offer) -> void:
 	online.join.side = Side.new(offer.turned, [theirs.skaters_team_0, theirs.skaters_team_1])
 	var config: MatchConfig = online.join.side.config(theirs)
 	var levels: Array[AiLevel] = [_level(1), _level(1 if versus else offer.level)]
-	var shown: MatchSim = _new_sim(config, levels, offer.tuning)
+	var rink: RinkSpec = online.join.side.rink(load(config.rink_file) as RinkSpec)
+	var shown: MatchSim = _new_sim(config, levels, offer.tuning, rink)
 	# Only the host's referee makes calls, so the guess never stops play by itself.
 	var ahead: MatchConfig = config.duplicate() as MatchConfig
 	ahead.ref_strictness = 0.0
 	ahead.offside = false
 	ahead.icing = false
-	online.join.begin(shown, _new_sim(ahead, levels, offer.tuning), _new_sim(config, levels, offer.tuning))
+	online.join.begin(shown, _new_sim(ahead, levels, offer.tuning, rink), _new_sim(config, levels, offer.tuning, rink))
 	_open_match(shown, false, true)
 	seat = online.join.seat_now()
 
@@ -527,8 +528,8 @@ func _level(which: int) -> AiLevel:
 	return load("res://tuning/ai_%s.tres" % GameSettings.LEVELS[which]) as AiLevel
 
 
-func _new_sim(config: MatchConfig, levels: Array[AiLevel], tuning: SimTuning) -> MatchSim:
-	var made := MatchSim.new(load(config.rink_file) as RinkSpec, tuning, config, int(Time.get_unix_time_from_system()), levels,
+func _new_sim(config: MatchConfig, levels: Array[AiLevel], tuning: SimTuning, rink: RinkSpec = null) -> MatchSim:
+	var made := MatchSim.new(rink if rink != null else load(config.rink_file) as RinkSpec, tuning, config, int(Time.get_unix_time_from_system()), levels,
 		load(config.ai_file) as AiTuning)
 	var both: Array[PackedInt32Array] = []
 	for team: int in 2:
@@ -1201,7 +1202,7 @@ func _process(delta: float) -> void:
 					_skater_views[i].visible = false
 	hud.show_fight(me.id if night == null or (seat as ProSeat).out else -1, sim, shots.second_on_right())
 	if night != null:
-		var gate := Vector3(-sim.rink.half_width(), 1.0, sim.bench_spot(me).y)
+		var gate := Vector3(sim.rink.bench_x(0.0), 1.0, sim.bench_spot(me).y)
 		pro_hud.show_state(night, seat as ProSeat, sim, shots.showing, camera.unproject_position(gate), _skipping, delta)
 	hud.show_state(me, sim, stats, camera.unproject_position(_skater_views[seat.skater].global_position + Vector3(0, 2.15, 0)), delta)
 	if hud.taught() and not settings.taught:

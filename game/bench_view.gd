@@ -41,10 +41,14 @@ var _until_pose: float = 0.0
 var _landed: Dictionary[int, Vector3] = {}
 ## Whose line changes the benches follow, if there are any.
 var _sim: MatchSim
+## -1 when the whole thing is turned half way round, for a friend who sees it from behind.
+var _turn: float = 1.0
 
 
 ## First is the first name on the roster who is not on the ice.
 func build(rink: RinkSpec, teams: Array[TeamData], first: int) -> void:
+	_turn = -rink.bench_side
+	rotation.y = 0.0 if _turn > 0.0 else PI
 	var length: float = (rink.half_length() - rink.corner_radius) / 3.0
 	var depth: float = ArenaView.row_offset(ArenaView.BENCH_ROWS) - 0.35
 	var wall: float = rink.half_width()
@@ -53,7 +57,7 @@ func build(rink: RinkSpec, teams: Array[TeamData], first: int) -> void:
 	var official: Mesh = (people.get_node("SitMan") as MeshInstance3D).mesh
 	people.free()
 	for team: int in 2:
-		var end: float = -MatchSim.attack_dir(team)
+		var end: float = -MatchSim.attack_dir(team) * _turn
 		var kit: TeamData = teams[team]
 		var middle: float = end * length * 0.5
 		_box(Vector3(-wall - 0.12 - depth * 0.5, FLOOR * 0.5, middle), Vector3(depth, FLOOR, length - 0.1), RUBBER)
@@ -134,7 +138,7 @@ func _last_off(team: int, resting: Array[int]) -> int:
 
 ## Somebody came over the boards: whoever sits there gets out of the way until he is gone.
 func make_room(id: int, at: Vector3) -> void:
-	_landed[id] = at
+	_landed[id] = Vector3(at.x * _turn, at.y, at.z * _turn)
 
 
 func sit_down(id: int) -> void:

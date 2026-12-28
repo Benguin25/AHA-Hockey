@@ -34,6 +34,8 @@ const RISE_BLEND: float = 0.32
 ## Guard: one hand on his sweater, the other ready.
 const FIST_L := Vector3(-0.06, 0.16, -0.46)
 const FIST_R := Vector3(0.27, 0.12, -0.16)
+## How long a hit waits for the sim to say that he is down.
+const LAUNCH_WAIT: float = 0.3
 ## How hard the last punch throws him, like a hit.
 const KNOCKOUT: float = 5.0
 ## Nearer to the goal camera than this he would only be in the way.
@@ -162,6 +164,7 @@ var _fall_turn: float = 0.0
 var _doll: Ragdoll
 ## The hit that starts it: direction and force. It starts from the next pose drawn.
 var _launch := Vector3.ZERO
+var _launch_wait: float = 0.0
 ## The pose he is leaving, and how much of it is left.
 var _old_pose: Array[Transform3D] = []
 var _old_stick: Array[Transform3D] = []
@@ -478,6 +481,7 @@ func knocked(push: Vector2, facing: float, hit: SimEvent, down_time: float = 1.5
 		_wild = _roll(hit) % 50 * 2 < WILD
 		_move = null
 		_launch = Vector3(push.x, 0.0, push.y).normalized() * hit.power
+		_launch_wait = LAUNCH_WAIT
 		return
 	if not hit.flattened():
 		play(&"stagger")
@@ -847,7 +851,12 @@ func _go_limp(now: SkaterState, t: SimTuning, dt: float, scene: Scene) -> void:
 		_clip_in = 0.0
 		_doll = Ragdoll.new(_rig, transform, _shaft.transform, _blade.transform, speed, _launch.normalized(), _launch.length())
 		_over = false
-	_launch = Vector3.ZERO
+		_launch = Vector3.ZERO
+	elif _launch != Vector3.ZERO:
+		# Online he may be on his feet for another moment when the news of the hit gets here.
+		_launch_wait -= dt
+		if _launch_wait <= 0.0:
+			_launch = Vector3.ZERO
 	if _doll != null:
 		var over: bool = now.place == SkaterState.Place.OVER
 		if over and not _over:

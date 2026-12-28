@@ -61,16 +61,20 @@ func step(own_tick: int, sim: MatchSim) -> void:
 	if next != null and next.tick <= at:
 		now = next
 		next = null
+	# What happened is told once the picture shows it: a man who was hit is down by then.
+	var told: int = now.tick
 	if next == null:
 		now.load_into(sim)
 		_guess(sim, minf(at - now.tick, LONGEST_GUESS) * MatchSim.DT)
 	elif next.placed_tick > now.tick:
 		# Somebody was put somewhere in between: no sliding there.
-		(next if at >= next.placed_tick else now).load_into(sim)
+		var there: Snapshot = next if at >= next.placed_tick else now
+		there.load_into(sim)
+		told = there.tick
 	else:
 		now.blend_into(sim, next, (at - now.tick) / (next.tick - now.tick))
 	sim.tick_count = int(at)
-	while not _events.is_empty() and _events[0].tick <= at:
+	while not _events.is_empty() and _events[0].tick <= told:
 		sim.events.append(_events.pop_front())
 
 

@@ -24,6 +24,9 @@ extends Resource
 ## The seat in the penalty box: along the boards from the middle, and outside them.
 @export var box_from_centre: float
 @export var box_outside: float
+## Which side the team benches are on: -1 is -x, 1 is +x. The penalty boxes are across the ice.
+## Only a friend who sees the rink turned round has them on the other side: see seen_from_behind.
+@export var bench_side: float = -1.0
 
 
 func half_length() -> float:
@@ -39,9 +42,26 @@ func bench_half() -> float:
 	return (half_length() - corner_radius) / 3.0
 
 
-## Right in front of the benches, along the -x boards.
+## Right in front of the benches.
 func at_bench(p: Vector2) -> bool:
-	return p.x < 0.0 and absf(p.y) < bench_half() and boards_normal(p).x < -0.9
+	return p.x * bench_side > 0.0 and absf(p.y) < bench_half() and boards_normal(p).x * bench_side > 0.9
+
+
+## This far outside the boards in front of the benches, or inside for less than 0.
+func bench_x(out: float) -> float:
+	return (half_width() + out) * bench_side
+
+
+## The same across the ice, where the penalty boxes are.
+func box_x(out: float) -> float:
+	return -bench_x(out)
+
+
+## The same rink turned half way round.
+func seen_from_behind() -> RinkSpec:
+	var other: RinkSpec = duplicate() as RinkSpec
+	other.bench_side = -bench_side
+	return other
 
 
 ## Distance from centre ice to either goal line.

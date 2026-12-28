@@ -5,6 +5,10 @@ extends RefCounted
 ## only see what their own screen shows.
 
 
+## A friend's screen moved on one tick.
+signal shown(pal: Pal)
+
+
 ## One friend: his end of the connection and what his screen shows.
 class Pal:
 	extends RefCounted
@@ -236,6 +240,7 @@ func _tick_friend(which: int = 0) -> void:
 	pal.stats.update(pal.view)
 	pal.view_delay.append((sim.tick_count - link.playback.at) * 1000.0 / 60.0)
 	var placed: bool = false
+	shown.emit(pal)
 	for e: SimEvent in pal.view.events:
 		pal.events.append(_name(e, link.side))
 		placed = placed or e.type == SimEvent.FACEOFF_SET
@@ -278,16 +283,17 @@ func _build_friend(offer: JoinLink.Offer, which: int) -> void:
 	var real: MatchConfig = GameSettings.config_for(offer.minutes, offer.rules)
 	link.side = Side.new(offer.turned, [real.skaters_team_0, real.skaters_team_1])
 	var config: MatchConfig = link.side.config(real)
-	pals[which].view = _copy(config, offer.tuning)
+	var rink: RinkSpec = link.side.rink(load(config.rink_file) as RinkSpec)
+	pals[which].view = _copy(config, offer.tuning, rink)
 	var ahead: MatchConfig = config.duplicate() as MatchConfig
 	ahead.ref_strictness = 0.0
 	ahead.offside = false
 	ahead.icing = false
-	link.begin(pals[which].view, _copy(ahead, offer.tuning), _copy(config, offer.tuning))
+	link.begin(pals[which].view, _copy(ahead, offer.tuning, rink), _copy(config, offer.tuning, rink))
 
 
-func _copy(config: MatchConfig, sim_tuning: SimTuning) -> MatchSim:
-	return MatchSim.new(load(config.rink_file) as RinkSpec, sim_tuning, config, 1, _levels(),
+func _copy(config: MatchConfig, sim_tuning: SimTuning, rink: RinkSpec) -> MatchSim:
+	return MatchSim.new(rink, sim_tuning, config, 1, _levels(),
 		load(config.ai_file) as AiTuning)
 
 

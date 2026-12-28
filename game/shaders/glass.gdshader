@@ -5,6 +5,7 @@ render_mode cull_disabled, depth_draw_never, shadows_disabled;
 #include "res://game/shaders/arena_light.gdshaderinc"
 uniform float height = 1.8;
 uniform float bench_x;
+uniform float bench_side = -1.0;
 uniform float bench_z;
 uniform float pane = 1.22;
 // Which panes are broken, counted along the glass. -1 is none.
@@ -24,7 +25,7 @@ float line(float d, float width) {
 
 void fragment() {
 	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	if (world.x < bench_x + 0.5 && abs(world.z) < bench_z && abs(world.z) > 0.6) {
+	if (world.x * bench_side > bench_x - 0.5 && abs(world.z) < bench_z && abs(world.z) > 0.6) {
 		discard;
 	}
 	vec3 eye = normalize(world - CAMERA_POSITION_WORLD);

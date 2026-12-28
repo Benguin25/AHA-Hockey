@@ -469,7 +469,7 @@ func _start_solo(shooter: int, for_shootout: bool) -> void:
 		elif s.place != SkaterState.Place.BOX:
 			# Along the boards in front of his own bench.
 			s.place = SkaterState.Place.ASIDE
-			s.pos = Vector2(-rink.half_width() + tuning.skater_radius * 2.0, -attack_dir(s.team) * (2.0 + 1.6 * watching[s.team]))
+			s.pos = Vector2(rink.bench_x(-tuning.skater_radius * 2.0), -attack_dir(s.team) * (2.0 + 1.6 * watching[s.team]))
 			watching[s.team] += 1
 	count_players()
 	_reset_puck()
@@ -546,13 +546,13 @@ func _clear_ice() -> void:
 		if s.place != SkaterState.Place.BOX:
 			s.place = SkaterState.Place.BENCH
 			s.stand_ready(0.0)
-			s.pos = Vector2(-rink.half_width() - rink.box_outside, bench_spot(s).y)
+			s.pos = Vector2(rink.bench_x(rink.box_outside), bench_spot(s).y)
 	count_players()
 
 
 ## The gate he leaves by.
 func bench_spot(s: SkaterState) -> Vector2:
-	return Vector2(-rink.half_width() + tuning.skater_radius * 2.0, -attack_dir(s.team) * (2.0 + 1.6 * (s.id if s.team == 0 else s.id - config.skaters_team_0)))
+	return Vector2(rink.bench_x(-tuning.skater_radius * 2.0), -attack_dir(s.team) * (2.0 + 1.6 * (s.id if s.team == 0 else s.id - config.skaters_team_0)))
 
 
 ## The referee's whistle.

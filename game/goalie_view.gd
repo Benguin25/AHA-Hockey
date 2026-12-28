@@ -41,6 +41,7 @@ var _end: float = 1.0
 var _knocked: float = 0.0
 var _doll: Ragdoll
 var _launch: float = 0.0
+var _launch_wait: float = 0.0
 ## The pose he is getting up from, and how much of it is left.
 var _old_pose: Array[Transform3D] = []
 var _old_stick: Transform3D
@@ -85,6 +86,7 @@ func jolt(strength: float) -> void:
 ## A shot this fast takes him off his feet.
 func flatten(speed: float) -> void:
 	_launch = speed
+	_launch_wait = SkaterView.LAUNCH_WAIT
 
 
 ## He passed it on.
@@ -224,7 +226,11 @@ func _go_limp(dt: float) -> void:
 	if _launch > 0.0 and _knocked > 0.0:
 		var into := Vector3(0.0, 0.0, _end)
 		_doll = Ragdoll.new(_rig, global_transform, _stick.transform, _stick.transform, into * 2.5, into, _launch * 0.42)
-	_launch = 0.0
+		_launch = 0.0
+	elif _launch > 0.0:
+		_launch_wait -= dt
+		if _launch_wait <= 0.0:
+			_launch = 0.0
 	if _doll != null:
 		_doll.step(minf(dt, 0.1), _spot, rink, false, _end)
 		_doll.show(global_transform, null, _stick)

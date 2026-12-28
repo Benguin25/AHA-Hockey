@@ -120,10 +120,9 @@ static func _inside(sim: MatchSim) -> float:
 	return -1.0 if sim.faceoff_spot.x > 0.0 else 1.0
 
 
-## Where each of them belongs right now. The benches are on the left, so the
-## referee keeps to the right.
+## Where each of them belongs right now. The referee keeps to the side without benches.
 static func _post(i: int, sim: MatchSim) -> Vector2:
-	var wall: float = sim.rink.half_width() - FROM_BOARDS
+	var wall: float = sim.rink.box_x(-FROM_BOARDS)
 	var puck: Vector2 = sim.puck.flat_pos()
 	var line: float = sim.rink.goal_line_z()
 	if sim.solo != null:

@@ -6,8 +6,16 @@ const FIVE_MINUTES: int = 60 * 60 * 5
 const HALF_OF_FIVE: int = 60 * 150
 const THREE_MINUTES: int = 60 * 60 * 3
 ## As GameSettings.rules(), with every penalty called.
-const EVERY_RULE_3: Array[int] = [0, 3, 1, 1, 2, 3, 3, 2, 3, 2]
-const EVERY_RULE_5: Array[int] = [1, 3, 1, 1, 2, 3, 3, 2, 3, 2]
+static var EVERY_RULE_3: Array[int] = _every_rule(0)
+static var EVERY_RULE_5: Array[int] = _every_rule(1)
+
+
+## Players, penalties, offside and icing, and then the sliders: rough, or as rough as it gets.
+static func _every_rule(players: int, rough: int = 75) -> Array[int]:
+	var rules: Array[int] = [players, 100, 1, 1]
+	for i: int in GameSettings.sliders().all.size():
+		rules.append(rough if i < 6 else 50)
+	return rules
 
 
 func _play(m: NetMatch, ticks: int) -> void:
@@ -94,6 +102,62 @@ func test_three_minutes_of_co_op() -> void:
 	var m := NetMatch.new(120.0, 15.0, 2.0, Link.Mode.COOP, 4)
 	_play(m, THREE_MINUTES)
 	_check_all(m, "co-op, 120 ms, 2% lost")
+
+
+## Glass, ragdolls and replays are drawn from these events, so on the friend's side
+## a man who was hit has to be down when he hears of it, and glass has to break where there is some.
+func test_big_hits_look_right_on_both_screens() -> void:
+	for versus: bool in [true, false]:
+		var m := NetMatch.new(120.0, 15.0, 3.0, Link.Mode.VERSUS if versus else Link.Mode.COOP, 8, _every_rule(0, 100))
+		var pal: NetMatch.Pal = m.pals[0]
+		var side: Side = pal.link.side
+		check(pal.view.rink.at_bench(side.flat(Vector2(-m.sim.rink.half_width() + 0.2, 3.0))), "the friend's benches are across the ice")
+		var seen: Array[int] = [0, 0, 0]
+		pal.link.truth_moved.connect(func() -> void: _watch_hits(pal.link.truth, -1, seen))
+		m.shown.connect(func(p: NetMatch.Pal) -> void: _watch_hits(p.view, p.link.seat_now().skater, seen))
+		if not m.problems.is_empty():
+			check(false, m.problems[0])
+			return
+		m.sim.tuning = m.sim.tuning.duplicate() as SimTuning
+		m.sim.tuning.over_chance = 1.0
+		m.sim.tuning.glass_break_chance = 1.0
+		m.sim.tuning.injury_chance = 0.0
+		for i: int in 4000:
+			if i % 97 == 0 and m.sim.phase == MatchSim.Phase.PLAY:
+				_throw_at_the_boards(m.sim, i / 97)
+			m.tick()
+		print("      %d men flattened, %d panes and %d men over the boards" % seen)
+		check(mini(seen[0], mini(seen[1], seen[2])) > 0, "not enough happened to tell")
+
+
+## Somebody runs into a man standing at the boards, on one side and then on the other.
+func _throw_at_the_boards(s: MatchSim, turn: int) -> void:
+	var out := Vector2(1.0 if turn % 2 == 0 else -1.0, 0.0)
+	var victim: SkaterState = s.skaters[2]
+	var hitter: SkaterState = s.skaters[5]
+	if victim.place != SkaterState.Place.ICE or hitter.place != SkaterState.Place.ICE or victim.down or hitter.down:
+		return
+	victim.pos = out * (s.rink.half_width() - 1.5) + Vector2(0.0, 3.0)
+	victim.vel = Vector2.ZERO
+	victim.steady_left = 0.0
+	hitter.pos = victim.pos - out * 1.3
+	hitter.vel = out * 14.0
+	hitter.facing = out.angle()
+	hitter.check_left = 0.3
+
+
+func _watch_hits(s: MatchSim, me: int, seen: Array[int]) -> void:
+	for e: SimEvent in s.events:
+		if e.flattened() and e.other != me:
+			seen[0] += 1
+			check(s.skaters[e.other].down, "%d was hit at tick %d and is still on his feet at %d" % [e.other, e.tick, s.tick_count])
+		elif e.type == SimEvent.GLASS_BREAK:
+			seen[1] += 1
+			check(not s.rink.at_bench(Vector2(e.pos.x, e.pos.z)), "a pane broke at the benches, where there is none")
+		elif e.type == SimEvent.OVER_BOARDS:
+			seen[2] += 1
+			check((e.detail == "bench") == s.rink.at_bench(Vector2(e.pos.x, e.pos.z)), "he went over into the %s somewhere else" % e.detail)
+			check(e.skater == me or s.skaters[e.skater].place == SkaterState.Place.OVER, "he went over but still stands on the ice")
 
 
 ## Four people, ten minutes in quarters that run side by side.

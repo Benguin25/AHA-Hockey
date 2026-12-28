@@ -229,7 +229,8 @@ func _build_glass() -> void:
 	_shards.build(_rink)
 	mend_glass()
 	# No glass in front of the team benches.
-	paint.set_shader_parameter("bench_x", -_rink.half_width())
+	paint.set_shader_parameter("bench_x", _rink.half_width())
+	paint.set_shader_parameter("bench_side", _rink.bench_side)
 	paint.set_shader_parameter("bench_z", _rink.half_length() / 3.0 - _rink.corner_radius / 3.0)
 	paint.set_shader_parameter("wear", _wear)
 	var node: MeshInstance3D = Materials.add(self, tool.commit(), paint)
