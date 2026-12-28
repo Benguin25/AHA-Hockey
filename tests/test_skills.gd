@@ -49,8 +49,8 @@ func test_the_shown_ratings_are_spread_like_chel() -> void:
 	overall.sort()
 	print("      overall: ", overall)
 	check(overall[-1] >= 93 and overall[-3] >= 90, "no great teams: %s" % [overall])
-	check(overall[0] <= 74, "no bad teams: %s" % [overall])
-	check(overall.filter(func(n: int) -> bool: return n >= 80).size() >= 20, "most teams should be in the 80s or 90s: %s" % [overall])
+	check(overall[0] >= 57 and overall[0] <= 63, "no bad teams: %s" % [overall])
+	check(overall.filter(func(n: int) -> bool: return n >= 80).size() >= 16, "half the teams should be in the 80s or 90s: %s" % [overall])
 
 
 func test_an_average_man_plays_as_if_there_were_no_stats() -> void:

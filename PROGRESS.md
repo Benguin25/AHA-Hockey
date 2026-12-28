@@ -34,11 +34,12 @@
 - **Up to four people in one online game (Ben's ask):** version 0.26.0, protocol 22. See below. Waiting for Ben to play it.
 - **Order from here:** Ben's feedback, the two-house test for 5.
 
-## Version 0.26.1: team ratings like Chel
+## Version 0.26.2: team ratings like Chel
 
-- Ben: there were no 80 or 90 overall teams. A team was the plain average of nine players, so nearly all stood between 70 and 80.
-- Teams now show an **overall** and stretched numbers (`tuning/team_scale.tres`): an average team shows 84 instead of 75, and one point of difference shows as 2.6 in offense, 3.2 in defense and 1.2 for the goalie. Overall is the average of the three. Best 95, three teams at 90 or more, most in the 80s, worst 71.
-- Only what the menus show. Players' own numbers, games on the ice, Season and Be a Pro are unchanged, so a team's goalie number is higher than the goalie's own.
+- Ben: there were no 80 or 90 overall teams, and the worst should be about 60. A team was the plain average of nine players, so nearly all stood between 70 and 80.
+- A team is still the average of its real players, but scaled up (`tuning/team_scale.tres`): an average team shows 82 instead of 75, and one point of difference shows as 4.2 in offense, 5.3 in defense and 2 for the goalie. New **overall**, the average of the three. Best 97 (Avalunch), four at 90 or more, worst 61 (Coconuts).
+- Only what the menus show. Players' own numbers, games on the ice, Season and Be a Pro are unchanged, so a team's goalie number is not the goalie's own.
+- Tried: spreading the players themselves. Even twice as wide the worst team was still 62 or 63, with a goalie of 51.
 
 ## Version 0.26.0: up to four people online
 

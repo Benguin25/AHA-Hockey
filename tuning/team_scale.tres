@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-middle = 84.0
+middle = 82.0
 players_middle = 75.0
-stretch = Vector3(2.6, 3.2, 1.2)
-least = 60
+stretch = Vector3(4.2, 5.3, 2.0)
+least = 50
