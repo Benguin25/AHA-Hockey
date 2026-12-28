@@ -583,7 +583,7 @@ static func _rink_of(club: int) -> String:
 
 func _tell_about(row: MenuList.Row) -> void:
 	var kit: TeamData = League.club(_new_club)
-	row.help = "Offense %d, defense %d, goalie %d." % [kit.offense(), kit.defense(), kit.goalie()]
+	row.help = "Overall %d. Offense %d, defense %d, goalie %d." % kit.shown_ratings()
 	if season != null and not season.is_over():
 		row.help += " Starting ends the season you are in."
 

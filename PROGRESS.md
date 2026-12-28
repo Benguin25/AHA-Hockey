@@ -34,6 +34,12 @@
 - **Up to four people in one online game (Ben's ask):** version 0.26.0, protocol 22. See below. Waiting for Ben to play it.
 - **Order from here:** Ben's feedback, the two-house test for 5.
 
+## Version 0.26.1: team ratings like Chel
+
+- Ben: there were no 80 or 90 overall teams. A team was the plain average of nine players, so nearly all stood between 70 and 80.
+- Teams now show an **overall** and stretched numbers (`tuning/team_scale.tres`): an average team shows 84 instead of 75, and one point of difference shows as 2.6 in offense, 3.2 in defense and 1.2 for the goalie. Overall is the average of the three. Best 95, three teams at 90 or more, most in the 80s, worst 71.
+- Only what the menus show. Players' own numbers, games on the ice, Season and Be a Pro are unchanged, so a team's goalie number is higher than the goalie's own.
+
 ## Version 0.26.0: up to four people online
 
 Protocol 22. The host's PC still runs the game and everybody else shows it. Nothing in `sim/` changed.

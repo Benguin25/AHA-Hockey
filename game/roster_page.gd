@@ -36,10 +36,10 @@ func build() -> void:
 	_crest = UiKit.picture(stage, null, Rect2(LEFT, 40, 150, 150))
 	_city = UiKit.placed(stage, "", 43, Rect2(245, 38, 700, 50), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
 	_name = UiKit.placed(stage, "", 110, Rect2(245, 78, 800, 115), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
-	for i: int in 3:
-		var x: float = 1160.0 + i * 235
+	for i: int in 4:
+		var x: float = 925.0 + i * 235
 		_ratings.append(UiKit.placed(stage, "", 110, Rect2(x, 34, 225, 105), Color.WHITE, UiKit.HEAVY))
-		UiKit.placed(stage, ["Offense", "Defense", "Goalie"][i], 40, Rect2(x, 150, 225, 46), UiKit.SOFT)
+		UiKit.placed(stage, ["Overall", "Offense", "Defense", "Goalie"][i], 40, Rect2(x, 150, 225, 46), UiKit.SOFT)
 	_heading(stage, "Offense", SUMS_AT[0], TOP - 48)
 	_heading(stage, "Defense", SUMS_AT[1], TOP - 48)
 	for i: int in Skills.NAMES.size():
@@ -106,8 +106,9 @@ func refresh() -> void:
 	_crest.texture = kit.crest
 	_city.text = kit.city
 	_name.text = kit.nickname
-	for i: int in 3:
-		_ratings[i].text = str([kit.offense(), kit.defense(), kit.goalie()][i])
+	var shown: Array[int] = kit.shown_ratings()
+	for i: int in shown.size():
+		_ratings[i].text = str(shown[i])
 	var order: Array[int] = []
 	order.assign(range(kit.skaters()).filter(func(man: int) -> bool: return not kit.backs.has(man)))
 	order.append_array(Array(kit.backs))

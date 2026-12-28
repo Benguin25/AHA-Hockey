@@ -74,12 +74,24 @@ func goalie() -> int:
 	return Skills.sum_up(goalie_skills, [Skills.Goalie.REFLEXES, Skills.Goalie.POSITION, Skills.Goalie.GLOVE])
 
 
+## What the menus show: overall, offense, defense and goalie.
+func shown_ratings() -> Array[int]:
+	var scale: TeamScale = load("res://tuning/team_scale.tres") as TeamScale
+	var made: Array[int] = [0, scale.shown(_exact(Skills.OFFENSE), 0), scale.shown(_exact(Skills.DEFENSE), 1), scale.shown(goalie(), 2)]
+	made[0] = roundi((made[1] + made[2] + made[3]) / 3.0)
+	return made
+
+
 func _average(which: Array[int]) -> int:
+	return roundi(_exact(which))
+
+
+func _exact(which: Array[int]) -> float:
 	var sum: float = 0.0
 	var count: int = mini(skaters(), CORE)
 	for man: int in count:
 		sum += Skills.sum_up(skills_of(man), which)
-	return roundi(sum / maxi(count, 1))
+	return sum / maxi(count, 1)
 
 
 func face_of(man: int, usual: int) -> int:

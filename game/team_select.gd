@@ -12,7 +12,7 @@ signal left_pressed
 signal side_pressed
 
 const NAME_LETTERS: int = 125
-const NAME_ROOM: float = 556.0
+const NAME_ROOM: float = 455.0
 const PICTURES := "res://assets/menu/"
 const SLIDE: float = 76.0
 const SLIDE_TIME: float = 0.19
@@ -174,10 +174,10 @@ func _build_half(stage: Control, i: int) -> void:
 		arrow.pressed.connect(func() -> void: cycle(_sider(i), way))
 		arrow.mouse_entered.connect(func() -> void: _look_at(_sider(i)))
 		half.arrows.append(arrow)
-	for k: int in 3:
-		var x: float = half.column.position.x + 27.0 + k * 102.0
+	for k: int in 4:
+		var x: float = half.column.position.x + (-75.0 if i == 0 else 27.0) + k * 102.0
 		half.ratings.append(UiKit.placed(stage, "", 50, Rect2(x, 806, 102, 54), Color.WHITE, UiKit.HEAVY))
-		UiKit.placed(stage, ["Offense", "Defense", "Goalie"][k], 30, Rect2(x, 856, 102, 38), UiKit.SOFT)
+		UiKit.placed(stage, ["Overall", "Offense", "Defense", "Goalie"][k], 30, Rect2(x, 856, 102, 38), UiKit.SOFT)
 	for k: int in League.Wear.size():
 		var words: String = ["Home", "Away", "Special"][k]
 		var jersey: Button = UiKit.pill(stage, words, 38, Rect2((528 if i == 0 else 1032) + k * 122, 955, 116, 67), PLATE, Color.WHITE, 0)
@@ -269,8 +269,9 @@ func refresh() -> void:
 		if side == 0 and _star != null:
 			kit = kit.duplicate() as TeamData
 			kit.sign_up(0, _star)
-		for k: int in 3:
-			half.ratings[k].text = str([kit.offense(), kit.defense(), kit.goalie()][k])
+		var shown: Array[int] = kit.shown_ratings()
+		for k: int in shown.size():
+			half.ratings[k].text = str(shown[k])
 		half.tag.text = (["You", "Computer"][side] if _table == null else _table.names[side]) + (", home" if i == 0 else ", away")
 		_put_tag(half.tag, i, 0.0, Color.WHITE if picked else PLATE, INK if picked else Color.WHITE)
 		_show_people(half, i, side)

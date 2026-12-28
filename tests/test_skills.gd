@@ -42,6 +42,17 @@ func test_a_team_is_the_average_of_its_players() -> void:
 	check(kit.offense() == 70 and kit.defense() == 70 and kit.goalie() == 80, "%d %d %d" % [kit.offense(), kit.defense(), kit.goalie()])
 
 
+func test_the_shown_ratings_are_spread_like_chel() -> void:
+	var overall: Array[int] = []
+	for which: int in League.size():
+		overall.append(League.club(which).shown_ratings()[0])
+	overall.sort()
+	print("      overall: ", overall)
+	check(overall[-1] >= 93 and overall[-3] >= 90, "no great teams: %s" % [overall])
+	check(overall[0] <= 74, "no bad teams: %s" % [overall])
+	check(overall.filter(func(n: int) -> bool: return n >= 80).size() >= 20, "most teams should be in the 80s or 90s: %s" % [overall])
+
+
 func test_an_average_man_plays_as_if_there_were_no_stats() -> void:
 	var plain: MatchSim = match_sim(4)
 	var rated: MatchSim = match_sim(4)
