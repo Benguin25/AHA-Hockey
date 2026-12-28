@@ -149,6 +149,8 @@ func _count(e: SimEvent, sim: MatchSim) -> void:
 		SimEvent.WHISTLE:
 			offsides += int(e.detail == "offside")
 			icings += int(e.detail == "icing")
+			if e.detail in ["over_glass", "over_bench"]:
+				moments[e.detail] = moments.get(e.detail, 0) + 1
 		SimEvent.FREEZE:
 			freezes += 1
 

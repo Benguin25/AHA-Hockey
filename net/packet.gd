@@ -3,7 +3,7 @@ extends RefCounted
 ## Writes and reads the small numbers sent between two games. Reading never
 ## trusts the sender: anything cut short or not a real number marks it as bad.
 
-const POS_STEPS: float = 1000.0
+const POS_STEPS: float = 800.0
 const VEL_STEPS: float = 500.0
 const ANGLE_STEPS: float = 32767.0 / PI
 

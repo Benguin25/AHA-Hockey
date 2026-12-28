@@ -14,6 +14,8 @@ const SLACK: float = 0.5
 var hits: Array[SimEvent] = []
 ## Set when the puck fully crosses a goal line: -1 or +1 for which end.
 var goal_end: int = 0
+## The puck went over the glass, or over the boards into a bench.
+var went_out: bool = false
 
 var _rink: RinkSpec
 var _t: SimTuning
@@ -28,6 +30,7 @@ func move(p: PuckState, dt: float, tick: int, blockers: Array[SkaterState] = [],
 		goalies: Array[GoalieState] = []) -> void:
 	hits.clear()
 	goal_end = 0
+	went_out = false
 	var distance: float = p.vel.length() * dt
 	var steps: int = maxi(1, ceili(distance * STEPS_PER_RADIUS / _t.puck_radius))
 	var h: float = dt / float(steps)
@@ -56,6 +59,8 @@ func move(p: PuckState, dt: float, tick: int, blockers: Array[SkaterState] = [],
 			_stop_squeeze(p, before)
 		if near_boards:
 			_hit_boards(p, tick)
+			if went_out:
+				return
 		if not near_net:
 			continue
 		var end: int = _inside_net(p.pos)
@@ -112,6 +117,10 @@ func _hit_boards(p: PuckState, tick: int) -> void:
 	if gap <= 0.0:
 		return
 	var out: Vector2 = _rink.boards_normal(flat)
+	if p.carrier == PuckState.NOBODY and p.pos.y > _rink.top_at(flat):
+		went_out = true
+		p.pos += Vector3(out.x, 0.0, out.y) * _t.puck_radius * 2.0
+		return
 	p.pos.x -= out.x * gap
 	p.pos.z -= out.y * gap
 	var type: StringName = SimEvent.BOARDS if p.pos.y < _rink.board_height else SimEvent.GLASS
@@ -168,6 +177,7 @@ func _hit_goalie(p: PuckState, g: GoalieState, tick: int) -> void:
 		if into >= 0.0:
 			continue
 		p.vel = (p.vel - n * into) * _t.goalie_slide - n * into * _t.goalie_bounce
+		p.vel.y = minf(p.vel.y, _t.rebound_rise)
 		hits.append(SimEvent.new(SimEvent.SAVE if going_in else SimEvent.GOALIE_TOUCH,
 			tick, p.pos, p.carrier, -into, part.name, g.team))
 
@@ -242,4 +252,5 @@ func _bounce(p: PuckState, n: Vector3, bounce: float, slide: float, type: String
 		return
 	var along: Vector3 = p.vel - n * into
 	p.vel = along * slide - n * into * bounce
+	p.vel.y = minf(p.vel.y, _t.rebound_rise)
 	hits.append(SimEvent.new(type, tick, p.pos, p.carrier, -into))

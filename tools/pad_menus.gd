@@ -75,6 +75,7 @@ func _ring(title: String, ring: ButtonRing) -> void:
 
 func _walk() -> void:
 	await _teams()
+	await _backs()
 	var boxes: MenuBoxes = _menu._boxes
 	var found: Array = _reach(boxes.steer, func() -> int: return boxes._at, func(to: int) -> void: boxes._at = to as MenuBoxes.Box)
 	_check(found.size() == MenuBoxes.Box.size(), "main menu: %d of %d" % [found.size(), MenuBoxes.Box.size()])
@@ -127,12 +128,28 @@ func _teams() -> void:
 		_check(s.away != away and teams == Vector2i(s.team, s.foe), "X swaps the sides, team %d picked" % who)
 		if who == 0:
 			await _shot("teams_swapped")
-	_check(_menu._teams._swap_key.text == "Square", "says Square: %s" % _menu._teams._swap_key.text)
+	_check(_menu._teams._side_key.text == "Square" and _menu._teams._left_key.text == "Circle", "says Square and Circle")
 	Pad.on = false
 	_menu.name_keys()
-	_check(_menu._teams._swap_key.text == "Tab", "says Tab: %s" % _menu._teams._swap_key.text)
+	_check(_menu._teams._side_key.text == "Tab" and _menu._teams._left_key.text == "Esc", "says Tab and Esc")
 	Pad.on = true
 	_menu.name_keys()
+
+
+## Every screen shows a way back, and B takes it.
+func _backs() -> void:
+	_menu._open_teams()
+	_menu._teams._left.pressed.emit()
+	_check(_menu._page == Menu.Page.MAIN, "Back on the teams")
+	_menu._open_teams()
+	_menu._teams.finished.emit()
+	_check(_menu._page == Menu.Page.MATCH, "match settings are open")
+	await _shot("match")
+	for list: MenuList in [_menu._match_list, _menu._shared_list, _menu._new_season]:
+		_check(list._back_key != null and list._back_key.text == "Circle", "a list that goes on has a Back button")
+	await _press(JOY_BUTTON_B)
+	_menu.go_back()
+	_check(_menu._page == Menu.Page.TEAMS, "back from the match settings")
 
 
 func _paste() -> void:

@@ -43,9 +43,9 @@ One ruleset with sliders from 0 to 100, like Chel. 50 is the normal game. The th
 | Slider | Sim | Normal | Arcade |
 |---|---|---|---|
 | Hit power | 50 | 50 | 65 |
-| Glass breaks | 25, almost never | 50, about 1 game in 8 | 65, about 1 game in 3 |
+| Glass breaks | 25, almost never | 50, about 1 game in 8 | 65, about 1 game in 2 |
 | Over the boards | 25 | 50 | 75 |
-| Injuries | 25 | 50 | 50 |
+| Injuries | 25, and serious | 50 | 75, and silly |
 | Goalie knockback | 25 | 50 | 75 |
 | Game speed | 50 | 50 | 75 |
 | Referees | 100 | 50 | 25 |
@@ -177,7 +177,7 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 
 **Injuries**
 - A big enough hit can put a player out for the rest of the game. A bench player replaces him. Play stops once his own team has the puck (Ben's call).
-- Then he is taken off: half of them on a stretcher, the others helped off by two men (Ben's call). Sometimes they drop him, sometimes he gives a thumbs up. 6 seconds, a click skips it.
+- Then he is taken off: half of them on a stretcher, the others helped off by two men (Ben's call). Sometimes he gives a thumbs up. They never drop him in Sim, sometimes in Normal and mostly in Arcade (Ben: serious in Sim, funny in Arcade). 6 seconds, a click skips it.
 
 **Fights**
 - Drop the gloves, both players must accept, simple punch, block and grab controls. Both get 5 minutes, and both teams stay at full strength. The winner's team gets a stamina boost **[default]**.
@@ -186,6 +186,7 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 
 **Over-the-top shots**
 - A huge slap shot can knock the goalie back into the net or smash the glass.
+- The puck can go over the glass or into a bench, and then there is a faceoff. In Sim, straight over the glass from your own end is a delay of game penalty (Ben's call).
 - **No power-up shots.** No flaming pucks or special meters. It is all exaggerated physics.
 
 **Replays**

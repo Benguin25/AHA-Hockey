@@ -334,6 +334,9 @@ func name_keys() -> void:
 	_season.name_keys()
 	_pro.name_keys()
 	_join.name_keys()
+	for screen: Control in _screens:
+		if screen is MenuList:
+			(screen as MenuList).name_keys()
 
 
 ## Nothing here has focus: keys steer the screen directly, unless he is typing.
@@ -467,8 +470,11 @@ func _build_teams() -> void:
 			_changed())
 	_teams.clicked.connect(func() -> void: clicked.emit())
 	_teams.left_pressed.connect(func() -> void:
-		clicked.emit()
-		_leave_lobby())
+		if _shared:
+			clicked.emit()
+			_leave_lobby()
+		else:
+			_click_back())
 	_teams.side_pressed.connect(_switch_side)
 	_teams.finished.connect(func() -> void:
 		clicked.emit()
@@ -606,6 +612,7 @@ func _list(page: Page, title: String, rows: Array[MenuList.Row], last_words: Str
 	var list := MenuList.new()
 	_fill(page, list)
 	list.build(title, rows, last_words, value_wide)
+	list.back_pressed.connect(_click_back)
 	list.clicked.connect(func() -> void: clicked.emit())
 	return list
 

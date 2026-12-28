@@ -3,7 +3,7 @@ extends RefCounted
 ## One man's time in the box.
 
 const KINDS: Array[String] = ["tripping", "hooking", "high_stick", "interference", "boarding", "charging",
-	"cross_checking", "slashing"]
+	"cross_checking", "slashing", "delay_of_game"]
 
 var skater: int
 var team: int

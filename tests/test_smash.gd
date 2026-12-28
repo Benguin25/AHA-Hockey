@@ -14,6 +14,7 @@ func _calm(seed_value: int = 1, spare: int = 9) -> MatchSim:
 		s.pos = Vector2(-10 + s.id * 4, 15)
 	sim.puck.pos = sim.on_ice(Vector2(0, 10))
 	sim.tuning.over_chance = 1.0
+	sim.tuning.over_glass_chance = 1.0
 	sim.tuning.glass_break_chance = 1.0
 	sim.tuning.injury_chance = 0.0
 	return sim

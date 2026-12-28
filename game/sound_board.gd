@@ -19,8 +19,8 @@ const CROWD_QUIET: float = -20.0
 const CROWD_LOUD: float = -11.0
 const ROAR_LOUD: float = -9.0
 const SILENT: float = -60.0
-## How loud the sound setting at 10 is. 7 is what 2 was before this.
-const FULL: float = 2.0 / 7.0
+## Decibels for the sound setting from 1 to 10. 5 is the usual one, and each step up from it is a big one.
+const STEPS: Array[float] = [-32.0, -26.5, -21.5, -17.5, -14.0, -10.0, -6.0, -2.0, 2.0, 6.0]
 const GLIDE_LOUD: float = -21.0
 ## Seconds until the stands are quiet behind a menu, or loud again.
 const HUSH_TIME: float = 0.6
@@ -93,6 +93,11 @@ func _loop(sound: String, loudness: float, bus: StringName) -> AudioStreamPlayer
 
 
 ## 0 is silent, 1 is full.
+## The sound setting, 0 to 10, as a share of full.
+static func gain_of(setting: int) -> float:
+	return db_to_linear(STEPS[setting - 1]) if setting > 0 else 0.0
+
+
 static func set_volume(level: float) -> void:
 	AudioServer.set_bus_mute(0, level <= 0.0)
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(level, 0.001)))

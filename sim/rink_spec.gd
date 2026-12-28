@@ -47,6 +47,11 @@ func at_bench(p: Vector2) -> bool:
 	return p.x * bench_side > 0.0 and absf(p.y) < bench_half() and boards_normal(p).x * bench_side > 0.9
 
 
+## How high the puck can go here and still come back: the top of the glass, or of the boards at the benches.
+func top_at(p: Vector2) -> float:
+	return board_height + (0.0 if at_bench(p) else glass_height)
+
+
 ## This far outside the boards in front of the benches, or inside for less than 0.
 func bench_x(out: float) -> float:
 	return (half_width() + out) * bench_side

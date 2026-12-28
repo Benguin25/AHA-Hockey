@@ -24,7 +24,7 @@ help = "How often a man or a puck smashes the glass. At 100 nearly every time."
 picture = "glass"
 stops = true
 factors = Dictionary[StringName, PackedFloat32Array]({
-&"glass_break_chance": PackedFloat32Array(0, 0.3, 1, 5, 100),
+&"glass_break_chance": PackedFloat32Array(0, 0.3, 1, 8, 100),
 &"glass_shot_chance": PackedFloat32Array(0, 0.3, 1, 5, 100)
 })
 
@@ -37,6 +37,7 @@ picture = "over"
 stops = true
 factors = Dictionary[StringName, PackedFloat32Array]({
 &"over_chance": PackedFloat32Array(0, 0.35, 1, 1, 1),
+&"over_glass_chance": PackedFloat32Array(0, 0.3, 1, 6, 40),
 &"over_slide": PackedFloat32Array(1, 1, 1, 2.2, 4),
 &"over_speed": PackedFloat32Array(1, 1, 1, 0.8, 0.6)
 })
@@ -45,11 +46,12 @@ factors = Dictionary[StringName, PackedFloat32Array]({
 script = ExtResource("2")
 key = "injuries"
 words = "Injuries"
-help = "How often a huge hit ends a man's night."
+help = "How often a man gets hurt. Low is serious, high is slapstick."
 picture = "injuries"
 stops = true
 factors = Dictionary[StringName, PackedFloat32Array]({
-&"injury_chance": PackedFloat32Array(0, 0.4, 1, 2, 4)
+&"injury_chance": PackedFloat32Array(0, 0.4, 1, 1.4, 4),
+&"carry_drop_chance": PackedFloat32Array(0, 0, 1, 2, 2.5)
 })
 
 [sub_resource type="Resource" id="goalie"]

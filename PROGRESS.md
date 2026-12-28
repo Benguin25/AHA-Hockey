@@ -33,8 +33,48 @@
 - **Player ratings from three seasons, a rink and a horn for each team (Ben's asks):** version 0.25.0, protocol 21. See below. Waiting for Ben to play it.
 - **Up to four people in one online game (Ben's ask):** version 0.26.0, protocol 22. See below. Waiting for Ben to play it.
 - **Ben's overnight list after 0.26 (0 to 100 sliders, celly popup, glass, stretcher, controller):** version 0.27.0, protocol 23. See below. Waiting for Ben to play it.
-- **Next (Ben wants it as soon as possible): two people on one PC,** each with a controller, or one on the keyboard.
+- **Ben's list after 0.27 (controller menus, Back buttons, louder scale, puck over the glass, clear faceoffs, silly injuries):** version 0.28.0, protocol 24. See below. Waiting for Ben to play it.
+- **Next, in this order (Ben agreed):** Mixamo falls and injuries once Ben has downloaded `MIXAMO.md`; two people on one PC, versus and co-op, on one shared screen; 12 cellies of which you pick 4, and a better celebration by the whole team.
+- **Steam or Epic:** Ben would probably sell it, but that is for later. The names and the numbers taken from real players would be a legal risk then. He said to leave both as they are for now.
 - **Order from here:** Ben's feedback, the two-house test for 5.
+
+## Version 0.28.0: Ben's list after 0.27
+
+Protocol 24, so everybody needs the new game.
+
+- **Controller in every menu (0.27.1):** Swap sides on Square / X, pasting another invite after a bad one, Cross is called X. `tools/pad_menus.gd` walks every menu with the arrows.
+- **Back button** on team select, match settings, the lobby's rules and a new season, with its key next to it. The other screens had a way out already.
+- **Sound:** 5 is the usual setting and as loud as 7 was. Each step above it is 4 dB, so 10 is far louder than before. An old setting moves along by itself. Crowd and Music did not change.
+- **The puck can leave the rink** (`PuckPhysics.went_out`, `Referee.puck_out`): faceoff at the nearest dot. With a strict referee (Sim), straight over the glass from your own end is a delay of game penalty. Not from a bench, nor off a goalie, a post or another man.
+- **Faceoffs:** a ring closes on the dot and turns green at the drop, with WAIT, NOW!, TOO EARLY, YOU WON IT or YOU LOST IT and why. `game/faceoff_ring.gd`, `Hud.follow_faceoff`.
+- **Injuries:** the stretcher is never dropped in Sim and mostly in Arcade.
+- **Over the boards away from the benches** no longer needs the glass to break first, he takes it with him. Before, it was both chances at once.
+
+| Value | From | To |
+|---|---|---|
+| `over_glass_chance` | did not exist | 0.02 in Normal, 0.12 in Arcade |
+| `glass_break_chance` in Arcade | 0.031 | 0.047 |
+| Injuries slider in Arcade | 50 | 75 |
+| `injury_chance` at 75 | 2 times | 1.4 times |
+| `carry_drop_chance` | 0.4 everywhere | 0 in Sim, 0.4 in Normal, 0.8 in Arcade |
+| `faceoff_wait_min`, `faceoff_wait_max` | 0.6, 1.2 | 0.9, 1.5 |
+| New | | `rebound_rise` 6.2 (without it the puck left 4 times a game, mostly off the goalie), `out_pause` 2.5, `over_glass_strict` 0.75, `seats_height` 1, `seats_rise` 0.5 |
+
+Fixed on the way: positions were sent only up to 32.7 m from the middle, and a puck in the seats behind a net is further. Now 40.9 m, and `seats_deep` 8 stops it before that.
+
+Checked: all tests, with new ones in `tests/test_out.gd`. Pictures of the faceoff, the puck going out and the Back buttons (`tools/draw_look.gd`, `tools/pad_menus.gd`). Computer games:
+
+| | Arcade (40) | Sim (40) |
+|---|---|---|
+| Goals per team | 3.2 | 3.8 |
+| Saves | 79.6% | 77.8% (target 78; without the rebound limit 77.0) |
+| Pass completion | 69% | 69% |
+| Puck over the glass, per game | 0.65 | 0.9 |
+| Glass breaks, per game | 0.17 | none |
+| Men over the boards, per game | 0.35 | none |
+| Injuries, per game | 0.6 | 0.03 |
+
+**Not checked:** a real controller, how loud 6 to 10 are on real speakers, the delay of game call as it looks on screen, two houses. How often glass breaks for Ben is a guess: he hits more than the computer, so maybe once in one or two Arcade games. The Mixamo clip names come from a public list, not from the site itself.
 
 ## Version 0.27.0: Ben's overnight list
 

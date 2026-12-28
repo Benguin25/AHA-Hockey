@@ -6,7 +6,7 @@ extends Control
 signal changed
 signal clicked
 signal finished
-## The button at the bottom left, online.
+## The button at the bottom left: one step back.
 signal left_pressed
 ## Online: you want to play for the other team.
 signal side_pressed
@@ -72,9 +72,8 @@ var _hint: Label
 var _keys: Label
 var _side: Button
 var _side_key: Label
-var _swap: Button
-## What does the same as the button at the bottom left.
-var _swap_key: Label
+var _left: Button
+var _left_key: Label
 var _next: Button
 var _ask: Label
 var _turned_at: int = 0
@@ -123,16 +122,12 @@ func build(p_settings: GameSettings, men: MenuMen) -> void:
 		label.add_theme_color_override("font_outline_color", Color(UiKit.NIGHT, 0.6))
 	for label: Label in [_rules, _hint]:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_side = UiKit.pill(stage, "Switch side", 32, Rect2(865, 224, 190, 58), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
+	_side = UiKit.pill(stage, "", 32, Rect2(865, 224, 190, 58), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
 	_side.pressed.connect(switch_side)
 	_side_key = UiKit.placed(stage, "", 30, Rect2(865, 284, 190, 40), UiKit.SOFT)
-	_swap = UiKit.pill(stage, "Swap sides", 41, Rect2(67, 955, 270, 67), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
-	_swap.pressed.connect(func() -> void:
-		if _table != null:
-			left_pressed.emit()
-			return
-		switch_side())
-	_swap_key = UiKit.placed(stage, "", 38, Rect2(345, 955, 144, 67), UiKit.SOFT)
+	_left = UiKit.pill(stage, "Back", 41, Rect2(67, 955, 270, 67), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
+	_left.pressed.connect(func() -> void: left_pressed.emit())
+	_left_key = UiKit.placed(stage, "", 38, Rect2(345, 955, 144, 67), UiKit.SOFT)
 	_keys = UiKit.placed(stage, "", 38, Rect2(888, 955, 144, 67), UiKit.SOFT)
 	name_keys()
 	_next = UiKit.pill(stage, "Next", 67, Rect2(1641, 938, 212, 101), Color.WHITE, INK, 0)
@@ -299,9 +294,10 @@ func _show_table() -> void:
 	for label: Label in [_rules, _hint]:
 		label.visible = online
 	_keys.visible = _may(0)
-	_side.visible = online and _table.can_switch
+	_side.visible = not online or _table.can_switch
+	_side.text = "Switch side" if online else "Swap sides"
 	_side_key.visible = _side.visible
-	_swap.text = _table.left_words if online else "Swap sides"
+	_left.text = _table.left_words if online else "Back"
 	name_keys()
 	_next.text = _table.next_words if online else "Next"
 	_next.disabled = online and not _table.can_go
@@ -442,7 +438,6 @@ func go_back() -> bool:
 
 ## Which keys or buttons change the jersey, the sides and go back.
 func name_keys() -> void:
-	var side: String = Pad.name_of(JOY_BUTTON_X) if Pad.on else "Tab"
-	_side_key.text = side
-	_swap_key.text = side if _table == null else Pad.name_of(Pad.BACK) if Pad.on else "Esc"
+	_side_key.text = Pad.name_of(JOY_BUTTON_X) if Pad.on else "Tab"
+	_left_key.text = Pad.back_name()
 	_keys.text = "%s  %s" % [Pad.name_of(JOY_BUTTON_LEFT_SHOULDER), Pad.name_of(JOY_BUTTON_RIGHT_SHOULDER)] if Pad.on else "Q  E"

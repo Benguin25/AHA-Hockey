@@ -16,6 +16,8 @@ var shot_for: int = NOBODY
 var offside: Array[bool] = [false, false]
 ## Whose long clear from his own half is still on its way, or -1.
 var icing: int = NOBODY
+## Who sent the puck out of his own zone, and nothing has touched it since, or -1.
+var cleared_by: int = NOBODY
 var _was_in: Array[bool] = [false, false]
 ## Play just started. A puck that is already in the zone was not brought in.
 var _fresh: bool = true
@@ -136,8 +138,34 @@ func _watch_icing(sim: MatchSim) -> void:
 		sim.blow(sim.tuning.freeze_pause, sim.rink.nearest_dot(Vector2(side * 0.1, -MatchSim.attack_dir(team) * sim.rink.goal_line_z())), "icing")
 
 
+func _watch_clears(sim: MatchSim) -> void:
+	for e: SimEvent in sim.events:
+		if e.type in [SimEvent.SHOT, SimEvent.PASS]:
+			cleared_by = e.skater if e.pos.z * MatchSim.attack_dir(e.team) < -sim.rink.blue_line_z() else NOBODY
+		elif e.type in [SimEvent.PICKUP, SimEvent.TOUCH, SimEvent.BODY, SimEvent.SAVE, SimEvent.GOALIE_TOUCH, SimEvent.POST, SimEvent.NET,
+				SimEvent.BOARDS, SimEvent.GLASS, SimEvent.PUCK_LOST, SimEvent.POKE, SimEvent.STICK_LIFT]:
+			cleared_by = NOBODY
+
+
+## It left the rink. Straight over the glass from his own zone is a penalty if the referee
+## is strict, as in Sim. Everything else is only a faceoff.
+func puck_out(sim: MatchSim) -> void:
+	_watch_clears(sim)
+	var spot: Vector2 = sim.puck.flat_pos()
+	var bench: bool = sim.rink.at_bench(spot)
+	if sim.solo != null:
+		sim._end_solo(false)
+		return
+	if not bench and cleared_by != NOBODY and sim.config.periods > 0 and sim.config.ref_strictness >= sim.tuning.over_glass_strict:
+		var by: SkaterState = sim.skaters[cleared_by]
+		delayed.append(Penalty.new(by.id, by.team, "delay_of_game", length_of(sim, false), false))
+		spot = Vector2(signf(spot.x) * 0.1, -MatchSim.attack_dir(by.team) * sim.rink.goal_line_z())
+	sim.blow(sim.tuning.out_pause, sim.rink.nearest_dot(spot), "over_bench" if bench else "over_glass")
+
+
 ## Once a tick while the puck is in play.
 func step(sim: MatchSim) -> void:
+	_watch_clears(sim)
 	if sim.config.offside:
 		_watch_lines(sim)
 	if sim.config.icing and sim.phase == MatchSim.Phase.PLAY:
@@ -193,6 +221,7 @@ func _owes(id: int) -> bool:
 ## Every stop: what was seen is now given.
 func on_stop(sim: MatchSim) -> void:
 	icing = NOBODY
+	cleared_by = NOBODY
 	offside = [false, false]
 	_fresh = true
 	for p: Penalty in delayed:

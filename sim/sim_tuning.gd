@@ -277,6 +277,8 @@ extends Resource
 @export_range(0, 15, 0.1) var over_slide: float
 @export_range(0, 15, 0.1) var glass_slide: float
 @export_range(0, 1, 0.01) var over_chance: float
+## The same away from the benches, where he takes the glass with him.
+@export_range(0, 1, 0.001) var over_glass_chance: float
 ## How fast he goes over, how far outside the boards he lands, and how long he
 ## takes to climb back once he is on his feet.
 @export_range(1, 10, 0.1) var over_flight: float
@@ -298,6 +300,18 @@ extends Resource
 @export_range(0.1, 5, 0.1) var trouble_wait: float
 @export_range(0.5, 6, 0.1) var trouble_pause: float
 @export_range(1, 8, 0.1) var glass_fix_time: float
+
+@export_group("Puck out of the rink")
+## Metres a second: the fastest a puck climbs off a goalie, a post or the boards.
+@export_range(2, 20, 0.1) var rebound_rise: float
+## The stop after it, and how strict the referee has to be to give a penalty for it.
+@export_range(0.5, 6, 0.1) var out_pause: float
+@export_range(0, 1, 0.05) var over_glass_strict: float
+## Metres: how high somebody in the front row catches it, and how much higher for each metre behind.
+@export_range(0, 3, 0.05) var seats_height: float
+@export_range(0, 2, 0.05) var seats_rise: float
+## Metres behind the boards: nobody sits further back than that. Snapshots reach 40 m from the middle.
+@export_range(1, 9, 0.5) var seats_deep: float
 
 @export_group("Shots that knock the goalie over")
 ## How hard the shot has to hit him. 0 chance turns it off.

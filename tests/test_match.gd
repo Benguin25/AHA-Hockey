@@ -37,7 +37,7 @@ func test_ten_minutes_of_random_play() -> void:
 		check(s.pos.is_finite() and s.vel.is_finite() and is_finite(s.facing) and is_finite(s.stamina),
 			"bad skater number at tick %d" % i)
 		check(sim.puck.pos.is_finite() and sim.puck.vel.is_finite(), "bad puck number at tick %d" % i)
-		check(sim.rink.boards_distance(sim.puck.flat_pos()) < 0.001, "puck out of the rink at tick %d" % i)
+		check(sim.phase != MatchSim.Phase.PLAY or sim.rink.boards_distance(sim.puck.flat_pos()) < 0.001, "puck out of the rink in play at tick %d" % i)
 		check(sim.puck.pos.y >= sim.tuning.puck_half_height - 0.001, "puck under the ice at tick %d" % i)
 		check(sim.rink.boards_distance(s.pos) < 0.001, "skater out of the rink at tick %d" % i)
 	print("      events: %s, score %s" % [counts, sim.score])

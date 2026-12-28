@@ -20,7 +20,7 @@ const DETAILS: Array[String] = [
 	"offside", "icing", "penalty", "shootout", "penalty_shot", "scored",
 	"smash", "bench", "glass", "injury", "cross", "slash", "cross_checking", "slashing",
 	"landed", "blocked", "grab", "knockout", "decision",
-	"fight", "on", "no", "stretcher", "walk"]
+	"fight", "on", "no", "stretcher", "walk", "over_glass", "over_bench", "delay_of_game"]
 const SIZE: int = 18
 const MOST: int = 32
 ## One message with the snapshot in it stays under this many bytes, so it travels as one packet

@@ -79,6 +79,11 @@ static func name_of(code: int) -> String:
 	return NAMES[code][make]
 
 
+## What goes one step back in the menus.
+static func back_name() -> String:
+	return name_of(BACK) if on else "Esc"
+
+
 ## What does this, or nothing if a controller cannot.
 static func named(action: StringName) -> String:
 	if STICKS.has(action):

@@ -53,10 +53,10 @@ static func _into_boards(sim: MatchSim, s: SkaterState, speed: float) -> void:
 	# Only a hit right at the boards sends him over, and one from far out breaks nothing.
 	if s.flew > t.glass_slide:
 		return
-	var over: bool = speed > t.over_speed and s.flew <= t.over_slide and sim.rng.randf() < t.over_chance
-	if not sim.rink.at_bench(s.pos):
-		if speed < t.glass_break_speed or sim.rng.randf() > t.glass_break_chance:
-			return
+	var bench: bool = sim.rink.at_bench(s.pos)
+	var over: bool = speed > t.over_speed and s.flew <= t.over_slide and sim.rng.randf() < (t.over_chance if bench else t.over_glass_chance)
+	# Over the boards there means through the glass, so that breaks with him.
+	if not bench and (over or speed >= t.glass_break_speed and sim.rng.randf() < t.glass_break_chance):
 		_break_glass(sim, s.pos, speed, s.id)
 	if over:
 		_send_over(sim, s, speed)

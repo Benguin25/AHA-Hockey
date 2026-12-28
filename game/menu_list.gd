@@ -6,6 +6,7 @@ extends Control
 signal clicked
 ## The last line was pressed: start the game, or go back.
 signal finished
+signal back_pressed
 
 const PICTURES := "res://assets/menu/"
 const LEFT: float = 101.0
@@ -66,6 +67,8 @@ var _fade: Tween
 var _opened_at: int = 0
 var _row: float = ROW
 var _back_at: float = 0.0
+## Only on a list whose last line goes on instead of back.
+var _back_key: Label
 
 
 func build(title: String, rows: Array[Row], last_words: String, value_wide: float = VALUE) -> void:
@@ -111,6 +114,11 @@ func build(title: String, rows: Array[Row], last_words: String, value_wide: floa
 			return
 		_go_to(rows.size())
 		accept())
+	if last_words not in ["Back", "Leave"]:
+		var back: Button = UiKit.pill(stage, "Back", 43, Rect2(1713, 68, 140, 72), Color(0.12, 0.15, 0.20, 0.92), Color.WHITE)
+		back.pressed.connect(func() -> void: back_pressed.emit())
+		_back_key = UiKit.placed(stage, "", 38, Rect2(1553, 68, 150, 72), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+		name_keys()
 	_big = UiKit.placed(stage, "", 180, Rect2(819, 766, 1000, 180), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_RIGHT)
 	_help = UiKit.placed(stage, "", 46, Rect2(619, 950, 1200, 60), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -123,6 +131,12 @@ func open(p_line: int) -> void:
 		_photos[i].texture = load(PICTURES + _rows[i].picture + ".jpg") as Texture2D
 		_photos[i].modulate.a = 1.0 if i == mini(line, _rows.size() - 1) else 0.0
 	refresh()
+
+
+## The controller was picked up, or put down.
+func name_keys() -> void:
+	if _back_key != null:
+		_back_key.text = Pad.back_name()
 
 
 func close() -> void:

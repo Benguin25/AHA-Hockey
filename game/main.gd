@@ -52,6 +52,7 @@ var _players: Node3D
 var _skater_views: Array[SkaterView] = []
 var _goalie_views: Array[GoalieView] = []
 var _puck_view: PuckView
+var _draw_ring: FaceoffRing
 var _preview: AimPreview
 var _before_skaters: Array[SkaterState] = []
 var _before_puck := PuckState.new()
@@ -246,7 +247,7 @@ func _use_settings() -> void:
 	online.star = settings.star()
 	_propose()
 	_name_keys()
-	SoundBoard.set_volume(settings.volume / 10.0 * SoundBoard.FULL)
+	SoundBoard.set_volume(SoundBoard.gain_of(settings.volume))
 	sounds.crowd_level = settings.crowd / 10.0
 	music.level = settings.music / 10.0
 	light.set_quality(settings.graphics)
@@ -701,6 +702,9 @@ func _build_players() -> void:
 	_puck_view = PuckView.new()
 	_players.add_child(_puck_view)
 	_puck_view.build(_sim_tuning)
+	_draw_ring = FaceoffRing.new()
+	_players.add_child(_draw_ring)
+	_draw_ring.build()
 	effects = Effects.new()
 	_players.add_child(effects)
 	effects.build(sim.skaters.size())
@@ -1304,6 +1308,10 @@ func _process(delta: float) -> void:
 	camera.follow(puck_at, sim.puck.vel,
 		_before_skaters[seat.skater].pos.lerp(me.pos, blend) if me.place == SkaterState.Place.ICE else sim.puck.flat_pos(),
 		delta)
+	var draws: bool = sim.phase == MatchSim.Phase.FACEOFF and shots.showing == CameraShots.Show.NONE and not menu.visible and not _demo \
+		and sim.centre_of(HUMAN_TEAM) == me
+	hud.follow_faceoff(sim, me, draws, delta)
+	_draw_ring.show_state(sim, draws, hud.drew_early())
 	camera.frame_faceoff(sim.phase == MatchSim.Phase.FACEOFF and sim.faceoff_timer > 0.0, delta)
 	if shots.showing == CameraShots.Show.FIGHT and sim.fight != null:
 		shots.turn_with(sim.fight.angle)

@@ -24,6 +24,10 @@ const MOST_SAID: int = 5
 const OLD_PLACES: Dictionary[String, Array] = {
 	"refs": [0, 25, 50, 100], "hits": [35, 50, 65], "glass": [0, 25, 50, 65], "over": [0, 25, 50, 75],
 	"injuries": [0, 25, 50, 75], "goalie": [0, 25, 50, 75], "speed": [25, 50, 75, 100]}
+## Until version 0.28 the sound was usually at 7. What each of those is now.
+const OLD_LOUDNESS: Array[int] = [0, 1, 2, 3, 4, 4, 5, 5, 5, 6, 6]
+## How often men got hurt in Arcade until then.
+const OLD_ARCADE_INJURIES: int = 50
 const GRAPHICS: Array[String] = ["Low", "Medium", "High"]
 
 ## The check tools set this, so they never change the player's own settings.
@@ -44,7 +48,7 @@ var custom: Array[int] = []
 var offside: Array[bool] = [false, true]
 var icing: Array[bool] = [false, true]
 ## 0 to 10.
-var volume: int = 7
+var volume: int = 5
 var crowd: int = 7
 var music: int = 7
 var graphics: int = 2
@@ -279,11 +283,25 @@ func read() -> void:
 		offside[i] = _yes(file, "rules", "offside_%d" % PLAYERS[i], offside[i])
 		icing[i] = _yes(file, "rules", "icing_%d" % PLAYERS[i], icing[i])
 	# The scale moved, so what was kept under the old name would be far too quiet.
-	volume = clampi(_whole(file, "sound", "loudness", volume), 0, 10)
+	if file.has_section_key("sound", "level"):
+		volume = clampi(_whole(file, "sound", "level", volume), 0, 10)
+	else:
+		volume = OLD_LOUDNESS[clampi(_whole(file, "sound", "loudness", 7), 0, 10)]
 	crowd = clampi(_whole(file, "sound", "crowd", crowd), 0, 10)
 	music = clampi(_whole(file, "sound", "music", music), 0, 10)
 	graphics = clampi(_whole(file, "picture", "graphics", graphics), 0, GRAPHICS.size() - 1)
 	fullscreen = _yes(file, "picture", "fullscreen", fullscreen)
+
+
+## Whoever plays Arcade as it was gets Arcade as it is now, and not a mix of his own.
+func _follow_arcade() -> void:
+	var arcade: RulePreset = preset(PRESETS.size() - 1)
+	var before: Array[int] = arcade.picks.duplicate()
+	for i: int in before.size():
+		if sliders().all[i].key == "injuries":
+			before[i] = OLD_ARCADE_INJURIES
+	if refs == arcade.refs and picks == before:
+		picks = arcade.picks.duplicate()
 
 
 ## Until version 0.27 each slider had three or four named positions.
@@ -300,6 +318,8 @@ func _read_sliders(file: ConfigFile) -> void:
 		mix.append(_place(file, mixed, key, picks[i], old))
 	if file.has_section_key(mixed, "refs"):
 		custom = mix
+	if not file.has_section_key("sound", "level"):
+		_follow_arcade()
 
 
 static func _place(file: ConfigFile, section: String, key: String, usual: int, old: bool) -> int:
@@ -338,7 +358,7 @@ func write() -> void:
 	for i: int in PLAYERS.size():
 		file.set_value("rules", "offside_%d" % PLAYERS[i], offside[i])
 		file.set_value("rules", "icing_%d" % PLAYERS[i], icing[i])
-	file.set_value("sound", "loudness", volume)
+	file.set_value("sound", "level", volume)
 	file.set_value("sound", "crowd", crowd)
 	file.set_value("sound", "music", music)
 	file.set_value("picture", "graphics", graphics)

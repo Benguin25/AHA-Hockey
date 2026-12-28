@@ -387,8 +387,25 @@ func _rest_puck() -> void:
 		var g: GoalieState = goalies[held_by]
 		puck.pos = g.to_world(g.hands[0].x, maxf(g.hands[0].y, tuning.puck_half_height))
 		puck.vel = Vector3.ZERO
+	elif puck_is_out():
+		_fly_out()
 	else:
 		_move_loose_puck()
+
+
+## Over the glass or in a bench.
+func puck_is_out() -> bool:
+	return rink.boards_distance(puck.flat_pos()) > 0.0
+
+
+## On into the seats, where somebody catches it.
+func _fly_out() -> void:
+	var deep: float = rink.boards_distance(puck.flat_pos())
+	if puck.vel == Vector3.ZERO or deep > tuning.seats_deep or puck.pos.y < tuning.seats_height + tuning.seats_rise * deep and puck.vel.y < 0.0:
+		puck.vel = Vector3.ZERO
+		return
+	puck.vel.y -= tuning.gravity * DT
+	puck.pos += puck.vel * DT
 
 
 func _wait_for_restart(inputs: Array[SkaterInput]) -> void:
@@ -723,6 +740,9 @@ func _play(inputs: Array[SkaterInput]) -> void:
 	if puck.carrier == PuckState.NOBODY:
 		var before: Vector2 = puck.flat_pos()
 		_move_loose_puck()
+		if _physics.went_out:
+			ref.puck_out(self)
+			return
 		if _physics.goal_end == 0:
 			_try_pickup(before, inputs)
 	else:

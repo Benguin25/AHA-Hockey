@@ -10,7 +10,10 @@ const OFFER_WIDE: float = 640.0
 const HOLD_WIDE: float = 660.0
 ## What to call a stop, if it is not just a whistle.
 const CELLIES: Array[String] = ["FIST PUMP", "AIR GUITAR", "DANCE", "FLIP"]
-const WHISTLES: Dictionary[String, String] = {"offside": "OFFSIDE", "icing": "ICING", "glass": "BROKEN GLASS", "injury": "INJURY", "fight": "GLOVES OFF"}
+const WHISTLES: Dictionary[String, String] = {"offside": "OFFSIDE", "icing": "ICING", "glass": "BROKEN GLASS", "injury": "INJURY", "fight": "GLOVES OFF",
+	"over_glass": "OVER THE GLASS", "over_bench": "INTO THE BENCH"}
+const DRAW_WIDE: float = 760.0
+const DRAW_RESULT: float = 1.1
 const TUTORIAL: Array[Array] = [
 	["{skate}", "to skate. {hold_sprint} to sprint"],
 	["{pass_puck}", "on a teammate to pass"],
@@ -98,6 +101,15 @@ var _plate_colour: Panel
 var _stamina: Panel
 var _call: Control
 var _call_text: Label
+## Your own faceoff: what to do, and how it went.
+var _draw_box: Control
+var _draw_plate: Panel
+var _draw_big: Label
+var _draw_small: Label
+var _draw_shown: String = ""
+var _drew_early: bool = false
+var _drawing: bool = false
+var _draw_left: float = 0.0
 var _call_left: float = 0.0
 var _call_kept: bool = false
 var _banner: Control
@@ -176,6 +188,14 @@ func new_match(practice: bool) -> void:
 	UiKit.plate(_call, Rect2(-170, 0, 340, 58), UiKit.DARK)
 	UiKit.plate(_call, Rect2(-176, 0, 12, 58), UiKit.ICE)
 	_call_text = UiKit.placed(_call, "", 42, Rect2(-170, 0, 340, 58), Color.WHITE, UiKit.HEAVY)
+	_draw_box = _group(Vector2.ZERO)
+	_draw_plate = UiKit.plate(_draw_box, Rect2(-DRAW_WIDE * 0.5, 0, DRAW_WIDE, 150), UiKit.DARK)
+	_draw_big = UiKit.placed(_draw_box, "", 84, Rect2(-DRAW_WIDE * 0.5, 4, DRAW_WIDE, 96), Color.WHITE, UiKit.HEAVY)
+	_draw_small = UiKit.placed(_draw_box, "", 38, Rect2(-DRAW_WIDE * 0.5, 94, DRAW_WIDE, 48), Color.WHITE, UiKit.BOLD)
+	_draw_box.visible = false
+	_draw_shown = ""
+	_drawing = false
+	_draw_left = 0.0
 	_hint = _group(Vector2.ZERO)
 	UiKit.plate(_hint, Rect2(-470, 0, 940, 62), UiKit.DARK)
 	_hint_key = UiKit.placed(_hint, "", 36, Rect2(-450, 0, 230, 62), UiKit.GOLD, UiKit.HEAVY)
@@ -343,10 +363,15 @@ func on_event(e: SimEvent, sim: MatchSim, stats: MatchStats) -> void:
 			_break.visible = false
 			_banner_left = 0.0
 			_say("FACEOFF", sim.tuning.faceoff_wait_max + 1.2, true)
-		SimEvent.FACEOFF_DROP:
-			_say(_caps("{shoot}!") if Pad.on or Keys.now[&"shoot"][0] > 0 else "CLICK!", sim.tuning.faceoff_patience, true)
 		SimEvent.FACEOFF_WON:
-			_say("DRAW WON" if e.team == 0 else "DRAW LOST", CALL_TIME, true)
+			if _drawing:
+				_draw_left = DRAW_RESULT
+				if e.team == 0:
+					_show_draw("YOU WON IT", "Good timing", UiKit.GREEN)
+				else:
+					_show_draw("YOU LOST IT", "You pressed before the drop" if _drew_early else "Press sooner after the drop", UiKit.RED)
+			else:
+				_say("DRAW WON" if e.team == 0 else "DRAW LOST", CALL_TIME, true)
 		SimEvent.PERIOD_END:
 			if not sim.is_overtime():
 				_show_break(sim, stats)
@@ -423,6 +448,44 @@ func tick(dt: float) -> void:
 		# Slides in from the left and leaves the same way.
 		var shown: float = minf(BANNER_TIME - _banner_left, _banner_left)
 		_banner.position.x = -1500.0 * pow(1.0 - clampf(shown / 0.28, 0.0, 1.0), 2.0)
+
+
+## Once a frame. On is when you are the one taking it.
+func follow_faceoff(sim: MatchSim, you: SkaterState, on: bool, dt: float) -> void:
+	_draw_left -= dt
+	if on:
+		if not _drawing:
+			_drew_early = false
+		_draw_left = 0.0
+		var waiting: bool = sim.faceoff_timer > 0.0
+		# Pressing early shuts him out until a moment after the drop.
+		if waiting and you.pickup_wait > sim.faceoff_timer + 0.01:
+			_drew_early = true
+		if _drew_early:
+			_show_draw("TOO EARLY", "Wait until the ring turns green", UiKit.RED)
+		elif waiting:
+			_show_draw("WAIT", "The ring closes on the dot, then the puck drops", UiKit.DARK)
+		else:
+			_show_draw("NOW!", Keys.fill("{press_draw}"), UiKit.GREEN)
+	_drawing = on or _drawing and sim.phase == MatchSim.Phase.FACEOFF
+	_draw_box.visible = on or _draw_left > 0.0
+	_draw_box.position = Vector2(_middle(), _bottom() * 0.70)
+
+
+func drew_early() -> bool:
+	return _drew_early
+
+
+func _show_draw(big: String, small: String, colour: Color) -> void:
+	if big + small == _draw_shown:
+		return
+	_draw_shown = big + small
+	var dark: bool = colour == UiKit.GREEN
+	(_draw_plate.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = colour
+	for label: Label in [_draw_big, _draw_small]:
+		label.add_theme_color_override("font_color", UiKit.INK if dark else Color.WHITE)
+	_draw_big.text = big
+	_draw_small.text = small
 
 
 ## A longer message across the middle, or along the bottom.

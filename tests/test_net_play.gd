@@ -120,6 +120,7 @@ func test_big_hits_look_right_on_both_screens() -> void:
 			return
 		m.sim.tuning = m.sim.tuning.duplicate() as SimTuning
 		m.sim.tuning.over_chance = 1.0
+		m.sim.tuning.over_glass_chance = 1.0
 		m.sim.tuning.glass_break_chance = 1.0
 		m.sim.tuning.injury_chance = 0.0
 		for i: int in 4000:
