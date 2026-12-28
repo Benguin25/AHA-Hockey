@@ -50,6 +50,23 @@ func test_everybody_pushes_himself_to_a_side() -> void:
 	picker.free()
 
 
+## However many there are, nobody is drawn over anybody else, or outside the space between the teams.
+func test_everybody_has_a_row_of_his_own() -> void:
+	for count: int in range(1, 10):
+		var picker := SidePicker.new()
+		for i: int in count:
+			picker.chips.append(SidePicker.Chip.new(20 + i))
+		picker.put(20, -1)
+		picker.put(20 + count - 1, 1)
+		for i: int in count:
+			var at: Vector2 = picker.spot_of(picker.chips[i])
+			check(absf(at.y - SidePicker.MIDDLE.y) <= SidePicker.ROOM * 0.5, "%d of %d is inside" % [i, count])
+			if i > 0:
+				var high: float = 28.0 * (picker.size_of(picker.chips[i]) + picker.size_of(picker.chips[i - 1]))
+				check(at.y - picker.spot_of(picker.chips[i - 1]).y >= high, "%d of %d touches nobody" % [i, count])
+		picker.free()
+
+
 func test_the_teams_stay_where_they_are() -> void:
 	var s := GameSettings.new()
 	s.team = 3
@@ -59,6 +76,21 @@ func test_the_teams_stay_where_they_are() -> void:
 	check(s.team == 3 and not s.away, "already there")
 	s.take_side(true)
 	check(s.away and s.team == 5 and s.foe == 3 and s.wear == Vector2i(League.Wear.SPECIAL, League.Wear.HOME), "now he has the right one")
+
+
+func test_a_random_team_is_another_one_in_the_same_jersey() -> void:
+	var s := GameSettings.new()
+	s.wear = Vector2i(League.Wear.SPECIAL, League.Wear.AWAY)
+	var seen: Dictionary[int, bool] = {}
+	for i: int in 400:
+		var was := Vector2i(s.team, s.foe)
+		var side: int = i % 2
+		s.random_team(side)
+		var now := Vector2i(s.team, s.foe)
+		check(now[side] != was[side] and now[1 - side] == was[1 - side] and now.x != now.y, "a new one, and not the other side's")
+		seen[now[side]] = true
+	check(seen.size() > League.size() * 0.8, "all of them turn up: %d" % seen.size())
+	check(s.wear == Vector2i(League.Wear.SPECIAL, League.Wear.AWAY), "the jerseys stay")
 
 
 ## Forward is where he attacks: down the screen it is up first, then down.

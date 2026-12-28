@@ -8,10 +8,12 @@ signal chosen(which: Box)
 enum Box { PLAY, PRO, SEASON, ONLINE, PLAYERS, PRACTICE, TUTORIAL, SETTINGS, QUIT }
 
 const BACK := Color8(16, 19, 25)
+const QUIET := Color(0.16, 0.19, 0.24, 0.92)
 
 var _at: Box = Box.PLAY
 var _tiles: Array[PictureBox] = []
 var _quit: Label
+var _quit_plate: Panel
 
 
 func build() -> void:
@@ -25,8 +27,10 @@ func build() -> void:
 	var small: Array[String] = ["Players", "Practice", "Tutorial", "Settings"]
 	for i: int in small.size():
 		_add(stage, small[i], small[i].to_lower(), Rect2(1075 + i * 198.5, 608, 182.5, 405), 41)
-	_quit = UiKit.placed(stage, "Quit", 55, Rect2(1733, 50, 120, 70), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-	var button: Button = UiKit.clear_button(stage, "Quit", Rect2(1713, 40, 160, 90))
+	_quit_plate = UiKit.plate(stage, Rect2(1683, 46, 170, 86), Color.WHITE, 0.0)
+	_quit_plate.pivot_offset = _quit_plate.size * 0.5
+	_quit = UiKit.placed(_quit_plate, "Quit", 55, Rect2(0, 0, 170, 86), UiKit.SOFT, UiKit.HEAVY)
+	var button: Button = UiKit.clear_button(stage, "Quit", Rect2(1683, 46, 170, 86))
 	button.mouse_entered.connect(_point_at.bind(Box.QUIT))
 	button.pressed.connect(func() -> void: chosen.emit(Box.QUIT))
 	_show(true)
@@ -80,6 +84,10 @@ func accept() -> void:
 
 
 func _show(at_once: bool = false) -> void:
-	_quit.add_theme_color_override("font_color", Color.WHITE if _at == Box.QUIT else UiKit.SOFT)
+	# White and bigger, like the pictures' edge, so you can see from the couch that you are on it.
+	var leaving: bool = _at == Box.QUIT
+	_quit.add_theme_color_override("font_color", UiKit.INK if leaving else UiKit.SOFT)
+	(_quit_plate.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Color.WHITE if leaving else QUIET
+	_quit_plate.scale = Vector2.ONE * (PictureBox.POP if leaving else 1.0)
 	for i: int in _tiles.size():
 		_tiles[i].light(i == _at, at_once)

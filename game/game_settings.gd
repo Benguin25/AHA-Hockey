@@ -94,6 +94,12 @@ func cycle_team(side: int, way: int) -> void:
 		foe = League.next(foe, way)
 
 
+## Any other team for this side, but not the one it plays against. The jersey stays.
+func random_team(side: int) -> void:
+	var others: Array = range(League.size()).filter(func(which: int) -> bool: return which != team and which != foe)
+	take(side, others.pick_random(), wear[side])
+
+
 ## Puts a side in this jersey.
 func put_on(side: int, jersey: int) -> void:
 	wear[side] = posmod(jersey, League.Wear.size())

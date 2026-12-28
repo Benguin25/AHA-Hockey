@@ -1,22 +1,20 @@
 class_name SidePicker
 extends Control
-## Everything somebody can play with, in a row above the crests of team select. Whoever plays
-## stands over his team, the others wait small in the middle and push themselves to a side.
-## Two at the most: against each other on two sides, together on one.
+## Everything somebody can play with, each on a row of its own between the two crests of team
+## select. All start in the middle, which is not playing, and push themselves next to a team and
+## back. Two at the most: against each other on two sides, together on one.
 
-const MIDDLE: float = 960.0
-## Over the crests, further out for the second one, and how high.
-const ASIDE: float = 162.5
-const NEXT: float = 100.0
-const HIGH: float = 162.0
-## Those who wait: how big, how far apart and how much room they all have.
-const SMALL: float = 0.44
-const APART: float = 58.0
-const ROOM: float = 176.0
-const BIG: float = 0.76
+const MIDDLE := Vector2(960.0, 499.0)
+## Next to a crest is this far from the middle.
+const ASIDE: float = 66.0
+## All the rows share this height, and none is taller than TALL. Below TIGHT the pictures shrink.
+const ROOM: float = 380.0
+const TALL: float = 84.0
+const TIGHT: float = 56.0
+const SMALL: float = 0.6
+const BIG: float = 0.8
 const MOST: int = 2
 const WAITING := Color(0.68, 0.76, 0.87, 0.55)
-const CPU := Color(0.16, 0.19, 0.24, 0.92)
 const COLOURS: Array[Color] = [UiKit.ICE, UiKit.GREEN]
 
 
@@ -26,10 +24,8 @@ class Chip:
 	var device: int
 	## -1 on the left, 1 on the right, 0 not playing.
 	var place: int = 0
-	## The game put him there, and he has not touched it yet.
-	var guessed: bool = false
-	## Where it is drawn and how big, on its way there.
-	var at: float = MIDDLE
+	## Where it is drawn and how big, on its way there. Zero is not drawn yet.
+	var at := Vector2.ZERO
 	var size: float = SMALL
 	## Cannot go that way: it shakes its head.
 	var shake: float = 0.0
@@ -39,7 +35,6 @@ class Chip:
 
 
 var chips: Array[Chip] = []
-var _font: Font = load(UiKit.BOLD) as Font
 
 
 ## Everybody keeps his place, unless it is fresh: then they are all in the middle.
@@ -75,7 +70,7 @@ func chip_of(device: int) -> Chip:
 	return made
 
 
-## -1 and 1 are the sides, 0 is out of the game. True if it moved.
+## -1 and 1 are the sides, 0 is not playing. True if it moved.
 func put(device: int, place: int) -> bool:
 	var chip: Chip = chip_of(device)
 	if place == chip.place or chip.place == 0 and who_plays().size() >= MOST:
@@ -123,16 +118,17 @@ func name_of(device: int) -> String:
 	return (["Xbox", "PlayStation"][make] as String) + (" %d" % turn if like > 1 else "")
 
 
+func _row() -> float:
+	return minf(TALL, ROOM / maxi(chips.size(), 1))
+
+
 ## Where it belongs now.
-func _spot_of(chip: Chip) -> float:
-	var row: Array[Chip] = []
-	for other: Chip in chips:
-		if other.place == chip.place:
-			row.append(other)
-	var i: int = row.find(chip)
-	if chip.place != 0:
-		return MIDDLE + chip.place * (ASIDE + i * NEXT)
-	return MIDDLE + (i - (row.size() - 1) * 0.5) * minf(APART, ROOM / row.size())
+func spot_of(chip: Chip) -> Vector2:
+	return MIDDLE + Vector2(chip.place * ASIDE, (chips.find(chip) - (chips.size() - 1) * 0.5) * _row())
+
+
+func size_of(chip: Chip) -> float:
+	return (SMALL if chip.place == 0 else BIG) * minf(1.0, _row() / TIGHT)
 
 
 func _process(delta: float) -> void:
@@ -140,24 +136,25 @@ func _process(delta: float) -> void:
 		return
 	var part: float = 1.0 - exp(-16.0 * delta)
 	for chip: Chip in chips:
-		chip.at = lerpf(chip.at, _spot_of(chip), part)
-		chip.size = lerpf(chip.size, SMALL if chip.place == 0 else BIG, part)
+		if chip.at == Vector2.ZERO:
+			chip.at = spot_of(chip)
+			chip.size = size_of(chip)
+		chip.at = chip.at.lerp(spot_of(chip), part)
+		chip.size = lerpf(chip.size, size_of(chip), part)
 		chip.shake = maxf(chip.shake - delta * 3.0, 0.0)
 	queue_redraw()
 
 
 func _draw() -> void:
-	for side: int in [-1, 1]:
-		if not chips.any(func(chip: Chip) -> bool: return chip.place == side):
-			var box := Rect2(MIDDLE + side * ASIDE - 48, HIGH - 25, 96, 50)
-			var plate: StyleBoxFlat = UiKit.panel(CPU)
-			plate.set_corner_radius_all(12)
-			draw_style_box(plate, box)
-			draw_string(_font, box.position + Vector2(0, 38), "CPU", HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 36, UiKit.SOFT)
+	var full: bool = who_plays().size() >= MOST
 	for chip: Chip in chips:
 		var number: int = number_of(chip.device)
-		var at := Vector2(chip.at + sin(chip.shake * 25.0) * 12.0 * chip.shake, HIGH)
-		draw_device(self, chip.device, at, chip.size, WAITING if number < 0 else COLOURS[number])
+		draw_device(self, chip.device, chip.at + Vector2(sin(chip.shake * 25.0) * 12.0 * chip.shake, 0), chip.size, WAITING if number < 0 else COLOURS[number])
+		# Where he can go: to both sides, or back to the middle.
+		for way: int in [-1, 1]:
+			if chip.place == 0 and not full or chip.place == -way:
+				var tip := Vector2(MIDDLE.x + way * (58.0 if chip.place == 0 else 22.0), chip.at.y)
+				draw_polyline(PackedVector2Array([tip + Vector2(-way * 7, -10), tip, tip + Vector2(-way * 7, 10)]), WAITING, 4.0, true)
 
 
 ## A small picture of it round this point, about 110 wide.

@@ -335,7 +335,7 @@ func _take_pad(event: InputEvent) -> bool:
 			return true
 		JOY_BUTTON_X:
 			if _page == Page.TEAMS:
-				_teams.switch_side()
+				_teams.press_square()
 			return true
 	return false
 
@@ -387,7 +387,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if _page == Page.TEAMS and key.physical_keycode == KEY_TAB:
 		if not key.echo:
-			_teams.switch_side()
+			_teams.press_square()
 		get_viewport().set_input_as_handled()
 		return
 	if _page == Page.TEAMS and key.physical_keycode in [KEY_Q, KEY_E]:

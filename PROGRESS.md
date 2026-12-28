@@ -40,6 +40,19 @@
 - **Steam or Epic:** Ben would probably sell it, but that is for later. The names and the numbers taken from real players would be a legal risk then. He said to leave both as they are for now.
 - **Order from here:** Ben's feedback, the two-house test for 5.
 
+## Version 0.31.1: team select again
+
+Protocol 27, the same as 0.31.0. Ben approved the rows and the jersey pictures from mockups first.
+
+- **Rows in the middle:** every controller and the keyboard has a row of its own between the two crests (`game/side_picker.gd`). They get closer and smaller the more there are, so they never overlap (tested up to nine).
+- **Not playing:** everybody starts in the middle, also whoever pressed PLAY. A push goes one step: team, middle, other team. The mouse clicks on a team to join it, and between the crests to leave.
+- **Jerseys are pictures** with the worn one outlined, still L1 and R1. One file for each team in `assets/menu/jerseys/`. **After changing a jersey or a crest, run `tools/jersey_photos.tscn` again.**
+- **Square or Tab: a random team,** never the other side's, in the same jersey. Online that button still switches sides.
+- **Stats:** a gap between the two teams (cells 90 wide, were 102). "Against each other. Each picks his own team" is gone.
+- **Quit** on the home screen turns white and grows when you are on it.
+
+Checked: all tests, `two_look`, `pad_menus`, `pad_look` with made-up controllers, two copies online on this PC, and the pictures looked at. **Not checked:** real controllers.
+
 ## Version 0.31.0: Ben's list after 0.30
 
 Protocol 27 (the saucer's charge is sent), so everybody needs the new game.
@@ -1043,6 +1056,7 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 
 ## Later (ideas, not built)
 
+- Four people on one PC (Ben asked if it is hard). The sim can, online does it. `Main._second` and the HUD would become a list, and the shared camera has to fit four.
 - The computer pulls its goalie when it is a goal down in the last minute. Now it only does so on delayed penalties and injuries.
 - The backup goalie starts some games, or comes in when the starter lets in too many.
 - Picking your own lines, and seeing them on the roster page.

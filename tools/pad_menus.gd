@@ -130,6 +130,8 @@ func _teams() -> void:
 	_check(_menu._teams.who == 1 and _menu._page == Menu.Page.TEAMS, "locked in, then the CPU's team")
 	_menu.go_back()
 	await _press(JOY_BUTTON_DPAD_LEFT)
+	_check(_menu._teams.picker.who_plays().is_empty(), "one push back is not playing")
+	await _press(JOY_BUTTON_DPAD_LEFT)
 	_check(not s.away and _menu._teams.who == 0, "and back to the left")
 	_check(Pad.in_words(_menu._teams._left.text) == "Circle  Back" and Pad.in_words(_menu._teams._next.text) == "X  Lock in", "shows Circle and Cross")
 	Pad.on = false

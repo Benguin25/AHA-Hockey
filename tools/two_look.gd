@@ -101,16 +101,34 @@ func _pick() -> void:
 	s.away = false
 	s.team = 0
 	s.foe = 1
-	# With the mouse on PLAY, and then a controller.
 	teams.hand = LocalInput.KEYS
 	teams.gather()
+	_check(teams.picker.who_plays().is_empty() and teams._next.disabled, "nobody plays yet")
 	await _button(0, JOY_BUTTON_DPAD_DOWN)
-	_check(s.holding == ([MADE_UP] as Array[int]) and s.team == League.next(0, 1) and s.foe == 1, "he takes the place of the mouse and picks at once: %s" % [s.holding])
+	await _button(0, JOY_BUTTON_A)
+	_check(s.team == 0 and s.foe == 1 and not teams._locked[0] and menu._page == Menu.Page.TEAMS, "in the middle he picks nothing")
+	await _ticks(30)
+	await _picture("sides_middle")
+	# The mouse joins the team it clicks on, and the space between the crests is not playing.
+	teams.hand = LocalInput.KEYS
+	teams._halves[1].arrows[1].pressed.emit()
+	_check(s.holding == ([LocalInput.KEYS] as Array[int]) and s.away and s.team == League.next(1, 1), "the mouse clicks on a team and has it")
+	teams._go_to(0)
+	_check(s.holding.is_empty() and teams.picker.who_plays().is_empty(), "and goes back to not playing")
+	s.take_side(false)
+	s.team = 0
+	s.foe = 1
+	teams.refresh()
+	await _button(0, JOY_BUTTON_DPAD_LEFT)
+	await _button(0, JOY_BUTTON_DPAD_DOWN)
+	_check(s.holding == ([MADE_UP] as Array[int]) and s.team == League.next(0, 1) and s.foe == 1, "he pushes himself to the left and picks: %s" % [s.holding])
 	await _ticks(30)
 	await _picture("sides_0")
 	await _button(1, JOY_BUTTON_A)
 	_check(not teams._locked[0] and menu._page == Menu.Page.TEAMS, "without a side he cannot go on")
 	var left: int = s.team
+	await _button(0, JOY_BUTTON_DPAD_RIGHT)
+	_check(s.holding.is_empty() and teams.picker.chip_of(MADE_UP).place == 0, "one push back is not playing")
 	await _button(0, JOY_BUTTON_DPAD_RIGHT)
 	_check(s.away and s.team == 1 and s.foe == left, "to the right he has the team that was there")
 	await _button(0, JOY_BUTTON_RIGHT_SHOULDER)
@@ -133,7 +151,10 @@ func _pick() -> void:
 	_check(s.sharing == GameSettings.Sharing.OFF and s.away and teams.who == 1, "and leaves again")
 	await _button(0, JOY_BUTTON_B)
 	await _button(0, JOY_BUTTON_DPAD_LEFT)
+	await _button(0, JOY_BUTTON_DPAD_LEFT)
 	await _button(1, JOY_BUTTON_DPAD_RIGHT)
+	await _button(2, JOY_BUTTON_DPAD_LEFT)
+	_check(teams.picker.chip_of(MADE_UP + 2).place == 0, "a third one has no room")
 	_check(s.sharing == GameSettings.Sharing.VERSUS and s.holding == ([MADE_UP, MADE_UP + 1] as Array[int]), "against each other: %s" % [s.holding])
 	s.team = 0
 	s.foe = 1
@@ -141,7 +162,15 @@ func _pick() -> void:
 	await _button(1, JOY_BUTTON_DPAD_DOWN)
 	await _button(1, JOY_BUTTON_DPAD_DOWN)
 	_check(s.team == League.next(0, 1) and s.foe == League.next(League.next(1, 1), 1), "each picks his own team: %d and %d" % [s.team, s.foe])
+	var both := Vector2i(s.team, s.foe)
+	var wears: Vector2i = s.wear
+	await _button(1, JOY_BUTTON_X)
+	_check(s.team == both.x and s.foe != both.y and s.foe != both.x and s.wear == wears, "Square: a random team for him alone, in the same jersey")
+	await _button(2, JOY_BUTTON_X)
+	_check(s.team == both.x, "not for somebody who does not play")
+	s.foe = both.y
 	await _button(1, JOY_BUTTON_A)
+	await _button(1, JOY_BUTTON_X)
 	await _button(1, JOY_BUTTON_DPAD_DOWN)
 	_check(menu._page == Menu.Page.TEAMS and s.foe == League.next(League.next(1, 1), 1), "the second is ready, and it waits")
 	await _ticks(20)
@@ -153,6 +182,7 @@ func _pick() -> void:
 	_check(menu._page == Menu.Page.MATCH, "both ready: on to the match settings")
 	await _button(0, JOY_BUTTON_B)
 	_check(menu._page == Menu.Page.TEAMS and s.sharing == GameSettings.Sharing.VERSUS and not teams._locked[0], "and back, both still there")
+	await _button(0, JOY_BUTTON_DPAD_RIGHT)
 	await _button(0, JOY_BUTTON_DPAD_RIGHT)
 	var right: int = League.next(League.next(1, 1), 1)
 	_check(s.sharing == GameSettings.Sharing.COOP and s.away and s.team == right, "together on the right, with the team that was there")

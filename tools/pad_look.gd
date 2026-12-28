@@ -88,6 +88,7 @@ func _play_menu() -> void:
 	await _button(JOY_BUTTON_A)
 	_check(Pad.on and menu._page == Menu.Page.TEAMS, "A opens the teams")
 	_check(_main.settings.sharing == GameSettings.Sharing.OFF, "one alone")
+	await _button(JOY_BUTTON_DPAD_LEFT)
 	var who: int = menu._teams.who
 	var wear: int = _main.settings.wear[who]
 	await _button(JOY_BUTTON_RIGHT_SHOULDER)
