@@ -385,6 +385,9 @@ extends Resource
 ## He has this long to pass before he covers it, and the puck leaves this far in front of him.
 @export_range(0.5, 6, 0.1) var goalie_hold_time: float
 @export_range(0.5, 2, 0.05) var goalie_let_go: float
+## Taken off for one more skater: how fast he skates, and how close to the gate is off.
+@export_range(3, 12, 0.1) var pull_speed: float
+@export_range(0.5, 4, 0.1) var pull_reach: float
 ## The computer's goalie: seconds between looks, how close an opponent makes him
 ## cover it, and the room a pass needs.
 @export_range(0.1, 2, 0.05) var goalie_look_time: float

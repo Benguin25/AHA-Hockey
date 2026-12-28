@@ -11,7 +11,8 @@ const TYPES: Array[StringName] = [
 	SimEvent.PERIOD_START, SimEvent.PERIOD_END, SimEvent.GAME_END, SimEvent.TOUCH, SimEvent.BODY,
 	SimEvent.ARM_UP, SimEvent.PENALTY, SimEvent.PENALTY_OVER, SimEvent.SOLO_SET, SimEvent.SOLO_DONE,
 	SimEvent.GLASS_BREAK, SimEvent.OVER_BOARDS, SimEvent.BACK_ON, SimEvent.GOALIE_DOWN, SimEvent.INJURY, SimEvent.SUBSTITUTE,
-	SimEvent.FIGHT_OFFER, SimEvent.FIGHT_START, SimEvent.FIGHT_OVER, SimEvent.PUNCH, SimEvent.GOALIE_HOLD, SimEvent.CELLY, SimEvent.TOGETHER, SimEvent.CARRY, SimEvent.STICK_LOST, SimEvent.STICK_FOUND]
+	SimEvent.FIGHT_OFFER, SimEvent.FIGHT_START, SimEvent.FIGHT_OVER, SimEvent.PUNCH, SimEvent.GOALIE_HOLD, SimEvent.CELLY, SimEvent.TOGETHER, SimEvent.CARRY, SimEvent.STICK_LOST, SimEvent.STICK_FOUND,
+	SimEvent.GOALIE_CALL, SimEvent.GOALIE_OUT, SimEvent.GOALIE_BACK]
 const DETAILS: Array[String] = [
 	"", "wrist", "slap", "one_timer", "pass", "saucer", "won", "missed", "down", "stagger",
 	"body", "pads", "glove", "blocker", "bobble", "deflect",
@@ -20,7 +21,7 @@ const DETAILS: Array[String] = [
 	"offside", "icing", "penalty", "shootout", "penalty_shot", "scored",
 	"smash", "bench", "glass", "injury", "cross", "slash", "cross_checking", "slashing",
 	"landed", "blocked", "grab", "knockout", "decision",
-	"fight", "on", "no", "stretcher", "walk", "over_glass", "over_bench", "delay_of_game"]
+	"fight", "on", "no", "stretcher", "walk", "over_glass", "over_bench", "delay_of_game", "auto"]
 const SIZE: int = 18
 const MOST: int = 32
 ## One message with the snapshot in it stays under this many bytes, so it travels as one packet

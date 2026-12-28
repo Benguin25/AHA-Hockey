@@ -73,6 +73,8 @@ func follow_play(sim: MatchSim) -> void:
 			skater = e.skater
 		elif e.type == SimEvent.FACEOFF_SET:
 			_line_up(sim)
+	if sim.solo == null and GoaliePull.is_leaving(sim, skater):
+		skater = _closest(sim, skater)
 	if not mates.is_empty() and is_watching(sim):
 		skater = _closest(sim, skater)
 
@@ -90,7 +92,7 @@ func _line_up(sim: MatchSim) -> void:
 	if best < 0 and skater in taken:
 		# Nobody left on the ice: he watches as one who is not out there.
 		for s: SkaterState in sim.skaters:
-			if s.team == team and s.id not in taken:
+			if s.team == team and s.id not in taken and s.id not in sim.extras:
 				best = s.id
 	if best >= 0:
 		skater = best
@@ -141,7 +143,7 @@ func _nearest(sim: MatchSim, taken: Array[int]) -> int:
 	var best: int = -1
 	var best_gap: float = INF
 	for s: SkaterState in sim.active:
-		if s.team != team or s.place != SkaterState.Place.ICE or s.id in taken:
+		if s.team != team or s.place != SkaterState.Place.ICE or s.id in taken or GoaliePull.is_leaving(sim, s.id):
 			continue
 		var gap: float = s.pos.distance_to(sim.puck.flat_pos())
 		if s.stickless:

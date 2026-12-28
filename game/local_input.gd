@@ -11,7 +11,7 @@ signal device_changed
 const PRESSES: Array[StringName] = [&"shoot", &"pass_puck", &"stick_move", &"stick_lift", &"toe_drag", &"spin", &"one_hand"]
 ## Held whenever they are down.
 const HOLDS: Array[StringName] = [&"skate_up", &"skate_left", &"skate_down", &"skate_right", &"sprint", &"backwards", &"protect",
-	&"call_puck", &"celly_1", &"celly_2", &"celly_3", &"celly_4"]
+	&"call_puck", &"pull_goalie", &"celly_1", &"celly_2", &"celly_3", &"celly_4"]
 const PAD_FILE: String = "res://tuning/pad.tres"
 ## What only can be, besides the number of one controller.
 const ANY: int = -2
@@ -245,6 +245,9 @@ func read(aim: Vector3, attack_dir: float) -> SkaterInput:
 	input.protect = _is_on(&"protect")
 	# Once a press, however long it is held.
 	input.call_puck = _tapped.has(&"call_puck")
+	input.pull_goalie = _is_on(&"pull_goalie") or on_pad() and _pulls()
+	# That was not for the puck.
+	input.toe_drag = input.toe_drag and not input.pull_goalie
 	for i: int in cellies.size():
 		if _is_on("celly_%d" % (i + 1)):
 			input.celly = cellies[i]
@@ -252,6 +255,17 @@ func read(aim: Vector3, attack_dir: float) -> SkaterInput:
 		_add_sticks(input, attack_dir)
 	_tapped.clear()
 	return input
+
+
+## Both buttons at once, like in Chel.
+func _pulls() -> bool:
+	var pad: int = only if only >= 0 else _device
+	if pad < 0 or not Input.is_joy_button_pressed(pad, Pad.BUTTONS[&"toe_drag"] as JoyButton):
+		return false
+	for button: JoyButton in Pad.PULL:
+		if Input.is_joy_button_pressed(pad, button):
+			return true
+	return false
 
 
 ## Let go of backwards quickly enough with the puck and it was a spin.

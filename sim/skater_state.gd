@@ -69,6 +69,7 @@ var deke_kind: int = 0
 var toe_was_down: bool = false
 var spin_was_down: bool = false
 var one_hand_was_down: bool = false
+var pull_was_down: bool = false
 var protecting: bool = false
 ## Direction to the nearest opponent, for protecting the puck.
 var threat_angle: float = 0.0
@@ -196,6 +197,7 @@ func copy_from(other: SkaterState) -> void:
 	toe_was_down = other.toe_was_down
 	spin_was_down = other.spin_was_down
 	one_hand_was_down = other.one_hand_was_down
+	pull_was_down = other.pull_was_down
 	protecting = other.protecting
 	threat_angle = other.threat_angle
 	one_timer_ready = other.one_timer_ready

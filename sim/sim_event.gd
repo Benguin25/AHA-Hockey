@@ -37,6 +37,11 @@ const FACEOFF_SET := &"faceoff_set"
 const FACEOFF_DROP := &"faceoff_drop"
 const FACEOFF_WON := &"faceoff_won"
 const WHISTLE := &"whistle"
+## Somebody took his goalie off (power 1) or wants him back (0). Detail "auto" if he went by himself.
+const GOALIE_CALL := &"goalie_call"
+## The extra man is on, and the goalie is on his way back to the net.
+const GOALIE_OUT := &"goalie_out"
+const GOALIE_BACK := &"goalie_back"
 const PERIOD_START := &"period_start"
 const PERIOD_END := &"period_end"
 const GAME_END := &"game_end"

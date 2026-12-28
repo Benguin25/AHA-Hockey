@@ -157,8 +157,8 @@ func clear_trail() -> void:
 	_strengths.clear()
 
 
-func track_puck(puck: PuckState) -> void:
-	_points.append(puck.pos)
+func track_puck(puck: PuckState, rink: RinkSpec) -> void:
+	_points.append(NetView.hold(puck.pos, puck.pos, puck.pos, rink, Vector2.ZERO))
 	var free: bool = puck.carrier == PuckState.NOBODY
 	# Below 0 there is no streak at all.
 	_strengths.append(minf(inverse_lerp(TRAIL_SPEED.x, TRAIL_SPEED.y, puck.vel.length()), 1.0) if free else -1.0)

@@ -22,6 +22,7 @@ const USUAL: Dictionary[StringName, Array] = {
 	&"stick_lift": [KEY_E],
 	&"protect": [KEY_F],
 	&"call_puck": [KEY_R],
+	&"pull_goalie": [KEY_G],
 	&"celly_1": [KEY_1],
 	&"celly_2": [KEY_2],
 	&"celly_3": [KEY_3],
@@ -33,7 +34,7 @@ const WORDS: Dictionary[StringName, String] = {
 	&"skate_up": "Skate up", &"skate_left": "Skate left", &"skate_down": "Skate down", &"skate_right": "Skate right",
 	&"sprint": "Sprint", &"backwards": "Skate backwards", &"shoot": "Shoot and body check", &"pass_puck": "Pass and switch player",
 	&"stick_move": "Deke and poke check", &"toe_drag": "Toe drag", &"spin": "Spin move", &"one_hand": "One-hand reach", &"stick_lift": "Saucer pass and stick lift",
-	&"protect": "Protect the puck and accept a fight", &"call_puck": "New practice puck and go to the bench",
+	&"protect": "Protect the puck and accept a fight", &"call_puck": "New practice puck and go to the bench", &"pull_goalie": "Pull the goalie",
 	&"celly_1": "Celly 1", &"celly_2": "Celly 2", &"celly_3": "Celly 3", &"celly_4": "Celly 4",
 	&"skip_lesson": "Skip a lesson", &"next_song": "Next song",
 }

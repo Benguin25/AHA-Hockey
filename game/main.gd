@@ -1237,7 +1237,7 @@ func _show_replay(delta: float) -> void:
 			effects.spray_from(last.skaters[s.id], s)
 		for i: int in stage.goalies.size():
 			_goalie_views[i].remember(stage.goalies[i])
-		effects.track_puck(stage.puck)
+		effects.track_puck(stage.puck, stage.rink)
 		officials.step(stage)
 		for e: SimEvent in stage.events:
 			SkaterView.act(e, stage, _skater_views)
@@ -1296,7 +1296,7 @@ func _tell_everyone(events: Array[SimEvent]) -> void:
 		effects.spray_from(_before_skaters[i], sim.skaters[i])
 	for i: int in sim.goalies.size():
 		_goalie_views[i].remember(sim.goalies[i])
-	effects.track_puck(sim.puck)
+	effects.track_puck(sim.puck, sim.rink)
 	officials.step(sim)
 	box_men.step(sim)
 
@@ -1520,7 +1520,7 @@ func _process(delta: float) -> void:
 ## Everyone and the puck, somewhere between the last tick and this one. Returns
 ## where the puck was drawn.
 func _draw_play(shown: MatchSim, blend: float, delta: float) -> Vector3:
-	var puck_at: Vector3 = _dropped(shown, _before_puck.pos.lerp(shown.puck.pos, blend), blend, delta)
+	var puck_at: Vector3 = _dropped(shown, NetView.hold(_before_puck.pos.lerp(shown.puck.pos, blend), _before_puck.pos, shown.puck.pos, shown.rink, PuckView.size_of(_sim_tuning)), blend, delta)
 	_scene.puck = puck_at
 	_scene.puck_vel = shown.puck.vel
 	_scene.carrier = shown.puck.carrier

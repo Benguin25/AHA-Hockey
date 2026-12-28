@@ -5,6 +5,8 @@ extends RefCounted
 ## turns everything that crosses the wire.
 
 var turned: bool
+## One more for each team at the end, for when its goalie is off.
+const EXTRAS: int = 2
 ## Skaters on the host's team 0 and team 1.
 var sizes: Array[int]
 
@@ -15,13 +17,22 @@ func _init(p_turned: bool, p_sizes: Array[int]) -> void:
 
 
 func count() -> int:
-	return sizes[0] + sizes[1]
+	return sizes[0] + sizes[1] + EXTRAS
+
+
+## The host's team of one of his numbers.
+func host_team(id: int) -> int:
+	var men: int = sizes[0] + sizes[1]
+	return int(id >= sizes[0]) if id < men else id - men
 
 
 ## From the host's number for a skater to ours.
 func skater(id: int) -> int:
 	if not turned or id < 0:
 		return id
+	var men: int = sizes[0] + sizes[1]
+	if id >= men:
+		return men * 2 + 1 - id
 	return id + sizes[1] if id < sizes[0] else id - sizes[0]
 
 

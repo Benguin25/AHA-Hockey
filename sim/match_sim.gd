@@ -19,6 +19,10 @@ var skaters: Array[SkaterState] = []
 ## The ones on the ice. The rest sit in the box or on the bench.
 var active: Array[SkaterState] = []
 var goalies: Array[GoalieState] = []
+## The slot of each team's extra man, for when its goalie is off. Empty in practice.
+var extras: Array[int] = []
+## Off in a friend's copy of the match: only the host's bench decides about goalies.
+var pulls: bool = true
 ## One per team: who does what.
 var plans: Array[TeamPlan] = []
 var puck := PuckState.new()
@@ -108,6 +112,9 @@ func _init(p_rink: RinkSpec, p_tuning: SimTuning, p_config: MatchConfig, seed_va
 	_physics = PuckPhysics.new(rink, tuning)
 	_add_team(0, config.skaters_team_0, config)
 	_add_team(1, config.skaters_team_1, config)
+	if config.goalies and config.periods > 0:
+		for team: int in 2:
+			_add_extra(team)
 	count_players()
 	for team: int in 2:
 		plans.append(TeamPlan.new(team))
@@ -151,11 +158,11 @@ func count_players() -> void:
 		plan.rethink()
 
 
-## Skaters a team has out there, and in all.
+## Skaters a team has out there, and in all. An extra man for the goalie does not count.
 func count_of(team: int) -> int:
 	var men: int = 0
 	for s: SkaterState in active:
-		men += int(s.team == team)
+		men += int(s.team == team and s.id not in extras)
 	return men
 
 
@@ -187,8 +194,11 @@ static func attack_dir(team: int) -> float:
 	return -1.0 if team == 0 else 1.0
 
 
-## One input per skater. An empty slot is played by the AI.
+## One input per skater. An empty slot is played by the AI, and so are the extra men if they are left out.
 func tick(given: Array[SkaterInput]) -> void:
+	if given.size() == skaters.size() - extras.size():
+		given = given.duplicate()
+		given.resize(skaters.size())
 	assert(given.size() == skaters.size())
 	events.clear()
 	tick_count += 1
@@ -202,6 +212,8 @@ func tick(given: Array[SkaterInput]) -> void:
 		for s: SkaterState in skaters:
 			if fight.side_of(s.id) < 0:
 				inputs[s.id] = SkaterInput.new()
+	GoaliePull.listen(self, inputs)
+	GoaliePull.steer(self, inputs)
 	var cheering: bool = Celly.is_on(self)
 	if cheering:
 		Celly.steer(self, inputs)
@@ -228,6 +240,8 @@ func tick(given: Array[SkaterInput]) -> void:
 				_run_clock()
 				if phase == Phase.PLAY and shifts != null:
 					shifts.step(self, inputs)
+				if phase == Phase.PLAY:
+					GoaliePull.step(self)
 				if phase == Phase.PLAY:
 					Fight.in_play(self, inputs)
 		Phase.DEAD:
@@ -360,8 +374,14 @@ func arrange(places: PackedVector2Array, holder: int) -> void:
 	dead_timer = 0.0
 	_stuck_clock = 0.0
 	for s: SkaterState in skaters:
-		s.pos = places[s.id]
 		_rest(s)
+		if s.id in extras:
+			GoaliePull._sit(self, s)
+		else:
+			s.pos = places[s.id]
+	for g: GoalieState in goalies:
+		g.out = GoalieState.Out.IN
+		g.by_hand = false
 	_reset_puck()
 	if holder != PuckState.NOBODY:
 		_give_puck(skaters[holder])
@@ -448,6 +468,7 @@ func _wait_for_restart(inputs: Array[SkaterInput]) -> void:
 			faceoff_spot = Vector2.ZERO
 			if shifts != null:
 				shifts.rest_all(self)
+			GoaliePull.forget(self)
 			emit(SimEvent.PERIOD_START, puck.pos, -1, float(period))
 		_set_faceoff(faceoff_spot)
 
@@ -469,7 +490,7 @@ func _next_try() -> void:
 	var team: int = shootout.next_team()
 	var mates: Array[SkaterState] = []
 	for s: SkaterState in skaters:
-		if s.team == team:
+		if s.team == team and s.id not in extras:
 			mates.append(s)
 	_start_solo(mates[shootout.tries[team].size() % mates.size()].id, true)
 
@@ -482,6 +503,8 @@ func _start_solo(shooter: int, for_shootout: bool) -> void:
 	ice_clear = false
 	carried = -1
 	Smash.send_in(self)
+	GoaliePull.forget(self)
+	GoaliePull.at_stop(self)
 	var watching: Array[int] = [0, 0]
 	for s: SkaterState in skaters:
 		s.stand_ready(0.0)
@@ -492,7 +515,7 @@ func _start_solo(shooter: int, for_shootout: bool) -> void:
 			s.stamina = 1.0
 			s.winded = false
 			s.deke_wait = 0.0
-		elif s.place != SkaterState.Place.BOX:
+		elif s.place != SkaterState.Place.BOX and s.id not in extras:
 			# Along the boards in front of his own bench.
 			s.place = SkaterState.Place.ASIDE
 			s.pos = Vector2(rink.bench_x(-tuning.skater_radius * 2.0), -attack_dir(s.team) * (2.0 + 1.6 * watching[s.team]))
@@ -579,7 +602,7 @@ func _clear_ice() -> void:
 
 ## The gate he leaves by.
 func bench_spot(s: SkaterState) -> Vector2:
-	return Vector2(rink.bench_x(-tuning.skater_radius * 2.0), -attack_dir(s.team) * (2.0 + 1.6 * (s.id if s.team == 0 else s.id - config.skaters_team_0)))
+	return Vector2(rink.bench_x(-tuning.skater_radius * 2.0), -attack_dir(s.team) * (2.0 + 1.6 * (0 if s.id in extras else s.id if s.team == 0 else s.id - config.skaters_team_0)))
 
 
 ## The referee's whistle.
@@ -623,6 +646,7 @@ func _set_faceoff(spot: Vector2) -> void:
 	if shifts != null:
 		shifts.at_stop(self)
 	ref.line_up(self)
+	GoaliePull.at_stop(self)
 	var homes: PackedVector2Array = _faceoff_homes()
 	for s: SkaterState in active:
 		var home: Vector2 = homes[s.id]
@@ -662,6 +686,9 @@ func _faceoff_homes() -> PackedVector2Array:
 			tuning.faceoff_gap if place == 0 else config.start_back)
 		if place > 0 and place <= config.faceoff_spots.size():
 			offset = config.faceoff_spots[place - 1]
+		if s.id in extras:
+			# Behind the others.
+			offset = Vector2(0.0, config.start_back * 2.0)
 		homes[s.id] = _on_the_ice(faceoff_spot + offset * Vector2(1.0, -attack_dir(s.team)))
 	return homes
 
@@ -1034,7 +1061,7 @@ func _goalie_poke() -> void:
 		return
 	var foe: SkaterState = skaters[puck.carrier]
 	for g: GoalieState in goalies:
-		if g.team == foe.team or g.knocked_left > 0.0 or absf(puck.pos.z) > rink.goal_line_z():
+		if g.team == foe.team or g.knocked_left > 0.0 or not g.in_net() or absf(puck.pos.z) > rink.goal_line_z():
 			continue
 		if puck.flat_pos().distance_to(g.pos) > tuning.goalie_poke_reach or g.pos.y * puck.pos.z < 0.0:
 			continue
@@ -1065,7 +1092,7 @@ func _goalie_hold() -> void:
 			_catch(goalies[hit.team])
 			return
 	for g: GoalieState in goalies:
-		var reachable: bool = (puck.carrier == PuckState.NOBODY and g.knocked_left == 0.0
+		var reachable: bool = (puck.carrier == PuckState.NOBODY and g.knocked_left == 0.0 and g.in_net()
 			and puck.flat_pos().distance_to(g.pos) < tuning.cover_reach
 			and puck.pos.y < tuning.pickup_height
 			and absf(puck.pos.z) < rink.goal_line_z()
@@ -1136,6 +1163,7 @@ func _score_goal(end: int) -> void:
 		_end_solo(team == skaters[solo.shooter].team)
 		return
 	ref.on_goal(self, team)
+	GoaliePull.forget(self)
 	score[team] += 1
 	if puck.carrier != PuckState.NOBODY:
 		release_puck(skaters[puck.carrier])
@@ -1175,6 +1203,20 @@ func _add_team(team: int, count: int, config: MatchConfig) -> void:
 		_brains.append(SkaterBrain.new())
 		meet_tick.append(-1)
 		meet_spot.append(Vector3.ZERO)
+
+
+func _add_extra(team: int) -> void:
+	var s := SkaterState.new()
+	s.id = skaters.size()
+	s.team = team
+	s.man = roster_of(team)
+	s.place = SkaterState.Place.BENCH
+	s.pos = Vector2(rink.bench_x(rink.box_outside), -attack_dir(team) * 2.0)
+	extras.append(s.id)
+	skaters.append(s)
+	_brains.append(SkaterBrain.new())
+	meet_tick.append(-1)
+	meet_spot.append(Vector3.ZERO)
 
 
 ## Who shoots left, as places on each team's roster.

@@ -38,6 +38,9 @@ var rink: RinkSpec
 ## Flattened by a shot: his spot and how long he stays there, from the sim.
 var _spot := Vector2.ZERO
 var _end: float = 1.0
+## Skating to the bench or back, and how much of that is in his legs.
+var _skates: bool = false
+var _stride: float = 0.0
 var _knocked: float = 0.0
 var _doll: Ragdoll
 var _launch: float = 0.0
@@ -73,6 +76,8 @@ func remember(g: GoalieState) -> void:
 	_spot = g.pos
 	_end = g.end
 	_knocked = g.knocked_left
+	_skates = g.out != GoalieState.Out.IN
+	visible = g.out != GoalieState.Out.OUT
 	_wind = clampf(g.pass_charge * 3.0, 0.0, 1.0)
 	_look = Vector2(_look.y, g.facing)
 	_drops = Vector2(_drops.y, g.drop)
@@ -131,7 +136,8 @@ func show_state(blend: float, puck: Vector3, dt: float) -> void:
 	_last = position
 	_slide = lerpf(_slide, clampf(moved.x, -5.0, 5.0), 1.0 - exp(-12.0 * dt))
 	_speed = lerpf(_speed, minf(moved.length(), 5.0), 1.0 - exp(-12.0 * dt))
-	_beat += _speed * 1.1 * dt
+	_stride = lerpf(_stride, 1.0 if _skates else 0.0, 1.0 - exp(-6.0 * dt))
+	_beat += _speed * lerpf(1.1, 0.28, _stride) * dt
 	_jolt *= exp(-7.0 * dt)
 	_hug = lerpf(_hug, 1.0 if holding else 0.0, 1.0 - exp(-9.0 * dt))
 	_mood = lerpf(_mood, _mood_goal, 1.0 - exp(-4.0 * dt))
@@ -174,6 +180,9 @@ func show_state(blend: float, puck: Vector3, dt: float) -> void:
 		# Moving across, one skate reaches while the other pushes, then they close up.
 		var reach: float = shuffle * 0.13 * side
 		var stand := Vector3(foot.x + side * 0.05 + reach, 0.15 + 0.05 * maxf(sin(_beat * TAU + i * PI), 0.0) * clampf(_speed / 2.0, 0.0, 1.0), foot.z + 0.02)
+		# Long pushes back and out while he skates.
+		var kick: float = sin(_beat * TAU + i * PI) * _stride * clampf(_speed / 3.0, 0.0, 1.0)
+		stand += Vector3(side * 0.10 * maxf(-kick, 0.0) - reach * _stride, 0.10 * maxf(-kick - 0.4, 0.0), -0.34 * kick)
 		var out: float = maxf(absf(foot.x - top.x), 0.30)
 		var lying := Vector3(top.x + side * (out + 0.16), 0.12, foot.z + 0.10)
 		var ankle: Vector3 = stand.lerp(lying, drop)

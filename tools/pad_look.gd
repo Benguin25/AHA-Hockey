@@ -39,6 +39,13 @@ func _button(which: JoyButton) -> void:
 		await _frames(2)
 
 
+func _hold(which: JoyButton, down: bool) -> void:
+	var e := InputEventJoypadButton.new()
+	e.button_index = which
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
 func _axis(which: JoyAxis, value: float) -> void:
 	var e := InputEventJoypadMotion.new()
 	e.axis = which
@@ -105,6 +112,11 @@ func _play_menu() -> void:
 	menu.name_keys()
 	menu._show(Menu.Page.CONTROLS)
 	await _picture("controls")
+	Pad.on = false
+	menu.name_keys()
+	await _picture("controls_keys")
+	Pad.on = true
+	menu.name_keys()
 
 
 func _play_game() -> void:
@@ -158,6 +170,17 @@ func _play_game() -> void:
 				to = e.other
 	_check(to == 1, "the trigger passes to the man he points at, not %d" % to)
 	_axis(JOY_AXIS_LEFT_X, 0.0)
+	for other: JoyButton in Pad.PULL:
+		var before: bool = sim.goalies[0].by_hand
+		_hold(other, true)
+		await _ticks(4)
+		_check(sim.goalies[0].by_hand == before, "%d alone leaves the goalie" % other)
+		_hold(JOY_BUTTON_LEFT_SHOULDER, true)
+		await _ticks(20)
+		_check(sim.goalies[0].by_hand != before, "with the left bumper it calls him")
+		_hold(other, false)
+		_hold(JOY_BUTTON_LEFT_SHOULDER, false)
+		await _ticks(4)
 	_main.hud.ask_celly(true)
 	_main.hud.notice(Hud.skip_words(), 0.5, true)
 	await _frames(3)

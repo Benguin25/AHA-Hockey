@@ -239,6 +239,8 @@ static func _collide_net(s: SkaterState, rink: RinkSpec, t: SimTuning, end: floa
 
 
 static func collide_goalie(s: SkaterState, g: GoalieState, t: SimTuning) -> float:
+	if not g.in_net():
+		return 0.0
 	var away: Vector2 = s.pos - g.pos
 	var overlap: float = t.skater_radius + t.goalie_body_radius - away.length()
 	if overlap <= 0.0 or away.length() < 0.0001:

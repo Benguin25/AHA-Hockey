@@ -21,6 +21,9 @@ static func step(g: GoalieState, sim: MatchSim, level: AiLevel, rng: RandomNumbe
 	if sim.held_by == g.team and sim.phase != MatchSim.Phase.FACEOFF:
 		_hold_it(g, t, dt, sim.phase != MatchSim.Phase.PLAY)
 		return
+	if g.out != GoalieState.Out.IN:
+		_skate(g, sim, dt)
+		return
 	var late: float = level.goalie_reaction + (level.goalie_screen_delay if g.screened else 0.0)
 	var delay: int = roundi(late / dt)
 	var seen: Vector3 = g.seen_pos(sim.tick_count, delay)
@@ -66,6 +69,27 @@ static func step(g: GoalieState, sim: MatchSim, level: AiLevel, rng: RandomNumbe
 	place_parts(g, t)
 
 
+## To the bench or back, as fast as the pads let him.
+static func _skate(g: GoalieState, sim: MatchSim, dt: float) -> void:
+	var t: SimTuning = sim.tuning
+	if g.out == GoalieState.Out.OUT:
+		return
+	var home := Vector2(0.0, (sim.rink.goal_line_z() - t.goalie_out_near) * g.end)
+	var to: Vector2 = home if g.out == GoalieState.Out.COMING else GoaliePull.gate(sim, g.team)
+	g.vel = g.vel.move_toward(((to - g.pos) * STEER).limit_length(t.pull_speed), t.goalie_acceleration * dt)
+	g.pos += g.vel * dt
+	g.reading = false
+	g.drop = move_toward(g.drop, 0.0, dt / t.goalie_recover_time)
+	if g.vel.length() > 0.5:
+		g.facing = rotate_toward(g.facing, g.vel.angle(), deg_to_rad(t.goalie_turn_rate) * dt)
+	var rest: Array[Vector2] = _rest_hands(g, t)
+	for i: int in 2:
+		g.hands[i] = g.hands[i].move_toward(rest[i], t.goalie_reach * dt / t.goalie_recover_time)
+	place_parts(g, t)
+	if g.out == GoalieState.Out.COMING and g.pos.distance_to(home) < t.pull_reach:
+		g.out = GoalieState.Out.IN
+
+
 ## Up on his feet with the puck in his glove, looking for somebody. Down on top
 ## of it once he has covered it.
 static func _hold_it(g: GoalieState, t: SimTuning, dt: float, covered: bool) -> void:
@@ -83,6 +107,10 @@ static func _hold_it(g: GoalieState, t: SimTuning, dt: float, covered: bool) -> 
 ## Puts him in his stance in the middle of the net.
 static func reset(g: GoalieState, sim: MatchSim) -> void:
 	var t: SimTuning = sim.tuning
+	if g.out == GoalieState.Out.OUT:
+		GoaliePull.park(sim, g)
+		return
+	g.out = GoalieState.Out.IN
 	g.pos = Vector2(0.0, (sim.rink.goal_line_z() - t.goalie_out_near) * g.end)
 	g.vel = Vector2.ZERO
 	g.facing = Vector2(0.0, -g.end).angle()

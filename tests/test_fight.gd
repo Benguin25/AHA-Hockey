@@ -110,8 +110,9 @@ func _hit_in_play(will: bool) -> MatchSim:
 func _tick_team(sim: MatchSim, ai: bool, press: int) -> void:
 	var inputs: Array[SkaterInput] = _idle(sim)
 	if ai:
-		for i: int in range(3, 6):
-			inputs[i] = null
+		for s: SkaterState in sim.skaters:
+			if s.team == 1:
+				inputs[s.id] = null
 	if press >= 0:
 		inputs[press].protect = true
 	sim.tick(inputs)

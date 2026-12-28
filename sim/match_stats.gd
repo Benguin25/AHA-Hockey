@@ -4,7 +4,7 @@ extends RefCounted
 
 ## A goal this soon after a save or post is a rebound.
 const REBOUND_TIME: float = 2.5
-const MOMENTS: Array[StringName] = [SimEvent.GLASS_BREAK, SimEvent.OVER_BOARDS, SimEvent.GOALIE_DOWN, SimEvent.INJURY, SimEvent.FIGHT_OFFER, SimEvent.FIGHT_OVER]
+const MOMENTS: Array[StringName] = [SimEvent.GLASS_BREAK, SimEvent.OVER_BOARDS, SimEvent.GOALIE_DOWN, SimEvent.INJURY, SimEvent.FIGHT_OFFER, SimEvent.FIGHT_OVER, SimEvent.GOALIE_OUT]
 
 var shots: Array[int] = [0, 0]
 ## Shots that were saved or went in.
@@ -86,6 +86,8 @@ func _count(e: SimEvent, sim: MatchSim) -> void:
 	if e.type in MOMENTS or e.detail in ["smash", "cross", "slash"]:
 		var word: String = String(e.type) if e.type in MOMENTS else e.detail
 		moments[word] = moments.get(word, 0) + 1
+	if e.type == SimEvent.GOAL and not sim.goalies.is_empty() and not sim.goalies[1 - e.team].in_net():
+		moments["empty_net"] = moments.get("empty_net", 0) + 1
 	match e.type:
 		SimEvent.SHOT:
 			if sim.shootout != null:

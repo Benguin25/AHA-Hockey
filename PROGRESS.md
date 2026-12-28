@@ -35,7 +35,7 @@
 - **Ben's overnight list after 0.26 (0 to 100 sliders, celly popup, glass, stretcher, controller):** version 0.27.0, protocol 23. See below. Waiting for Ben to play it.
 - **Ben's list after 0.27 (controller menus, Back buttons, louder scale, puck over the glass, clear faceoffs, silly injuries):** version 0.28.0, protocol 24. See below. Waiting for Ben to play it.
 - **The rest of that list (Mixamo falls and injuries, lost sticks and helmets, 12 cellies, team celebrations, tap L2 to spin, two people on one PC):** version 0.29.0, protocol 25. See below. Waiting for Ben to play it.
-- **Ben's list after 0.29 (pick sides with controllers, two-player camera and stick, faceoff buttons, X to skip, sticks in replays):** version 0.30.0, protocol 26. See below. Waiting for Ben to play it.
+- **Ben's list after 0.29 (pick sides with controllers, two-player camera and stick, faceoff buttons, X to skip, sticks in replays, pulled goalie, goal replays):** version 0.30.0, protocol 26. See below. Waiting for Ben to play it.
 - **Steam or Epic:** Ben would probably sell it, but that is for later. The names and the numbers taken from real players would be a legal risk then. He said to leave both as they are for now.
 - **Order from here:** Ben's feedback, the two-house test for 5.
 
@@ -50,6 +50,9 @@ Protocol 26 (the pile-on is gone), so everybody needs the new game.
 - **X to skip:** Godot's `ui_accept` has no controller button on it, so X never skipped anything. `Main._is_skip`.
 - **Missing sticks in replays:** a stick thrown aside for a fight or a dance stayed thrown aside when a replay started. `SkaterView.calm_down` gives it back. Somebody who really lost his has none in the replay either.
 - **End of a period:** the last ten seconds in big numbers with a beep each, tenths on the clock, then a long horn, "END OF 1ST" and the table after 1.9 s. Sounds from `tools/make_sounds.py`; running it again also changes the bytes of the old ones, so put those back with git.
+- **Pulled goalie:** `sim/goalie_pull.gd`. By hand (L1 + touchpad or Create, LB + View, G), and by himself on a delayed penalty or an injury to the other team. Each team's extra man has his own slot behind all the others in `sim.skaters` (`sim.extras`), sitting on the bench until then. `count_of` leaves him out, so power plays and icing work as before. If he gets a penalty he trades slots with a teammate. He never fights. On a friend's PC only the host decides (`sim.pulls`).
+- **Puck through the mesh:** the puck stops in a square box, but the net is drawn round and leaning in, so high shots showed up outside it. `NetView.hold` now draws a puck that is in the net inside the netting, live and in replays. Play is the same.
+- **Goal replay camera:** high behind the net on the far side from the shot, zoomed in on the shooter and opening up as the puck comes (`CameraShots.BEHIND_NET`, `NET_LENS`). Compared on the same goals with the old one and two others: `tools/goal_look.tscn`.
 - **Shootout test:** 32 shootouts, was 8. With 8 it failed by luck (8 of 62). Over 1200 tries: 19.1% before this round, 19.6% now.
 - **Gone:** the thumbs up on the stretcher and the pile-on after a goal (both looked bad). The crowd still claps for a man carried off. The jump and the fist bumps along the bench stay.
 
@@ -59,7 +62,21 @@ Protocol 26 (the pile-on is gone), so everybody needs the new game.
 | `carry_thumb_chance` | 0.5 | gone |
 | `celly_pile` | 3.2 | gone |
 | `period_pause` | 3.0 s | 5.0 s |
+| Goal replay camera `BEHIND_NET` (aside, up, back) | 2.3, 1.75, 2.35 | 0.9, 2.9, 2.6 |
+| New: pulled goalie | | `pull_speed` 8.0 m/s, `pull_reach` 1.6 m |
 | Injuries at 75 (Arcade), `injury_chance` | 1.4 times (35%) | 1.05 times (26%) |
+
+| Pro v Pro | Arcade, 120 games | Sim, 40 games |
+|---|---|---|
+| Goals per team | 3.8 | 3.74 |
+| Saves | 76.5% | 76.9% (target 78, both just under, as in 0.29) |
+| Passes | 68.9% | 69.4% |
+| Puck still, longest | 1.63 s | 1.63 s |
+| Bad numbers, unfinished games | 0 | 0 |
+
+A goalie comes off by himself about once every two Arcade games, and in the 80 games where it was counted nobody scored into an empty net. So the pulled goalie is not why saves are low.
+
+**Not checked:** a pulled goalie in a real online game between two PCs (only the messages are tested), and L1 + touchpad on a real controller (a made-up one works).
 
 ## The private repo (2026-12-28)
 
@@ -995,6 +1012,7 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 
 ## Later (ideas, not built)
 
+- The computer pulls its goalie when it is a goal down in the last minute. Now it only does so on delayed penalties and injuries.
 - The backup goalie starts some games, or comes in when the starter lets in too many.
 - Picking your own lines, and seeing them on the roster page.
 - Be a Pro as a goalie. Awards and records (Ben: not now).

@@ -26,7 +26,7 @@ static func chance(sim: MatchSim, from: Vector2, team: int) -> float:
 	var worth: float = pow(view, 1.5) * 1.6
 	if not sim.goalies.is_empty():
 		var g: GoalieState = sim.goalies[1 - team]
-		var off_line: float = Geometry2D.get_closest_point_to_segment(g.pos, from, net).distance_to(g.pos)
+		var off_line: float = Geometry2D.get_closest_point_to_segment(g.pos, from, net).distance_to(g.pos) if g.in_net() else INF
 		worth += sim.ai.open_net_value * clampf(off_line - 0.2, 0.0, 1.0) * minf(view * 4.0, 1.0)
 	var room: float = lane_room(sim, from, net, sim.tuning.wrist_speed_max, team)
 	if room < sim.tuning.skater_radius:

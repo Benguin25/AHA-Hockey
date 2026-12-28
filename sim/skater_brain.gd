@@ -253,7 +253,7 @@ func _pick_target(sim: MatchSim, s: SkaterState) -> Vector3:
 	var best_room: float = -INF
 	for spot: Vector2 in TARGETS:
 		var room: float = sim.rng.randf_range(0.0, 0.25)
-		if not sim.goalies.is_empty():
+		if not sim.goalies.is_empty() and sim.goalies[1 - s.team].in_net():
 			var g: GoalieState = sim.goalies[1 - s.team]
 			var target := Vector2(spot.x * sim.rink.net_width * 0.5, net.y)
 			room += Geometry2D.get_closest_point_to_segment(g.pos, from, target).distance_to(g.pos)

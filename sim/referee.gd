@@ -225,6 +225,7 @@ func on_stop(sim: MatchSim) -> void:
 	offside = [false, false]
 	_fresh = true
 	for p: Penalty in delayed:
+		GoaliePull.hand_over(sim, p)
 		if p.free_shot:
 			sim.emit(SimEvent.PENALTY, sim.on_ice(sim.skaters[p.skater].pos), p.skater, 0.0, p.kind, p.team, shot_for)
 			continue
@@ -311,7 +312,7 @@ func line_up(sim: MatchSim) -> void:
 static func _in_order(sim: MatchSim, team: int) -> Array[SkaterState]:
 	var men: Array[SkaterState] = []
 	for s: SkaterState in sim.skaters:
-		if s.team == team:
+		if s.team == team and s.id not in sim.extras:
 			men.append(s)
 	if sim.config.short_order.size() != men.size():
 		return men

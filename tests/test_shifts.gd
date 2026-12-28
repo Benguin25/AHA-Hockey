@@ -42,6 +42,9 @@ func _whole_games(size: int) -> void:
 			sim.tick(inputs)
 			var seen: Dictionary[Vector2i, bool] = {}
 			for s: SkaterState in sim.skaters:
+				if s.id in sim.extras and s.place == SkaterState.Place.BENCH:
+					# Nobody is him until his goalie goes off.
+					continue
 				var who := Vector2i(s.team, s.man)
 				check(not seen.has(who), "man %s is on twice" % who)
 				seen[who] = true

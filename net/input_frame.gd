@@ -18,6 +18,7 @@ var assist: bool = false
 var keep_puck: bool = false
 ## Which celebration he asks for: Celly.Kind.
 var celly: int = 0
+var pull_goalie: bool = false
 ## In the order of Press: is it down now.
 var down: Array[bool] = [false, false, false, false, false, false, false]
 var counts: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0]
@@ -36,6 +37,7 @@ static func take(input: SkaterInput, switched: bool, last: InputFrame) -> InputF
 	f.assist = input.assist
 	f.keep_puck = input.keep_puck
 	f.celly = input.celly
+	f.pull_goalie = input.pull_goalie
 	f.down = [input.shoot, input.pass_puck, input.saucer, input.deke, input.toe_drag, input.spin, input.one_hand]
 	f.counts = last.counts.duplicate()
 	for i: int in f.down.size():
@@ -64,6 +66,7 @@ func write(p: Packet, side: Side) -> void:
 		bits |= int(down[i]) << _bit(i)
 	bits |= (celly & 7) << 9 | (celly >> 3) << 14 | int(assist) << 12 | int(keep_puck) << 13
 	p.put_u16(bits)
+	p.put_u8(int(pull_goalie))
 	for i: int in PRESSES:
 		p.put_u8(counts[i])
 
@@ -78,6 +81,7 @@ static func read(p: Packet, p_number: int) -> InputFrame:
 	f.aim.y = clampf(p.get_pos(), 0.0, 5.0)
 	f.aim.z = p.get_pos()
 	var bits: int = p.get_u16()
+	f.pull_goalie = p.get_u8() == 1
 	f.sprint = bits & 1 != 0
 	f.protect = bits & 2 != 0
 	f.backward = bits & 4 != 0

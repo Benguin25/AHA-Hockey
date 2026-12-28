@@ -12,6 +12,8 @@ const TRIGGER_AT: float = 0.4
 const SONY: int = 0x054c
 const SONY_NAMES: Array[String] = ["ps3", "ps4", "ps5", "sony", "playstation", "dualsense", "dualshock"]
 const ACCEPT: JoyButton = JOY_BUTTON_A
+## With the toe drag button held. The touchpad, or View where there is none.
+const PULL: Array[JoyButton] = [JOY_BUTTON_TOUCHPAD, JOY_BUTTON_BACK]
 const BACK: JoyButton = JOY_BUTTON_B
 const SPRINT: JoyButton = JOY_BUTTON_LEFT_STICK
 
@@ -104,6 +106,8 @@ static func named(action: StringName) -> String:
 		return "Tap " + name_of(BUTTONS[&"backwards"])
 	if action == &"accept":
 		return name_of(ACCEPT)
+	if action == &"pull_goalie":
+		return "%s + %s" % [name_of(BUTTONS[&"toe_drag"]), ["View", "Touchpad"][make]]
 	if action == &"saucer":
 		return name_of(BUTTONS[&"stick_move"])
 	return name_of(BUTTONS[action]) if BUTTONS.has(action) else ""

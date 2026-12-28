@@ -29,7 +29,7 @@ func update(sim: MatchSim) -> void:
 	_wait -= MatchSim.DT
 	var mine: Array[SkaterState] = []
 	for s: SkaterState in sim.active:
-		if s.team == team and not s.stickless and (sim.shifts == null or not sim.shifts.is_leaving(s.id)):
+		if s.team == team and not s.stickless and (sim.shifts == null or not sim.shifts.is_leaving(s.id)) and not GoaliePull.is_leaving(sim, s.id):
 			mine.append(s)
 	if mine.is_empty():
 		return

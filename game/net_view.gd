@@ -57,6 +57,32 @@ func build(rink: RinkSpec, end: float) -> void:
 	_build_netting(base, shelf)
 
 
+## Where to draw a puck that is in a net. The game stops it in a square box, and the
+## netting is round and leans in towards the top, so a high shot would be drawn outside it.
+## puck is how wide (its radius) and half how high it is drawn. was and now are the ticks it is drawn between: a puck behind the net is left alone.
+static func hold(at: Vector3, was: Vector3, now: Vector3, rink: RinkSpec, puck: Vector2) -> Vector3:
+	if not (_is_in(was, rink) or _is_in(now, rink)):
+		return at
+	var end: float = signf(now.z)
+	var deep: float = absf(at.z) - rink.goal_line_z()
+	if deep <= 0.0:
+		return at
+	var r: float = puck.x + SAG
+	var high: float = minf(at.y, rink.net_height - SAG * 0.5 - puck.y)
+	var wide: float = rink.net_width * 0.5 - r
+	var back: float = rink.net_depth * lerpf(1.0, SHELF, clampf(high / rink.net_height, 0.0, 1.0)) - r
+	var out: float = pow(pow(absf(at.x) / wide, SQUARENESS) + pow(deep / back, SQUARENESS), 1.0 / SQUARENESS)
+	if out > 1.0:
+		deep /= out
+		at.x /= out
+	return Vector3(at.x, high, (rink.goal_line_z() + deep) * end)
+
+
+static func _is_in(p: Vector3, rink: RinkSpec) -> bool:
+	var deep: float = absf(p.z) - rink.goal_line_z()
+	return deep > 0.0 and deep < rink.net_depth and absf(p.x) < rink.net_width * 0.5 + rink.post_radius and p.y < rink.net_height
+
+
 ## A smooth D from one post round the back to the other.
 func _frame(y: float, depth: float) -> PackedVector3Array:
 	var points := PackedVector3Array()

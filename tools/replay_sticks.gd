@@ -41,7 +41,7 @@ func _play() -> void:
 		_main._process(MatchSim.DT)
 	_go(20)
 	var have: int = 0
-	for s: SkaterState in sim.skaters:
+	for s: SkaterState in sim.active:
 		have += int(not s.stickless and not s.down)
 	_say(_in_hand() >= have, "after it as well: %d of %d" % [_in_hand(), have])
 	print("%d wrong" % _wrong)
@@ -58,6 +58,9 @@ func _go(ticks: int) -> void:
 func _in_hand() -> int:
 	var found: int = 0
 	for view: SkaterView in _main._skater_views:
+		if not view.visible:
+			# On the bench until his goalie goes off.
+			continue
 		var near: float = INF
 		var up: Vector3 = view._shaft.transform.basis.y.normalized()
 		for bone: StringName in [&"hand_L", &"hand_R"]:

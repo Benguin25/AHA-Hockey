@@ -34,6 +34,8 @@ var protect: bool = false
 ## Neither is sent online, where nobody changes lines.
 var change: bool = false
 var want_puck: bool = false
+## Takes the goalie off for one more skater, or puts him back.
+var pull_goalie: bool = false
 ## After a goal: which celebration, 1 to 4, or 0.
 var celly: int = 0
 ## Practice helper: drop a fresh puck on this skater's stick.

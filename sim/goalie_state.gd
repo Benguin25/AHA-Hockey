@@ -19,6 +19,12 @@ class Part:
 		name = p_name
 
 
+## In his net, on his way to the bench, gone, or on his way back: see GoaliePull.
+enum Out { IN, LEAVING, OUT, COMING }
+
+var out: Out = Out.IN
+## His team called him off with the buttons, and wants him off until they call him back.
+var by_hand: bool = false
 var team: int = 0
 ## Which goal line he defends: -1 or +1.
 var end: float = 1.0
@@ -51,6 +57,11 @@ var knocked_left: float = 0.0
 
 var _seen_pos: Array[Vector3] = []
 var _seen_vel: Array[Vector3] = []
+
+
+## Anywhere else he stops nothing and is in nobody's way.
+func in_net() -> bool:
+	return out == Out.IN
 
 
 func forward() -> Vector2:
@@ -102,3 +113,5 @@ func copy_from(other: GoalieState) -> void:
 	knocked_left = other.knocked_left
 	hold_clock = other.hold_clock
 	pass_charge = other.pass_charge
+	out = other.out
+	by_hand = other.by_hand

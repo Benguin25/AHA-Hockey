@@ -67,6 +67,8 @@ func _init(sim: MatchSim, both: Array[Array]) -> void:
 		b.settled.resize(sim.roster_of(team))
 		benches.append(b)
 	for s: SkaterState in sim.skaters:
+		if s.id in sim.extras:
+			continue
 		sim.put_man(s, benches[s.team].unit_of(_spot(sim, s)).man_at(0, _spot(sim, s)))
 
 
@@ -102,7 +104,7 @@ static func is_out(sim: MatchSim, team: int, man: int) -> bool:
 
 static func _is_playing(sim: MatchSim, team: int, man: int) -> bool:
 	for s: SkaterState in sim.skaters:
-		if s.team == team and s.man == man:
+		if s.team == team and s.man == man and not (s.id in sim.extras and s.place == SkaterState.Place.BENCH):
 			return true
 	return false
 
@@ -174,7 +176,7 @@ func step(sim: MatchSim, inputs: Array[SkaterInput]) -> void:
 			if u.clock > t.shift_seconds and _is_good_time(sim, team, u.clock > t.shift_seconds + t.shift_wait):
 				_change(sim, b, u)
 	for s: SkaterState in sim.skaters:
-		if s.place != SkaterState.Place.ICE:
+		if s.place != SkaterState.Place.ICE or s.id in sim.extras:
 			continue
 		benches[s.team].unit_of(_spot(sim, s)).note(s.man, MatchSim.DT)
 		s.energy = maxf(s.energy - MatchSim.DT / t.energy_seconds * (t.energy_sprint if s.sprinting else 1.0), 0.0)
@@ -276,7 +278,7 @@ func at_stop(sim: MatchSim) -> void:
 			if u.clock > sim.tuning.shift_least:
 				_change(sim, b, u)
 	for s: SkaterState in sim.skaters:
-		if s.place != SkaterState.Place.BOX and not _is_held(sim, s) and (s.wants_off or _wanted(sim, s) != s.man):
+		if s.place != SkaterState.Place.BOX and s.id not in sim.extras and not _is_held(sim, s) and (s.wants_off or _wanted(sim, s) != s.man):
 			_swap(sim, s, true)
 
 

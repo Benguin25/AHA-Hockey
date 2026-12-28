@@ -77,7 +77,7 @@ func side_of(id: int) -> int:
 
 ## Somebody did something the other man will not forget for a while.
 static func anger(sim: MatchSim, by: SkaterState, on: SkaterState) -> void:
-	if sim.config.periods > 0 and sim.config.fights and sim.solo == null:
+	if sim.config.periods > 0 and sim.config.fights and sim.solo == null and by.id not in sim.extras and on.id not in sim.extras:
 		sim.grudge = [by.id, on.id]
 		sim.grudge_tick = sim.tick_count
 

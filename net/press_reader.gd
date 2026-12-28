@@ -23,6 +23,7 @@ class Order:
 		i.assist = frame.assist
 		i.keep_puck = frame.keep_puck
 		i.celly = frame.celly
+		i.pull_goalie = frame.pull_goalie
 		i.shoot = down[InputFrame.Press.SHOOT]
 		i.pass_puck = down[InputFrame.Press.PASS]
 		i.saucer = down[InputFrame.Press.SAUCER]

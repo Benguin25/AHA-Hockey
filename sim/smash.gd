@@ -137,10 +137,10 @@ static func maybe_hurt(sim: MatchSim, victim: SkaterState, force: float) -> void
 
 
 ## The first name on the roster who is free to play, or -1.
-static func next_man(sim: MatchSim, team: int) -> int:
-	var taken: Array[int] = []
+static func next_man(sim: MatchSim, team: int, but: int = -1) -> int:
+	var taken: Array[int] = [but]
 	for s: SkaterState in sim.skaters:
-		if s.team == team:
+		if s.team == team and not (s.id in sim.extras and s.place == SkaterState.Place.BENCH):
 			taken.append(s.man)
 	for sit: Fight.Sitting in sim.sitting:
 		if sim.skaters[sit.skater].team == team:
@@ -159,7 +159,7 @@ static func send_in(sim: MatchSim) -> void:
 		s.hurt = false
 		s.stun_left = 0.0
 		s.down = false
-		if sim.shifts != null:
+		if sim.shifts != null and s.id not in sim.extras:
 			# The next whistle change finds somebody for his spot.
 			sim.unfit.append(Vector2i(s.team, s.man))
 			continue

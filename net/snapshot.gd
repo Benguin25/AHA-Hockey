@@ -11,7 +11,7 @@ const FIGHT_TIMES: Array[StringName] = [&"health", &"breath", &"clock", &"length
 const SKATER_FLAGS: Array[StringName] = [
 	&"winded", &"sprinting", &"stopping", &"shoot_was_down", &"pass_was_down", &"defending", &"backskating",
 	&"saucer_was_down", &"deke_was_down", &"protecting", &"one_timer_ready", &"poke_used", &"down",
-	&"toe_was_down", &"spin_was_down", &"flying", &"hurt", &"left", &"stickless", &"one_hand_was_down"]
+	&"toe_was_down", &"spin_was_down", &"flying", &"hurt", &"left", &"stickless", &"one_hand_was_down", &"pull_was_down"]
 
 const MOST_CALLS: int = 12
 const MOST_SEATS: int = 8
@@ -86,6 +86,7 @@ static func write(p: Packet, sim: MatchSim, seat_ids: Array[int], used: int, pla
 		p.put_half(g.pass_charge)
 		p.put_flat(g.hands[0])
 		p.put_flat(g.hands[1])
+		p.put_u8(int(g.out) | int(g.by_hand) << 2)
 	_write_calls(p, sim)
 
 
@@ -272,7 +273,7 @@ static func read(p: Packet, side: Side, tuning: SimTuning) -> Snapshot:
 	for i: int in side.count():
 		var s: SkaterState = _read_skater(p, side)
 		s.id = side.skater(i)
-		s.team = side.team(0 if i < side.sizes[0] else 1)
+		s.team = side.team(side.host_team(i))
 		n.skaters[s.id] = s
 	n.goalies.resize(2)
 	for i: int in 2:
@@ -290,6 +291,9 @@ static func read(p: Packet, side: Side, tuning: SimTuning) -> Snapshot:
 		g.pass_charge = p.get_half()
 		g.hands[0] = p.get_flat()
 		g.hands[1] = p.get_flat()
+		var gone: int = p.get_u8()
+		g.out = (gone & 3) as GoalieState.Out
+		g.by_hand = gone & 4 != 0
 		GoalieBrain.place_parts(g, tuning)
 		n.goalies[g.team] = g
 	_read_calls(p, side, n)
@@ -368,6 +372,7 @@ func load_into(sim: MatchSim) -> void:
 	# Only the host's referee stops play for broken glass or an injury.
 	sim.trouble_left = 0.0
 	sim.hurt_team = -1
+	sim.pulls = false
 	# A pane it wrongly guessed broken would send everybody to the bench at the next stop.
 	sim.glass_out = false
 	sim.solo = null

@@ -489,6 +489,9 @@ func on_event(e: SimEvent, sim: MatchSim, stats: MatchStats) -> void:
 					_show_draw("YOU LOST IT", "You pressed before the drop" if _drew_early else _press_draw() + " sooner", UiKit.RED)
 			else:
 				_say("DRAW WON" if e.team == 0 else "DRAW LOST", CALL_TIME, true)
+		SimEvent.GOALIE_CALL:
+			var whose: String = "GOALIE" if e.team == 0 and not _is_versus() else League.team(e.team).short_name + " GOALIE"
+			_say(whose + (" PULLED" if e.power > 0.0 else " BACK IN"), CALL_TIME, true)
 		SimEvent.PERIOD_END:
 			if not sim.is_overtime():
 				_break_left = END_TIME

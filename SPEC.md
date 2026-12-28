@@ -84,6 +84,7 @@ Keyboard and mouse. Every key and button can be changed on the Controls page (ma
 | Be a Pro only: Space on the bench | | Skip to your next shift |
 | 1, 2, 3, 4 after your team scores | One of the four cellies you picked in Settings, from a grid of 12 pictures. Nothing pressed: a random one | |
 | X | One-hand reach: long round your man on one hand | |
+| G | Pull the goalie, or bring him back | The same |
 
 **Shooting:** aim with the cursor and click. In the attacking zone the cursor picks a spot on the net. On a controller it is NHL's skill stick, below.
 
@@ -105,6 +106,7 @@ Keyboard and mouse. Every key and button can be changed on the Controls page (ma
 | LT / L2 | Tap: spin move. Hold: skate backwards | Skate backwards |
 | Right stick held back as a pass arrives | One-timer | |
 | D-pad after a goal | Celly | |
+| LB + View / L1 + touchpad (or Create) | Pull the goalie, or bring him back | The same |
 | X / Square | New practice puck, or the bench in Be a Pro | |
 
 **Two on one PC (Ben's call):** on one shared screen. Before the teams, every controller that is plugged in and the keyboard start in the middle, and each person pushes theirs to a side: two sides is versus, the same side is together, one alone plays the computer. In versus both pick their own team at once. In versus the picture turns round every period, so each of you attacks up the screen part of the time **[default]**. Whoever attacks down the screen has the shot stick the other way round: up to wind up, down to shoot. If a controller comes unplugged the game pauses, and the computer has that skater until one is back.
@@ -148,6 +150,12 @@ Build these first and tune them the longest.
 **Goalies**
 - Cut down the angle, track the puck with a small reaction delay, and slide side to side.
 - Beaten by lateral movement, screens, deflections, rebounds and good placement. Not by luck, and not by one repeatable cheap shot.
+
+**Pulling the goalie (Ben's call, same buttons as Chel)**
+- He skates to the bench, and one more skater comes on when he is there. Pressed again, that skater goes off first and then the goalie comes back.
+- Pulled by hand he stays off after a whistle, until he is called back, a goal, a new period or a penalty shot **[default]**.
+- He also goes by himself, on both teams, while a penalty on the other team is coming or one of theirs is hurt and play goes on. Only once his own team has the puck, because then the whistle goes as soon as the others touch it. He is back for the faceoff.
+- In Be a Pro only the coach decides, so only the automatic one **[default]**.
 
 **Hitting**
 - Outcome depends on closing speed, angle and whether the target saw it coming.

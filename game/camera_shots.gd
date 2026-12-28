@@ -12,7 +12,7 @@ const GOAL_SPEED: float = 0.55
 ## Metres from the scorer, and how far round from straight ahead the shot starts.
 const REACH: float = 5.0
 const DRIFT: float = 0.35
-## A replay watches a hit from this close and low, and a goal from behind the net.
+## A replay watches a hit from this close and low.
 const REPLAY_REACH: float = 4.6
 const REPLAY_HEIGHT: float = 0.85
 const FIGHT_REACH: float = 3.5
@@ -24,7 +24,13 @@ const BENCH_LENS: float = 58.0
 const CARRY_AHEAD: float = 5.2
 const CARRY_ASIDE: float = 3.4
 const CARRY_HEIGHT: float = 1.45
-const BEHIND_NET := Vector3(2.3, 1.75, 2.35)
+## High behind the net, a little off the middle, away from where the shot came from.
+const BEHIND_NET := Vector3(0.9, 2.9, 2.6)
+## Its lens with the puck far out and at the net, and how far out far is.
+const NET_LENS := Vector2(30.0, 44.0)
+const NET_FAR: float = 14.0
+## How much it looks at the net and not at the puck.
+const NET_SHARE: float = 0.45
 
 
 ## A move from one spot to another.
@@ -183,9 +189,9 @@ func begin_replay(m: Replay.Moment, subject: Vector3, others: Array[Vector2]) ->
 	_fixed = Vector3.INF
 	h_offset = 0.0
 	if m.kind == SimEvent.GOAL:
-		# From behind the net, on the side the shot came from.
+		# Over the net, so the shooter, the shot and where it goes in are all in the picture.
 		var end: float = signf(m.spot.y)
-		var side: float = -1.0 if subject.x < 0.0 else 1.0
+		var side: float = 1.0 if subject.x < 0.0 else -1.0
 		_fixed = Vector3(BEHIND_NET.x * side, BEHIND_NET.y, (_rink.goal_line_z() + BEHIND_NET.z) * end)
 	else:
 		# Across the hit, from the side with the most ice.
@@ -285,8 +291,12 @@ func _moved() -> void:
 
 func _replay_view() -> void:
 	if _fixed.is_finite():
-		fov = 46.0
-		look_at_from_position(_fixed, _seen.lerp(Vector3(0, 0, _fixed.z), 0.12) + Vector3(0, 0.55, 0))
+		var line: float = _rink.goal_line_z() * signf(_fixed.z)
+		fov = lerpf(NET_LENS.y, NET_LENS.x, smoothstep(2.0, NET_FAR, Vector2(_seen.x, _seen.z - line).length()))
+		var at := _seen.lerp(Vector3(0, 0.6, line), NET_SHARE)
+		# Never further down than the goal line, or it would end up looking at the ice behind it.
+		at.z = minf(absf(at.z), absf(line)) * signf(line)
+		look_at_from_position(_fixed, at + Vector3(0, 0.2, 0))
 		return
 	fov = 44.0
 	var at := Vector2(_seen.x, _seen.z) + Vector2.from_angle(_angle + _clock * 0.10) * REPLAY_REACH

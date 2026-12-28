@@ -40,9 +40,9 @@ func test_a_heap_of_men_comes_apart() -> void:
 			for i: int in 15:
 				sim._separate_skaters()
 			var least: float = INF
-			for a: SkaterState in sim.skaters:
+			for a: SkaterState in sim.active:
 				check(sim.rink.boards_distance(a.pos) < -sim.tuning.skater_radius + 0.06, "pushed into the boards at %s" % a.pos)
-				for b: SkaterState in sim.skaters:
+				for b: SkaterState in sim.active:
 					if b.id > a.id:
 						least = minf(least, a.pos.distance_to(b.pos))
 			check(least > sim.tuning.skater_radius * 1.6, "two of them are %.2f m apart at %s" % [least, middle])

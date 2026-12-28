@@ -22,6 +22,11 @@ func build(t: SimTuning) -> void:
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+## Its radius and half its height as it is drawn.
+static func size_of(t: SimTuning) -> Vector2:
+	return Vector2(t.puck_radius, t.puck_half_height) * DRAW_SCALE
+
+
 func show_mark(on: bool) -> void:
 	_ring.visible = on
 

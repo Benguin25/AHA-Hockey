@@ -45,7 +45,7 @@ func move(p: PuckState, dt: float, tick: int, blockers: Array[SkaterState] = [],
 			bodies.append(s)
 	var close_goalies: Array[GoalieState] = []
 	for g: GoalieState in goalies:
-		if g.pos.distance_squared_to(p.flat_pos()) < pow(reach + sqrt(GoalieState.MAX_SPAN) + SLACK, 2.0):
+		if g.in_net() and g.pos.distance_squared_to(p.flat_pos()) < pow(reach + sqrt(GoalieState.MAX_SPAN) + SLACK, 2.0):
 			close_goalies.append(g)
 	for i: int in steps:
 		var before: Vector3 = p.pos
