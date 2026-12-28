@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="PadTuning" format=3]
+
+[ext_resource type="Script" path="res://game/pad_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+dead = 0.18
+push = 0.62
+rest = 0.3
+change_of_mind = 0.22
+forward = 0.35
+flick_ticks = 3
+pass_angle = 50.0
+pass_reach = 12.0
+corner = 0.8
+repeat_after = 0.38
+repeat_every = 0.09

@@ -12,7 +12,7 @@ const HOLD_WIDE: float = 660.0
 const CELLIES: Array[String] = ["FIST PUMP", "AIR GUITAR", "DANCE", "FLIP"]
 const WHISTLES: Dictionary[String, String] = {"offside": "OFFSIDE", "icing": "ICING", "glass": "BROKEN GLASS", "injury": "INJURY", "fight": "GLOVES OFF"}
 const TUTORIAL: Array[Array] = [
-	["{skate}", "to skate. Hold {sprint} to sprint"],
+	["{skate}", "to skate. {hold_sprint} to sprint"],
 	["{pass_puck}", "on a teammate to pass"],
 	["{shoot}", "to shoot. Point at a corner of the net, or past it"],
 	["{shoot}", "near an opponent to hit him. {stick_move} pokes the puck away"],
@@ -238,9 +238,15 @@ func set_playing(on: bool, keep_bug: bool = false) -> void:
 	_tries.visible = on
 
 
+static func skip_words() -> String:
+	return _caps("{skip} to skip")
+
+
 ## The corner sign during a replay. Under it, how to get out of it.
 ## A foul has its name on it, and who did it.
-func show_replay(on: bool, words: String = "CLICK TO SKIP") -> void:
+func show_replay(on: bool, words: String = "") -> void:
+	if words == "":
+		words = skip_words()
 	_replay.visible = on
 	_foul.visible = on and _foul_named
 	_replay_text.text = words
@@ -291,7 +297,7 @@ func show_title(on: bool, level: String = "") -> void:
 		UiKit.placed(_title, kit.nickname.to_upper(), 74, Rect2(from, y + 42, 400, 78), Color.WHITE, UiKit.HEAVY, side)
 	UiKit.placed(_title, "VS", 60, Rect2(middle - 60, y, 120, 130), UiKit.GOLD, UiKit.HEAVY)
 	UiKit.plate(_title, Rect2(middle - 650, y + 138, 1300, 44), UiKit.DARK)
-	UiKit.placed(_title, "%s   |   CLICK TO SKIP" % level.to_upper(), 28, Rect2(middle - 650, y + 138, 1300, 44), UiKit.SOFT)
+	UiKit.placed(_title, "%s   |   %s" % [level.to_upper(), skip_words()], 28, Rect2(middle - 650, y + 138, 1300, 44), UiKit.SOFT)
 
 
 func on_event(e: SimEvent, sim: MatchSim, stats: MatchStats) -> void:
@@ -338,7 +344,7 @@ func on_event(e: SimEvent, sim: MatchSim, stats: MatchStats) -> void:
 			_banner_left = 0.0
 			_say("FACEOFF", sim.tuning.faceoff_wait_max + 1.2, true)
 		SimEvent.FACEOFF_DROP:
-			_say(_caps("{shoot}!") if Keys.now[&"shoot"][0] > 0 else "CLICK!", sim.tuning.faceoff_patience, true)
+			_say(_caps("{shoot}!") if Pad.on or Keys.now[&"shoot"][0] > 0 else "CLICK!", sim.tuning.faceoff_patience, true)
 		SimEvent.FACEOFF_WON:
 			_say("DRAW WON" if e.team == 0 else "DRAW LOST", CALL_TIME, true)
 		SimEvent.PERIOD_END:
@@ -579,7 +585,7 @@ func ask_celly(on: bool) -> void:
 	var x: float = _middle() - wide * 0.5
 	var y: float = _bottom() - CARD.y - 76.0
 	UiKit.plate(_celly, Rect2(x - 26, y - 92, wide + 52, CARD.y + 146), Color(UiKit.DARK, 0.80), 0.0)
-	UiKit.placed(_celly, "PICK YOUR CELLY", 66, Rect2(x, y - 86, wide, 76), Color.WHITE, UiKit.HEAVY)
+	UiKit.placed(_celly, "PICK YOUR CELLY" if not Pad.on else "PICK YOUR CELLY WITH THE D-PAD", 66, Rect2(x, y - 86, wide, 76), Color.WHITE, UiKit.HEAVY)
 	for i: int in CELLIES.size():
 		var at := Vector2(x + i * (CARD.x + GAP), y)
 		UiKit.plate(_celly, Rect2(at, CARD), UiKit.RAISED, 0.0)
@@ -699,7 +705,7 @@ func show_lesson(t: Tutorial) -> void:
 		var y: float = 64.0 + i * 46.0
 		_fit(UiKit.placed(_lesson, _caps(l.keys[i]) if l != null else "PRACTICE", 34, Rect2(36, y, 220, 44), UiKit.GOLD, UiKit.HEAVY,
 			HORIZONTAL_ALIGNMENT_LEFT), 212.0)
-		UiKit.placed(_lesson, Keys.fill(l.words[i]) if l != null else "is in the menu to try them all together", 34, Rect2(256, y, 720, 44),
+		UiKit.placed(_lesson, Keys.fill(l.pad_words[i] if Pad.on and i < l.pad_words.size() else l.words[i]) if l != null else "is in the menu to try them all together", 34, Rect2(256, y, 720, 44),
 			Color.WHITE, UiKit.LIGHT, HORIZONTAL_ALIGNMENT_LEFT)
 	UiKit.placed(_lesson, _caps("{skip_lesson}  skip          {call_puck}  start again          {pause}  quit" if l != null else "{skip_lesson}  main menu"), 26,
 		Rect2(36, tall - 42.0, 900, 34), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)

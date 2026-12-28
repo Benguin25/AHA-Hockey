@@ -6,6 +6,8 @@ extends Resource
 ## Shown as rows: a button, then what it does here. Keys.fill puts the real keys in.
 @export var keys: PackedStringArray
 @export var words: PackedStringArray
+## The same for a controller, where it works differently.
+@export var pad_words: PackedStringArray
 ## What Tutorial waits for.
 @export var goal: StringName
 ## Where each skater starts, by id. Your team first.

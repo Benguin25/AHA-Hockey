@@ -21,7 +21,7 @@ The MVP has to be **a good, solid hockey game that is fun to play**: skating, pu
 - **$0.** Free tools, free assets, no paid servers, no paid licences. Money is only on the table if the game really heads to Steam or Epic.
 - **AI builds everything.** Ben does not want to do editor work by hand.
 - **No real NHL teams, players, logos or names,** and nothing copied from EA's games (code, art, audio, menus). Match how it plays, not its assets.
-- Platform: Windows PC. Keyboard and mouse first. Controller later.
+- Platform: Windows PC. Keyboard and mouse, or one Xbox or PlayStation controller.
 
 ## 4. Match rules
 
@@ -38,19 +38,19 @@ The MVP has to be **a good, solid hockey game that is fun to play**: skating, pu
 
 ## 5. Presets and sliders
 
-One ruleset with sliders. The two modes are just saved slider positions, not separate code.
+One ruleset with sliders from 0 to 100, like Chel. 50 is the normal game. The three presets are just saved slider positions, not separate code.
 
-| Slider | Sim | Arcade |
-|---|---|---|
-| Hit power | Medium | High |
-| Glass break chance | Rare | Common |
-| Over-the-boards chance | Rare | Common |
-| Ref strictness | High | Low |
-| Injury chance | Low | Medium |
-| Goalie knockback from hard shots | Rare | Common |
-| Game speed | 1.0 | 1.1 |
+| Slider | Sim | Normal | Arcade |
+|---|---|---|---|
+| Hit power | 50 | 50 | 65 |
+| Glass breaks | 25, almost never | 50, about 1 game in 8 | 65, about 1 game in 3 |
+| Over the boards | 25 | 50 | 75 |
+| Injuries | 25 | 50 | 50 |
+| Goalie knockback | 25 | 50 | 75 |
+| Game speed | 50 | 50 | 75 |
+| Referees | 100 | 50 | 25 |
 
-The big moments **can happen in both presets**. Sim only makes them rarer. The numbers behind the words are **[default]** and need tuning. They are in `tuning/sliders.tres` and `tuning/preset_*.tres`. A third preset, Normal, is the game as it was before the sliders, and what it starts on.
+The rest (fights, skating, shots, passes, goalies and so on) stand at 50 in all three. Everything big **can happen in every preset**. The numbers are in `tuning/sliders.tres` and `tuning/preset_*.tres`. How often glass breaks is for a game with somebody playing (Ben's call): the computer hits less.
 
 ## 6. Camera
 
@@ -84,7 +84,29 @@ Keyboard and mouse. Every key and button can be changed on the Controls page (ma
 | Be a Pro only: Space on the bench | | Skip to your next shift |
 | 1, 2, 3, 4 after your team scores | Fist pump, air guitar, dance, flip. Nothing pressed: a random one | |
 
-**Shooting:** aim with the cursor and click. In the attacking zone the cursor picks a spot on the net. A pull-back-and-flick option like NHL's skill stick can be added later as a setting.
+**Shooting:** aim with the cursor and click. In the attacking zone the cursor picks a spot on the net. On a controller it is NHL's skill stick, below.
+
+**Controller (Ben's call, like Chel):** Xbox and PlayStation, one per PC. The screen shows the right button names, for whatever was touched last. The buttons can't be changed.
+
+| Input | With the puck | Without the puck |
+|---|---|---|
+| Left stick | Skate, and aim passes and shots | Skate |
+| Left stick click | Sprint until you let go of the stick | The same |
+| Right stick back, then forward | Slap shot. Let go without pushing: he keeps the puck | |
+| Right stick up | Wrist shot | Body check (also to the sides) |
+| Right stick left or right | Deke to that side | |
+| RT / R2 | Pass, hold for harder | Switch player |
+| RB / R1 | Saucer pass | Poke check |
+| A / Cross | Saucer pass | Stick lift |
+| LB / L1 | Toe drag | |
+| B / Circle | Spin move | |
+| Y / Triangle | Protect the puck | Accept a fight |
+| LT / L2 | Skate backwards | Skate backwards |
+| Right stick held back as a pass arrives | One-timer | |
+| D-pad after a goal | Celly | |
+| X / Square | New practice puck, or the bench in Be a Pro | |
+
+In a fight the right stick punches, RT blocks and RB grabs.
 
 **One-timers:** always go on net in the attacking zone. The cursor's side of the net when the shot leaves picks the side, and pointing above the net goes high.
 
@@ -155,10 +177,12 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 
 **Injuries**
 - A big enough hit can put a player out for the rest of the game. A bench player replaces him. Play stops once his own team has the puck (Ben's call).
+- Then he is taken off: half of them on a stretcher, the others helped off by two men (Ben's call). Sometimes they drop him, sometimes he gives a thumbs up. 6 seconds, a click skips it.
 
 **Fights**
 - Drop the gloves, both players must accept, simple punch, block and grab controls. Both get 5 minutes, and both teams stay at full strength. The winner's team gets a stamina boost **[default]**.
 - You are asked during play, right after a huge or dirty hit, with 3 seconds to answer. Play goes on unless both accept (Ben's call). F accepts. Left click punches, holding right click blocks, Space grabs. A block beats a punch, a grab beats a block, a punch beats a grab **[default]**.
+- A knockout: the last punch in slow motion (not online), his helmet flies, he drops, and the stretcher comes for him (Ben's call). It is only for show, so he is back after his 5 minutes.
 
 **Over-the-top shots**
 - A huge slap shot can knock the goalie back into the net or smash the glass.
@@ -193,7 +217,7 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 
 **Opening:** every start of the game plays a slow-motion hit that ends in the logo, under 5 seconds. Any key or click skips it.
 
-**Later:** franchise, ranked, unlocks, controller support, commentary.
+**Later:** franchise, ranked, unlocks, two people on one PC, commentary.
 
 ## 13. Online
 
@@ -239,7 +263,7 @@ Ben shared an NHL 25 screenshot as roughly how the camera, graphics and on-ice p
 
 ## 15. Not in the MVP
 
-5-on-5, fights, injuries, glass breaking, players over the boards, penalties, player creator, full replays, controller support, commentary, ranked, franchise, Steam or Epic release.
+5-on-5, fights, injuries, glass breaking, players over the boards, penalties, player creator, full replays, commentary, ranked, franchise, Steam or Epic release.
 
 ## 16. Still undecided
 

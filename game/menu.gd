@@ -53,9 +53,16 @@ var pro_game: bool = false
 ## The host is done with the rules, so his friend may pick a team.
 var teams_open: bool = false
 
+const PAD_WAYS: Dictionary[int, Vector2i] = {JOY_BUTTON_DPAD_UP: Vector2i.UP, JOY_BUTTON_DPAD_DOWN: Vector2i.DOWN,
+	JOY_BUTTON_DPAD_LEFT: Vector2i.LEFT, JOY_BUTTON_DPAD_RIGHT: Vector2i.RIGHT}
 var _pages: Array[Control] = []
 var _screens: Array[Control] = []
 var _page: Page = Page.MAIN
+var _pad_tuning: PadTuning = load(LocalInput.PAD_FILE) as PadTuning
+var _pad_stick := Vector2.ZERO
+var _pad_way := Vector2i.ZERO
+## Seconds until it moves on by itself.
+var _pad_wait: float = 0.0
 ## Where Back goes from settings, and from controls.
 var _home: Page = Page.MAIN
 var _before_controls: Page = Page.SETTINGS
@@ -267,9 +274,78 @@ func _drop_pictures() -> void:
 		_screens[_page].call(&"close")
 
 
+## The left stick and the arrows of a controller move on while they are held.
+func _process(delta: float) -> void:
+	if _pad_way == Vector2i.ZERO or not visible:
+		return
+	_pad_wait -= delta
+	if _pad_wait <= 0.0:
+		_pad_wait = _pad_tuning.repeat_every
+		_screens[_page].call(&"steer", _pad_way)
+
+
+## True if it was for the menu.
+func _take_pad(event: InputEvent) -> bool:
+	var stick := event as InputEventJoypadMotion
+	if stick != null:
+		if stick.axis > JOY_AXIS_LEFT_Y:
+			return false
+		_pad_stick[stick.axis] = stick.axis_value
+		if _pad_stick.length() < _pad_tuning.rest:
+			_pad_steer(Vector2i.ZERO)
+		elif _pad_stick.length() > _pad_tuning.push and _pad_way == Vector2i.ZERO:
+			var across: bool = absf(_pad_stick.x) > absf(_pad_stick.y)
+			_pad_steer(Vector2i(int(signf(_pad_stick.x)), 0) if across else Vector2i(0, int(signf(_pad_stick.y))))
+		return true
+	var button: InputEventJoypadButton = event as InputEventJoypadButton
+	if PAD_WAYS.has(button.button_index):
+		_pad_steer(PAD_WAYS[button.button_index] if button.pressed else Vector2i.ZERO)
+		return true
+	if not button.pressed:
+		return false
+	match button.button_index:
+		Pad.ACCEPT:
+			_screens[_page].call(&"accept")
+			return true
+		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
+			if _page == Page.TEAMS:
+				_teams.change(1 if button.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1)
+			return true
+		JOY_BUTTON_X:
+			if _page == Page.TEAMS and _shared:
+				_teams.switch_side()
+			return true
+	return false
+
+
+func _pad_steer(way: Vector2i) -> void:
+	if way == _pad_way:
+		return
+	_pad_way = way
+	_pad_wait = _pad_tuning.repeat_after
+	if way != Vector2i.ZERO:
+		_screens[_page].call(&"steer", way)
+
+
+## The controller was picked up, or put down.
+func name_keys() -> void:
+	_teams.name_keys()
+	_controls.refresh()
+
+
 ## Nothing here has focus: keys steer the screen directly, unless he is typing.
 func _input(event: InputEvent) -> void:
-	if not visible or get_viewport().gui_get_focus_owner() is LineEdit:
+	if not visible:
+		_pad_way = Vector2i.ZERO
+		return
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		var typing: Control = get_viewport().gui_get_focus_owner()
+		if typing is LineEdit and event is InputEventJoypadButton:
+			typing.release_focus()
+		if _take_pad(event):
+			get_viewport().set_input_as_handled()
+		return
+	if get_viewport().gui_get_focus_owner() is LineEdit:
 		return
 	var wheel := event as InputEventMouseButton
 	if wheel != null and wheel.pressed and _page == Page.TEAMS and wheel.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:

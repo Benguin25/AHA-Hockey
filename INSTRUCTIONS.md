@@ -149,4 +149,4 @@ See `SPEC.md`, sections 11 and 12.
 
 ## Later
 
-5-on-5, controller, franchise, ranked, commentary, Steam or Epic release. Before any release: check every licence in `ASSETS.md` and the store's current fees.
+5-on-5, two people on one PC, franchise, ranked, commentary, Steam or Epic release. Before any release: check every licence in `ASSETS.md` and the store's current fees.

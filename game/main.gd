@@ -124,6 +124,7 @@ func _ready() -> void:
 	add_child(shots)
 	_keys = LocalInput.new()
 	add_child(_keys)
+	_keys.device_changed.connect(_on_device_changed)
 	hud = Hud.new()
 	add_child(hud)
 	hud.build()
@@ -225,14 +226,26 @@ func _run_at(speed: float) -> void:
 	Engine.physics_ticks_per_second = clampi(roundi(MatchSim.TICKS_PER_SECOND * speed), MatchSim.TICKS_PER_SECOND / 2, MatchSim.TICKS_PER_SECOND * 2)
 
 
+## Every key and button on the screen gets its other name.
+func _on_device_changed() -> void:
+	_name_keys()
+	menu.name_keys()
+	_update_mouse()
+
+
+func _name_keys() -> void:
+	hud.show_keys()
+	song_card.show_key()
+	if lessons != null:
+		lessons.name_keys()
+		hud.show_lesson(lessons)
+
+
 func _use_settings() -> void:
 	online.player_name = settings.player_name
 	online.star = settings.star()
 	_propose()
-	hud.show_keys()
-	song_card.show_key()
-	if lessons != null:
-		hud.show_lesson(lessons)
+	_name_keys()
 	SoundBoard.set_volume(settings.volume / 10.0 * SoundBoard.FULL)
 	sounds.crowd_level = settings.crowd / 10.0
 	music.level = settings.music / 10.0
@@ -793,6 +806,7 @@ func _stand_still() -> void:
 
 
 func _read_input() -> SkaterInput:
+	_keys.play = _stick_means()
 	var input: SkaterInput = _keys.read(_aim_point(), _attack_dir())
 	if _is_one_timer(input.shoot) or _is_shooting(input.shoot):
 		input.aim = _net_point()
@@ -802,6 +816,15 @@ func _read_input() -> SkaterInput:
 	if sim.config.periods > 0:
 		input.call_puck = false
 	return input
+
+
+func _stick_means() -> SkillStick.Play:
+	var me: SkaterState = sim.skaters[seat.skater]
+	if sim.fight != null or sim.phase == MatchSim.Phase.FACEOFF:
+		return SkillStick.Play.ANY_FLICK
+	if sim.puck.carrier == me.id:
+		return SkillStick.Play.PUCK
+	return SkillStick.Play.PASS_COMING if sim.pass_coming_to(me) else SkillStick.Play.LOOSE
 
 
 ## The friend's side of a tick: the host runs the game, this shows it.
@@ -939,7 +962,7 @@ func _end_carry() -> void:
 ## this many seconds of the stop are left.
 func _offer_skip(rest: float) -> void:
 	if not online.connected():
-		hud.notice("CLICK TO SKIP", 0.2, true)
+		hud.notice(Hud.skip_words(), 0.2, true)
 	elif online.link().hurried() and online.host != null:
 		sim.dead_timer = minf(sim.dead_timer, rest + MatchSim.DT)
 	elif online.link().myself.hurry:
@@ -1457,7 +1480,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"tuning_panel"):
 		panel.visible = not panel.visible
 		_update_mouse()
-	elif event.is_action_pressed(&"pause"):
+	elif event.is_action_pressed(&"pause") or menu.visible and _is_back(event):
 		if not menu.visible:
 			menu.open_pause(_role(), sim)
 			if online.connected():
@@ -1474,11 +1497,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		_use_settings()
 
 
+static func _is_back(event: InputEvent) -> bool:
+	var button := event as InputEventJoypadButton
+	return button != null and button.pressed and button.button_index == Pad.BACK
+
+
 ## Keep the cursor in the window while playing, so a click never lands on
 ## another screen.
 func _update_mouse() -> void:
 	var held: bool = not panel.visible and not menu.visible
-	Input.mouse_mode = Input.MOUSE_MODE_CONFINED if held else Input.MOUSE_MODE_VISIBLE
+	if Pad.on:
+		Input.mouse_mode = Input.MOUSE_MODE_CONFINED_HIDDEN if held else Input.MOUSE_MODE_HIDDEN
+	else:
+		Input.mouse_mode = Input.MOUSE_MODE_CONFINED if held else Input.MOUSE_MODE_VISIBLE
 
 
 func _attack_dir() -> float:
@@ -1486,7 +1517,26 @@ func _attack_dir() -> float:
 
 
 func _aim_point() -> Vector3:
+	if Pad.on:
+		return _stick_point()
 	return Aiming.ice_point(camera, _keys.cursor, sim.rink)
+
+
+## A controller points with the left stick, from him or from your goalie. Without the puck he
+## goes for it.
+func _stick_point() -> Vector3:
+	var me: SkaterState = sim.skaters[seat.skater]
+	var from: Vector2 = me.pos
+	var but: int = me.id
+	if sim.held_by == HUMAN_TEAM and night == null:
+		from = sim.goalies[HUMAN_TEAM].pos
+		but = PuckState.NOBODY
+	elif sim.puck.carrier != me.id and not sim.pass_coming_to(me):
+		return Vector3(sim.puck.pos.x, 0.0, sim.puck.pos.z)
+	var way: Vector2 = _keys.left_stick() * -_attack_dir()
+	if way == Vector2.ZERO:
+		way = me.facing_dir() if but == me.id else Vector2(0.0, _attack_dir())
+	return Aiming.stick_point(sim, from, HUMAN_TEAM, but, way.normalized(), _keys.pad_tuning(), me.windup == 0.0)
 
 
 ## A mark on the net for a shot, and a line on the ice for a pass. While he does
@@ -1502,7 +1552,7 @@ func _show_aim(me: SkaterState, puck_at: Vector3) -> void:
 	# Near the net a line to nobody would look like a shot going wide.
 	_preview.show_pass(has_puck and not shoots and (mate != null or passes or not near), puck_at, ice if mate == null else Vector3(mate.pos.x, 0.0, mate.pos.y))
 	# Near the net the red mark follows the mouse, so this would only be in the way.
-	_preview.show_spot(not shoots and (not near or mate == null and passes), ice)
+	_preview.show_spot(not Pad.on and not shoots and (not near or mate == null and passes), ice)
 
 
 ## Shoot is pressed, or was a moment ago, with a pass on its way to you near their net.
@@ -1521,6 +1571,8 @@ func _is_shooting(shooting: bool) -> bool:
 
 
 func _net_point() -> Vector3:
+	if Pad.on:
+		return Aiming.net_spot(_keys.left_stick() / _keys.pad_tuning().corner, _attack_dir(), sim.rink, _camera_tuning)
 	var net: Rect2 = Aiming.net_on_screen(camera, get_viewport().get_visible_rect().size, _attack_dir(), sim.rink, _camera_tuning)
 	return Aiming.net_point(_keys.cursor, net, _attack_dir(), sim.rink, _camera_tuning)
 

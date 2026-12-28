@@ -84,9 +84,11 @@ static func _listen(action: StringName, codes: Array) -> void:
 		Input.action_release(action)
 		InputMap.action_erase_events(action)
 	else:
-		InputMap.add_action(action)
+		InputMap.add_action(action, Pad.TRIGGER_AT)
 	for code: int in codes:
 		InputMap.action_add_event(action, _event(code))
+	if Pad.BUTTONS.has(action):
+		InputMap.action_add_event(action, Pad.event_of(Pad.BUTTONS[action]))
 
 
 static func _event(code: int) -> InputEvent:
@@ -166,7 +168,13 @@ static func name_of(code: int) -> String:
 	return words.replace("Kp ", "Num ") if words != "" else "Key %d" % code
 
 
+## The same move on a different button of the keyboard, or none of its own there.
+const SAME: Dictionary[StringName, StringName] = {&"deke": &"stick_move", &"saucer": &"stick_lift"}
+
+
 static func named(action: StringName) -> String:
+	if Pad.on:
+		return Pad.named(action)
 	return "Esc" if action == &"pause" else name_of(now[action][0])
 
 
@@ -176,7 +184,13 @@ static func fill(words: String) -> String:
 	var skate: PackedStringArray = []
 	for action: StringName in SKATE:
 		skate.append(named(action))
-	words = words.replace("{skate}", " ".join(skate)).replace("{pause}", named(&"pause"))
+	words = words.replace("{skate}", Pad.named(&"skate") if Pad.on else " ".join(skate)).replace("{pause}", named(&"pause"))
+	words = words.replace("{hold_shoot}", "Hold the right stick back" if Pad.on else "Hold {shoot}")
+	words = words.replace("{hold_sprint}", "Click it" if Pad.on else "Hold {sprint}")
+	words = words.replace("{press_shoot}", "Push the right stick" if Pad.on else "Press {shoot}")
+	words = words.replace("{aim}", Pad.named(&"aim") if Pad.on else "Mouse").replace("{skip}", Pad.named(&"accept") if Pad.on else "Click")
+	for move: StringName in SAME:
+		words = words.replace("{%s}" % move, Pad.named(move) if Pad.on else "{%s}" % SAME[move])
 	for action: StringName in now:
 		var mark: String = "{%s}" % action
 		var at: int = words.find(mark)
@@ -184,7 +198,7 @@ static func fill(words: String) -> String:
 			var name: String = named(action)
 			var before: String = words.left(at).strip_edges(false)
 			# In the middle of a sentence it is "left click".
-			if now[action][0] < 0 and before != "" and before.right(1) not in [".", "!", "?"] and words[at - 1] != "\n":
+			if (Pad.STICKS.has(action) if Pad.on else now[action][0] < 0) and before != "" and before.right(1) not in [".", "!", "?"] and words[at - 1] != "\n":
 				name = name.to_lower()
 			words = words.left(at) + name + words.substr(at + mark.length())
 			at = words.find(mark)

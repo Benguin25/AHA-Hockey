@@ -131,7 +131,8 @@ func build(p_settings: GameSettings, men: MenuMen) -> void:
 			return
 		settings.swap_sides()
 		_tell())
-	_keys = UiKit.placed(stage, "Q  E", 38, Rect2(888, 955, 144, 67), UiKit.SOFT)
+	_keys = UiKit.placed(stage, "", 38, Rect2(888, 955, 144, 67), UiKit.SOFT)
+	name_keys()
 	_next = UiKit.pill(stage, "Next", 67, Rect2(1641, 938, 212, 101), Color.WHITE, INK, 0)
 	_next.pressed.connect(func() -> void: finished.emit())
 
@@ -430,3 +431,8 @@ func go_back() -> bool:
 	who = 0
 	refresh()
 	return true
+
+
+## What changes the team.
+func name_keys() -> void:
+	_keys.text = "%s  %s" % [Pad.name_of(JOY_BUTTON_LEFT_SHOULDER), Pad.name_of(JOY_BUTTON_RIGHT_SHOULDER)] if Pad.on else "Q  E"

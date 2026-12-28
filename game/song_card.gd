@@ -68,7 +68,7 @@ func follow(in_menu: bool, stays: bool, hidden: bool, dt: float) -> void:
 	_card.position.y = BOX.position.y - UP * (1.0 - smoothstep(0.0, 1.0, _out))
 
 
-func _unhandled_key_input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"next_song") and not get_viewport().gui_get_focus_owner() is LineEdit:
 		skipped.emit()
 		get_viewport().set_input_as_handled()

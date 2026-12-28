@@ -32,7 +32,36 @@
 - **Changeable controls (Ben's ask):** version 0.24.0, protocol 21. See below. Waiting for Ben to play it.
 - **Player ratings from three seasons, a rink and a horn for each team (Ben's asks):** version 0.25.0, protocol 21. See below. Waiting for Ben to play it.
 - **Up to four people in one online game (Ben's ask):** version 0.26.0, protocol 22. See below. Waiting for Ben to play it.
+- **Ben's overnight list after 0.26 (0 to 100 sliders, celly popup, glass, stretcher, controller):** version 0.27.0, protocol 23. See below. Waiting for Ben to play it.
+- **Next (Ben wants it as soon as possible): two people on one PC,** each with a controller, or one on the keyboard.
 - **Order from here:** Ben's feedback, the two-house test for 5.
+
+## Version 0.27.0: Ben's overnight list
+
+Protocol 23, so everybody needs the new game.
+
+- **Controller:** Xbox and PlayStation, one per PC, laid out like Chel (`SPEC.md`, section 7). `game/skill_stick.gd` reads the right stick, `game/pad.gd` has the buttons and their names, `tuning/pad.tres` the numbers. Whatever was touched last decides what the screen says. Menus, sliders, cellies, fights, lessons and skipping all work with it. Typing a name or an invite needs a keyboard. Pulling back and letting go keeps the puck: that is the one new thing in the sim (`SkaterInput.keep_puck`).
+- **Knockout:** slow motion on the last punch (not online), helmet off, ragdoll, then the stretcher. Helmets now stay on in a fight until then.
+- **Stretcher and helped off:** `sim/carry.gd` makes the stop 6 s longer and says how it goes, `game/stretcher.gd` draws it. Same on every screen.
+- **Glass crew:** holds the pane by handles on suction cups, so no arms go through anything.
+- **Sliders 0 to 100,** and ten more of them. 50 is what normal was.
+- **Celly popup:** four big cards, 4 seconds, then a random one.
+- **Online fixes:** the friend sees the rink turned round, but his game thought the benches were still on the other side. So panes broke where he had benches and the crew mended glass that was not there. And hits arrived a moment before the man was down, so his ragdoll was often cancelled, live and in the replay. Both fixed, with tests that fail on the old code.
+- **Level** is grey in the lobby unless it is co-op.
+
+Tuning, from and to:
+
+| Value | From | To |
+|---|---|---|
+| `glass_break_chance`, `glass_shot_chance` | 0.5, 0.3 | 0.009, 0.009 |
+| Glass in Arcade | 1.8 times that | about 3.4 times |
+| `celly_time`, `celly_wait` | 3.0, 1.1 | 6.0, 4.0 (the computer still 1.1) |
+| Volume: 7 is as loud as this used to be | 7 | 2 |
+| New | | `injury_stretcher` 0.5, `carry_time` 6, `carry_drop_chance` 0.4, `carry_thumb_chance` 0.5 |
+
+CHECKED_HERE
+
+**Later (ideas):** controller rumble, changing the controller's buttons.
 
 ## Version 0.26.2: team ratings like Chel
 
@@ -619,6 +648,8 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 
 ## Waiting on Ben
 
+- **Try a controller** and say whether the right stick shoots and dekes when you mean it to. No real one was ever plugged in here.
+- **Get knocked out,** and say whether the stretcher is funny enough or comes too often.
 - **Play the Be a Pro tryout and three career games.** Say whether the shifts are too long or short, whether the grades feel fair, and which stories are not funny.
 - **Decide:** should normal games get line changes too?
 - **Try the Avalunch, then the Coconuts,** and say whether the gap feels right. Say which of the new names, logos and jerseys are not funny.

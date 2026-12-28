@@ -32,11 +32,34 @@ static func net_on_screen(camera: Camera3D, screen: Vector2, attack_dir: float, 
 ## the bar. Net is where it is on the screen.
 static func net_point(cursor: Vector2, net: Rect2, attack_dir: float, rink: RinkSpec, t: CameraTuning) -> Vector3:
 	# -1 to 1 from the middle of the net. Corners are what people aim for, so they take up most of it.
-	var off: Vector2 = (cursor - net.get_center()) / (net.size * 0.5 * t.shot_reach).max(Vector2.ONE)
+	return net_spot((cursor - net.get_center()) / (net.size * 0.5 * t.shot_reach).max(Vector2.ONE), attack_dir, rink, t)
+
+
+## The same for a stick: off is how far it is pushed, 1 for the very corner, down is positive.
+static func net_spot(off: Vector2, attack_dir: float, rink: RinkSpec, t: CameraTuning) -> Vector3:
 	var across: float = signf(off.x) * pow(minf(absf(off.x), 1.0), t.shot_corners)
 	var up: float = -signf(off.y) * pow(minf(absf(off.y), 1.0), t.shot_corners) * 0.5 + 0.5
 	return Vector3(-attack_dir * across * (rink.net_width * 0.5 - t.shot_inset), up * (rink.net_height - t.shot_inset),
 		rink.goal_line_z() * attack_dir)
+
+
+## Where a stick points for a pass: the teammate nearest that way, or a spot on the ice.
+static func stick_point(sim: MatchSim, from: Vector2, team: int, but: int, way: Vector2, t: PadTuning, to_men: bool) -> Vector3:
+	var best: float = deg_to_rad(t.pass_angle)
+	var at: Vector2 = from
+	if to_men:
+		for mate: SkaterState in sim.active:
+			var off: float = absf(way.angle_to(mate.pos - from))
+			if mate.team == team and mate.id != but and off < best:
+				best = off
+				at = mate.pos
+	if at == from:
+		# Shorter if the boards are in the way, so it still points the same way.
+		var far: float = t.pass_reach
+		while far > 1.0 and sim.rink.boards_distance(from + way * far) > -0.3:
+			far -= 0.5
+		at = from + way * far
+	return Vector3(at.x, 0.0, at.y)
 
 
 static func _on_ice(origin: Vector3, ray: Vector3, rink: RinkSpec) -> Vector3:

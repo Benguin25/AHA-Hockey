@@ -13,6 +13,8 @@ var sprint: bool = false
 ## With the puck: tap for a wrist shot, hold for a slap shot. Held while a pass
 ## arrives: one-timer. Without the puck: body check.
 var shoot: bool = false
+## Winding up, but he changed his mind: no shot after all.
+var keep_puck: bool = false
 ## With the puck: pass on release, harder the longer it was held.
 var pass_puck: bool = false
 ## With the puck: saucer pass. Without: stick lift.

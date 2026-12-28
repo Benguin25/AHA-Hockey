@@ -17,6 +17,16 @@ const ALWAYS: Array[Array] = [
 	[[&"skate_up", &"skate_left", &"skate_down", &"skate_right"], "Skate"], [[&"sprint"], "Sprint"], [[&"backwards"], "Skate backwards"], [[AIM], "Aim"],
 	[[&"celly_1", &"celly_2", &"celly_3", &"celly_4"], "Celly after a goal"], [[&"call_puck"], "New practice puck"],
 	[[&"skip_lesson"], "Skip a lesson"], [[&"next_song"], "Next song in the menus"], [[&"pause"], "Pause"]]
+## The same three lists for a controller. These stay as they are.
+const PAD_WITH: Array[Array] = [
+	["Right stick back, then forward", "Slap shot"], ["Right stick up", "Wrist shot"], ["Right stick left or right", "Deke"],
+	["{pass_puck}", "Pass, hold for harder"], ["{saucer}", "Saucer pass"], ["{toe_drag}", "Toe drag"], ["{spin}", "Spin move"], ["{protect}", "Protect the puck"]]
+const PAD_WITHOUT: Array[Array] = [
+	["Right stick", "Body check"], ["{stick_move}", "Poke check"], ["{stick_lift}", "Stick lift"], ["{pass_puck}", "Switch player"], ["{protect}", "Accept a fight"]]
+const PAD_ALWAYS: Array[Array] = [
+	["Left stick", "Skate and aim"], ["{sprint}", "Sprint, until you let go of the stick"], ["{backwards}", "Skate backwards"], ["D-pad", "Celly after a goal"],
+	["{call_puck}", "New practice puck"], ["{skip_lesson}", "Skip a lesson"], ["{next_song}", "Next song in the menus"], ["{pause}", "Pause"]]
+const PAD_NOTES: String = "Pass coming to you: hold the right stick back for a one-timer, {pass_puck} for a one-touch pass.   Let go of the stick without pushing it to keep the puck.\nFaceoff: flick the right stick right after the puck drops.   Fight: right stick to punch, {pass_puck} to block, {stick_move} to grab.\nBe a Pro: {pass_puck} without the puck calls for a pass, {call_puck} sends you to the bench, {stick_move} skips to your next shift."
 const NOTES: String = "Pass coming to you: hold {shoot} for a one-timer, {pass_puck} for a one-touch pass.\nFaceoff: {shoot} right after the puck drops.   Your goalie has it: {pass_puck} to pass, or he covers it.\nBe a Pro: {pass_puck} without the puck calls for a pass, {call_puck} sends you to the bench, {stick_move} skips to your next shift."
 ## Not keys, so they never change.
 const AIM: StringName = &"aim"
@@ -28,6 +38,7 @@ const CAP: float = 48.0
 ## Four keys in a row have to share this much each.
 const SMALL_CAP: float = 62.0
 const LETTERS: int = 33
+const PAD_WORDS_IN: float = 150.0
 const CAP_FACE := Color(0.95, 0.96, 0.98)
 const CAP_EDGE := Color(0.55, 0.60, 0.69)
 const CAP_FIXED := Color(0.42, 0.47, 0.56)
@@ -50,6 +61,7 @@ var _spots: Array[Spot] = []
 var _at: int = 0
 var _ring: Panel
 var _reset: Button
+var _how: Label
 var _question: Control
 var _title: Label
 var _words: Label
@@ -68,7 +80,7 @@ func build() -> void:
 	UiKit.cover(self, Color(UiKit.NIGHT, 0.84))
 	_stage = UiKit.stage(self)
 	UiKit.placed(_stage, "Controls", 101, Rect2(67, 53, 600, 101), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
-	UiKit.placed(_stage, "Click a key to change it", 40, Rect2(400, 92, 600, 50), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
+	_how = UiKit.placed(_stage, "", 40, Rect2(400, 92, 600, 50), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
 	_reset = UiKit.pill(_stage, "Reset to defaults", 43, Rect2(757, 680, 330, 72), Color(0.12, 0.15, 0.20, 0.92), Color.WHITE)
 	_reset.pressed.connect(_choose.bind(RESET))
 	var back: Button = UiKit.pill(_stage, "Back", 43, Rect2(1713, 68, 140, 72), Color(0.12, 0.15, 0.20, 0.92), Color.WHITE)
@@ -110,6 +122,19 @@ func refresh() -> void:
 		_keys.remove_child(child)
 		child.queue_free()
 	_spots.clear()
+	_reset.visible = not Pad.on
+	_how.text = "Any key shows the keyboard" if Pad.on else "Click a key to change it"
+	if Pad.on:
+		if asking != Asking.NOTHING:
+			cancel()
+		_pad_list("With the puck", PAD_WITH, 67)
+		_pad_list("Without it", PAD_WITHOUT, 757)
+		_pad_list("Always", PAD_ALWAYS, 1262)
+		var pad_notes: Label = UiKit.placed(_keys, Keys.fill(PAD_NOTES), 34, Rect2(67, 905, 1786, 150), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
+		pad_notes.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		_add_spot(BACK, Rect2(1713, 68, 140, 72))
+		_move_ring()
+		return
 	_list("With the puck", WITH, 67, 222)
 	_list("Without it", WITHOUT, 757, 222)
 	_list("Always", ALWAYS, 1262, 288)
@@ -118,6 +143,24 @@ func refresh() -> void:
 	_add_spot(RESET, Rect2(_reset.position, _reset.size))
 	_add_spot(BACK, Rect2(1713, 68, 140, 72))
 	_move_ring()
+
+
+func _pad_list(title: String, rows: Array[Array], x: float) -> void:
+	UiKit.placed(_keys, title, 65, Rect2(x, TOP - 96, 600, 80), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
+	for i: int in rows.size():
+		var words: String = Keys.fill(rows[i][0])
+		var wide: float = maxf(CAP, 28.0 + (load(UiKit.HEAVY) as Font).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, LETTERS).x)
+		var at := Vector2(x, TOP + i * ROW)
+		_draw_cap(words, at, wide, CAP_FACE)
+		UiKit.placed(_keys, rows[i][1], 38, Rect2(at.x + maxf(wide + 18.0, PAD_WORDS_IN), at.y, 640, CAP), Color.WHITE, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
+
+
+func _draw_cap(words: String, at: Vector2, wide: float, tint: Color) -> void:
+	var edge: Panel = UiKit.plate(_keys, Rect2(at + Vector2(0, 5), Vector2(wide, CAP)), CAP_EDGE, 0.0)
+	var face: Panel = UiKit.plate(_keys, Rect2(at, Vector2(wide, CAP)), tint, 0.0)
+	for part: Panel in [edge, face]:
+		(part.get_theme_stylebox("panel") as StyleBoxFlat).set_corner_radius_all(11)
+	Hud._fit(UiKit.placed(_keys, words, LETTERS, Rect2(at, Vector2(wide, CAP)), UiKit.INK, UiKit.HEAVY), wide - 10.0)
 
 
 ## Words start this far in, or past the widest key if that is further.
@@ -140,11 +183,7 @@ func _cap(action: StringName, at: Vector2, small: bool) -> float:
 	var needs: float = 28.0 + (load(UiKit.HEAVY) as Font).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, LETTERS).x
 	var wide: float = maxf(CAP, minf(needs, SMALL_CAP if small else 210.0))
 	var fixed: bool = action in [AIM, &"pause"]
-	var edge: Panel = UiKit.plate(_keys, Rect2(at + Vector2(0, 5), Vector2(wide, CAP)), CAP_EDGE, 0.0)
-	var face: Panel = UiKit.plate(_keys, Rect2(at, Vector2(wide, CAP)), CAP_FIXED if fixed else CAP_FACE, 0.0)
-	for part: Panel in [edge, face]:
-		(part.get_theme_stylebox("panel") as StyleBoxFlat).set_corner_radius_all(11)
-	Hud._fit(UiKit.placed(_keys, words, LETTERS, Rect2(at, Vector2(wide, CAP)), UiKit.INK, UiKit.HEAVY), wide - 10.0)
+	_draw_cap(words, at, wide, CAP_FIXED if fixed else CAP_FACE)
 	if not fixed:
 		var box := Rect2(at, Vector2(wide, CAP))
 		var button: Button = UiKit.clear_button(_keys, "%s: %s" % [Keys.WORDS[action], words], box)

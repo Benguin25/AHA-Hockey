@@ -749,7 +749,9 @@ func _update_shot(s: SkaterState, input: SkaterInput) -> void:
 		s.windup = 0.0
 		s.swing = 0.0
 		return
-	if input.shoot and s.swing == 0.0:
+	if input.keep_puck and s.swing == 0.0:
+		s.windup = 0.0
+	elif input.shoot and s.swing == 0.0:
 		# A press has to start with the puck, or already be winding up.
 		if s.windup > 0.0 or not s.shoot_was_down:
 			s.windup += DT
