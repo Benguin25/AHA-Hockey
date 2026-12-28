@@ -18,13 +18,13 @@ func build() -> void:
 	UiKit.cover(self, BACK)
 	var stage: Control = UiKit.stage(self)
 	UiKit.picture(stage, load("res://assets/textures/league.png") as Texture2D, Rect2(67, 38, 160, 101))
-	_add(stage, "PLAY", "play", Rect2(67, 180, 967, 833), 221)
-	_add(stage, "Be a Pro", "pro", Rect2(1075, 180, 249, 404), 64)
-	_add(stage, "Season", "style", Rect2(1340, 180, 248, 404), 64)
-	_add(stage, "Online", "online_tall", Rect2(1604, 180, 249, 404), 64)
+	_add(stage, "PLAY", "home_play", Rect2(67, 180, 967, 833), 221)
+	_add(stage, "Be a Pro", "home_pro", Rect2(1075, 180, 249, 404), 64)
+	_add(stage, "Season", "home_season", Rect2(1340, 180, 248, 404), 64)
+	_add(stage, "Online", "home_online", Rect2(1604, 180, 249, 404), 64)
 	var small: Array[String] = ["Players", "Practice", "Tutorial", "Settings"]
 	for i: int in small.size():
-		_add(stage, small[i], small[i].to_lower(), Rect2(1075 + i * 198.5, 608, 182.5, 405), 41)
+		_add(stage, small[i], "home_" + small[i].to_lower(), Rect2(1075 + i * 198.5, 608, 182.5, 405), 41)
 	_quit = UiKit.placed(stage, "Quit", 55, Rect2(1733, 50, 120, 70), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 	var button: Button = UiKit.clear_button(stage, "Quit", Rect2(1713, 40, 160, 90))
 	button.mouse_entered.connect(_point_at.bind(Box.QUIT))
