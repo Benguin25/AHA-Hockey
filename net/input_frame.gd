@@ -11,6 +11,7 @@ const BUTTONS: int = 7
 var number: int = 0
 var move := Vector2.ZERO
 var aim := Vector3.ZERO
+var hands: float = 0.0
 var sprint: bool = false
 var protect: bool = false
 var backward: bool = false
@@ -31,6 +32,7 @@ static func take(input: SkaterInput, switched: bool, last: InputFrame) -> InputF
 	# Rounded like it will be on the wire, so both games work from the same numbers.
 	f.move = (input.move.limit_length(1.0) * 127.0).round() / 127.0
 	f.aim = (input.aim * Packet.POS_STEPS).round() / Packet.POS_STEPS
+	f.hands = roundf(clampf(input.hands, -1.0, 1.0) * 127.0) / 127.0
 	f.sprint = input.sprint
 	f.protect = input.protect
 	f.backward = input.backward
@@ -61,6 +63,7 @@ func write(p: Packet, side: Side) -> void:
 	p.put_pos(at.x)
 	p.put_pos(at.y)
 	p.put_pos(at.z)
+	p.put_i8(roundi(hands * 127.0))
 	var bits: int = int(sprint) | int(protect) << 1 | int(backward) << 2
 	for i: int in down.size():
 		bits |= int(down[i]) << _bit(i)
@@ -80,6 +83,7 @@ static func read(p: Packet, p_number: int) -> InputFrame:
 	f.aim.x = p.get_pos()
 	f.aim.y = clampf(p.get_pos(), 0.0, 5.0)
 	f.aim.z = p.get_pos()
+	f.hands = clampf(p.get_i8() / 127.0, -1.0, 1.0)
 	var bits: int = p.get_u16()
 	f.pull_goalie = p.get_u8() == 1
 	f.sprint = bits & 1 != 0

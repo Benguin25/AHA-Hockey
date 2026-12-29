@@ -13,7 +13,7 @@ func _play(s: SkillStick, places: Array[Vector2], play: SkillStick.Play = SkillS
 	var seen: String = ""
 	for at: Vector2 in places:
 		s.read(at, play, TICK)
-		seen += "k" if s.keep else "S" if s.shoot else "l" if s.deke and s.side < 0.0 else "r" if s.deke else "."
+		seen += "k" if s.keep else "S" if s.shoot else "l" if s.across < 0.0 else "r" if s.across > 0.0 else "."
 	return seen
 
 
@@ -31,7 +31,7 @@ func test_pull_back_and_push_forward_shoots() -> void:
 	check(_play(s, [Vector2(0, 0.4), Vector2.ZERO, Vector2(0, -0.2)]) == "SSS", "it let go too early")
 	check(_play(s, [Vector2(0, -0.9), Vector2.UP, Vector2.ZERO, Vector2.ZERO]) == "....", "pushing forward should shoot, once")
 	_play(s, _hold(Vector2.DOWN, 5))
-	check(_play(s, [Vector2(0.9, 0.3), Vector2(0.95, -0.1), Vector2(0.7, -0.7)]) == "SS.", "round the edge should shoot too, without a deke")
+	check(_play(s, [Vector2(0.9, 0.3), Vector2(0.95, -0.1), Vector2(0.7, -0.7)]) == "SSr", "round the edge should shoot too")
 
 
 func test_letting_go_keeps_the_puck() -> void:
@@ -45,8 +45,10 @@ func test_flicks() -> void:
 	var s: SkillStick = _stick()
 	check(_play(s, _hold(Vector2.UP, 10)).begins_with("S.") , "straight up is a quick wrist shot")
 	_play(s, [Vector2.ZERO])
-	check(_play(s, _hold(Vector2.LEFT, 10)).begins_with("lll."), "left is one deke to the left")
-	check(_play(s, _hold(Vector2.RIGHT, 10)).begins_with("rrr."), "right is one deke to the right")
+	check(_play(s, _hold(Vector2.LEFT, 10))== "l".repeat(10), "left holds the puck on the left")
+	check(_play(s, _hold(Vector2.RIGHT, 10))== "r".repeat(10), "right holds it on the right")
+	s.read(Vector2(0.5, 0.0), SkillStick.Play.PUCK, TICK)
+	check(s.across > 0.2 and s.across < 0.8 and not s.shoot, "half way is half way: %.2f" % s.across)
 	_play(s, [Vector2.ZERO])
 	check("S" in _play(s, _hold(Vector2.UP, 6), SkillStick.Play.LOOSE), "without the puck up is a check")
 	_play(s, [Vector2.ZERO], SkillStick.Play.LOOSE)
@@ -110,7 +112,7 @@ func test_sticks_and_buttons_become_the_same_input() -> void:
 	hands.read(Vector3.ZERO, -1.0)
 	_push(hands, JOY_AXIS_RIGHT_X, -1.0)
 	i = hands.read(Vector3.ZERO, -1.0)
-	check(i.deke and i.move.x < -0.9, "a flick to the left is a deke to the left: %s" % i.move)
+	check(not i.deke and i.hands == -1.0 and i.move == Vector2.ZERO, "to the left only carries the puck to the left: %.2f" % i.hands)
 	_push(hands, JOY_AXIS_RIGHT_X, 0.0)
 	# A tap on backwards is a spin, and a long hold is not.
 	for held: int in [5, 40]:
@@ -189,6 +191,38 @@ func test_a_slap_shot_and_a_change_of_mind_in_a_game() -> void:
 		else:
 			check(shot != null and shot.detail == "slap", "that should be a slap shot")
 		hands.free()
+	Pad.on = false
+
+
+## The puck goes to that side of the screen and back, whichever way he skates, and nobody loses it.
+func test_the_right_stick_carries_the_puck() -> void:
+	for up: float in [-1.0, 1.0]:
+		for down: bool in [false, true]:
+			var sim: MatchSim = match_sim(3)
+			sim.phase = MatchSim.Phase.PLAY
+			sim.arrange(PackedVector2Array([Vector2(0, 0), Vector2(-9, 10), Vector2(9, 10), Vector2(-9, 20), Vector2(9, 20), Vector2(0, 20)]), 0)
+			Pad.on = true
+			var hands := LocalInput.new()
+			var man := LocalPlayer.new(0, hands, null)
+			man.seat = HumanSeat.new(0, 0)
+			man.use(sim, null, null)
+			var me: SkaterState = sim.skaters[0]
+			me.facing = Vector2(0.0, -up if down else up).angle()
+			# First nothing: he was turned round, and the puck has to get in front of him.
+			for side: float in [0.0, 1.0, -1.0, 1.0]:
+				_push(hands, JOY_AXIS_RIGHT_X, side)
+				for i: int in 60 if side == 0.0 else 24:
+					var inputs: Array[SkaterInput] = []
+					for s: SkaterState in sim.skaters:
+						inputs.append(SkaterInput.new())
+					inputs[0] = man.read(up)
+					sim.tick(inputs)
+					for e: SimEvent in sim.events:
+						check(e.type != SimEvent.DEKE and e.type != SimEvent.SHOT, "that is no %s" % e.type)
+				# Right on the screen is +x when up is -z, and the other way round.
+				var out: float = (sim.puck.pos.x - me.pos.x) * -up * side
+				check((side == 0.0 or out > 0.5) and sim.puck.carrier == 0, "up %.0f, skating down %s, stick %.0f: the puck is %.2f m out" % [up, down, side, out])
+			hands.free()
 	Pad.on = false
 
 

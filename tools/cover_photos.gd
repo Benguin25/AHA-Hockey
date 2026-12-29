@@ -1,25 +1,26 @@
 extends "res://tools/try_photos.gd"
-## The pictures of the modes under PLAY (match, duel, shootout, pond, straight into assets/menu), and
-## new ones for the main menu that wait for a yes (tools/new_covers). Everybody is posed by the
-## game itself, so hands, sticks and skates are where they are in play.
+## The pictures of the modes under PLAY (match, duel, shootout, pond) and of the main menu, all but
+## Online and Tutorial, into assets/menu.
 ## Run: tools/draw.sh res://tools/cover_photos.tscn match duel ... (nothing is all of them). DRAFT=1 is small and quick.
 
-const WAITING := "res://tools/new_covers/"
 const TALL := Vector2i(642, 1214)
 const SMALL := Vector2i(556, 912)
 const WIDE_ONE := Vector2i(1306, 1126)
 const RED_LIGHT := Color(1.0, 0.42, 0.34)
 
+## Both hands on the stick the way real arms can do it, for pictures from close by. The pose of
+## play twists his forearms further than arms go, which nobody sees from the camera of a game.
+## Blade x and z, top hand from the chest x, y, z, between the hands, elbows out, back forward and turned.
+const LOW: Array[float] = [0.55, -1.04, -0.19, -0.65, -0.05, 0.46, 0.74, 0.05, 0.95, -0.28]
+
 var _size: Vector2i = TALL
-var _to: String = OUT
 
 
 func _take_all() -> void:
-	for title: String in ["match", "duel", "shootout", "play", "pro", "season", "players", "practice", "settings", "pond"]:
+	for title: String in ["match", "duel", "shootout", "play", "pro", "season", "roster", "practice", "settings", "pond"]:
 		if _only.is_empty() or title in _only:
 			_clear()
-			_to = OUT if title in ["match", "duel", "shootout", "pond"] else WAITING
-			_size = TALL if _to == OUT else WIDE_ONE if title == "play" else SMALL
+			_size = TALL if title in ["match", "duel", "shootout", "pond"] else WIDE_ONE if title == "play" else SMALL
 			await call("cover_" + title)
 
 
@@ -43,21 +44,37 @@ func _take(title: String, from: Vector3, at: Vector3, fov: float, focus: float, 
 	if OS.has_environment("DRAFT"):
 		picture.save_png(TO + "cover_" + title + ".png")
 	else:
-		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(WAITING))
-		picture.save_jpg(_to + title + ".jpg", 0.9)
+		picture.save_jpg(OUT + title + ".jpg", 0.9)
 	print(title, " ", Time.get_ticks_msec())
+
+
+func _hold_well(view: SkaterView, how: Array[float]) -> void:
+	view._pose.tip = Vector3(how[0], 0, how[1])
+	view._pose.grip = Vector3(how[2], how[3], how[4])
+	view._pose.hands_apart = how[5]
+	view._pose.chest = Vector3(how[8], how[9], 0)
+	view._bend_body()
+	view._bend_legs()
+	view._dt = 10.0
+	for i: int in 2:
+		view._elbows = Vector2.ZERO
+		view._rig.elbow_out = Vector2(how[6], how[7])
+		view._bend_arms()
+	view._fit_blade()
 
 
 func cover_match() -> void:
 	# Over one centre's shoulder at the other.
 	_mood(0.10, 0.04, 0.012)
-	_man(0, 1, Vector2(-0.95, 0), 90.0)
-	_man(1, 3, Vector2(0.95, 0), -90.0)
+	_scene.faceoff = true
+	_hold_well(_man(0, 1, Vector2(-1.1, 0), 90.0), LOW)
+	_hold_well(_man(1, 3, Vector2(1.1, 0), -90.0), LOW)
+	_scene.faceoff = false
 	_spot(Vector3(0, 12, -3), Vector3(0, 0, 0), 30, COLD, 14)
 	_spot(Vector3(6, 5, -5), Vector3(0.8, 1, 0), 26, COLD, 14)
 	_spot(Vector3(-6, 4, -4), Vector3(-0.8, 1, 0), 22, COLD, 14)
 	_spot(Vector3(-3, 2.6, 5), Vector3(0.8, 1.2, 0), 7, WARM, 12)
-	await _take("match", Vector3(-1.75, 0.75, 3.0), Vector3(0.34, 0.98, 0.0), 42, 3.4)
+	await _take("match", Vector3(-1.45, 0.60, 2.7), Vector3(0.70, 0.86, 0.0), 38, 3.4)
 
 
 func cover_duel() -> void:
@@ -116,13 +133,15 @@ func cover_season() -> void:
 	_mood(0.10, 0.05, 0.012)
 	for i: int in 5:
 		var x: float = i * 0.95
-		_man(0, i, Vector2(x, -i * 1.15), -12.0, {"id": [1, 4, 2, 3, 0][i]})
+		_scene.faceoff = true
+		_hold_well(_man(0, i, Vector2(x, -i * 1.15), -12.0, {"id": [1, 4, 2, 3, 0][i], "left": false}), LOW)
+		_scene.faceoff = false
 		_spot(Vector3(x + 1, 9, -5 - i * 1.15), Vector3(x, 1, -i * 1.15), 15, COLD, 8)
 	_spot(Vector3(-4, 3, 6), Vector3(0.6, 1.2, -0.5), 7, WARM, 16)
-	await _take("season", Vector3(-1.25, 1.15, 2.9), Vector3(0.65, 1.08, -1.0), 38, 3.4, 0.05)
+	await _take("season", Vector3(-1.35, 0.95, 3.0), Vector3(0.62, 0.86, -0.8), 38, 3.4, 0.05)
 
 
-func cover_players() -> void:
+func cover_roster() -> void:
 	_mood(0.10, 0.05, 0.012)
 	var clubs: Array[int] = [0, 1, 5]
 	for i: int in 3:
@@ -130,7 +149,7 @@ func cover_players() -> void:
 		_waits(clubs[i], i + 1, Vector2(x, -0.5 if i != 1 else 0.0), (1 - i) * -12.0, i + 1, i + 1)
 		_spot(Vector3(x * 1.4, 7, -5), Vector3(x, 1.1, 0), 20, COLD, 10)
 	_spot(Vector3(-1.5, 2.8, 6), Vector3(0, 1.2, 0), 7, WARM, 14)
-	await _take("players", Vector3(0, 1.0, 4.6), Vector3(0, 1.06, 0), 32, 4.6, 0.06)
+	await _take("roster", Vector3(0, 1.0, 4.6), Vector3(0, 1.06, 0), 32, 4.6, 0.06)
 
 
 func cover_practice() -> void:
@@ -145,11 +164,13 @@ func cover_practice() -> void:
 func cover_settings() -> void:
 	# His gloves on the stick.
 	_mood(0.10, 0.05, 0.012)
-	_man(0, 4, Vector2(0, 0), -22.0)
+	_scene.faceoff = true
+	_hold_well(_man(0, 4, Vector2(0, 0), -35.0), LOW)
+	_scene.faceoff = false
 	_spot(Vector3(-3, 5, -4), Vector3(0, 1.1, 0), 26, COLD, 14)
 	_spot(Vector3(3, 4, -3), Vector3(0, 1.1, 0), 16, COLD, 14)
 	_spot(Vector3(1.6, 2.2, 4), Vector3(0, 1.1, 0), 6, WARM, 14)
-	await _take("settings", Vector3(-0.45, 1.05, 2.15), Vector3(-0.30, 1.08, 0), 36, 2.0, 0.08)
+	await _take("settings", Vector3(-0.55, 0.85, 2.4), Vector3(0.0, 0.92, 0.3), 38, 2.2, 0.08)
 
 
 func cover_pond() -> void:

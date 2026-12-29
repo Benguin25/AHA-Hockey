@@ -14,5 +14,6 @@ spin_tap = 0.24
 pass_angle = 50.0
 pass_reach = 12.0
 corner = 0.8
+carry = 0.9
 repeat_after = 0.38
 repeat_every = 0.09

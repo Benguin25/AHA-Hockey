@@ -22,6 +22,10 @@ var one_man: bool = false
 var _sim: MatchSim
 var _camera: Camera3D
 var _view: CameraTuning
+## He faced down the screen when he began to carry the puck across, so his right is the left of it.
+var _faces_down: bool = false
+## To which side of the screen the right stick is.
+var _carries: float = 0.0
 
 
 func _init(p_number: int, p_keys: LocalInput, p_preview: AimPreview) -> void:
@@ -54,6 +58,12 @@ func read(up: float) -> SkaterInput:
 	keys.play = _stick_means()
 	keys.down_ice = way() != up
 	var input: SkaterInput = keys.read(aim_point(up), up)
+	if signf(input.hands) != _carries:
+		# Only then, so the puck does not jump across while he turns round.
+		_carries = signf(input.hands)
+		_faces_down = me().facing_dir().y * up < 0.0
+	if _faces_down:
+		input.hands = -input.hands
 	if _is_one_timer(input.shoot) or _is_shooting(input.shoot):
 		input.aim = net_point(up)
 		input.assist = true

@@ -16,5 +16,7 @@ extends Resource
 @export var backwards_time: float
 ## A deke counts within this many metres of the opponent.
 @export var deke_range: float
+## By hand it is one when the puck went this many degrees out to both sides.
+@export var deke_across: float
 ## An opponent who follows you stops this far away.
 @export var chase_gap: float

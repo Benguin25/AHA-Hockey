@@ -161,7 +161,7 @@ static func _backwards_look(s: SkaterState, wish: Vector2, puck: PuckState) -> V
 	return to_puck if s.defending and to_puck.dot(way) < 0.0 else -way
 
 
-## With the puck the stick follows the cursor. Without it, the stick reaches for
+## With the puck the stick follows the cursor, or the right stick of a controller. Without it, the stick reaches for
 ## a loose puck nearby, so where you happen to aim never makes you miss it.
 static func _swing_stick(s: SkaterState, input: SkaterInput, puck: PuckState, t: SimTuning, dt: float) -> void:
 	var rate: float = deg_to_rad(t.stick_swing_rate) * dt
@@ -187,6 +187,8 @@ static func _swing_stick(s: SkaterState, input: SkaterInput, puck: PuckState, t:
 	var target: float = 0.0
 	if reach.length() > 0.1:
 		target = clampf(angle_difference(s.facing, reach.angle()), -limit, limit)
+	if puck.carrier == s.id and input.hands != 0.0:
+		target = clampf(input.hands, -1.0, 1.0) * limit
 	s.stick_angle = move_toward(s.stick_angle, target, rate)
 
 

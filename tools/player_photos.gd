@@ -10,9 +10,7 @@ const BIG := Vector2i(1920, 1080)
 ## Menu picture: the shot it is cut from, its size, where its top left corner is and
 ## how much of the shot's height it keeps.
 const CUTS: Dictionary[String, Array] = {
-	"play": ["stage_0", Vector2i(1160, 1000), Vector2(0.348, 0.015), 0.985],
 	"sound": ["stage_0", BIG, Vector2(0.0, 0.015), 0.985],
-	"practice": ["stage_1", Vector2i(296, 486), Vector2(0.35, 0.13), 0.85],
 	"versus": ["stage_1", BIG, Vector2.ZERO, 1.0],
 	"host": ["solo_0", Vector2i(1056, 809), Vector2(0.2, 0.1), 0.9],
 	"offside": ["solo_0", BIG, Vector2(0.0, 0.15), 0.8],
@@ -22,7 +20,6 @@ const CUTS: Dictionary[String, Array] = {
 	"level": ["low", BIG, Vector2(0.03, 0.03), 0.94],
 	"tutorial": ["low", Vector2i(296, 486), Vector2(0.53, 0.1), 0.9],
 	"graphics": ["helmet_0", BIG, Vector2.ZERO, 1.0],
-	"settings": ["helmet_1", Vector2i(296, 486), Vector2(0.50, 0.2), 0.8],
 	"screen": ["hero_wide", BIG, Vector2.ZERO, 1.0],
 	"players": ["lineup_0", BIG, Vector2(0.019, 0.15), 0.697],
 	"controls": ["lineup_1", BIG, Vector2(0.019, 0.15), 0.697],

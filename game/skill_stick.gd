@@ -1,8 +1,8 @@
 class_name SkillStick
 extends RefCounted
-## The right stick. For shots and dekes forward is the way he attacks, so for a man who goes down
+## The right stick. For shots forward is the way he attacks, so for a man who goes down
 ## the screen it is down. Hits are always up on the screen. With the puck: pull it back and push it forward to shoot, straight forward for
-## a quick wrist shot, and to the side for a deke. Without it a flick up or to the side is a body check, and
+## a quick wrist shot, and to the side to carry the puck there, forehand to backhand. Without it a flick up or to the side is a body check, and
 ## in a fight a punch. While a pass is on its way, holding it is a one-timer.
 
 ## What a flick means right now.
@@ -10,11 +10,10 @@ enum Play { PUCK, PASS_COMING, LOOSE, ANY_FLICK }
 enum Zone { REST, UP, DOWN, LEFT, RIGHT }
 
 var shoot: bool = false
-var deke: bool = false
 ## He let go without shooting.
 var keep: bool = false
-## Which way a deke goes on the screen: -1 left, 1 right.
-var side: float = 0.0
+## How far the puck is carried to a side of the screen: -1 left, 1 right.
+var across: float = 0.0
 var _t: PadTuning
 var _zone: Zone = Zone.REST
 var _pulled: bool = false
@@ -24,7 +23,6 @@ var _spent: bool = false
 var _turned: bool = false
 var _slack: float = 0.0
 var _shoot_ticks: int = 0
-var _deke_ticks: int = 0
 
 
 func _init(tuning: PadTuning) -> void:
@@ -36,7 +34,6 @@ func forget() -> void:
 	_pulled = false
 	_spent = true
 	_shoot_ticks = 0
-	_deke_ticks = 0
 
 
 ## Once a tick. Down is positive, like on the screen. Down_ice when he attacks down the screen.
@@ -53,7 +50,6 @@ func read(at: Vector2, play: Play, dt: float, down_ice: bool = false) -> void:
 	if moved:
 		_spent = false
 	_shoot_ticks = maxi(_shoot_ticks - 1, 0)
-	_deke_ticks = maxi(_deke_ticks - 1, 0)
 	var flicked: bool = moved and _zone != Zone.REST
 	match play:
 		Play.PUCK:
@@ -70,7 +66,8 @@ func read(at: Vector2, play: Play, dt: float, down_ice: bool = false) -> void:
 			if flicked:
 				_shoot_ticks = _t.flick_ticks
 	shoot = _pulled or _shoot_ticks > 0
-	deke = _deke_ticks > 0
+	var far: float = (absf(at.x) - _t.dead) / (_t.carry - _t.dead)
+	across = signf(at.x) * clampf(far, 0.0, 1.0) if play == Play.PUCK and not _pulled else 0.0
 
 
 ## Up is down from now on. The stick itself did not move, so that is no flick, and a hit he is
@@ -101,9 +98,6 @@ func _with_puck(at: Vector2, flicked: bool, dt: float) -> void:
 		_slack = 0.0
 	elif flicked and _zone == Zone.UP:
 		_shoot_ticks = 1
-	elif flicked and _zone in [Zone.LEFT, Zone.RIGHT]:
-		_deke_ticks = _t.flick_ticks
-		side = signf(at.x)
 
 
 func _zone_of(at: Vector2) -> Zone:

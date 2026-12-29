@@ -22,11 +22,12 @@ func build() -> void:
 	UiKit.picture(stage, load("res://assets/textures/league.png") as Texture2D, Rect2(67, 38, 160, 101))
 	_add(stage, "PLAY", "play", Rect2(67, 180, 967, 833), 221)
 	_add(stage, "Be a Pro", "pro", Rect2(1075, 180, 249, 404), 64)
-	_add(stage, "Season", "style", Rect2(1340, 180, 248, 404), 64)
+	_add(stage, "Season", "season", Rect2(1340, 180, 248, 404), 64)
 	_add(stage, "Online", "online_tall", Rect2(1604, 180, 249, 404), 64)
 	var small: Array[String] = ["Players", "Practice", "Tutorial", "Settings"]
+	var pictures: Array[String] = ["roster", "practice", "tutorial", "settings"]
 	for i: int in small.size():
-		_add(stage, small[i], small[i].to_lower(), Rect2(1075 + i * 198.5, 608, 182.5, 405), 41)
+		_add(stage, small[i], pictures[i], Rect2(1075 + i * 198.5, 608, 182.5, 405), 41)
 	_quit_plate = UiKit.plate(stage, Rect2(1683, 46, 170, 86), Color.WHITE, 0.0)
 	_quit_plate.pivot_offset = _quit_plate.size * 0.5
 	_quit = UiKit.placed(_quit_plate, "Quit", 55, Rect2(0, 0, 170, 86), UiKit.SOFT, UiKit.HEAVY)

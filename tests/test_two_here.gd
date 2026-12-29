@@ -137,7 +137,7 @@ func test_a_shot_down_the_screen_is_up_then_down() -> void:
 		check(not stick.shoot and not stick.keep, "he lets it go, down the screen: %s" % down_ice)
 
 
-## Hitting is up on the screen whichever way he attacks. Only shots and dekes turn round.
+## Hitting is up on the screen whichever way he attacks. Only shots turn round.
 func test_a_hit_is_always_up() -> void:
 	const DT: float = 1.0 / 60.0
 	for down_ice: bool in [false, true]:
@@ -151,7 +151,7 @@ func test_a_hit_is_always_up() -> void:
 		# He wins the puck with the stick still up.
 		for i: int in 20:
 			stick.read(Vector2.UP, SkillStick.Play.PUCK, DT, down_ice)
-		check(not stick.shoot and not stick.deke, "the hit does not become a shot, down the screen: %s" % down_ice)
+		check(not stick.shoot and stick.across == 0.0, "the hit does not become a shot, down the screen: %s" % down_ice)
 		var back: Vector2 = Vector2.UP if down_ice else Vector2.DOWN
 		stick.read(Vector2.ZERO, SkillStick.Play.PUCK, DT, down_ice)
 		stick.read(back, SkillStick.Play.PUCK, DT, down_ice)

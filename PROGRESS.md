@@ -39,9 +39,19 @@
 - **Ben's list after 0.30 (one replay per stoppage, sprint only while held, one team screen, button pictures, saucer by holding, faster countdown):** version 0.31.0, protocol 27. See below. Waiting for Ben to play it.
 - **Up to four people on one PC (Ben's ask):** version 0.32.0, protocol 27. See below. Waiting for Ben to play it.
 - **Controller colours in the middle of team select, hits always right stick up (Ben's asks):** version 0.32.1, protocol 27. See below. Waiting for Ben to play it.
-- **The big overnight list after 0.32 (modes, lobby, replay room, settings, Be a Pro, knockouts):** version 0.33.0, protocol 30. See below. Waiting to be played.
+- **The big overnight list after 0.32 (modes, lobby, replay room, settings, Be a Pro, knockouts):** version 0.33.1, protocol 31. See below. Waiting to be played.
 - **Steam or Epic:** Ben would probably sell it, but that is for later. The names and the numbers taken from real players would be a legal risk then. He said to leave both as they are for now. What it takes is in `STEAM.md`.
 - **Order from here:** Ben's feedback, the two-house test for 5.
+
+## Version 0.33.1: puck on the right stick, menu pictures
+
+Protocol 31, so everybody needs the new version.
+
+**Controller:** the right stick left and right carries the puck to that side, as far as it is pushed, like the mouse does (Ben's call). Before, it set off the automatic quick deke. Left and right are those of the screen, also for a man who skates down it. It is its own number in the input (`SkaterInput.hands`), so the left stick still aims passes. The quick deke is only on the keyboard now (Space). The toe drag, spin and one-hand reach keep their buttons. The deke lesson with a controller wants the puck across to both sides in front of the opponent. In a check he sprinted and swung it side to side as fast as the stick goes, and never lost it. **Not checked:** a real controller. New: `carry` 0.9 in `tuning/pad.tres`, `deke_across` 35 in `data/tutorial.tres`.
+
+**Menu pictures:** the new ones are on the main menu. In the first ones two men held the stick with forearms twisted about 170 degrees, where a real arm stops near 90. They stand bent over with low hands now (`LOW` in `tools/cover_photos.gd`).
+
+**Still so in play:** the ordinary two-handed stance has the same twist. It is hard to see from the camera of a game, but shows in replays from close by. Fixing it means a new stance for everybody, so ask first.
 
 ## Version 0.33.0: the big overnight list
 
@@ -85,7 +95,7 @@ Protocol 30, so everybody needs the new version. Every choice in here was answer
 
 **Tuning:** `faceoff_speed` 9 to 16, `faceoff_error` 12 to 3, `stamina_seconds` 4.0 to 4.6, `injury_chance` 0.25 to 0.18, `stick_swing_rate` 540 to 650, `call_time` 1.5 to 2.5, `freeze_pause` 1.5 to 3.0. New: `late_hit_time` 3.0, `box_skip_to` 5, `knockout_count` 2.4, `pick_time` 10, `call_answer_time` 0.12, `call_lane_room` 0.35, `faceoff_back_line` 1.5, `faceoff_steer` 0.3, `rest_seconds` 20, `tuning/stars.tres`, more in `tuning/pro.tres`.
 
-**Menu pictures:** new ones for the main screen are in `tools/new_covers/`, not in the game yet. The old ones stay until somebody picks.
+**Menu pictures:** new ones on the main screen (approved), all but Online and Tutorial, which stay as they were. `tools/cover_photos.tscn` makes them.
 
 **Measured,** 40 games of Pro against Pro, 3 on 3: 3.92 goals per team, 78.5% saves, 76.1% passes, puck still 1.63 s at most, 0 bad numbers, nothing unfinished. 2.4 injuries a game: about 2 are fight knockouts (computers take nearly every fight, people will not) and about 0.4 are big hits. In 12 shortened checks of each mode a 1 v 1 had 1.75 goals over 9.7 turns, a shootout 18 goals from 89 tries, pond hockey 7 to 13 minutes.
 
@@ -909,7 +919,6 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 
 ## Waiting on Ben
 
-- **Say yes or no to the new menu pictures** in `tools/new_covers/`.
 - **Play 1 v 1, a shootout and pond hockey,** and say what is too easy or too long.
 - **Online with the new lobby** between two houses. Both need version 0.33.0.
 - **Try a controller** and say whether the right stick shoots and dekes when you mean it to. No real one was ever plugged in here.

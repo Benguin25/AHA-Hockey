@@ -174,3 +174,21 @@ func test_a_done_lesson_moves_on_by_itself() -> void:
 	for i: int in 300:
 		_tick(_good_input(&"shot", i) if _t.at == before else SkaterInput.new())
 	check(_t.at == before + 1, "still on lesson %d" % _t.at)
+
+
+## With a controller there is no deke to press: the puck goes across by hand, to both sides.
+func test_the_deke_lesson_by_hand() -> void:
+	Pad.on = true
+	for both: bool in [false, true]:
+		_start(&"deke")
+		for i: int in 900:
+			var input := SkaterInput.new()
+			var me: SkaterState = _sim.skaters[_seat.skater]
+			input.move = Vector2(0, -1)
+			if _sim.centre_of(1).pos.distance_to(me.pos) < 5.0:
+				input.hands = -1.0 if both and i % 40 < 20 else 1.0
+			_tick(input)
+			if _t.praise:
+				break
+		check(_t.praise == both, "to both sides %s, and the lesson is done: %s" % [both, _t.praise])
+	Pad.on = false

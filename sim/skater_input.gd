@@ -7,6 +7,9 @@ extends RefCounted
 var move := Vector2.ZERO
 ## World point being aimed at. A height above the ice asks for a lifted shot.
 var aim := Vector3.ZERO
+## With the puck: carries it to a side of him by hand, -1 all the way left to 1 all the way right.
+## 0 leaves it where he aims.
+var hands: float = 0.0
 ## Wants help keeping a shot on what it is aimed at.
 var assist: bool = false
 var sprint: bool = false

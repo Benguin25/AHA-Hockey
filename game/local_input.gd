@@ -294,8 +294,8 @@ func _add_sticks(input: SkaterInput, attack_dir: float) -> void:
 	input.shoot = input.shoot or _skill.shoot
 	input.keep_puck = _skill.keep
 	if play == SkillStick.Play.PUCK:
-		# Dekes are on the stick, so this button is free for a saucer pass.
+		# He dekes by hand with the stick, so this button is free for a saucer pass.
 		input.saucer = input.saucer or input.deke
-		input.deke = _skill.deke
-		if _skill.deke:
-			input.move = Vector2(_skill.side, 0.0) * -attack_dir
+		input.deke = false
+		# Left and right of the screen, until LocalPlayer knows which way he faces.
+		input.hands = _skill.across

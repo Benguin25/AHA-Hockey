@@ -32,6 +32,8 @@ var _held: float = 0.0
 ## The pass on its way, or just taken, is the kind this lesson asks for.
 var _right_pass: bool = false
 var _leg: int = 0
+## Where he had the puck last in front of the opponent: -1 left, 1 right.
+var _side: float = 0.0
 
 
 func _init(p_plan: LessonPlan, sim: MatchSim, seat: HumanSeat) -> void:
@@ -117,6 +119,7 @@ func _place() -> void:
 	_puck_gone = 0.0
 	_held = 0.0
 	_right_pass = false
+	_side = 0.0
 	_leg = 0
 	_seat.skater = l.you
 	if l.faceoff:
@@ -250,6 +253,14 @@ func _judge_holding() -> void:
 			_held += MatchSim.DT if me.protecting else 0.0
 			if _held >= plan.protect_time:
 				_pass_lesson()
+		&"deke":
+			# With a controller he does it by hand: across to one side and back to the other.
+			if Pad.on and _sim.puck.carrier == me.id and _foe.pos.distance_to(me.pos) <= plan.deke_range:
+				var far: float = rad_to_deg(me.stick_angle)
+				if absf(far) >= plan.deke_across:
+					if _side != 0.0 and signf(far) != _side:
+						_pass_lesson()
+					_side = signf(far)
 		&"switch":
 			if _seat.skater != lesson().you:
 				_pass_lesson()

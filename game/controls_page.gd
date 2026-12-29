@@ -19,7 +19,7 @@ const ALWAYS: Array[Array] = [
 	[[&"skip_lesson"], "Skip a lesson"], [[&"next_song"], "Next song in the menus"], [[&"pause"], "Pause"]]
 ## The same three lists for a controller. These stay as they are.
 const PAD_WITH: Array[Array] = [
-	["Right stick back, then forward", "Slap shot"], ["Right stick up", "Wrist shot"], ["Right stick left or right", "Deke"],
+	["Right stick back, then forward", "Slap shot"], ["Right stick up", "Wrist shot"], ["Right stick left or right", "Carry the puck side to side"],
 	["{pass_puck}", "Pass, hold for harder"], ["{saucer}", "Saucer pass, hold for harder"], ["{toe_drag}", "Toe drag"], ["{spin}", "Spin move"], ["{one_hand}", "One-hand reach"], ["{protect}", "Protect the puck"]]
 const PAD_WITHOUT: Array[Array] = [
 	["Right stick", "Body check"], ["{stick_move}", "Poke check"], ["{stick_lift}", "Stick lift"], ["{pass_puck}", "Switch player"], ["{protect}", "Accept a fight"]]

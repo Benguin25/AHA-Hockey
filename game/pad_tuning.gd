@@ -21,6 +21,8 @@ extends Resource
 @export_range(3, 30, 0.5) var pass_reach: float
 ## The left stick this far out points at the very corner of the net.
 @export_range(0.4, 1, 0.01) var corner: float
+## The right stick this far out to a side carries the puck as far as his arms go.
+@export_range(0.4, 1, 0.01) var carry: float
 ## In the menus: held down, it moves on after this long, and then this often.
 @export_range(0.1, 1, 0.01) var repeat_after: float
 @export_range(0.02, 0.5, 0.01) var repeat_every: float

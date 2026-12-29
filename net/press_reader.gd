@@ -17,6 +17,7 @@ class Order:
 		var i := SkaterInput.new()
 		i.move = frame.move
 		i.aim = frame.aim
+		i.hands = frame.hands
 		i.sprint = frame.sprint
 		i.protect = frame.protect
 		i.backward = frame.backward
