@@ -49,6 +49,8 @@
 
 **Ragdolls in replays (Ben):** a jump in instant replay only played the last 0.75 s again, so whoever fell before that had no limp body. Now it starts before his fall (`Replay.run_up`), and the replays that come by themselves do the same if somebody already lies there. Jumping to somebody who lies there takes longer: up to about 0.5 s here, without a graphics card.
 
+**Passes are a little easier to catch (Ben):** `receive_radius` 0.95 to 1.0 m, `receive_easy_speed` 22 to 23.5 m/s, `receive_hard_chance` 0.4 to 0.5. 40 games, Pro vs Pro: 3.86 goals per team, 79.2% saves, 77.9% passes, puck still 1.63 s, 11.3 bobbled passes a game (24 games before: 3.40, 81.2%, 76.2%, 1.63 s, 19.0). Twice this step gave 76.2% saves, which is under the target.
+
 **Hot Wings boards (Ben):** feathered wings instead of drumsticks (`tools/make_patterns.py`).
 
 **Bug (Ben, online):** after a goal one screen showed the scorer up close and the other stayed on the play camera until the replay. A button still being pressed from the play skipped the celebration, on that screen only. Now presses in its first second do not count (`GOAL_GUARD` in `game/main.gd`), and online it takes everybody to skip it, with the same list as a replay. Checked with two copies: `tools/online_check.tscn` with the leaver "goals".
@@ -1176,6 +1178,7 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 ## Later (ideas, not built)
 
 - **International teams and minor league teams** (asked for, as a later feature).
+- **Be a Ref** (asked for, as a later feature): you are the referee, make the calls and drop the puck.
 - Hit of the game replayed at the period end, Be a Pro awards and records, and chirps after big hits (all three offered, kept for later).
 - The computer pulls its goalie when it is a goal down in the last minute. Now it only does so on delayed penalties and injuries.
 - The backup goalie starts some games, or comes in when the starter lets in too many.
