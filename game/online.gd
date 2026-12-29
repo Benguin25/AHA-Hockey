@@ -193,7 +193,7 @@ func _need_phone() -> void:
 
 ## Turns it on and off, and tells friends what we are doing.
 func _mind_phone() -> void:
-	var wanted: bool = looking or link() != null or way != Way.NONE or always_on and phone.book.kept_count() > 0
+	var wanted: bool = looking or link() != null or way != Way.NONE or always_on and (phone.on or phone.book.kept_count() > 0)
 	if wanted and not phone.on:
 		_need_phone()
 		changed.emit()

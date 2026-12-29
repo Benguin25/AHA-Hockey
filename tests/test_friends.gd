@@ -168,6 +168,18 @@ func test_saved_friends_find_each_other_by_themselves() -> void:
 	_done()
 
 
+## He sends his code to somebody and goes to another page while he waits.
+func test_a_code_works_after_leaving_the_online_page() -> void:
+	var a: Online = _one("ANNA")
+	var b: Online = _one("BUDDY")
+	a.always_on = true
+	a.looking = false
+	_until(func() -> bool: return false, 0.3)
+	b.open_join(a.phone.code)
+	check(_until(func() -> bool: return a.ringing.size() == 1), "his code went dead")
+	_done()
+
+
 func test_bad_codes_say_why() -> void:
 	var a: Online = _one("ANNA")
 	for words: String in ["", "hello", a.phone.code]:
