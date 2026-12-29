@@ -156,3 +156,31 @@ func test_first_to_two_on_the_pond() -> void:
 		for never: StringName in [SimEvent.PENALTY, SimEvent.GLASS_BREAK, SimEvent.INJURY, SimEvent.PERIOD_END, SimEvent.GOALIE_CALL, SimEvent.FIGHT_START]:
 			check(not seen.has(never), "%s on the pond" % never)
 		check(not seen.get(SimEvent.WHISTLE, []).any(func(e: SimEvent) -> bool: return e.detail in ["icing", "offside"]), "icing or offside")
+
+
+## What the menu picks is what gets played, and one length per mode is kept.
+func test_menu_makes_the_right_game() -> void:
+	var s := GameSettings.new()
+	check(s.config_of().periods == 3, "a match")
+	s.kind = GameSettings.Kind.DUEL
+	s.turn_length(1)
+	check(s.config_of().mode == MatchConfig.Mode.DUEL and s.config_of().turns == s.lengths[GameSettings.Kind.DUEL], "one against one")
+	s.kind = GameSettings.Kind.SHOOTOUT
+	check(s.config_of().shootout_rounds == s.lengths[GameSettings.Kind.SHOOTOUT], "the shootout")
+	s.kind = GameSettings.Kind.POND_ONE
+	check(s.config_of(1).skaters_team_0 == 1 and s.config_of(2).skaters_team_0 == 3, "two friends do not fit into one against one")
+	for kind: int in GameSettings.Kind.size():
+		check(not GameSettings.good_kind(kind, -4), "a length from nowhere")
+		for length: int in GameSettings.LENGTHS[kind]:
+			check(GameSettings.good_kind(kind, length), "one of its own")
+	check(s.config().periods == 3, "a season is always real matches")
+
+
+func test_referee_counts_him_out() -> void:
+	var up: float = 0.0
+	for at: float in Officials.SLAPS:
+		check(Officials.slap_at(at) == 1.0, "no slap at %.2f" % at)
+		up = maxf(up, Officials.slap_at(at + 0.3))
+	check(up == 0.0, "his hand stays down")
+	var t: SimTuning = load("res://tuning/sim.tres") as SimTuning
+	check(Officials.COUNT_ENDS <= t.fight_pause + t.knockout_count, "he is done before they come for the man on the ice")

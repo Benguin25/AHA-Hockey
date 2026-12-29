@@ -26,7 +26,7 @@ Every outside asset goes here before it is used: source link, licence, date.
 
 | Asset | Made by |
 |---|---|
-| Glass, net, pads, glove, puck drop, buzzer, countdown beep, end horn, clapping, falling gear and replay sweep in `assets/audio/`, and the low thump under hits and shots | `tools/make_sounds.py` (pure maths, no samples) |
+| Glass, net, pads, glove, puck drop, buzzer, countdown beep, end horn, the bell after a knockout, clapping, falling gear and replay sweep in `assets/audio/`, and the low thump under hits and shots | `tools/make_sounds.py` (pure maths, no samples) |
 | Hockey gear, sticks and goalie gear in `assets/models/` | `tools/models/skater.py`, `goalie.py`, `stick.py` |
 | Player faces in `assets/textures/faces/` (made-up men) and the shapes of their heads | `tools/models/faces.py`, on the MakeHuman base above |
 | Jersey creases and weave (`cloth.png`, `knit.png`) | `tools/models/cloth.py` |
@@ -37,4 +37,4 @@ Every outside asset goes here before it is used: source link, licence, date.
 | Skills in `data/teams/` | Our own sums (`tools/rate_league.py`) on statistics from the NHL's public web pages (api-web.nhle.com), read 2026-12-27, for skating speed, checking and stealing (`tools/measured.json`), and by `tools/rate_careers.py` on the career numbers (games, goals, assists, save percentage) in English Wikipedia's articles, found through Wikidata, read 2026-12-27. Only the numbers were used, which are facts; the articles' text is CC BY-SA 4.0 and none of it is in the game. No names, pictures or tables from either are in the game. The lower half of each roster comes from `tools/fill_rosters.py` and the Wikipedia row above |
 | Goal horns in `assets/audio/horns/` | `tools/make_horns.py` (pure maths, no samples, no real team's horn or song copied) |
 | Rink patterns in `assets/textures/patterns/` | Drawn in code by `tools/make_patterns.py` |
-| Menu pictures in `assets/menu/` | Photographs of this game: `tools/menu_photos.tscn`, `tools/player_photos.tscn`, `tools/slider_photos.tscn` and `tools/jersey_photos.tscn` |
+| Menu pictures in `assets/menu/` | Photographs of this game: `tools/menu_photos.tscn`, `tools/player_photos.tscn`, `tools/slider_photos.tscn`, `tools/jersey_photos.tscn` and `tools/cover_photos.tscn` |

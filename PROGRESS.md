@@ -39,8 +39,59 @@
 - **Ben's list after 0.30 (one replay per stoppage, sprint only while held, one team screen, button pictures, saucer by holding, faster countdown):** version 0.31.0, protocol 27. See below. Waiting for Ben to play it.
 - **Up to four people on one PC (Ben's ask):** version 0.32.0, protocol 27. See below. Waiting for Ben to play it.
 - **Controller colours in the middle of team select, hits always right stick up (Ben's asks):** version 0.32.1, protocol 27. See below. Waiting for Ben to play it.
-- **Steam or Epic:** Ben would probably sell it, but that is for later. The names and the numbers taken from real players would be a legal risk then. He said to leave both as they are for now.
+- **The big overnight list after 0.32 (modes, lobby, replay room, settings, Be a Pro, knockouts):** version 0.33.0, protocol 30. See below. Waiting to be played.
+- **Steam or Epic:** Ben would probably sell it, but that is for later. The names and the numbers taken from real players would be a legal risk then. He said to leave both as they are for now. What it takes is in `STEAM.md`.
 - **Order from here:** Ben's feedback, the two-house test for 5.
+
+## Version 0.33.0: the big overnight list
+
+Protocol 30, so everybody needs the new version. Every choice in here was answered in chat before it was built.
+
+**Feel and fixes**
+- **Faceoffs:** a won draw goes hard to a defenceman. The left stick (or A and D) picks the left or the right one. 12 of 12 reached him in a check.
+- **Call for pass (Be a Pro):** a stick tap you hear and a mark over your head. The pass comes after about a quarter of a second if the lane is open, and waits up to 2.5 seconds if it is blocked. 155 passes to a man who calls, against 30 before.
+- **Penalty box:** in Be a Pro a press skips to the last 5 seconds, and the game really plays out in between. Stamina refills in the box. The man who got stuck: two men of a team sat, and the first one waited for the next whistle. Now they swap at once.
+- **Cross-crease passes:** mostly not user error. With his back to the pass a man missed 59 of 60 hard ones. Now he gets 34 of 60 clean and touches most of the rest. Facing it he has 93 to 100%.
+- **Hits after a whistle:** 3 seconds of them. A rule decides if they are penalties (never in Arcade, always in Sim, only the huge ones in Normal).
+- **The cheer in the menu** was real: the match behind the menu played it. Gone. So is Raving Energy.
+
+**Menus**
+- **Settings** have sections on the left, the rules and sliders together, and a slider for the length of penalties. **Your own presets** with your own names.
+- **PLAY asks what:** Match, 1 v 1, Shootout or Pond hockey, each with a new picture. Also in the online rules.
+
+**Modes** (`sim/duel.gd`, `sim/shooter_pick.gd`, `tuning/duel.tres`, `shootout.tres`, `pond.tres`)
+- **1 v 1:** take turns with the puck, AI goalies. A turn ends with a goal, a held puck, the puck over the blue line or 20 seconds. 5 turns each (can be changed), then sudden death. Full hits, no penalties.
+- **Shootout:** 3, 5 or 10 rounds, then sudden death. Pick your shooter each time, or set Shooters to Best one.
+- **Pond hockey:** outdoors in falling snow, snowbanks for boards, 3 on 3 or 1 on 1, first to 5, no rules, no referee, no crowd (`game/pond_rink.gd`, `game/pond_arena.gd`).
+
+**Watching**
+- **Instant replay:** the last 30 seconds from the pause menu or the period end, with a free camera. Online only at period ends.
+- **Period end:** a screen like the pause menu instead of the popup. Online everybody presses ready, 20 seconds at most.
+- **Three stars** and **Rematch** after a game.
+
+**Online**
+- The order is lobby, rules, teams. In the lobby your men stand on the ice. Name, celly, ready, leave. The host goes on when all are ready. Everybody sees the rules, only the host changes them. On the teams everybody starts in the middle. A name is asked for first if you never picked one.
+
+**Be a Pro**
+- **Injuries last games** (1 to 5), with silly names, a page after the game, and Sim to return or Play hurt.
+- **At the start:** draft, teams you want, or pick your team. A play style. Injuries and trades on or off.
+- **Ask for a trade:** up to three teams. The coach and the fans like it less.
+- **A and C on the jersey** after about half a season and a full one of good grades. A slump or a trade loses it.
+
+**Animations**
+- **Knockout:** the referee goes down on his knees, slaps the ice three times, the bell rings three times and he waves it off. Every knockout puts the loser out for the game (not with injuries at 0).
+- **Helped off:** when they drop him he slides off their shoulders onto his face, they hold their heads, and they drag him off by the arms.
+- **A lost stick** is bent down for and picked up.
+
+**Tuning:** `faceoff_speed` 9 to 16, `faceoff_error` 12 to 3, `stamina_seconds` 4.0 to 4.6, `injury_chance` 0.25 to 0.18, `stick_swing_rate` 540 to 650, `call_time` 1.5 to 2.5, `freeze_pause` 1.5 to 3.0. New: `late_hit_time` 3.0, `box_skip_to` 5, `knockout_count` 2.4, `pick_time` 10, `call_answer_time` 0.12, `call_lane_room` 0.35, `faceoff_back_line` 1.5, `faceoff_steer` 0.3, `rest_seconds` 20, `tuning/stars.tres`, more in `tuning/pro.tres`.
+
+**Menu pictures:** new ones for the main screen are in `tools/new_covers/`, not in the game yet. The old ones stay until somebody picks.
+
+**Measured,** 40 games of Pro against Pro, 3 on 3: 3.92 goals per team, 78.5% saves, 76.1% passes, puck still 1.63 s at most, 0 bad numbers, nothing unfinished. 2.4 injuries a game: about 2 are fight knockouts (computers take nearly every fight, people will not) and about 0.4 are big hits. In 12 shortened checks of each mode a 1 v 1 had 1.75 goals over 9.7 turns, a shootout 18 goals from 89 tries, pond hockey 7 to 13 minutes.
+
+**Checked:** all tests, the controller menu check, the screens looked at, and online with two to four copies on one PC (match, 1 v 1, shootout, pond hockey, co-op, a friend leaving, the host leaving). **Not checked:** real controllers, two houses, how anything sounds, and whether the new modes are fun.
+
+**Watch out:** `tools/make_sounds.py` writes every sound again, also those replaced by real recordings since. Keep only the new file and restore the rest with git.
 
 ## Version 0.32.1: controller colours in the middle, hits always up
 
@@ -858,6 +909,9 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 
 ## Waiting on Ben
 
+- **Say yes or no to the new menu pictures** in `tools/new_covers/`.
+- **Play 1 v 1, a shootout and pond hockey,** and say what is too easy or too long.
+- **Online with the new lobby** between two houses. Both need version 0.33.0.
 - **Try a controller** and say whether the right stick shoots and dekes when you mean it to. No real one was ever plugged in here.
 - **Get knocked out,** and say whether the stretcher is funny enough or comes too often.
 - **Play the Be a Pro tryout and three career games.** Say whether the shifts are too long or short, whether the grades feel fair, and which stories are not funny.
@@ -1086,6 +1140,8 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 
 ## Later (ideas, not built)
 
+- **International teams and minor league teams** (asked for, as a later feature).
+- Hit of the game replayed at the period end, Be a Pro awards and records, and chirps after big hits (all three offered, kept for later).
 - The computer pulls its goalie when it is a goal down in the last minute. Now it only does so on delayed penalties and injuries.
 - The backup goalie starts some games, or comes in when the starter lets in too many.
 - Picking your own lines, and seeing them on the roster page.

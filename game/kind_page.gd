@@ -5,7 +5,7 @@ extends Control
 signal chosen(kind: GameSettings.Kind)
 signal back_chosen
 
-const PICTURES: Array[String] = ["play", "versus", "goalie", "style"]
+const PICTURES: Array[String] = ["match", "duel", "shootout", "pond"]
 const HELP: Array[String] = ["Three periods, full rules.", "Take turns on offense.", "Pick your shooters.", "First to five, no rules."]
 const WIDE: float = 428.0
 const GAP: float = 24.7

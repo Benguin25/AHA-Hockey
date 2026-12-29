@@ -79,11 +79,15 @@ func _ready() -> void:
 	_tame()
 	RenderingServer.directional_shadow_atlas_set_size(8192, true)
 	_port.positional_shadow_atlas_size = 4096
+	await _take_all()
+	get_tree().quit()
+
+
+func _take_all() -> void:
 	for title: String in ["lineup", "faceoff", "helmet", "low", "hero", "stage", "solo", "stands"]:
 		if _only.is_empty() or title in _only:
 			_clear()
 			await call("shot_" + title)
-	get_tree().quit()
 
 
 func _tame() -> void:

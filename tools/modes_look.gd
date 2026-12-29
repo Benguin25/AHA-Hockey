@@ -25,6 +25,16 @@ func _play() -> void:
 	_idle.clear()
 	_idle.resize(sim.skaters.size())
 	RenderingServer.render_loop_enabled = false
+	if which == "2":
+		# Somebody sits here, so he is asked who goes.
+		for i: int in _idle.size():
+			if sim.skaters[i].team == _main.seat.team:
+				_idle[i] = SkaterInput.new()
+		while not (ShooterPick.is_open(sim) and sim.shootout.next_team() == _main.seat.team):
+			_step()
+		for i: int in 60:
+			_step()
+		await _shoot("modes_2_pick")
 	for at: int in 4:
 		for i: int in [40, 260, 200, 500][at]:
 			_step()

@@ -532,11 +532,6 @@ func knock_out(push: Vector2) -> void:
 	_launch_wait = LAUNCH_WAIT
 
 
-## Where his head is right now, in the world.
-func head_at() -> Vector3:
-	return global_transform * _rig.place_of(&"head")
-
-
 ## His helmet came off and lies somewhere.
 func is_bare() -> bool:
 	return _helmet.out

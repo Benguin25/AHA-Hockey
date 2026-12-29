@@ -2,7 +2,7 @@ extends Node
 ## Pictures of Be a Pro, its screens and a game, into screenshots/pro.
 ## Run: godot --path . --windowed --resolution 1920x1080 res://tools/pro_look.tscn
 ## With "pages" only the rosters and the controls, with "game" as an argument only the game, with "menus" only the screens, with "intro"
-## the start of the game too.
+## the start of the game too. "new box" is only the penalty box and the letter.
 
 var _main: Main
 var _out: String = ""
@@ -87,16 +87,18 @@ func _menus() -> void:
 ## The parts of a career that came last: the start in three parts, the trainer, a trade, the box and the letter.
 func _new_things() -> void:
 	var menu: Menu = _main.menu
-	menu._open_new_pro()
-	await _shot("n1_player")
-	menu._pro_creator.change(1)
-	menu._pro_creator._turn(1)
-	menu._pro_creator.steer(Vector2i.DOWN)
-	menu._pro_creator._turn(1)
-	await _shot("n2_style")
-	menu._pro_creator.change(1)
-	menu._pro_creator._turn(1)
-	await _shot("n3_career")
+	var quick: bool = "box" in OS.get_cmdline_user_args()
+	if not quick:
+		menu._open_new_pro()
+		await _shot("n1_player")
+		menu._pro_creator.change(1)
+		menu._pro_creator._turn(1)
+		menu._pro_creator.steer(Vector2i.DOWN)
+		menu._pro_creator._turn(1)
+		await _shot("n2_style")
+		menu._pro_creator.change(1)
+		menu._pro_creator._turn(1)
+		await _shot("n3_career")
 	var him := CreatedPlayer.new()
 	him.name = "TESTY"
 	him.number = 34
@@ -108,15 +110,18 @@ func _new_things() -> void:
 	hurt.hurt_words = "Hit by Berg in the 2nd period"
 	menu.career._see_trainer(hurt)
 	menu.open_pro()
-	await _shot("n4_injury")
+	if not quick:
+		await _shot("n4_injury")
 	menu.career.cards.clear()
 	menu.career.out_games = 0
 	menu.career.letter = ProCareer.Letter.CAPTAIN
 	menu.career.sore_games = 2
 	menu.open_pro()
-	await _shot("n5_page")
+	if not quick:
+		await _shot("n5_page")
 	menu._pro._trade_box.open(menu.career.club)
-	await _shot("n6_trade")
+	if not quick:
+		await _shot("n6_trade")
 	menu.career.line = 0
 	_main.start_pro_game()
 	menu.hide()

@@ -264,8 +264,9 @@ func keeps_song() -> bool:
 	return _page == Page.MAIN
 
 
+## The presets are where the card would be on the game settings.
 func hides_song() -> bool:
-	return not (_page in [Page.MAIN, Page.PAUSE, Page.PERIOD, Page.CONTROLS, Page.CREDITS] or _screens[_page] is SettingsPage)
+	return not (_page in [Page.MAIN, Page.PAUSE, Page.PERIOD, Page.CONTROLS, Page.CREDITS] or _screens[_page] == _settings_list)
 
 
 ## The game stops behind these screens. Behind the others something is showing.

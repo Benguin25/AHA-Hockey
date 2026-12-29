@@ -194,10 +194,13 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 - A big enough hit can put a player out for the rest of the game. A bench player replaces him. Play stops once his own team has the puck (Ben's call).
 - Then he is taken off: half of them on a stretcher, the others helped off by two men (Ben's call). The crowd claps for him. No thumbs up: it looked mechanical (Ben's call). They never drop him in Sim, sometimes in Normal and mostly in Arcade (Ben: serious in Sim, funny in Arcade). 6 seconds, a click skips it.
 
+**After the whistle**
+- For about 3 seconds you can still hit people. Whether that is a penalty is a rule: never in Arcade, always in Sim, only the huge ones in Normal.
+
 **Fights**
 - Drop the gloves, both players must accept, simple punch, block and grab controls. Both get 5 minutes, and both teams stay at full strength. The winner's team gets a stamina boost **[default]**.
 - You are asked during play, right after a huge or dirty hit, with 3 seconds to answer. Play goes on unless both accept (Ben's call). F accepts. Left click punches, holding right click blocks, Space grabs. A block beats a punch, a grab beats a block, a punch beats a grab **[default]**.
-- A knockout: the last punch in slow motion (not online), his helmet flies, he drops, and the stretcher comes for him (Ben's call). It is only for show, so he is back after his 5 minutes.
+- A knockout: the last punch in slow motion (not online), his helmet flies, he drops, and the stretcher comes for him (Ben's call). The referee counts him out on the ice and a bell rings. He is out for the rest of the game, and in Be a Pro for 1 to 3 more.
 
 **Over-the-top shots**
 - A huge slap shot can knock the goalie back into the net or smash the glass.
@@ -205,7 +208,7 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 - **No power-up shots.** No flaming pucks or special meters. It is all exaggerated physics.
 
 **Replays**
-- Pop up on their own after goals, huge hits and every penalty, which shows its name and who did it (Ben's call), in slow motion from a dramatic angle, with a skip button. Hits only when the whistle came within 15 seconds (Ben's call).
+- Pop up on their own after goals, huge hits and every penalty, which shows its name and who did it (Ben's call), in slow motion from a dramatic angle, with a skip button. The last 30 seconds can be watched again from the pause menu and at the period end, with a free camera. Hits only when the whistle came within 15 seconds (Ben's call).
 - Online, a replay ends early only when everybody skips **[default]**. Nobody waits more than 2.5 seconds for somebody whose connection is stuck, once the host has seen it.
 
 ## 11. Teams and players
@@ -221,6 +224,11 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 2. Online versus: up to four people on any split that fits (Ben's call), such as 2 on 2 or 3 on 1. The AI plays every other skater and both goalies.
 3. Online co-op: up to four people on one team against the AI. Four on one side needs 5-on-5.
 
+Under PLAY and online there are also:
+- 1 v 1: turns on offense, AI goalies, no faceoffs or penalties. 20 seconds a turn, 5 turns each, then sudden death.
+- Shootout: 3, 5 or 10 rounds. Pick each shooter, or always the best one left.
+- Pond hockey: outdoors, 3 on 3 or 1 on 1, no rules, first to 5.
+
 4. Season (Ben's call): 10, 20, 41 or 82 games with one team, then playoffs for the top 16, best of 3. Play each game or let the computer work it out, one at a time, several, or up to a date.
 
 5. Be a Pro (Ben's calls):
@@ -230,6 +238,7 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
    - You start well below average. Every game gives a grade and points for six skills. The coach sets goals each game.
    - Play badly for a while and you drop down the lines. Keep it up and you are traded or cut.
    - Contracts, joke story moments, and career stats season after season. No awards or records.
+   - Injuries cost real games and have silly names. You can ask for a trade, and good players get the A and then the C.
 
 **Opening:** every start of the game plays a slow-motion hit that ends in the logo, under 5 seconds. Any key or click skips it.
 
@@ -238,7 +247,7 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 ## 13. Online
 
 - One player hosts from inside the game and up to three others join with the same invite. No server to pay for.
-- Everybody picks a side in the lobby and sees everybody's name, status, ping and connection there. The host can start when all are ready.
+- First a lobby where everybody's man stands on the ice, then the rules (everybody sees them, the host changes them), then the sides. The host goes on when all are ready.
 - They will be in different houses, so home routers are in the way. The connection method must be free and must be proven with a real two-house test. See `INSTRUCTIONS.md`, milestone 5.
 - The host runs the real game. Every joining player's own skater must still respond instantly on his screen, and one bad connection must not slow anybody else.
 - Target: feels good at 60 ms ping and stays playable at 120 ms **[default]**.
