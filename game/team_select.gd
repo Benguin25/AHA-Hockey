@@ -28,17 +28,10 @@ const SLIDE_TIME: float = 0.19
 const WHEEL_GAP_MSEC: int = 110
 const PLATE := Color(0.03, 0.05, 0.08, 0.75)
 const INK := UiKit.INK
-## How far the crests are from the middle, and where VS goes: over the devices, or between the crests.
+## How far the crests are from the middle, and where VS goes: over the devices.
 const CRESTS: float = 230.0
 const VS_TOP: float = 214.0
-const VS_BETWEEN: float = 459.0
 const TAG_TOP: float = 48.0
-## The people of an online game, under the tag of their side.
-const ROW_TOP: float = 118.0
-const ROW: float = 52.0
-## Everybody in the middle has a plate this big.
-const PLATE_SIZE := Vector2(232, 58)
-const PLATE_GAP: float = 10.0
 
 
 ## One jersey to pick: a picture with its name, and a white edge if it is worn.
@@ -55,8 +48,6 @@ class Half:
 	extends RefCounted
 	var photo: TextureRect
 	var tag: Label
-	## A name and a status for each person.
-	var rows: Array[Array] = []
 	var city: Label
 	var name: Label
 	var ratings: Array[Label] = []
@@ -74,11 +65,11 @@ class Table:
 	extends RefCounted
 	var names: Array[String] = ["Your side", "Other side"]
 	var hands: Array[bool] = [true, false]
-	## Who plays on each side, and which of them is you.
-	var sides: Array[Array] = [[], []]
+	## Everybody in this game, which of them is you, and where each is: -1 left, 0 middle, 1 right.
+	var people: Array[Person] = []
+	var places: Array[int] = []
 	var myself: Person
-	## Those who have no side yet, and where you are: 0 left, 1 right or Link.MIDDLE.
-	var middle: Array[Person] = []
+	## Where you are: 0 left, 1 right or Link.MIDDLE.
 	var half: int = Link.MIDDLE
 	var rules: String = ""
 	var hint: String = ""
@@ -105,8 +96,6 @@ var _rules: Label
 var _hint: Label
 var _side: Button
 var _side_key: Label
-## The names of those in the middle, online.
-var _waiting: Array[Label] = []
 var _random: Button
 var _left: Button
 var _left_key: Label
@@ -170,10 +159,8 @@ func build(p_settings: GameSettings, men: MenuMen) -> void:
 		label.add_theme_color_override("font_outline_color", Color(UiKit.NIGHT, 0.6))
 	for label: Label in [_rules, _hint]:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_side = UiKit.pill(stage, "", 32, Rect2(865, 224, 190, 58), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
+	_side = UiKit.pill(stage, "", 32, Rect2(865, 706, 190, 54), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
 	_side.pressed.connect(turn_to_other)
-	for i: int in Link.MOST_PEOPLE:
-		_waiting.append(UiKit.placed(stage, "", 34, Rect2(Vector2(960.0 - PLATE_SIZE.x * 0.5, 0), PLATE_SIZE), UiKit.INK, UiKit.HEAVY))
 	_random = UiKit.pill(stage, "", 32, Rect2(865, 706, 190, 54), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
 	_random.accessibility_name = "Random team"
 	_random.pressed.connect(roll_dice)
@@ -181,7 +168,7 @@ func build(p_settings: GameSettings, men: MenuMen) -> void:
 	picker.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(picker)
 	Input.joy_connection_changed.connect(_on_pads_changed)
-	_side_key = UiKit.placed(stage, "", 30, Rect2(865, 284, 190, 40), UiKit.SOFT)
+	_side_key = UiKit.placed(stage, "", 30, Rect2(865, 764, 190, 40), UiKit.SOFT)
 	_left = UiKit.pill(stage, "Back", 41, Rect2(67, 955, 310, 67), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
 	_left.pressed.connect(func() -> void: left_pressed.emit())
 	_left_key = UiKit.placed(stage, "", 38, Rect2(377, 955, 66, 67), UiKit.SOFT)
@@ -197,8 +184,6 @@ func build(p_settings: GameSettings, men: MenuMen) -> void:
 func _build_half(stage: Control, i: int) -> void:
 	var half: Half = _halves[i]
 	half.tag = UiKit.placed(stage, "", 38, Rect2(67, TAG_TOP, 0, 55), Color.WHITE)
-	for k: int in Link.MOST_PEOPLE:
-		half.rows.append([UiKit.placed(stage, "", 32, Rect2(67, 0, 0, 44), Color.WHITE), UiKit.placed(stage, "", 28, Rect2(67, 0, 0, 44), Color.WHITE)])
 	half.city = UiKit.placed(stage, "", 52, Rect2(67, 734, 786, 60), Color.WHITE, UiKit.BOLD, _align(i))
 	half.name = UiKit.placed(stage, "", NAME_LETTERS, Rect2(67, 776, 786, 130), Color.WHITE, UiKit.HEAVY, _align(i))
 	for label: Label in [half.city, half.name]:
@@ -448,10 +433,10 @@ func refresh() -> void:
 	var empty: bool = _is_empty()
 	var nowhere: bool = _table != null and _table.half == Link.MIDDLE
 	_ask.text = "Pick a side" if empty or nowhere else "Pick your teams" if _is_versus() else "Pick your team" if who == 0 else "Pick the CPU's team"
-	picker.visible = _table == null
+	if _table != null:
+		picker.show_people(_table.people, _table.myself, _table.places)
 	_random.visible = _table == null
 	_random.modulate.a = 0.35 if empty else 1.0
-	_versus_sign.position.y = VS_TOP if _table == null or not _table.middle.is_empty() else VS_BETWEEN
 	_show_table()
 	for i: int in 2:
 		var side: int = _sider(i)
@@ -479,7 +464,6 @@ func refresh() -> void:
 		if locked:
 			half.tag.text += ", locked in"
 		_put_tag(half.tag, i, 0.0, UiKit.GREEN if locked else Color.WHITE if picked else PLATE, INK if picked or locked else Color.WHITE)
-		_show_people(half, i, side)
 		half.crests[0].texture = League.club(League.next(_team(side), -1)).crest
 		half.crests[1].texture = kit.crest
 		half.crests[2].texture = League.club(League.next(_team(side), 1)).crest
@@ -507,10 +491,6 @@ func _show_table() -> void:
 	# Alone on a side the host picks the computer's team too.
 	_side.visible = online and _table.hands[0] and _table.hands[1]
 	_side.text = "CPU's team" if who == 0 else "Your team"
-	for i: int in _waiting.size():
-		_waiting[i].visible = online and i < _table.middle.size()
-		if _waiting[i].visible:
-			_show_waiting(_waiting[i], _table.middle[i], (i - (_table.middle.size() - 1) * 0.5) * (PLATE_SIZE.y + PLATE_GAP))
 	_side_key.visible = _side.visible
 	name_keys()
 	_next.disabled = not _table.can_go if online else _is_empty()
@@ -522,17 +502,6 @@ func _show_table() -> void:
 		_hint.text = _table.hint.replace("\n", " ")
 		if not _table.hands[0] and _table.half != Link.MIDDLE:
 			_ask.text = "The host picks" if _table.myself == null or _table.myself.team == 0 else "Your friend picks"
-
-
-## He can go both ways from here.
-func _show_waiting(label: Label, person: Person, down: float) -> void:
-	label.position.y = SidePicker.MIDDLE.y + down - PLATE_SIZE.y * 0.5
-	label.text = "\u2039  %s  \u203a" % Menu.plain(person.title())
-	var plate: StyleBoxFlat = UiKit.panel(SkaterView.YOUR_RING if person == _table.myself else SkaterView.FRIEND_RINGS[person.place])
-	plate.set_corner_radius_all(8)
-	label.add_theme_stylebox_override("normal", plate)
-	label.add_theme_color_override("font_color", Color.WHITE)
-	UiKit.shrink(label, PLATE_SIZE.x - 20.0, 34)
 
 
 func _want_half(half: int) -> void:
@@ -551,32 +520,6 @@ func _name_side(side: int) -> String:
 	if settings.sharing == GameSettings.Sharing.VERSUS:
 		return "Player " + who[0] if who.size() == 1 else "Players " + ", ".join(who.slice(0, -1)) + " and " + who[-1]
 	return ["You", "You two", "You three", "You four"][who.size() - 1]
-
-
-## Everybody on this side: his name on the colour of his ring, how far he is, and his connection.
-func _show_people(half: Half, i: int, side: int) -> void:
-	for k: int in half.rows.size():
-		var name: Label = half.rows[k][0]
-		var state: Label = half.rows[k][1]
-		var there: bool = _table != null and k < _table.sides[side].size()
-		name.visible = there
-		state.visible = there
-		if not there:
-			continue
-		var who_it_is: Person = _table.sides[side][k]
-		var you: bool = who_it_is == _table.myself
-		name.text = who_it_is.title() + (" (you)" if you else "")
-		_put_tag(name, i, 0.0, SkaterView.YOUR_RING if you else SkaterView.FRIEND_RINGS[who_it_is.place], Color.WHITE, 44.0)
-		var status: String = who_it_is.status()
-		state.text = status.left(1) + status.substr(1).to_lower()
-		if who_it_is.place == 0:
-			state.text += ", host"
-		elif who_it_is.ping > 0:
-			state.text += ",  %d ms  %s" % [who_it_is.ping, LineQuality.WORDS[who_it_is.line].to_lower()]
-		var fine: bool = status == "READY"
-		_put_tag(state, i, name.size.x + 8.0, UiKit.GREEN if fine else UiKit.GOLD, INK, 44.0)
-		name.position.y = ROW_TOP + k * ROW
-		state.position.y = name.position.y
 
 
 ## Square or Tab: online the computer's team instead of yours. Here any team at all.

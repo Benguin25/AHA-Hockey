@@ -157,10 +157,12 @@ func test_looks_and_new_names_reach_everybody() -> void:
 	var l := Lobby.new(2, Link.Mode.VERSUS)
 	l.friends[0].show_looks(4)
 	l.friends[0].show_looks(4, 7)
+	l.friends[0].show_hand(Person.Hand.PLAYSTATION)
 	l.host.show_looks(2, 3)
 	l.friends[0].rename("ZED")
 	l.talk()
 	var seen: Array[Person] = l.friends[1].people
+	check(seen[1].hand == Person.Hand.PLAYSTATION, "what he plays with did not arrive")
 	check(seen[1].club == 4 and seen[1].celly == 7 and seen[1].cellies == 1 and seen[1].name == "ZED", "his looks did not arrive")
 	check(seen[0].club == 2 and seen[0].celly == 3, "nor did the host's")
 

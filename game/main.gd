@@ -93,6 +93,8 @@ var _demo: bool = false
 ## Who the goal and final shots follow, and seconds until the goal shot starts.
 var _star: int = 0
 var _until_goal_shot: float = 0.0
+## Seconds the picture of the scorer has been on.
+var _goal_time: float = 0.0
 ## Seconds until the final score covers the winners.
 var _until_result: float = 0.0
 ## The replay room, and the frame of it that is on the stage.
@@ -123,15 +125,18 @@ const FELL: float = 1.3
 const REPLAY_AT: float = 0.05
 ## A click this soon after it starts was meant for something else.
 const REPLAY_GUARD: float = 0.4
+## After a goal both teams are still pressing buttons for a moment. That must not skip the celebration.
+const GOAL_GUARD: float = 1.0
 ## How long the winners celebrate before the final score, and how soon a click ends that.
 const RESULT_WAIT: float = 4.0
 ## How much is left of the stop after a period when the numbers come up.
 const REST_AT: float = 0.04
 ## The three stars stay this long if there is nothing to show under them.
 const STARS_WAIT: float = 6.0
-## Ticks played again before a moment you jump to, so everybody lies or stands as he should,
-## and how far one drawn picture may run on without that.
+## Ticks played again before a moment you jump to, so everybody lies or stands as he should. For
+## somebody who lies there it is from before he fell, but never more than the longest. And how far one drawn picture may run on without that.
 const RUN_UP: int = 45
+const LONGEST_RUN_UP: int = 600
 const FAR: int = 30
 const RESULT_GUARD: float = 1.0
 ## How fast the linesman throws the puck down.
@@ -493,14 +498,13 @@ func _skip_shot() -> void:
 		else:
 			_end_replay()
 		return
+	if shots.showing == CameraShots.Show.GOAL and _goal_time < GOAL_GUARD:
+		return
 	if shots.showing in [CameraShots.Show.GOAL, CameraShots.Show.REPAIR, CameraShots.Show.CARRY] or _until_goal_shot > 0.0:
 		_until_goal_shot = 0.0
 		if online.connected():
-			if shots.showing in [CameraShots.Show.REPAIR, CameraShots.Show.CARRY]:
-				online.link().set_hurry()
-				return
-			_cut_to(_play_view())
-			_forget_keys()
+			# Everybody sees the same pictures, so it takes everybody to go on.
+			online.link().set_hurry()
 			return
 		var none: Array[SkaterInput] = []
 		none.resize(sim.skaters.size())
@@ -1232,6 +1236,8 @@ func _help_off(delta: float) -> void:
 		var view: SkaterView = _skater_views[man.id]
 		_stretcher.start(_to_carry, man.pos, man.man, view.face(), view.is_bare(), sim.rink)
 		_until_goal_shot = 0.0
+		if online.connected():
+			online.link().forget_hurry()
 		_cut_to(CameraShots.Show.CARRY)
 		shots.begin_carry(_stretcher.from, _stretcher.way, _stretcher.falls_off())
 	for s: SkaterState in sim.skaters:
@@ -1276,7 +1282,9 @@ func _show_skip(delta: float) -> void:
 			flag = &"ready"
 		elif shots.showing in [CameraShots.Show.REPAIR, CameraShots.Show.CARRY]:
 			flag = &"hurry"
-		elif shots.showing != CameraShots.Show.GOAL:
+		elif shots.showing == CameraShots.Show.GOAL and _goal_time >= GOAL_GUARD:
+			flag = &"hurry"
+		else:
 			_skip_card.hide_card()
 			return
 	var names: PackedStringArray = []
@@ -1305,6 +1313,8 @@ func _mend(delta: float) -> void:
 		_crew.start(hole[0], hole[1])
 		if not _demo:
 			_until_goal_shot = 0.0
+			if online.connected():
+				online.link().forget_hurry()
 			_cut_to(CameraShots.Show.REPAIR)
 			shots.begin_repair(hole[0], hole[1])
 	# Nobody but the crew is on the ice.
@@ -1332,6 +1342,8 @@ func _on_replay_called() -> void:
 
 func _start_replay(stars: bool = false) -> void:
 	_until_goal_shot = 0.0
+	if online.connected():
+		online.link().forget_hurry()
 	_replay_time = 0.0
 	_panes = arena.broken_glass()
 	arena.mend_glass()
@@ -1345,6 +1357,10 @@ func _start_replay(stars: bool = false) -> void:
 	_clear_views()
 	_put_on_stage(_replay.stage)
 	officials.place(_replay.stage)
+	var start: int = _replay.start_on_tape()
+	if start > 0 and _replay.tape[start].anybody_down():
+		# He fell before the clip begins, so he has to be lying there already.
+		_seek(start, _replay.tape)
 	_cut_to(CameraShots.Show.REPLAY)
 	shots.begin_replay(_replay.best, _replay.first_look(), _replay.in_the_way())
 	if not stars:
@@ -1355,8 +1371,11 @@ func _start_replay(stars: bool = false) -> void:
 
 func _end_replay() -> void:
 	_replay.finish()
-	arena.leave_broken(_panes)
 	_clear_views()
+	if not _stars_on and _replay.tape[-1].anybody_down():
+		# Whoever was hurt still lies there.
+		_seek(_replay.tape.size() - 1, _replay.tape)
+	arena.leave_broken(_panes)
 	_put_on_stage(sim)
 	for view: SkaterView in _skater_views:
 		view.bring_helmet_back()
@@ -1479,8 +1498,10 @@ func _close_room() -> void:
 func _seek(to: int, frames: Array[Replay.Frame] = _room.frames()) -> void:
 	_clear_views()
 	arena.mend_glass()
-	var from: int = maxi(to - RUN_UP, 0)
+	var from: int = Replay.run_up(frames, to, RUN_UP, LONGEST_RUN_UP)
 	for i: int in from:
+		if frames[i].lined_up():
+			arena.mend_glass()
 		for e: SimEvent in frames[i].events:
 			if e.type == SimEvent.GLASS_BREAK:
 				arena.break_glass(e.pos, 0.0)
@@ -1499,6 +1520,8 @@ func _step_room(frames: Array[Replay.Frame], loud: bool) -> void:
 	_room_at += 1
 	var last: Replay.Frame = frames[_room_at - 1]
 	_replay.put(frames[_room_at])
+	if frames[_room_at].lined_up():
+		arena.mend_glass()
 	if frames[_room_at].cut:
 		_put_on_stage(stage)
 		officials.place(stage)
@@ -1873,7 +1896,13 @@ func _process(delta: float) -> void:
 	if _until_goal_shot > 0.0:
 		_until_goal_shot -= delta
 		if _until_goal_shot <= 0.0:
+			_goal_time = 0.0
 			_cut_to(CameraShots.Show.GOAL)
+	elif shots.showing == CameraShots.Show.GOAL:
+		_goal_time += delta / Engine.time_scale
+		# The scorer picks first: his celly starts the clock of this stop again.
+		if sim.star < 0 or sim.celly != Celly.Kind.NONE:
+			_offer_skip(maxf(_carry_time() + _glass_time(), REPLAY_AT))
 	hud.tick(delta)
 	_ask_shooter()
 	if hud.asks_shooter:

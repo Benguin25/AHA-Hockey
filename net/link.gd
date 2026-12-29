@@ -34,7 +34,7 @@ const FRIEND_PORT: int = 24817
 const HELLO_MSEC: float = 4000.0
 ## Change this whenever messages or rules change, so two different versions
 ## never try to play each other.
-const PROTOCOL: int = 31
+const PROTOCOL: int = 32
 ## Between the two halves: he has no side yet.
 const MIDDLE: int = 2
 const MAGIC: int = 0x41484121
@@ -138,6 +138,13 @@ func show_looks(club: int, celly: int = 0) -> void:
 		return
 	myself.club = club
 	_say_looks()
+
+
+## He picked up a controller, or went back to the keys.
+func show_hand(hand: Person.Hand) -> void:
+	if myself.hand != hand:
+		myself.hand = hand
+		_say_looks()
 
 
 func _say_looks() -> void:

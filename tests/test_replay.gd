@@ -45,6 +45,18 @@ func test_an_old_hit_is_not_shown() -> void:
 	check(not replay.ready(), "18 seconds is too long ago")
 
 
+func test_a_jump_starts_before_the_fall() -> void:
+	var sim: MatchSim = _playing()
+	var replay := Replay.new(sim)
+	_record(replay, sim, 100)
+	sim.skaters[3].down = true
+	_record(replay, sim, 200, [_event(SimEvent.HIT, "smash")])
+	check(Replay.run_up(replay.tape, 50, 45, 600) == 5, "nobody is down yet, so a short run-up will do")
+	var from: int = Replay.run_up(replay.tape, 290, 45, 600)
+	check(from < 100 and from > 90, "he fell at 100, but it starts at %d" % from)
+	check(Replay.run_up(replay.tape, 290, 45, 120) >= 169, "never longer than the longest")
+
+
 func _shown(replay: Replay) -> Array[String]:
 	var seen: Array[String] = []
 	while replay.ready():

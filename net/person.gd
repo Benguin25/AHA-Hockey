@@ -2,6 +2,7 @@ class_name Person
 extends RefCounted
 ## Somebody in an online game, as everybody's screen knows him. The host is at place 0.
 
+enum Hand { KEYS, XBOX, PLAYSTATION }
 const FLAGS: Array[StringName] = [&"in_match", &"ready", &"paused", &"seen", &"skip", &"hurry", &"rested", &"seated"]
 
 var place: int = 0
@@ -28,6 +29,8 @@ var seated: bool = true
 var club: int = 0
 var celly: int = 0
 var cellies: int = 0
+## What he plays with, so the others see it on team select.
+var hand: Hand = Hand.KEYS
 ## To the host and back, in ms. The host has none.
 var ping: int = 0
 var line: LineQuality.Level = LineQuality.Level.GOOD
@@ -101,18 +104,19 @@ static func read(p: Packet) -> Person:
 
 
 func write_looks(p: Packet) -> void:
-	for value: int in [club, celly, cellies]:
+	for value: int in [club, celly, cellies, hand]:
 		p.put_u8(value)
 
 
 ## False if it makes no sense, and then nothing changes.
 func read_looks(p: Packet) -> bool:
-	var values: Array[int] = [p.get_u8(), p.get_u8(), p.get_u8()]
-	if p.bad or values[0] >= League.size() or values[1] > Celly.COUNT:
+	var values: Array[int] = [p.get_u8(), p.get_u8(), p.get_u8(), p.get_u8()]
+	if p.bad or values[0] >= League.size() or values[1] > Celly.COUNT or values[3] >= Hand.size():
 		return false
 	club = values[0]
 	celly = values[1]
 	cellies = values[2]
+	hand = values[3] as Hand
 	return true
 
 

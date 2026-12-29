@@ -3,6 +3,7 @@ extends Node
 ## computer at the keyboard. tools/online_check.ps1 starts both.
 ## Args after "--": role(host|friend|friend2|friend3) mode(versus|coop) ping leaver(host|friend|crash) folder way people
 ## The way "door" makes the host call the first friend with a friend code. The others use the invite.
+## Leaver "goals" scores once for each side and prints which camera each screen shows, while everybody mashes a button.
 ## Leaver "crash" plays to the end, starts another game, and then the friend's dies without a goodbye.
 
 
@@ -175,6 +176,9 @@ func _run() -> void:
 	if _args[3] in ["crash", "none", "both", "one"]:
 		await _to_the_end(hosting)
 		return
+	if _args[3] == "goals":
+		await _goals(hosting)
+		return
 	# The same moments of the match on both screens.
 	for tick: int in [420, 600, 780, 960, 1140]:
 		while _main.sim.tick_count < tick:
@@ -214,6 +218,42 @@ func _run() -> void:
 	print("%s: after one left: connected %s, ticks went on by %d" % [_args[0], _main.online.connected(), _main.sim.tick_count - before])
 	# Everybody else is done here too.
 	await get_tree().create_timer(4.0 if hosting else 0.5).timeout
+	_main.online.close()
+	get_tree().quit()
+
+
+## Everybody is still shooting when it goes in, and later everybody wants to go on.
+func _goals(hosting: bool) -> void:
+	for side: int in 2:
+		await _until(func() -> bool: return _main.sim.phase == MatchSim.Phase.PLAY)
+		await get_tree().create_timer(1.0).timeout
+		if hosting:
+			var way: int = int(MatchSim.attack_dir(side))
+			_main.sim.puck.last_touch = _main.sim.skaters.filter(func(s: SkaterState) -> bool: return s.team == side)[0].id
+			_main.sim.puck.carrier = PuckState.NOBODY
+			_main.sim.puck.pos = Vector3(0.3, 0.3, way * (_main.sim.rink.goal_line_z() - 0.05))
+			_main.sim.puck.vel = Vector3(0, 0, way * 25.0)
+		await _until(func() -> bool: return _main.sim.phase == MatchSim.Phase.DEAD)
+		var since: int = Time.get_ticks_msec()
+		var before: String = ""
+		var pressed: int = 0
+		while _main.sim.phase == MatchSim.Phase.DEAD or _main._replay.showing:
+			var now: int = Time.get_ticks_msec() - since
+			var says: String = "%s, picks %s, star %d, skip button %s" % [CameraShots.Show.keys()[_main.shots.showing], _main.hud.asks_celly(), _main.sim.star, _main._skip_card.visible]
+			if says != before:
+				before = says
+				print("%s: goal %d, %.2f s: %s" % [_args[0], side, now / 1000.0, says])
+			# Mashing for the first second, and once more at 4 seconds in the second goal.
+			if now < 1000 and now / 120 >= pressed or side == 1 and now > 4000 and pressed < 100:
+				pressed = pressed + 1 if now < 1000 else 100
+				for down: bool in [true, false]:
+					var key := InputEventJoypadButton.new()
+					key.button_index = JOY_BUTTON_A
+					key.pressed = down
+					Input.parse_input_event(key)
+			await get_tree().process_frame
+		print("%s: goal %d, %.2f s: play goes on" % [_args[0], side, (Time.get_ticks_msec() - since) / 1000.0])
+	await get_tree().create_timer(3.0 if hosting else 0.5).timeout
 	_main.online.close()
 	get_tree().quit()
 

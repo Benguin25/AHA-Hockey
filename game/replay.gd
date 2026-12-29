@@ -55,6 +55,16 @@ class Frame:
 		held_by = sim.held_by
 		events = p_events.duplicate()
 
+	func is_down(id: int) -> bool:
+		return skaters[id].down or skaters[id].place == SkaterState.Place.OVER
+
+	func anybody_down() -> bool:
+		return skaters.any(func(s: SkaterState) -> bool: return is_down(s.id))
+
+	## Everybody stands at a faceoff, and the glass is whole again.
+	func lined_up() -> bool:
+		return events.any(func(e: SimEvent) -> bool: return e.type in [SimEvent.FACEOFF_SET, SimEvent.SOLO_SET])
+
 
 class Moment:
 	extends RefCounted
@@ -330,6 +340,24 @@ func begin() -> void:
 	_at = 0.0
 	_passed = 0
 	_load(0)
+
+
+## Where to start playing so that at this frame everybody lies as he fell: before the hit
+## that put him there, which may be long ago if he is hurt.
+static func run_up(frames: Array[Frame], to: int, least: int, most: int) -> int:
+	var from: int = to - least
+	for s: SkaterState in frames[to].skaters:
+		var i: int = to
+		while i > maxi(to - most, 0) and frames[i].is_down(s.id):
+			i -= 1
+		if i < to:
+			from = mini(from, i - 1)
+	return maxi(from, 0)
+
+
+## Which frame of the tape the clip begins with, or -1 if that is gone.
+func start_on_tape() -> int:
+	return tape.find(_clip[0]) if not _clip.is_empty() else -1
 
 
 ## What the picture should point at when it starts.

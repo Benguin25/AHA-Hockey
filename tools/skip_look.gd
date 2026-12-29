@@ -17,7 +17,11 @@ func _play() -> void:
 		_main.start(false)
 		await _ticks(5)
 		_main.sim.star = -1
+		_main._goal_time = 0.0
 		_main._cut_to(CameraShots.Show.GOAL)
+		await _button(device, JOY_BUTTON_A)
+		_check(_main.shots.showing == CameraShots.Show.GOAL, "a press left over from the play does not skip it")
+		_main._goal_time = Main.GOAL_GUARD
 		await _button(device, JOY_BUTTON_A)
 		_check(_main.shots.showing != CameraShots.Show.GOAL, "controller %d skips the shot of a goal" % device)
 		# A real goal, whose replay comes by itself.

@@ -192,15 +192,22 @@ def fryers(p):  # Fries standing up, none as long as the next.
         p.shape([(.018, top + .02), (.052, top), (.052, end), (.018, end)], (x, 0), fill=150)
 
 
-def hotwings(p):  # Drumsticks.
-    for at, turn in zip(BRICK, (.7, -2.4)):
-        meat = curve(lambda a: (.12 * math.sin(a) * (1 - .35 * math.cos(a)), .15 * -math.cos(a)), 0, 2 * math.pi)
-        c, s = math.cos(turn), math.sin(turn)
-        q = lambda u, v: (at[0] + u * c - v * s, at[1] + u * s + v * c)
-        p.shape(meat, q(0, .05), 1.0, turn + math.pi)
-        p.line([q(0, -.06), q(0, -.21)], .045)
-        p.round(q(-.03, -.225), .036)
-        p.round(q(.03, -.225), .036)
+def hotwings(p):  # A chicken's wings, spread. Drumsticks looked like something else.
+    size = 1.25
+    for at, side in zip(BRICK, (1, -1)):
+        q = lambda x, y: (at[0] + x * side * size, at[1] + y * size)
+
+        def feather(root, turn, long, wide, fill):
+            c, s = math.cos(turn), math.sin(turn)
+            bulge = lambda t: wide * math.sin(math.pi * (t ** .8 * .93 + .07))
+            edge = curve(lambda t: (t, bulge(t)), 0, 1, 20) + curve(lambda t: (t, -bulge(t)), 1, 0, 20)
+            p.shape([q(root[0] + c * long * t - s * w, root[1] + s * long * t + c * w) for t, w in edge], (0, 0), fill=fill)
+
+        for i in range(6):
+            root, turn, long = (-.12 + .04 * i, -.09 - .006 * i), math.radians(100 - 17 * i), .17 + .02 * i
+            feather(root, turn, long, .047, 0)
+            feather(root, turn, long - .012, .034, 255)
+        p.line([q(-.15, -.08), q(-.05, -.125), q(.10, -.125)], .075 * size)
 
 
 def jetlags(p):

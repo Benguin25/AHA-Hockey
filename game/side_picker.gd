@@ -14,6 +14,11 @@ const TIGHT: float = 56.0
 const SMALL: float = 0.6
 const BIG: float = 0.8
 const MOST: int = LocalPlayer.MOST
+## Under the picture of somebody online.
+const NAME_ROOM := Vector2(96.0, 200.0)
+const NAME_LETTERS: int = 30
+const NAME_DOWN: float = 44.0
+const LIFT: float = 12.0
 const WAITING := Color(0.68, 0.76, 0.87, 0.55)
 
 
@@ -30,6 +35,12 @@ class Chip:
 	var size: float = SMALL
 	## Cannot go that way: it shakes its head.
 	var shake: float = 0.0
+	## Online it is a person and not a device: his name, his colour, and whether he is ready.
+	var who: String = ""
+	var paint: Color
+	var hand: Person.Hand
+	var you: bool = false
+	var ready: bool = false
 
 	func _init(p_device: int) -> void:
 		device = p_device
@@ -40,7 +51,7 @@ var chips: Array[Chip] = []
 
 ## Everybody keeps his place, unless it is fresh: then they are all in the middle.
 func list_devices(fresh: bool = false) -> void:
-	var before: Array[Chip] = chips
+	var before: Array[Chip] = chips.filter(func(chip: Chip) -> bool: return chip.who == "")
 	chips = []
 	for device: int in Pad.plugged() + [LocalInput.KEYS]:
 		var chip := Chip.new(device)
@@ -53,6 +64,29 @@ func list_devices(fresh: bool = false) -> void:
 			if old not in chips:
 				chips.push_front(old)
 	_give_colours()
+	queue_redraw()
+
+
+## Online: everybody in this game, on his own PC. sides has -1, 0 or 1 for each.
+func show_people(people: Array[Person], myself: Person, sides: Array[int]) -> void:
+	var before: Array[Chip] = chips
+	chips = []
+	for i: int in people.size():
+		var person: Person = people[i]
+		# Nobody has a controller with a number like this.
+		var number: int = -10 - person.place
+		var chip := Chip.new(number)
+		for old: Chip in before:
+			if old.device == number and old.who != "":
+				chip = old
+		chip.who = Menu.plain(person.title())
+		chip.you = person == myself
+		chip.paint = LocalPlayer.COLOURS[0] if chip.you else SkaterView.FRIEND_RINGS[person.place].lightened(0.35)
+		chip.hand = person.hand
+		# The host counts as ready from the start, but nobody is without a side.
+		chip.ready = sides[i] != 0 and person.status() == "READY"
+		chip.place = sides[i]
+		chips.append(chip)
 	queue_redraw()
 
 
@@ -172,22 +206,52 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var full: bool = who_plays().size() >= MOST
+	if chips.any(func(chip: Chip) -> bool: return chip.who != ""):
+		_draw_people()
+		return
 	for chip: Chip in chips:
 		draw_device(self, chip.device, chip.at + Vector2(sin(chip.shake * 25.0) * 12.0 * chip.shake, 0), chip.size, WAITING if chip.colour < 0 else LocalPlayer.COLOURS[chip.colour])
-		# Where he can go: to both sides, or back to the middle.
-		for way: int in [-1, 1]:
-			if chip.place == 0 and not full or chip.place == -way:
-				var tip := Vector2(MIDDLE.x + way * (58.0 if chip.place == 0 else 22.0), chip.at.y)
-				draw_polyline(PackedVector2Array([tip + Vector2(-way * 7, -10), tip, tip + Vector2(-way * 7, 10)]), WAITING, 4.0, true)
+		_draw_ways(chip, chip.at.y, full)
+
+
+## Where he can go: to both sides, or back to the middle.
+func _draw_ways(chip: Chip, y: float, full: bool) -> void:
+	for way: int in [-1, 1]:
+		if chip.place == 0 and not full or chip.place == -way:
+			var tip := Vector2(MIDDLE.x + way * (58.0 if chip.place == 0 else 22.0), y)
+			draw_polyline(PackedVector2Array([tip + Vector2(-way * 7, -10), tip, tip + Vector2(-way * 7, 10)]), WAITING, 4.0, true)
+
+
+## His name under his controller, in green with a tick once he is ready. Only you can move yours.
+func _draw_people() -> void:
+	var face: Font = load(UiKit.HEAVY) as Font
+	for chip: Chip in chips:
+		var at: Vector2 = chip.at - Vector2(0, LIFT)
+		draw_device(self, LocalInput.KEYS if chip.hand == Person.Hand.KEYS else 0, at, chip.size, chip.paint, chip.hand == Person.Hand.PLAYSTATION)
+		if chip.you:
+			_draw_ways(chip, at.y, false)
+		var tick: float = 22.0 if chip.ready else 0.0
+		var room: float = (NAME_ROOM.y if chip.place == 0 else NAME_ROOM.x) - tick
+		var letters: int = NAME_LETTERS
+		while letters > 14 and face.get_string_size(chip.who, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x > room:
+			letters -= 1
+		var wide: float = minf(face.get_string_size(chip.who, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x, room)
+		var from := Vector2(chip.at.x - (wide + tick) * 0.5, at.y + NAME_DOWN)
+		var ink: Color = UiKit.GREEN if chip.ready else Color.WHITE
+		draw_string_outline(face, from, chip.who, HORIZONTAL_ALIGNMENT_LEFT, room, letters, 10, Color(UiKit.NIGHT, 0.8))
+		draw_string(face, from, chip.who, HORIZONTAL_ALIGNMENT_LEFT, room, letters, ink)
+		if chip.ready:
+			var end: Vector2 = from + Vector2(wide + 7.0, -9.0)
+			draw_polyline(PackedVector2Array([end, end + Vector2(5, 6), end + Vector2(15, -7)]), ink, 4.0, true)
 
 
 ## A small picture of it round this point, about 110 wide.
-static func draw_device(on: CanvasItem, device: int, at: Vector2, size: float, colour: Color) -> void:
+static func draw_device(on: CanvasItem, device: int, at: Vector2, size: float, colour: Color, sony: bool = false) -> void:
 	on.draw_set_transform(at, 0.0, Vector2.ONE * size)
 	if device == LocalInput.KEYS:
 		_draw_keys(on, colour)
 	else:
-		_draw_pad(on, colour, Pad.make_of(device) == Pad.Make.PLAYSTATION)
+		_draw_pad(on, colour, sony or Pad.make_of(device) == Pad.Make.PLAYSTATION)
 	on.draw_set_transform(Vector2.ZERO)
 
 

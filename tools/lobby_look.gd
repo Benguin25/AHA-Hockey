@@ -16,6 +16,8 @@ func _ready() -> void:
 	_main = (load("res://game/main.tscn") as PackedScene).instantiate() as Main
 	add_child(_main)
 	AudioServer.set_bus_mute(0, true)
+	# Drawing without a graphics card would starve the connections: only the pictures are drawn.
+	RenderingServer.render_loop_enabled = false
 	_menu = _main.menu
 	_t = load("res://tuning/net.tres") as NetTuning
 	# Three connections and the drawing share this PC. Without a graphics card the full size takes seconds a frame.
@@ -38,8 +40,20 @@ func _process(_delta: float) -> void:
 		pal.poll()
 
 
+func _shot(title: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
+	await _wait(0.6)
+	RenderingServer.render_loop_enabled = true
+	for i: int in 3:
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(OUT + title + ".png")
+	RenderingServer.render_loop_enabled = false
+
+
 func _wait(seconds: float) -> void:
-	await get_tree().create_timer(seconds).timeout
+	await get_tree().create_timer(seconds * 2.0).timeout
 
 
 func _is(ok: bool, words: String) -> void:

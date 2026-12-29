@@ -39,9 +39,19 @@
 - **Ben's list after 0.30 (one replay per stoppage, sprint only while held, one team screen, button pictures, saucer by holding, faster countdown):** version 0.31.0, protocol 27. See below. Waiting for Ben to play it.
 - **Up to four people on one PC (Ben's ask):** version 0.32.0, protocol 27. See below. Waiting for Ben to play it.
 - **Controller colours in the middle of team select, hits always right stick up (Ben's asks):** version 0.32.1, protocol 27. See below. Waiting for Ben to play it.
-- **The big overnight list after 0.32 (modes, lobby, replay room, settings, Be a Pro, knockouts):** version 0.33.3, protocol 31. See below. Waiting to be played.
+- **The big overnight list after 0.32 (modes, lobby, replay room, settings, Be a Pro, knockouts):** version 0.33.4, protocol 32. See below. Waiting to be played.
 - **Steam or Epic:** Ben would probably sell it, but that is for later. The names and the numbers taken from real players would be a legal risk then. He said to leave both as they are for now. What it takes is in `STEAM.md`.
 - **Order from here:** Ben's feedback, the two-house test for 5.
+
+## Version 0.33.4: online team select, the same celebration on every screen, ragdolls in replays
+
+**Online team select (Ben's call):** the same as the local one. Everybody's controller or keyboard starts in the middle and slides next to a crest, with his name under it, green with a tick once he is ready. What somebody plays with is sent along (`Person.hand`, protocol 32).
+
+**Ragdolls in replays (Ben):** a jump in instant replay only played the last 0.75 s again, so whoever fell before that had no limp body. Now it starts before his fall (`Replay.run_up`), and the replays that come by themselves do the same if somebody already lies there. Jumping to somebody who lies there takes longer: up to about 0.5 s here, without a graphics card.
+
+**Hot Wings boards (Ben):** feathered wings instead of drumsticks (`tools/make_patterns.py`).
+
+**Bug (Ben, online):** after a goal one screen showed the scorer up close and the other stayed on the play camera until the replay. A button still being pressed from the play skipped the celebration, on that screen only. Now presses in its first second do not count (`GOAL_GUARD` in `game/main.gd`), and online it takes everybody to skip it, with the same list as a replay. Checked with two copies: `tools/online_check.tscn` with the leaver "goals".
 
 ## Version 0.33.3: controller menus, build.bat
 

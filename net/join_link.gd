@@ -581,7 +581,7 @@ func _read_people(p: Packet) -> void:
 			# The host does not wait for anybody for ever.
 			myself.rested = myself.rested or who.rested
 			continue
-		for name: StringName in [&"name", &"team", &"stage", &"ping", &"line", &"club", &"celly", &"cellies"] + Person.FLAGS:
+		for name: StringName in [&"name", &"team", &"stage", &"ping", &"line", &"club", &"celly", &"cellies", &"hand"] + Person.FLAGS:
 			old.set(name, who.get(name))
 	for old: Person in before:
 		if old not in people:

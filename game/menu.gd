@@ -1201,18 +1201,20 @@ func _set_table() -> void:
 	var link: Link = _online.link()
 	var hosting: bool = _online.host != null
 	var ours: int = link.myself.team
+	link.show_hand(Person.Hand.KEYS if not Pad.on else Person.Hand.PLAYSTATION if Pad.make == Pad.Make.PLAYSTATION else Person.Hand.XBOX)
 	var table := TeamSelect.Table.new()
 	table.myself = link.myself
 	table.half = link.half_of(link.myself)
+	table.people = link.people
+	var on_side: Array[int] = [0, 0]
 	for who: Person in link.people:
+		table.places.append([-1, 1, 0][link.half_of(who)])
 		if who.seated:
-			table.sides[0 if who.team == ours else 1].append(who)
-		else:
-			table.middle.append(who)
+			on_side[0 if who.team == ours else 1] += 1
 	var seated: bool = link.myself.seated
-	var versus: bool = not table.sides[1].is_empty()
-	table.names[0] = "Your side" if seated else "Nobody yet" if table.sides[0].is_empty() else "One side"
-	table.names[1] = "Other side" if versus else "Computer" if table.middle.is_empty() else "Nobody yet"
+	var versus: bool = on_side[1] > 0
+	table.names[0] = "Your side" if seated else "Nobody yet" if on_side[0] == 0 else "One side"
+	table.names[1] = "Other side" if versus else "Computer" if link.all_seated() else "Nobody yet"
 	# The host picks for his side, and those who play against him for theirs.
 	table.hands[0] = seated and (hosting or ours == 1)
 	table.hands[1] = seated and hosting and not versus
