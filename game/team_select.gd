@@ -10,8 +10,8 @@ signal clicked
 signal finished
 ## The button at the bottom left: one step back.
 signal left_pressed
-## Online: you want to play for the other team.
-signal side_pressed
+## Online: you want to be on the left (0), on the right (1) or in the middle (Link.MIDDLE).
+signal half_wanted(half: int)
 
 const NAME_LETTERS: int = 125
 const NAME_ROOM: float = 455.0
@@ -36,6 +36,9 @@ const TAG_TOP: float = 48.0
 ## The people of an online game, under the tag of their side.
 const ROW_TOP: float = 118.0
 const ROW: float = 52.0
+## Everybody in the middle has a plate this big.
+const PLATE_SIZE := Vector2(232, 58)
+const PLATE_GAP: float = 10.0
 
 
 ## One jersey to pick: a picture with its name, and a white edge if it is worn.
@@ -74,7 +77,9 @@ class Table:
 	## Who plays on each side, and which of them is you.
 	var sides: Array[Array] = [[], []]
 	var myself: Person
-	var can_switch: bool = true
+	## Those who have no side yet, and where you are: 0 left, 1 right or Link.MIDDLE.
+	var middle: Array[Person] = []
+	var half: int = Link.MIDDLE
 	var rules: String = ""
 	var hint: String = ""
 	var left_words: String = ""
@@ -100,6 +105,8 @@ var _rules: Label
 var _hint: Label
 var _side: Button
 var _side_key: Label
+## The names of those in the middle, online.
+var _waiting: Array[Label] = []
 var _random: Button
 var _left: Button
 var _left_key: Label
@@ -142,12 +149,16 @@ func build(p_settings: GameSettings, men: MenuMen) -> void:
 		side.pressed.connect(func() -> void:
 			if _table == null:
 				_go_to(-1 if i == 0 else 1)
+			elif _table.half != i:
+				_want_half(i)
 			else:
 				_look_at(_sider(i)))
 	var out: Button = UiKit.clear_button(stage, "Not playing", Rect2(850, 309, 220, 380))
 	out.pressed.connect(func() -> void:
 		if _table == null:
-			_go_to(0))
+			_go_to(0)
+		elif _table.half != Link.MIDDLE:
+			_want_half(Link.MIDDLE))
 	for i: int in 2:
 		_build_half(stage, i)
 	_ask = UiKit.placed(stage, "", 62, Rect2(660, 41, 600, 70), Color.WHITE, UiKit.HEAVY)
@@ -160,7 +171,9 @@ func build(p_settings: GameSettings, men: MenuMen) -> void:
 	for label: Label in [_rules, _hint]:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_side = UiKit.pill(stage, "", 32, Rect2(865, 224, 190, 58), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
-	_side.pressed.connect(switch_side)
+	_side.pressed.connect(turn_to_other)
+	for i: int in Link.MOST_PEOPLE:
+		_waiting.append(UiKit.placed(stage, "", 34, Rect2(Vector2(960.0 - PLATE_SIZE.x * 0.5, 0), PLATE_SIZE), UiKit.INK, UiKit.HEAVY))
 	_random = UiKit.pill(stage, "", 32, Rect2(865, 706, 190, 54), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
 	_random.accessibility_name = "Random team"
 	_random.pressed.connect(roll_dice)
@@ -433,11 +446,12 @@ func refresh() -> void:
 	elif not _may(who):
 		who = 0
 	var empty: bool = _is_empty()
-	_ask.text = "Pick a side" if empty else "Pick your teams" if _is_versus() else "Pick your team" if who == 0 else "Pick the CPU's team" if _table == null else "Who do you play?"
+	var nowhere: bool = _table != null and _table.half == Link.MIDDLE
+	_ask.text = "Pick a side" if empty or nowhere else "Pick your teams" if _is_versus() else "Pick your team" if who == 0 else "Pick the CPU's team"
 	picker.visible = _table == null
 	_random.visible = _table == null
 	_random.modulate.a = 0.35 if empty else 1.0
-	_versus_sign.position.y = VS_TOP if _table == null else VS_BETWEEN
+	_versus_sign.position.y = VS_TOP if _table == null or not _table.middle.is_empty() else VS_BETWEEN
 	_show_table()
 	for i: int in 2:
 		var side: int = _sider(i)
@@ -490,8 +504,13 @@ func refresh() -> void:
 func _show_table() -> void:
 	var online: bool = _table != null
 	_rules.visible = online
-	_side.visible = online and _table.can_switch
-	_side.text = "Switch side"
+	# Alone on a side the host picks the computer's team too.
+	_side.visible = online and _table.hands[0] and _table.hands[1]
+	_side.text = "CPU's team" if who == 0 else "Your team"
+	for i: int in _waiting.size():
+		_waiting[i].visible = online and i < _table.middle.size()
+		if _waiting[i].visible:
+			_show_waiting(_waiting[i], _table.middle[i], (i - (_table.middle.size() - 1) * 0.5) * (PLATE_SIZE.y + PLATE_GAP))
 	_side_key.visible = _side.visible
 	name_keys()
 	_next.disabled = not _table.can_go if online else _is_empty()
@@ -501,8 +520,24 @@ func _show_table() -> void:
 	if online:
 		_rules.text = _table.rules.replace("\n", ".  ")
 		_hint.text = _table.hint.replace("\n", " ")
-		if not _table.hands[0]:
+		if not _table.hands[0] and _table.half != Link.MIDDLE:
 			_ask.text = "The host picks" if _table.myself == null or _table.myself.team == 0 else "Your friend picks"
+
+
+## He can go both ways from here.
+func _show_waiting(label: Label, person: Person, down: float) -> void:
+	label.position.y = SidePicker.MIDDLE.y + down - PLATE_SIZE.y * 0.5
+	label.text = "\u2039  %s  \u203a" % Menu.plain(person.title())
+	var plate: StyleBoxFlat = UiKit.panel(SkaterView.YOUR_RING if person == _table.myself else SkaterView.FRIEND_RINGS[person.place])
+	plate.set_corner_radius_all(8)
+	label.add_theme_stylebox_override("normal", plate)
+	label.add_theme_color_override("font_color", Color.WHITE)
+	UiKit.shrink(label, PLATE_SIZE.x - 20.0, 34)
+
+
+func _want_half(half: int) -> void:
+	UiKit.tick()
+	half_wanted.emit(half)
 
 
 ## Who plays for this side of a game at this PC.
@@ -544,10 +579,10 @@ func _show_people(half: Half, i: int, side: int) -> void:
 		state.position.y = name.position.y
 
 
-## Square or Tab: the other side online, where left and right do not do that. Here any team at all.
+## Square or Tab: online the computer's team instead of yours. Here any team at all.
 func press_square() -> void:
 	if _table != null:
-		switch_side()
+		turn_to_other()
 	else:
 		roll_dice()
 
@@ -562,11 +597,11 @@ func roll_dice() -> void:
 	_tell()
 
 
-## Online you go to the other team.
-func switch_side() -> void:
-	if _table != null and _table.can_switch:
-		clicked.emit()
-		side_pressed.emit()
+func turn_to_other() -> void:
+	if _side.visible:
+		who = 1 - who
+		UiKit.tick()
+		refresh()
 
 
 ## A word on a plate, this far in from the edge of its half.
@@ -634,7 +669,11 @@ func steer(way: Vector2i) -> void:
 	elif _table == null:
 		_push(way.x)
 	elif way.x != 0:
-		_look_at(_sider(1 if way.x > 0 else 0))
+		# From a side to the middle, and on to the other one.
+		var place: int = clampi([-1, 1, 0][_table.half] + way.x, -1, 1)
+		var half: int = [0, Link.MIDDLE, 1][place + 1]
+		if half != _table.half:
+			_want_half(half)
 
 
 ## The mouse wheel. One notch can arrive as several events.

@@ -14,6 +14,12 @@ extends Resource
 @export var prospect_skill: int
 @export var prospect_spread: int
 
+## What each style of STYLES is better and worse at, as Skills.Skater orders them. Each adds up to nothing.
+@export var styles: Array[PackedInt32Array]
+## How likely one of the teams he named takes him: after the worst tryout, and after the best.
+@export var wish_least: float
+@export var wish_most: float
+
 @export_group("Growing")
 ## Points for a game with a grade in the middle, and more or less for every point of grade.
 @export var game_points: float
@@ -63,6 +69,34 @@ extends Resource
 @export var cut_trust: float
 ## Trust at a new team.
 @export var new_team_trust: float
+
+@export_group("Injuries")
+## The most games one costs him: from a hit, and from a knockout.
+@export var injury_games: int
+@export var knockout_games: int
+## Every skill is down by this while he plays hurt.
+@export var sore_cost: int
+
+@export_group("Asking for a trade")
+## Games until there is an answer.
+@export var ask_least: int
+@export var ask_most: int
+## What it costs him with the coach and the fans.
+@export var ask_coach: float
+@export var ask_fans: float
+## The chance of a yes with one team, and how much each point of form, each point of
+## overall over 70 and each other team adds.
+@export var ask_chance: float
+@export var ask_form: float
+@export var ask_skill: float
+@export var ask_more: float
+
+@export_group("The letter")
+## The average grade it takes (over half a season for the A, a whole one for the C), and
+## how much his teammates have to like him. Losing it costs him that much with them.
+@export var letter_grade: float
+@export var letter_mates: float
+@export var letter_loss: float
 
 @export_group("Contracts")
 @export var rookie_years: int

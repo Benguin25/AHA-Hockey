@@ -2,6 +2,9 @@ class_name LobbySetup
 extends RefCounted
 ## What the host has picked for the next game, so both lobbies show the same.
 
+## Where everybody is before a game: standing around, watching the host set the rules, or picking sides.
+enum Step { LOBBY, RULES, SIDES }
+
 var mode: Link.Mode = Link.Mode.VERSUS
 ## The host's team and the other one, as League.CLUBS numbers them.
 var team: int = 0
@@ -12,8 +15,9 @@ var minutes: int = 4
 var level: int = 1
 ## As GameSettings.rules().
 var rules: Array[int] = GameSettings.new().rules()
-## The host is done with the rules, so both pick teams now.
-var teams_open: bool = true
+var step: Step = Step.SIDES
+## The host's team is on the right of the screen, and the other one is at home.
+var away: bool = false
 
 
 func write(p: Packet) -> void:
@@ -32,12 +36,14 @@ static func read(p: Packet) -> LobbySetup:
 	made.level = p.get_u8()
 	for i: int in made.rules.size():
 		made.rules[i] = p.get_u8()
-	var open: int = p.get_u8()
-	made.teams_open = open == 1
-	if p.bad or open > 1 or raw_mode >= Link.Mode.size() or not good_teams(made.team, made.foe, made.wear) or made.minutes not in GameSettings.MINUTES \
+	var raw_step: int = p.get_u8()
+	var turned: int = p.get_u8()
+	made.away = turned == 1
+	if p.bad or raw_step >= Step.size() or turned > 1 or raw_mode >= Link.Mode.size() or not good_teams(made.team, made.foe, made.wear) or made.minutes not in GameSettings.MINUTES \
 			or made.level >= GameSettings.LEVELS.size() or not GameSettings.good_rules(made.rules):
 		return null
 	made.mode = raw_mode as Link.Mode
+	made.step = raw_step as Step
 	return made
 
 
@@ -47,7 +53,7 @@ static func good_teams(ours: int, theirs: int, jerseys: Vector2i) -> bool:
 
 func copy() -> LobbySetup:
 	var made := LobbySetup.new()
-	for name: StringName in [&"mode", &"team", &"foe", &"wear", &"minutes", &"level", &"teams_open"]:
+	for name: StringName in [&"mode", &"team", &"foe", &"wear", &"minutes", &"level", &"step", &"away"]:
 		made.set(name, get(name))
 	made.rules = rules.duplicate()
 	return made
@@ -75,5 +81,16 @@ func words() -> String:
 func _values() -> Array[int]:
 	var all: Array[int] = [mode, team, foe, wear.x, wear.y, minutes, level]
 	all.append_array(rules)
-	all.append(int(teams_open))
+	all.append(step)
+	all.append(int(away))
 	return all
+
+
+## The host goes to the other half of the screen. The teams stay where they are, so they are the
+## other way round for him.
+func turn() -> void:
+	away = not away
+	var other: int = team
+	team = foe
+	foe = other
+	wear = Vector2i(wear.y, wear.x)

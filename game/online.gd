@@ -17,9 +17,11 @@ var invite: String = ""
 var invited: bool = false
 ## He was in the lobby and went away again.
 var left: bool = false
-var player_name: String = "PLAYER"
+var player_name: String = GameSettings.NO_NAME
 ## The created player you bring along, or null.
 var star: CreatedPlayer
+## The team whose jersey you wear in the lobby.
+var club: int = 0
 var _opener: PortOpener
 ## The code in our own invite.
 var _code: int = 0
@@ -87,21 +89,31 @@ func back_to_lobby() -> void:
 func _say_where_we_are() -> void:
 	if not connected():
 		changed.emit()
+	elif setup() != null and setup().step == LobbySetup.Step.SIDES and not link().myself.seated:
+		_tell("Go left or right to pick a side.")
 	elif not link().fits():
 		_tell("Too many people on one side. Somebody has to switch.")
 	elif host != null:
-		if not can_start():
-			_tell("Waiting for %s to press Ready." % friend_name(true))
-		elif host.others().size() > 1:
-			_tell("Everybody is ready.\nPress Start.")
-		else:
-			_tell("%s is ready.\nPress Start." % friend_name())
+		_tell(_say_as_host())
 	elif join.host_person().stage in [Link.Stage.PLAYING, Link.Stage.RESULTS]:
 		_tell("%s is in a game. You can play in the next one." % join.host_person().title())
 	elif join.myself.stage == Link.Stage.READY:
-		_tell("Waiting for %s to start the game." % join.host_person().title())
+		_tell("Waiting for %s to start." % join.host_person().title())
 	else:
 		_tell("Press Ready when you are set.")
+
+
+func _say_as_host() -> String:
+	var sides: bool = setup() != null and setup().step == LobbySetup.Step.SIDES
+	var nowhere := PackedStringArray()
+	for who: Person in host.others():
+		if not who.seated:
+			nowhere.append(who.title())
+	if sides and not nowhere.is_empty():
+		return "%s still %s to pick a side." % [Link.list_names(nowhere), "has" if nowhere.size() == 1 else "have"]
+	if not host.all_ready():
+		return "Waiting for %s to press Ready." % friend_name(true)
+	return "%s. Press Start." % ("Everybody is ready" if host.others().size() > 1 else friend_name() + " is ready")
 
 
 func open_host() -> void:
@@ -116,6 +128,7 @@ func open_host() -> void:
 	host.code = _code
 	host.out_of_reach.connect(_on_out_of_reach)
 	host.name_here = player_name
+	host.myself.club = club
 	host.lobby_changed.connect(_say_where_we_are)
 	host.friend_joined.connect(func(_who: Person) -> void:
 		left = false
@@ -179,6 +192,7 @@ func open_door() -> void:
 func _new_join() -> JoinLink:
 	var made := JoinLink.new(BadNet.new(EnetTransport.new(), _tuning), _tuning)
 	made.name_here = player_name
+	made.myself.club = club
 	made.star = star
 	made.lobby_changed.connect(_say_where_we_are)
 	made.friend_joined.connect(func(_who: Person) -> void: _say_where_we_are())
@@ -256,7 +270,7 @@ func _write_invite(addresses: PackedStringArray) -> void:
 	elif only_this_pc:
 		_tell("Ready, on this PC only. Copy the invite.")
 	else:
-		_tell("Your router would not open, but you can still host. Your friend chooses Join a friend,\nthen Make a friend code, and sends it to you. Copy it and paste it below.")
+		_tell("Your router would not open, but you can still host. Your friend chooses Join a friend,\nthen Make a friend code, and sends it to you. Copy it, then press Paste friend code.")
 
 
 func _fail(why: String) -> void:

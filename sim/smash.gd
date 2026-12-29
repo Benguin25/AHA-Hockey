@@ -38,7 +38,7 @@ static func step(sim: MatchSim) -> void:
 
 ## The referee stops play in a moment, not at once, so everyone sees what happened.
 static func _stop_soon(sim: MatchSim) -> void:
-	if sim.phase != MatchSim.Phase.PLAY or sim.config.periods == 0 or sim.solo != null:
+	if sim.phase != MatchSim.Phase.PLAY or sim.config.periods == 0 or sim.solo != null or sim.config.mode != MatchConfig.Mode.GAME:
 		return
 	if sim.trouble_left <= 0.0:
 		sim.trouble_left = sim.tuning.trouble_wait
@@ -56,7 +56,7 @@ static func _into_boards(sim: MatchSim, s: SkaterState, speed: float) -> void:
 	var bench: bool = sim.rink.at_bench(s.pos)
 	var over: bool = speed > t.over_speed and s.flew <= t.over_slide and sim.rng.randf() < (t.over_chance if bench else t.over_glass_chance)
 	# Over the boards there means through the glass, so that breaks with him.
-	if not bench and (over or speed >= t.glass_break_speed and sim.rng.randf() < t.glass_break_chance):
+	if not bench and sim.rink.glass_height > 0.0 and (over or speed >= t.glass_break_speed and sim.rng.randf() < t.glass_break_chance):
 		_break_glass(sim, s.pos, speed, s.id)
 	if over:
 		_send_over(sim, s, speed)
@@ -120,7 +120,7 @@ static func _climb_back(sim: MatchSim, s: SkaterState) -> void:
 ## The puck went into the glass this hard.
 static func shot_at_glass(sim: MatchSim, at: Vector3, speed: float) -> void:
 	var spot := Vector2(at.x, at.z)
-	if speed > sim.tuning.glass_shot_speed and not sim.rink.at_bench(spot) and sim.solo == null \
+	if speed > sim.tuning.glass_shot_speed and not sim.rink.at_bench(spot) and sim.solo == null and sim.rink.glass_height > 0.0 \
 			and sim.rng.randf() < sim.tuning.glass_shot_chance:
 		_break_glass(sim, spot, speed, PuckState.NOBODY)
 

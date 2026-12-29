@@ -5,6 +5,8 @@ extends RefCounted
 ## only see what their own screen shows.
 
 
+const SWITCH_GAP: int = 10
+
 ## A friend's screen moved on one tick.
 signal shown(pal: Pal)
 
@@ -33,6 +35,9 @@ class Pal:
 	var gone: bool = false
 	## Plays nothing for now, as if his PC hangs.
 	var frozen: bool = false
+	## Ticks since he last switched. Two presses a few ticks apart with a message lost in between
+	## count as one, and nobody's thumb is that fast.
+	var since_switch: int = SWITCH_GAP
 	var _was_pressed: Array[bool] = [false, false, false, false, false, false, false]
 	var _host_down: Array[bool] = [false, false, false, false, false, false, false]
 
@@ -229,6 +234,10 @@ func _tick_friend(which: int = 0) -> void:
 	var me: int = link.seat_now().skater
 	var input: SkaterInput = _think(pal, me)
 	var switched: bool = switching and _rng.randf() < 0.01
+	if switched and pal.since_switch < SWITCH_GAP:
+		print("      a second switch after %d ticks was left out" % pal.since_switch)
+		switched = false
+	pal.since_switch = 0 if switched else pal.since_switch + 1
 	pal.pressed[InputFrame.Press.SWITCH] += int(switched)
 	var down: Array[bool] = [input.shoot, input.pass_puck, input.saucer, input.deke, input.toe_drag, input.spin, input.one_hand]
 	for i: int in InputFrame.BUTTONS:

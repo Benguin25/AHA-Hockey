@@ -50,6 +50,10 @@ func _build_name(stage: Control, player_name: String) -> void:
 	stage.add_child(_name)
 
 
+func show_name(words: String) -> void:
+	_name.text = words
+
+
 func _add(stage: Control, words: String, picture: String, box: Rect2, letters: int, help: String) -> void:
 	var which: Spot = _tiles.size() as Spot
 	var tile := PictureBox.new()

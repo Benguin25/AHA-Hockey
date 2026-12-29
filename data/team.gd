@@ -43,6 +43,8 @@ const CORE: int = 9
 @export var backup_skills: PackedInt32Array
 ## Faces of the created players on it, by place on the roster.
 var faces: Dictionary[int, int] = {}
+## "C" or "A" on the chest, by place on the roster.
+var letters: Dictionary[int, String] = {}
 
 
 func skaters() -> int:
@@ -105,6 +107,7 @@ func own_copy() -> TeamData:
 	made.player_numbers = player_numbers.duplicate()
 	made.lefties = lefties.duplicate()
 	made.faces = faces.duplicate()
+	made.letters = letters.duplicate()
 	made.skater_skills = skater_skills.duplicate()
 	made.goalie_skills = goalie_skills.duplicate()
 	made.backup_skills = backup_skills.duplicate()

@@ -3,6 +3,17 @@ extends Resource
 ## Who is on the ice. Team size is data: nothing else may assume a number.
 
 enum LateHits { FREE, HUGE, ALL }
+## A match, one against one with turns on offense, or only the shootout.
+enum Mode { GAME, DUEL, SHOOTOUT }
+
+@export var mode: Mode = Mode.GAME
+## Goals that win it, without a clock. 0 plays periods.
+@export var first_to: int
+## In a duel: turns each before sudden death, and seconds a turn can last.
+@export var turns: int
+@export var turn_seconds: float
+## Coaches who can take the goalie off for one more skater.
+@export var benches: bool = true
 
 @export var skaters_team_0: int
 @export var skaters_team_1: int

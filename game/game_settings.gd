@@ -53,6 +53,9 @@ var minutes: int = 4
 ## Which of PLAYERS: 3 on 3 or 5 on 5.
 var players: int = 0
 ## Several people at this PC. It goes back to off with every start of the game.
+## What you are called online until you say so yourself, and a few ideas.
+const NO_NAME := "PLAYER"
+const NICKNAMES: PackedStringArray = ["SNIPER", "DANGLES", "MOOSE", "BISCUIT", "TOP CHEDDA", "SAUCY", "BENDER", "THE WALL", "GRINDER", "ZAMBONI", "FLOW", "TWIG"]
 enum Sharing { OFF, VERSUS, COOP }
 var sharing: Sharing = Sharing.OFF
 ## What each of them plays with, as LocalInput.only. Not kept either.
@@ -92,7 +95,7 @@ var away: bool = false
 ## What each of the two wears.
 var wear := Vector2i(League.Wear.HOME, League.Wear.AWAY)
 ## What friends see online. Never taken from the PC, so nobody's real name gets out by itself.
-var player_name: String = "PLAYER"
+var player_name: String = NO_NAME
 ## The players you made, and which of them plays for you in every game. -1 for none.
 var made: Array[CreatedPlayer] = []
 var starring: int = -1
@@ -391,7 +394,7 @@ static func clean_name(words: String) -> String:
 		if letter.unicode_at(0) >= 32 and letter.unicode_at(0) != 127:
 			kept += letter
 	kept = kept.strip_edges().left(NAME_LENGTH).strip_edges()
-	return kept if kept != "" else "PLAYER"
+	return kept if kept != "" else NO_NAME
 
 
 ## A damaged file can hold anything, so whatever is no number is left as it was.

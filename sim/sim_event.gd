@@ -54,6 +54,10 @@ const PENALTY_OVER := &"penalty_over"
 ## A penalty shot or shootout try is set up, and how it went: "scored" or "missed".
 const SOLO_SET := &"solo_set"
 const SOLO_DONE := &"solo_done"
+## A turn in a duel is set up for this man against other, power turns after the first. Then how
+## it went: "scored", "saved", "cleared", "time" or "out".
+const TURN_SET := &"turn_set"
+const TURN_DONE := &"turn_done"
 ## A pane of glass is gone. Skater is who went into it, or -1 for a shot.
 const GLASS_BREAK := &"glass_break"
 ## A man went over the boards ("bench" or "glass"), and climbed back.

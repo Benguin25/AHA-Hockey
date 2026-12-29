@@ -48,6 +48,8 @@ var _others: Array[Button] = []
 var _ring: ButtonRing
 var _over_ring: ButtonRing
 var _show: SimShow
+var _trade: Button
+var _trade_box: TradeBox
 ## What came of the last answer, until he has read it.
 var _outcome: String = ""
 
@@ -79,6 +81,8 @@ func build() -> void:
 	_others.append(_button("Back", 41, Rect2(LEFT, 975, 180, 67), GREY, Color.WHITE, 40, back_pressed.emit))
 	_others.append(_button("Match settings", 41, Rect2(LEFT + 200, 975, 290, 67), GREY, Color.WHITE, 40, rules_pressed.emit))
 	_others.append(_button("New career", 41, Rect2(LEFT + 510, 975, 240, 67), GREY, Color.WHITE, 40, new_pressed.emit))
+	_trade = _button("Ask for a trade", 41, Rect2(LEFT + 770, 975, 300, 67), GREY, Color.WHITE, 40, func() -> void: _trade_box.open(career.club))
+	_others.append(_trade)
 	_over = Control.new()
 	_over.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_over)
@@ -94,6 +98,14 @@ func build() -> void:
 			_answer(i))
 		_over_ring.add(answer)
 		_answers.append(answer)
+	_trade_box = TradeBox.new()
+	add_child(_trade_box)
+	_trade_box.build()
+	_trade_box.clicked.connect(func() -> void: clicked.emit())
+	_trade_box.asked.connect(func(teams: Array[int]) -> void:
+		career.ask_for_trade(teams)
+		moved_on.emit()
+		open(career))
 	# On top of the cards: what a game led to waits until it is over.
 	_show = SimShow.new()
 	add_child(_show)
@@ -129,6 +141,7 @@ func open(p_career: ProCareer) -> void:
 
 func close() -> void:
 	_show.shut()
+	_trade_box.cancel()
 	_photo.texture = null
 
 
@@ -181,8 +194,19 @@ func _played(club: int = career.club) -> Array[Season.Game]:
 	return career.season.games.filter(func(game: Season.Game) -> bool: return game.played() and game.has(club))
 
 
-## True if there was a show to end, or to hurry to its end.
+## The shoulder buttons, or Q and E.
+func change(way: int) -> void:
+	if _show.visible or _is_over() or _trade_box.visible:
+		return
+	view = posmod(view + way, VIEWS.size() if career.drafted else VIEWS.size() - 1) as View
+	UiKit.tick()
+	refresh()
+
+
+## True if there was a show to end, or to hurry to its end, or the box for a trade to close.
 func end_show() -> bool:
+	if _trade_box.cancel():
+		return true
 	if not _show.visible:
 		return false
 	_show.push()
@@ -214,7 +238,8 @@ func _draw_card() -> void:
 	if not _over.visible:
 		return
 	UiKit.plate(_over_sheet, SHEET, Color8(20, 25, 35), 0.0)
-	UiKit.plate(_over_sheet, Rect2(SHEET.position, Vector2(SHEET.size.x, 10)), UiKit.GOLD, 0.0)
+	var injury: Dictionary = career.cards[0] if _outcome == "" and career.cards[0].get("kind", "") == "injury" else {}
+	UiKit.plate(_over_sheet, Rect2(SHEET.position, Vector2(SHEET.size.x, 10)), UiKit.GOLD if injury.is_empty() else UiKit.RED, 0.0)
 	var words: Array[String] = ["OK"]
 	var notes: Array[String] = [""]
 	var title: String = ""
@@ -230,6 +255,11 @@ func _draw_card() -> void:
 				words.append(answer[0])
 				notes.append(ProCareer.effect_words(answer[2]))
 	var x: float = SHEET.position.x + 60
+	if not injury.is_empty():
+		_draw_injury(injury, x)
+		title = ""
+		text = ""
+		notes = ["", ""]
 	UiKit.placed(_over_sheet, title, 72, Rect2(x, SHEET.position.y + 34, SHEET.size.x - 120, 84), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
 	var body: Label = UiKit.placed(_over_sheet, text, 42, Rect2(x, SHEET.position.y + 124, SHEET.size.x - 120, 210), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -245,6 +275,23 @@ func _draw_card() -> void:
 		_answers[i].text = words[i] if notes[i] == "" else words[i] + "\n" + notes[i]
 		_answers[i].position.y = y
 	_over_ring.open(_answers[0])
+
+
+## The trainer's report: what it is, who did it, and how long.
+func _draw_injury(card: Dictionary, x: float) -> void:
+	var left := HORIZONTAL_ALIGNMENT_LEFT
+	var y: float = SHEET.position.y
+	var wide: float = SHEET.size.x - 120
+	UiKit.placed(_over_sheet, "Trainer's report", 34, Rect2(x, y + 30, wide, 46), UiKit.SOFT, UiKit.BOLD, left)
+	var name: Label = UiKit.placed(_over_sheet, card["title"], 80, Rect2(x, y + 70, wide, 92), Color.WHITE, UiKit.HEAVY, left)
+	UiKit.shrink(name, wide, 80)
+	UiKit.placed(_over_sheet, card["how"], 34, Rect2(x, y + 160, wide, 46), UiKit.SOFT, UiKit.BOLD, left)
+	UiKit.placed(_over_sheet, card["text"], 34, Rect2(x, y + 202, wide, 46), Color.WHITE, UiKit.LIGHT, left)
+	UiKit.placed(_over_sheet, _count(int(card["games"]), "game"), 72, Rect2(x, y + 262, 330, 84), UiKit.GOLD, UiKit.HEAVY, left)
+	UiKit.placed(_over_sheet, "out of the lineup", 32, Rect2(x, y + 340, 330, 44), UiKit.SOFT, UiKit.BOLD, left)
+	var back: bool = int(card["day"]) >= 0
+	UiKit.placed(_over_sheet, career.season.date_words(int(card["day"])).get_slice(", ", 1) if back else "Next season", 72, Rect2(x + 350, y + 262, 600, 84), Color.WHITE, UiKit.HEAVY, left)
+	UiKit.placed(_over_sheet, "back against the %s" % League.club(int(card["foe"])).nickname if back else "if there are no playoffs", 32, Rect2(x + 350, y + 340, 600, 44), UiKit.SOFT, UiKit.BOLD, left)
 
 
 # ---- drawing ----
@@ -268,6 +315,10 @@ func refresh() -> void:
 		_buys[i].disabled = not career.can_buy(i)
 		_buys[i].text = "MAX" if career.player.skills[i] >= Skills.MOST else "+1  for %d" % career.price_of(i)
 		_buys[i].modulate.a = 1.0 if career.can_buy(i) else 0.35
+	_trade.visible = career.drafted and not career.closed
+	_trade.disabled = not career.can_ask()
+	_trade.modulate.a = 0.35 if _trade.disabled else 1.0
+	_trade.text = "Trade asked for" if not career.asked.is_empty() else "Ask for a trade"
 	_draw_him()
 	_draw_next(next)
 	match view:
@@ -292,7 +343,7 @@ func _draw_him() -> void:
 	else:
 		UiKit.picture(_sheet, load("res://assets/textures/league.png") as Texture2D, Rect2(LEFT, 46, 140, 110))
 	var job: String = ProLines.WORDS[career.position]
-	_say("%s, %s" % [job, League.club(career.club).nickname if career.drafted else "not drafted yet"], 40, Rect2(235, 38, 700, 46), UiKit.SOFT)
+	_say("%s%s, %s" % ["Captain, " if career.letter == ProCareer.Letter.CAPTAIN else "Assistant captain, " if career.letter == ProCareer.Letter.ASSISTANT else "", job if career.letter == 0 else job.to_lower(), League.club(career.club).nickname if career.drafted else "not drafted yet"], 40, Rect2(235, 38, 700, 46), UiKit.SOFT)
 	_say("#%d  %s" % [him.number, him.name], 90, Rect2(235, 78, 800, 100), Color.WHITE, UiKit.HEAVY)
 	var tells: Array[Array] = [["Overall", str(career.overall())]]
 	if career.drafted:
@@ -333,6 +384,8 @@ func _draw_next(next: Season.Game) -> void:
 		_say("v", 60, Rect2(LEFT + 260, 350, 140, 80), UiKit.SOFT, UiKit.HEAVY, middle)
 		_say(below, 50, Rect2(LEFT, 510, CARD, 70), Color.WHITE, UiKit.HEAVY, middle)
 		_say("%d game%s" % [count, "" if count == 1 else "s"] if career.drafted else "Skip the tryout", 38, Rect2(LEFT + 80, 784, 300, 76), Color.WHITE, UiKit.BOLD, middle)
+	if career.sore_games > 0:
+		_say("Playing hurt for %s: skills down by %d" % [_count(career.sore_games, "more game"), career.tuning.sore_cost], 36, Rect2(LEFT, 926, CARD, 46), UiKit.RED, UiKit.BOLD, middle)
 	if not career.last.is_empty():
 		_say(last_words(career), 36, Rect2(LEFT, 884, CARD, 50), UiKit.SOFT, UiKit.BOLD, middle)
 
@@ -373,7 +426,7 @@ func _draw_career() -> void:
 	if career.drafted and career.in_slump() and not career.closed:
 		_say("You're in a slump. Keep it up and you'll be traded or cut.", 34, Rect2(RIGHT + 20, TOP + 186, WIDE, 50), UiKit.RED, UiKit.HEAVY)
 	elif career.drafted:
-		_say("Drafted number %d. %d year%s left on your contract." % [career.pick, career.years_left, "" if career.years_left == 1 else "s"], 34, Rect2(RIGHT + 20, TOP + 186, WIDE, 50), UiKit.SOFT)
+		_say("%s %d year%s left on your contract." % ["Drafted number %d." % career.pick if career.pick > 0 else "Never drafted.", career.years_left, "" if career.years_left == 1 else "s"], 34, Rect2(RIGHT + 20, TOP + 186, WIDE, 50), UiKit.SOFT)
 	var at: Array[float] = [20.0, 170.0, 470.0, 600.0, 720.0, 840.0, 950.0]
 	var heads: Array[String] = ["Season", "Team", "Games", "Goals", "Assists", "Points", "Grade"]
 	for i: int in heads.size():
@@ -414,10 +467,16 @@ func name_keys() -> void:
 func steer(way: Vector2i) -> void:
 	if _show.visible:
 		return
+	if _trade_box.visible:
+		_trade_box.steer(way)
+		return
 	(_over_ring if _is_over() else _ring).steer(way)
 
 
 func accept() -> void:
 	if end_show():
+		return
+	if _trade_box.visible:
+		_trade_box.accept()
 		return
 	(_over_ring if _is_over() else _ring).accept()

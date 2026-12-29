@@ -116,6 +116,55 @@ func test_changing_sides_means_ready_again() -> void:
 	check(not l.host.can_start(), "still ready on another side")
 
 
+func test_everybody_starts_in_the_middle_and_picks_a_side() -> void:
+	var l := Lobby.new(2, Link.Mode.VERSUS)
+	var next: LobbySetup = l.host.setup.copy()
+	next.step = LobbySetup.Step.LOBBY
+	next.team = 3
+	next.foe = 6
+	l.host.propose(next)
+	l.talk()
+	l.all_ready()
+	check(l.host.all_ready(), "ready did not count in the lobby")
+	next = l.host.setup.copy()
+	next.step = LobbySetup.Step.SIDES
+	l.host.propose(next)
+	l.talk()
+	for link: Link in [l.host, l.friends[0], l.friends[1]] as Array[Link]:
+		for who: Person in link.people:
+			check(link.half_of(who) == Link.MIDDLE, "%s does not start in the middle" % who.name)
+	l.all_ready()
+	check(not l.host.can_start(), "it could start with everybody in the middle")
+	# One to the left, then the host to the right: the teams stay where they are on the screen.
+	l.friends[0].ask_side(0)
+	l.talk()
+	l.host.choose_side(l.host.myself, 1)
+	l.friends[1].ask_side(1)
+	l.talk()
+	var seen: Link = l.friends[0]
+	check(seen.half_of(seen.people[0]) == 1 and seen.half_of(seen.people[1]) == 0 and seen.half_of(seen.people[2]) == 1, "they are not where they went")
+	check(seen.myself.team == 1 and seen.people[2].team == 0, "who is on the right plays with the host")
+	check(seen.setup.away and seen.setup.team == 6 and seen.setup.foe == 3, "the teams went along with the host")
+	l.all_ready()
+	check(l.host.can_start(), "all have a side and are ready")
+	# Back to the middle is not playing.
+	l.friends[1].ask_side(Link.MIDDLE)
+	l.talk()
+	check(not l.host.can_start() and l.friends[0].half_of(l.friends[0].people[2]) == Link.MIDDLE, "he did not get back to the middle")
+
+
+func test_looks_and_new_names_reach_everybody() -> void:
+	var l := Lobby.new(2, Link.Mode.VERSUS)
+	l.friends[0].show_looks(4)
+	l.friends[0].show_looks(4, 7)
+	l.host.show_looks(2, 3)
+	l.friends[0].rename("ZED")
+	l.talk()
+	var seen: Array[Person] = l.friends[1].people
+	check(seen[1].club == 4 and seen[1].celly == 7 and seen[1].cellies == 1 and seen[1].name == "ZED", "his looks did not arrive")
+	check(seen[0].club == 2 and seen[0].celly == 3, "nor did the host's")
+
+
 func test_who_comes_late_waits_in_the_lobby() -> void:
 	var l := Lobby.new(1, Link.Mode.VERSUS)
 	l.all_ready()

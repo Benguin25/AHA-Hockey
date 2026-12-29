@@ -25,6 +25,9 @@ uniform vec3 skin_colour : source_color = vec3(0.6, 0.4, 0.3);
 // 1 for a man drawn as a mirror image, so his print still reads the right way.
 uniform float mirrored = 0.0;
 uniform sampler2D back_print : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+// The captain's letter, high on the chest at his left side.
+uniform float letter_there = 0.0;
+uniform sampler2D letter_print : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D crest : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 // Creases and weave: red and green are how steep it is each way, blue the height.
 uniform sampler2D cloth_page : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -318,7 +321,11 @@ void fragment() {
 			shine *= 1.0 - ink.a;
 			weave = 1.0 - 0.8 * ink.a;
 		} else if (p.z < -0.05 && m.x < 0.16) {
-			vec4 ink = texture(crest, vec2(0.5 - p.x * (1.0 - 2.0 * mirrored) / 0.25, (1.405 - p.y) / 0.25));
+			float across = p.x * (1.0 - 2.0 * mirrored);
+			vec4 ink = texture(crest, vec2(0.5 - across / 0.25, (1.405 - p.y) / 0.25));
+			vec2 sewn = vec2(0.5 - (across + 0.105) / 0.075, (1.45 - p.y) / 0.075);
+			vec4 letter = texture(letter_print, sewn) * letter_there * step(abs(sewn.x - 0.5), 0.49) * step(abs(sewn.y - 0.5), 0.49);
+			ink = mix(ink, vec4(letter.rgb / max(letter.a, 0.001), 1.0), letter.a);
 			c = mix(c, ink.rgb, ink.a);
 			shine *= 1.0 - ink.a;
 			raised = ink.a;

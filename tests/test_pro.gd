@@ -189,3 +189,160 @@ func _grade_a_game(size: int, position: int) -> void:
 	check(night.tasks.size() == 3, "no goals from the coach")
 	check(night.grade() > 15.0, "a %s" % night.grade())
 	print("      " + "%s %ds %s" % [ProNight.letter(night.grade(), pro.tuning), night.ice, night.counts])
+
+
+## A night that ended with him hurt.
+func _hurt_night(pro: ProCareer, knocked_out: bool) -> ProNight:
+	var night := ProNight.new(pro.tuning, 0, pro.position, 1)
+	night.hurt = true
+	night.knocked_out = knocked_out
+	night.hurt_words = "Hit by Berg in the 2nd period"
+	return night
+
+
+func test_an_injury_costs_him_games_or_skills() -> void:
+	for answer: int in 2:
+		for knocked_out: bool in [false, true]:
+			var pro: ProCareer = career()
+			pro._draft(70.0)
+			clear_cards(pro)
+			pro.finish_game(_hurt_night(pro, knocked_out), Vector2i(3, 1), false)
+			var card: Dictionary = pro.cards[0]
+			check(card.get("kind", "") == "injury", "the trainer said nothing")
+			var games: int = card["games"]
+			check(games >= 1 and games <= (3 if knocked_out else 5), "out for %d games" % games)
+			var before: int = pro.season.own_games().filter(func(game: Season.Game) -> bool: return game.played()).size()
+			var words: String = pro.answer(answer)
+			var played: int = pro.season.own_games().filter(func(game: Season.Game) -> bool: return game.played()).size() - before
+			if answer == 0:
+				check(played == games and int(pro.totals["games"]) == 1 and pro.sore_games == 0 and pro.out_games == 0, "missed %d of %d" % [played, games])
+				check(words.contains("missed"), "nobody told him how it went")
+				check(pro.season.next_game() == null or pro.season.next_game().day == int(card["day"]), "back on the wrong day")
+			else:
+				check(played == 0 and pro.sore_games == games, "he should play hurt for %d games" % games)
+				var squad: TeamData = pro.matchup().squad(0)
+				check(squad.skills_of(pro.place_on(squad))[0] == pro.player.skills[0] - pro.tuning.sore_cost, "playing hurt costs him nothing")
+				var none: Dictionary[String, int] = {}
+				for i: int in games:
+					pro._take_in(none, 62.0, 0.0)
+				check(pro.sore_games == 0, "it never heals")
+	var safe: ProCareer = career()
+	safe.injuries = false
+	safe._draft(70.0)
+	clear_cards(safe)
+	safe.finish_game(_hurt_night(safe, false), Vector2i(3, 1), false)
+	check(safe.cards.all(func(card: Dictionary) -> bool: return card.get("kind", "") != "injury"), "injuries are off")
+
+
+func test_asking_for_a_trade() -> void:
+	var yes: Array[int] = [0, 0]
+	for good: int in 2:
+		for seed_value: int in 14:
+			var pro: ProCareer = career(5, seed_value + 1, ProLines.Position.WING, 20)
+			pro.trades = false
+			pro._draft(70.0)
+			clear_cards(pro)
+			var none: Dictionary[String, int] = {}
+			for i: int in 5:
+				pro._take_in(none, 80.0 if good == 1 else 50.0, 0.0)
+			clear_cards(pro)
+			var wanted: Array[int] = [League.next(pro.club, 1), League.next(pro.club, 2)]
+			var was: int = pro.club
+			var coach: float = pro.coach
+			var fans: float = pro.fans
+			pro.ask_for_trade(wanted)
+			check(pro.coach < coach and pro.fans < fans and not pro.can_ask(), "asking costs nothing")
+			var games: int = 0
+			while not pro.asked.is_empty() and games < 10:
+				clear_cards(pro)
+				pro._take_in(none, 80.0 if good == 1 else 50.0, 0.0)
+				pro._what_now(true)
+				games += 1
+			check(games >= pro.tuning.ask_least and games <= pro.tuning.ask_most, "an answer after %d games" % games)
+			check(pro.club == was or pro.club in wanted and pro.season.club == pro.club, "sent somewhere he never named")
+			yes[good] += int(pro.club != was)
+	check(yes[1] > yes[0] and yes[0] < 11, "good form should help: %s of 14" % [yes])
+
+
+func test_nobody_trades_him_if_he_said_so() -> void:
+	var pro: ProCareer = career(5, 5, ProLines.Position.WING, 82)
+	pro.trades = false
+	pro._draft(70.0)
+	var was: int = pro.club
+	var none: Dictionary[String, int] = {}
+	for i: int in 40:
+		clear_cards(pro)
+		pro._take_in(none, 30.0, 0.0)
+		pro._what_now(false)
+	check(pro.club == was, "traded all the same")
+
+
+func test_the_letter() -> void:
+	var pro: ProCareer = career()
+	pro._draft(70.0)
+	clear_cards(pro)
+	var none: Dictionary[String, int] = {}
+	pro.mates = 70.0
+	var seen: String = ""
+	for i: int in pro.length:
+		pro._take_in(none, 80.0, 0.0)
+		seen += str(pro.letter)
+	check(seen == "0000111112", "letters came at %s" % seen)
+	var kit: TeamData = pro.matchup().squad(0)
+	check(kit.letters.get(pro.place_on(kit), "") == "C", "there is no C on his chest")
+	for i: int in 5:
+		pro._take_in(none, 40.0, 0.0)
+	check(pro.letter == ProCareer.Letter.NONE, "a slump should cost it")
+	var disliked: ProCareer = career()
+	disliked._draft(70.0)
+	disliked.mates = 10.0
+	for i: int in 10:
+		disliked.mates = 10.0
+		disliked._take_in(none, 80.0, 0.0)
+	check(disliked.letter == ProCareer.Letter.NONE, "nobody likes him, and he is captain")
+
+
+func test_how_a_career_starts() -> void:
+	var plan := ProCareer.Plan.new()
+	plan.way = ProCareer.Way.PICK
+	plan.wishes = [4]
+	var him := CreatedPlayer.new()
+	him.name = "TESTY"
+	var pro: ProCareer = ProCareer.begin(him, 0, 5, 10, 3, plan)
+	check(pro.drafted and pro.club == 4 and pro.season.club == 4 and pro.is_on_last_line() and pro.season.next_game().has(4), "he should be on the team he picked")
+	var got: Array[int] = [0, 0]
+	for good: int in 2:
+		for seed_value: int in 16:
+			plan.way = ProCareer.Way.WISHES
+			plan.wishes = [1, 5, 9]
+			pro = ProCareer.begin(him, 0, 5, 10, seed_value, plan)
+			pro._draft(95.0 if good == 1 else 40.0)
+			got[good] += int(pro.club in plan.wishes)
+	check(got[1] > got[0] and got[1] > 11 and got[0] > 1, "his teams took him %s of 16 times" % [got])
+	var sums: Dictionary[int, bool] = {}
+	for style: int in ProCreator.STYLES.size():
+		var sum: int = 0
+		for skill: int in ProCareer.rookie_skills(1, style, pro.tuning):
+			sum += skill
+			check(skill >= Skills.LEAST and skill <= Skills.MOST, "a skill of %d" % skill)
+		sums[sum] = true
+	check(sums.size() == 1 and pro.tuning.styles.size() == ProCreator.STYLES.size(), "one style is better than another: %s" % [sums.keys()])
+
+
+func test_an_old_career_goes_on() -> void:
+	var pro: ProCareer = career()
+	pro.sim_game()
+	clear_cards(pro)
+	pro.letter = 1
+	pro.asked = [2, 3]
+	pro.asked_left = 2
+	pro.write(KEPT, KEPT_SEASON)
+	var again: ProCareer = ProCareer.read(KEPT, KEPT_SEASON)
+	check(again != null and again.letter == 1 and again.asked.size() == 2 and again.asked[1] == 3 and again.asked_left == 2, "the new things are not kept")
+	var file := ConfigFile.new()
+	file.load(KEPT)
+	for part: StringName in ProCareer.NEWER:
+		file.erase_section_key("pro", part)
+	file.save(KEPT)
+	again = ProCareer.read(KEPT, KEPT_SEASON)
+	check(again != null and again.letter == 0 and again.injuries and again.trades, "a career from before is lost")

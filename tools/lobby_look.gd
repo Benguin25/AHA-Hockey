@@ -1,0 +1,156 @@
+extends "res://tools/pad_menus.gd"
+## The way into an online game, on the host's screen and on a friend's: the name box, the lobby
+## with one to four people in it, the rules and picking sides. The others are bare connections on this PC.
+## Run: tools/draw.sh res://tools/lobby_look.tscn [friend]
+
+const NAMES: PackedStringArray = ["BEN", "MIKE", "BIG TOMMY"]
+var _main: Main
+var _pals: Array[Online] = []
+var _t: NetTuning
+var _bad: int = 0
+
+
+func _ready() -> void:
+	GameSettings.keep_file = true
+	Online.only_this_pc = true
+	_main = (load("res://game/main.tscn") as PackedScene).instantiate() as Main
+	add_child(_main)
+	AudioServer.set_bus_mute(0, true)
+	_menu = _main.menu
+	_t = load("res://tuning/net.tres") as NetTuning
+	# Three connections and the drawing share this PC. Without a graphics card the full size takes seconds a frame.
+	for men: MenuMen in [_menu._men, _menu._lobby._men]:
+		men._port.msaa_3d = Viewport.MSAA_DISABLED
+		men._port.size = MenuMen.SIZE / 3
+		men.stretch_shrink = 3
+		men.stretch = true
+	await _wait(0.5)
+	if "friend" in OS.get_cmdline_user_args():
+		await _as_friend()
+	else:
+		await _as_host()
+	print("%d wrong" % _bad)
+	get_tree().quit()
+
+
+func _process(_delta: float) -> void:
+	for pal: Online in _pals:
+		pal.poll()
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func _is(ok: bool, words: String) -> void:
+	_bad += int(not ok)
+	print("ok    " if ok else "WRONG ", words)
+
+
+func _pal(i: int, invite: String) -> Online:
+	var made := Online.new(_t)
+	made.player_name = NAMES[i]
+	made.club = [1, 5, 9][i]
+	made.open_join(invite)
+	_pals.append(made)
+	return made
+
+
+func _as_host() -> void:
+	_main.settings.player_name = GameSettings.NO_NAME
+	_menu._open_box(MenuBoxes.Box.ONLINE)
+	_is(_menu._asker.visible, "the first time it asks for a name")
+	await _shot("lobby_name")
+	_menu._asker._field.text = "zach"
+	_menu._asker.accept()
+	_is(_main.settings.player_name == "ZACH" and not _menu._asker.visible, "it is kept")
+	_menu._online_boxes.host_chosen.emit()
+	await _wait(0.3)
+	_is(_menu._page == Menu.Page.LOBBY and not _menu._lobby.can_go(), "hosting opens the lobby")
+	await _shot("lobby_alone")
+	for i: int in 3:
+		_pal(i, _main.online.invite)
+		await _wait(0.4)
+	_is(_main.online.link().people.size() == 4, "all are in")
+	_pals[0].join.set_stage(Link.Stage.READY)
+	_pals[1].join.show_looks(5, 2)
+	await _wait(0.8)
+	_is(not _menu._lobby.can_go(), "no start before all are ready")
+	await _shot("lobby_four")
+	_menu._lobby.steer(Vector2i.DOWN)
+	for pal: Online in _pals:
+		pal.join.set_stage(Link.Stage.READY)
+	await _wait(1.0)
+	_is(_menu._lobby.can_go(), "all ready")
+	await _shot("lobby_ready")
+	_menu._lobby.accept()
+	await _wait(0.3)
+	_is(_menu._page == Menu.Page.SHARED and _pals[0].setup().step == LobbySetup.Step.RULES, "on to the rules")
+	_menu._shared_list.finished.emit()
+	await _wait(0.4)
+	_is(_menu._page == Menu.Page.TEAMS and _pals[0].link().half_of(_pals[0].link().myself) == Link.MIDDLE, "all in the middle")
+	await _shot("sides_middle")
+	_menu._teams.steer(Vector2i.RIGHT)
+	_pals[0].join.ask_side(0)
+	_pals[1].join.ask_side(1)
+	await _wait(0.4)
+	_is(_menu.lineup.away and _main.online.link().half_of(_main.online.link().people[1]) == 0, "you are on the right, Ben on the left")
+	await _shot("sides_some")
+	_pals[2].join.ask_side(0)
+	await _wait(0.3)
+	for pal: Online in _pals:
+		pal.join.set_stage(Link.Stage.READY)
+	await _wait(0.4)
+	_is(_main.online.can_start(), "ready to start")
+	await _shot("sides_ready")
+	var teams := Vector2i(_menu.lineup.team, _menu.lineup.foe)
+	_menu._teams.accept()
+	await _wait(0.5)
+	_is(not _main._demo and _main._matchup.clubs == teams and _main._matchup.home == 1, "the game is on, and the left team is at home")
+
+
+func _as_friend() -> void:
+	_main.settings.player_name = "ZACH"
+	_main._use_settings()
+	var host := Online.new(_t)
+	host.player_name = "BEN"
+	host.club = 1
+	host.open_host()
+	_pals.append(host)
+	var setup := LobbySetup.new()
+	setup.step = LobbySetup.Step.LOBBY
+	host.host.propose(setup)
+	_menu._open_box(MenuBoxes.Box.ONLINE)
+	_is(not _menu._asker.visible, "it knows his name")
+	_menu.open_join()
+	_menu.invite_pasted.emit(host.invite)
+	await _wait(0.8)
+	_is(_menu._page == Menu.Page.LOBBY, "he is in the lobby")
+	_menu._lobby.accept()
+	await _wait(0.3)
+	_is(host.host.all_ready(), "ready arrived")
+	await _shot("lobby_friend")
+	for step: LobbySetup.Step in [LobbySetup.Step.RULES, LobbySetup.Step.SIDES]:
+		var next: LobbySetup = host.host.setup.copy()
+		next.step = step
+		host.host.propose(next)
+		await _wait(0.4)
+		_is(_menu._page == [Menu.Page.LOBBY, Menu.Page.RULES, Menu.Page.TEAMS][step], "he follows the host to step %d" % step)
+	_menu._teams.accept()
+	await _wait(0.2)
+	_is(_main.online.link().myself.stage != Link.Stage.READY, "no ready without a side")
+	host.host.choose_side(host.host.myself, 0)
+	_menu._teams.steer(Vector2i.RIGHT)
+	await _wait(0.4)
+	_is(host.host.half_of(host.host.people[1]) == 1, "he went to the right")
+	_menu._teams.accept()
+	await _wait(0.3)
+	_is(host.host.can_start(), "he is ready")
+	await _shot("sides_friend")
+	_menu._teams.steer(Vector2i.LEFT)
+	await _wait(0.3)
+	_is(host.host.half_of(host.host.people[1]) == Link.MIDDLE and not host.host.can_start(), "back to the middle")
+	host.close("")
+	await _wait(0.5)
+	_is(_menu._page == Menu.Page.JOIN, "the host is gone, so back to the invite")
+	await _shot("lobby_gone")

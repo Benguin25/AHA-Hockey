@@ -32,9 +32,9 @@ signal lobby_opened
 signal invite_pasted(words: String)
 signal online_closed
 
-## SHARED is the match settings of a game with a friend, and RULES is where the
+## LOBBY is where everybody in an online game meets. SHARED is the match settings of a game with a friend, and RULES is where the
 ## friend watches the host set them. TEAMS is for both.
-enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, HOST, JOIN, SHARED, RULES, PERIOD, PLAYERS, CREATOR, SEASON, NEW_SEASON, SEASON_RULES, PRO, NEW_PRO, PRO_RULES, CREDITS, CELLIES }
+enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, LOBBY, JOIN, SHARED, RULES, PERIOD, PLAYERS, CREATOR, SEASON, NEW_SEASON, SEASON_RULES, PRO, NEW_PRO, PRO_RULES, CREDITS, CELLIES }
 ## Playing alone, or which end of an online game this is.
 enum Role { ALONE, HOST, FRIEND }
 
@@ -63,8 +63,8 @@ var season_game: bool = false
 ## Null until you start one or open the page.
 var career: ProCareer
 var pro_game: bool = false
-## The host is done with the rules, so his friend may pick a team.
-var teams_open: bool = false
+## How far the host has taken everybody.
+var step: LobbySetup.Step = LobbySetup.Step.LOBBY
 
 const PAD_WAYS: Dictionary[int, Vector2i] = {JOY_BUTTON_DPAD_UP: Vector2i.UP, JOY_BUTTON_DPAD_DOWN: Vector2i.DOWN,
 	JOY_BUTTON_DPAD_LEFT: Vector2i.LEFT, JOY_BUTTON_DPAD_RIGHT: Vector2i.RIGHT}
@@ -91,7 +91,9 @@ var _pause: PauseList
 var _period: PeriodPage
 var _result: ResultPage
 var _online_boxes: OnlineBoxes
-var _host: InvitePage
+var _lobby: LobbyPage
+## Asks for your name, on top of any screen.
+var _asker: NameBox
 var _join: InvitePage
 var _men: MenuMen
 var _cellies: CellyPage
@@ -137,6 +139,13 @@ func build(p_settings: GameSettings) -> void:
 	_build_period()
 	_build_result()
 	_build_online()
+	_asker = NameBox.new()
+	add_child(_asker)
+	_asker.build(GameSettings.NAME_LENGTH)
+	# Over the big pictures, which stand out from their page.
+	_asker.z_index = 10
+	_asker.clicked.connect(func() -> void: clicked.emit())
+	_asker.named.connect(_take_name)
 	visibility_changed.connect(_on_shown)
 	_refresh()
 
@@ -186,6 +195,8 @@ func open_result(sim: MatchSim, stats: MatchStats, role: Role = Role.ALONE, line
 
 ## True if Escape did something here, such as leaving the controls page.
 func go_back() -> bool:
+	if _asker.cancel():
+		return true
 	if _screens[_page] is SettingsPage and (_screens[_page] as SettingsPage).cancel():
 		return true
 	match _page:
@@ -235,8 +246,8 @@ func go_back() -> bool:
 			else:
 				_show(Page.MAIN)
 		Page.SHARED:
-			_show(Page.HOST)
-		Page.HOST, Page.JOIN, Page.RULES:
+			open_lobby()
+		Page.LOBBY, Page.JOIN, Page.RULES:
 			online_closed.emit()
 			_show(Page.ONLINE)
 		_:
@@ -272,8 +283,8 @@ func _show(page: Page) -> void:
 		_pages[i].visible = i == page
 	if page == Page.PAUSE:
 		_pause.open()
-	if page == Page.HOST or page == Page.JOIN:
-		(_screens[page] as InvitePage).open()
+	if page == Page.JOIN:
+		_join.open()
 
 
 ## Nothing is drawn in the arena while a menu covers it.
@@ -300,12 +311,14 @@ func _on_shown() -> void:
 		_pro.open(career)
 	elif _page == Page.NEW_PRO:
 		_open_new_pro()
+	elif _page == Page.LOBBY:
+		_lobby.open()
 	elif _screens[_page] is SettingsPage:
 		(_screens[_page] as SettingsPage).reopen()
 
 
 func _drop_pictures() -> void:
-	if _page in [Page.TEAMS, Page.PAUSE, Page.PERIOD, Page.RESULT, Page.PLAYERS, Page.CREATOR, Page.SEASON, Page.PRO, Page.NEW_PRO, Page.CELLIES] or _screens[_page] is SettingsPage:
+	if _page in [Page.TEAMS, Page.LOBBY, Page.PAUSE, Page.PERIOD, Page.RESULT, Page.PLAYERS, Page.CREATOR, Page.SEASON, Page.PRO, Page.NEW_PRO, Page.CELLIES] or _screens[_page] is SettingsPage:
 		_screens[_page].call(&"close")
 
 
@@ -321,7 +334,7 @@ func _process(delta: float) -> void:
 		if held.wait <= 0.0:
 			held.wait = _pad_tuning.repeat_every
 			_teams.hand = device
-			_screens[_page].call(&"steer", held.way)
+			_front().call(&"steer", held.way)
 
 
 ## True if it was for the menu.
@@ -349,19 +362,35 @@ func _take_pad(event: InputEvent) -> bool:
 		return false
 	match button.button_index:
 		Pad.ACCEPT:
-			_screens[_page].call(&"accept")
+			_front().call(&"accept")
 			return true
+	if _asker.visible:
+		return false
+	match button.button_index:
+		JOY_BUTTON_Y:
+			if _page == Page.LOBBY:
+				_lobby.ask_name()
+				return true
 		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
-			if _page == Page.TEAMS or _screens[_page] is SettingsPage:
+			if _page in [Page.TEAMS, Page.NEW_PRO, Page.PRO] or _screens[_page] is SettingsPage:
 				_screens[_page].call(&"change", 1 if button.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1)
+			elif _page == Page.LOBBY and button.button_index == JOY_BUTTON_RIGHT_SHOULDER:
+				_lobby.paste_code()
 			return true
 		JOY_BUTTON_X:
 			if _page == Page.TEAMS:
 				_teams.press_square()
+			elif _page == Page.LOBBY:
+				_lobby.copy()
 			elif _screens[_page] is SettingsPage:
 				(_screens[_page] as SettingsPage).reset()
 			return true
 	return false
+
+
+## Whatever hears the keys: the box on top, or the screen.
+func _front() -> Control:
+	return _asker if _asker.visible else _screens[_page]
 
 
 func _pad_steer(held: Held, way: Vector2i) -> void:
@@ -370,7 +399,7 @@ func _pad_steer(held: Held, way: Vector2i) -> void:
 	held.way = way
 	held.wait = _pad_tuning.repeat_after
 	if way != Vector2i.ZERO:
-		_screens[_page].call(&"steer", way)
+		_front().call(&"steer", way)
 
 
 ## The controller was picked up, or put down.
@@ -380,8 +409,10 @@ func name_keys() -> void:
 	_cellies.name_keys()
 	_season.name_keys()
 	_pro.name_keys()
+	_pro_creator.name_keys()
 	_period.name_keys()
 	_join.name_keys()
+	_lobby.name_keys()
 	for screen: Control in _screens:
 		if screen is SettingsPage:
 			(screen as SettingsPage).name_keys()
@@ -402,6 +433,8 @@ func _input(event: InputEvent) -> void:
 	_teams.hand = LocalInput.KEYS
 	if get_viewport().gui_get_focus_owner() is LineEdit:
 		return
+	if _asker.visible and event is InputEventMouse:
+		return
 	var wheel := event as InputEventMouseButton
 	if wheel != null and wheel.pressed and _page == Page.TEAMS and wheel.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		_teams.roll(-1 if wheel.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
@@ -409,6 +442,17 @@ func _input(event: InputEvent) -> void:
 		return
 	var key := event as InputEventKey
 	if key == null or not key.pressed:
+		return
+	if _page == Page.LOBBY and not _asker.visible and key.physical_keycode in [KEY_N, KEY_C, KEY_V]:
+		if not key.echo:
+			match key.physical_keycode:
+				KEY_N:
+					_lobby.ask_name()
+				KEY_C:
+					_lobby.copy()
+				KEY_V:
+					_lobby.paste_code()
+		get_viewport().set_input_as_handled()
 		return
 	if _page == Page.TEAMS and key.physical_keycode == KEY_TAB:
 		if not key.echo:
@@ -420,7 +464,7 @@ func _input(event: InputEvent) -> void:
 			(_screens[_page] as SettingsPage).reset()
 		get_viewport().set_input_as_handled()
 		return
-	if (_page == Page.TEAMS or _screens[_page] is SettingsPage) and key.physical_keycode in [KEY_Q, KEY_E]:
+	if (_page in [Page.TEAMS, Page.NEW_PRO, Page.PRO] or _screens[_page] is SettingsPage) and key.physical_keycode in [KEY_Q, KEY_E]:
 		_screens[_page].call(&"change", 1 if key.physical_keycode == KEY_E else -1)
 		get_viewport().set_input_as_handled()
 		return
@@ -442,7 +486,7 @@ func _input(event: InputEvent) -> void:
 	var accepted: bool = way == Vector2i.ZERO
 	if accepted and (key.echo or key.alt_pressed):
 		return
-	var screen: Control = _screens[_page]
+	var screen: Control = _front()
 	if accepted:
 		screen.call(&"accept")
 	else:
@@ -476,7 +520,7 @@ func _open_box(which: MenuBoxes.Box) -> void:
 		MenuBoxes.Box.SEASON:
 			open_season()
 		MenuBoxes.Box.ONLINE:
-			_show(Page.ONLINE)
+			_open_online()
 		MenuBoxes.Box.PLAYERS:
 			_open_players()
 		MenuBoxes.Box.PRACTICE:
@@ -530,7 +574,7 @@ func _build_teams() -> void:
 			_leave_lobby()
 		else:
 			_click_back())
-	_teams.side_pressed.connect(_switch_side)
+	_teams.half_wanted.connect(_take_half)
 	_teams.finished.connect(func() -> void:
 		clicked.emit()
 		if not _shared:
@@ -617,16 +661,9 @@ func _build_lists() -> void:
 	_match_list = _list(Page.MATCH, "Game settings", _game_sections(settings, nothing), "Start", settings)
 	_match_list.finished.connect(func() -> void: play_chosen.emit())
 	# The same for a game with friends, who see it change.
-	var modes: Array = ["Versus", "Co-op"]
-	var mode_row := SettingsPage.Row.choice("Mode", "versus", "Against each other, or all on one team. Everybody can switch sides later.",
-		func() -> int: return mode, func(to: int) -> void:
-			mode = to as Link.Mode
-			_changed(), Link.Mode.VERSUS, modes)
-	_shared_list = _list(Page.SHARED, "Game settings", _game_sections(settings, [mode_row], true, func() -> bool: return mode == Link.Mode.COOP), "Next", settings)
-	_shared_list.finished.connect(open_lobby)
-	var his_mode := SettingsPage.Row.choice("Mode", "versus", "Against each other, or all on one team.",
-		func() -> int: return mode, func(_to: int) -> void: pass, Link.Mode.VERSUS, modes)
-	_rules_list = _list(Page.RULES, "The host is setting the rules", _game_sections(_his, [his_mode], true, func() -> bool: return mode == Link.Mode.COOP))
+	_shared_list = _list(Page.SHARED, "Game settings", _game_sections(settings, nothing), "Next", settings)
+	_shared_list.finished.connect(open_sides)
+	_rules_list = _list(Page.RULES, "The host is setting the rules", _game_sections(_his, nothing))
 	_rules_list.watching = true
 	_rules_list.name_keys()
 	_season_rules = _list(Page.SEASON_RULES, "Game settings", _game_sections(settings, nothing), "", settings)
@@ -771,8 +808,11 @@ func _build_pro() -> void:
 	_pro_creator.build(_men)
 	_pro_creator.clicked.connect(func() -> void: clicked.emit())
 	_pro_creator.back_pressed.connect(_click_back)
-	_pro_creator.made.connect(func(player: CreatedPlayer, position: int, size: int, length: int) -> void:
-		career = ProCareer.begin(player, position, size, length, int(Time.get_unix_time_from_system()))
+	_pro_creator.made.connect(func(player: CreatedPlayer, position: int, size: int, length: int, plan: ProCareer.Plan, level: int) -> void:
+		career = ProCareer.begin(player, position, size, length, int(Time.get_unix_time_from_system()), plan)
+		if settings.level != level:
+			settings.level = level
+			_changed()
 		career.write()
 		open_pro())
 
@@ -790,7 +830,7 @@ func open_pro() -> void:
 
 func _open_new_pro() -> void:
 	_show(Page.NEW_PRO)
-	_pro_creator.open(settings.team, settings.star(), career != null)
+	_pro_creator.open(settings.team, settings.star(), career != null, settings.level)
 
 
 func _build_controls() -> void:
@@ -887,8 +927,8 @@ func _build_result() -> void:
 
 # ---- playing with friends ----
 
-## Host: the invite, then the match settings, then the teams. Friends: the invite,
-## then the teams.
+## Everybody meets in the lobby. When all are ready the host sets the rules while the others
+## watch, and then they all pick sides and teams.
 func _build_online() -> void:
 	_online_boxes = OnlineBoxes.new()
 	_fill(Page.ONLINE, _online_boxes)
@@ -900,18 +940,31 @@ func _build_online() -> void:
 	_online_boxes.host_chosen.connect(func() -> void:
 		clicked.emit()
 		open_host()
-		host_opened.emit())
+		host_opened.emit()
+		open_lobby())
 	_online_boxes.join_chosen.connect(func() -> void:
 		clicked.emit()
 		open_join())
-	_host = _invite_page(Page.HOST, "host")
-	_host.main_pressed.connect(_copy_invite)
-	_host.other_pressed.connect(func() -> void:
+	_lobby = LobbyPage.new()
+	_fill(Page.LOBBY, _lobby)
+	_lobby.build()
+	_lobby.back_pressed.connect(_click_back)
+	_lobby.invite_pressed.connect(_copy_invite)
+	_lobby.code_pressed.connect(func() -> void:
 		clicked.emit()
 		friend_code_pasted.emit(DisplayServer.clipboard_get()))
-	_host.next_pressed.connect(func() -> void:
+	_lobby.name_pressed.connect(func() -> void:
 		clicked.emit()
-		open_shared())
+		_ask_name("Your name"))
+	_lobby.celly_wanted.connect(func(kind: int) -> void:
+		UiKit.tick()
+		_online.link().show_looks(settings.team, kind))
+	_lobby.go_pressed.connect(func() -> void:
+		clicked.emit()
+		if _online.host != null:
+			open_shared()
+		else:
+			ready_pressed.emit())
 	_join = _invite_page(Page.JOIN, "join")
 	_join.main_pressed.connect(func() -> void:
 		if _has_door():
@@ -946,14 +999,39 @@ func _copy_invite() -> void:
 	invite_copied.emit()
 
 
+## The first time online you have no name yet.
+func _open_online() -> void:
+	_show(Page.ONLINE)
+	if settings.player_name == GameSettings.NO_NAME:
+		_ask_name("What do they call you?")
+
+
+func _ask_name(title: String) -> void:
+	var known: bool = settings.player_name != GameSettings.NO_NAME
+	_asker.ask(title, "Your friends see this over your head and in the game. Type it, or go through a few ideas.",
+		settings.player_name if known else "", GameSettings.NICKNAMES, "OK", "", "Cancel" if known else "Later")
+
+
+func _take_name(words: String) -> void:
+	var name: String = GameSettings.clean_name(words)
+	if name == GameSettings.NO_NAME:
+		_asker.say("Type a name first, or choose Later.")
+		return
+	_asker.shut()
+	settings.player_name = name
+	_online_boxes.show_name(name)
+	_changed()
+	if _online != null and _online.link() != null:
+		_online.link().rename(name)
+
+
 func open_host() -> void:
 	lineup = GameSettings.new()
 	lineup.team = settings.team
 	lineup.foe = settings.foe
 	lineup.wear = Vector2i(settings.wear[0], League.Wear.AWAY)
 	lineup.put_on(0, lineup.wear[0])
-	teams_open = false
-	_show(Page.HOST)
+	step = LobbySetup.Step.LOBBY
 
 
 func open_join() -> void:
@@ -961,27 +1039,35 @@ func open_join() -> void:
 	_show(Page.JOIN)
 
 
+## The first step, for everybody. The host brings the others along.
+func open_lobby() -> void:
+	_shared = true
+	_show(Page.LOBBY)
+	_lobby.refresh(_online)
+	_lobby.open()
+	_go_to_step(LobbySetup.Step.LOBBY)
+
+
 ## The host's second step: the rules.
 func open_shared() -> void:
 	_show(Page.SHARED)
 	_shared_list.open()
-	_let_friend_pick(false)
+	_go_to_step(LobbySetup.Step.RULES)
 
 
-## Tells the friends whether to look at the rules or at the teams.
-func _let_friend_pick(on: bool) -> void:
-	teams_open = on
+func _go_to_step(to: LobbySetup.Step) -> void:
+	step = to
 	if _online != null and _online.host != null:
 		settings_changed.emit()
 
 
-## The last step, for everybody: sides, teams and jerseys.
-func open_lobby() -> void:
+## The last step, for everybody: sides, teams and jerseys. All of them start in the middle.
+func open_sides() -> void:
 	_shared = true
+	_go_to_step(LobbySetup.Step.SIDES)
 	_set_table()
 	_show(Page.TEAMS)
 	_teams.open()
-	_let_friend_pick(true)
 
 
 ## One step back for the host, all the way out for the friend.
@@ -993,11 +1079,11 @@ func _leave_lobby() -> void:
 		_show(Page.ONLINE)
 
 
-func _switch_side() -> void:
+func _take_half(half: int) -> void:
 	if _online.host != null:
-		_online.host.choose_side(_online.host.myself, 1)
+		_online.host.choose_side(_online.host.myself, half)
 	elif _online.join != null and _online.join.connected:
-		_online.join.ask_side(1 - _online.join.myself.team)
+		_online.join.ask_side(half)
 
 
 ## You changed a team or jersey for the game with your friend.
@@ -1025,14 +1111,14 @@ func _hear_lineup() -> void:
 	var join: JoinLink = _online.join
 	var turned: bool = join.myself.team == 1
 	# The first one there brings his own team.
-	var alone: bool = join.others().all(func(who: Person) -> bool: return who.team == 0 or who.place > join.myself.place)
-	if turned and alone and not join.has_picked():
+	var alone: bool = join.others().all(func(who: Person) -> bool: return not who.seated or who.team == 0 or who.place > join.myself.place)
+	if turned and join.myself.seated and alone and not join.has_picked():
 		join.pick(settings.team, League.Wear.AWAY)
 	if not join.is_settled():
 		return
 	var teams := Vector2i(join.setup.team, join.setup.foe)
 	var wear: Vector2i = join.setup.wear
-	lineup.away = turned
+	lineup.away = turned != join.setup.away
 	lineup.team = teams.y if turned else teams.x
 	lineup.foe = teams.x if turned else teams.y
 	lineup.wear = Vector2i(wear.y, wear.x) if turned else wear
@@ -1047,24 +1133,33 @@ func _set_table() -> void:
 	var ours: int = link.myself.team
 	var table := TeamSelect.Table.new()
 	table.myself = link.myself
+	table.half = link.half_of(link.myself)
 	for who: Person in link.people:
-		table.sides[0 if who.team == ours else 1].append(who)
+		if who.seated:
+			table.sides[0 if who.team == ours else 1].append(who)
+		else:
+			table.middle.append(who)
+	var seated: bool = link.myself.seated
 	var versus: bool = not table.sides[1].is_empty()
-	table.names[1] = "Other side" if versus else "Computer"
+	table.names[0] = "Your side" if seated else "Nobody yet" if table.sides[0].is_empty() else "One side"
+	table.names[1] = "Other side" if versus else "Computer" if table.middle.is_empty() else "Nobody yet"
 	# The host picks for his side, and those who play against him for theirs.
-	table.hands[0] = hosting or ours == 1
-	table.hands[1] = hosting and not versus
+	table.hands[0] = seated and (hosting or ours == 1)
+	table.hands[1] = seated and hosting and not versus
 	var ready: bool = _online.status_here() == "READY"
 	table.rules = setup.words()
 	table.hint = _online.status
 	table.left_words = "Match settings" if hosting else "Leave"
 	table.next_words = "Start" if hosting else "Cancel" if ready else "Ready"
-	table.can_go = not hosting or _online.can_start()
+	table.can_go = _online.can_start() if hosting else seated
 	_teams.use(lineup, table, settings.star())
 
 
-static func _plain(words: String) -> String:
-	return words.left(1) + words.substr(1).to_lower()
+static func plain(words: String) -> String:
+	var parts := PackedStringArray()
+	for part: String in words.split(" "):
+		parts.append(part.left(1) + part.substr(1).to_lower())
+	return " ".join(parts)
 
 
 ## Where hosting or joining has got to.
@@ -1073,13 +1168,9 @@ func show_online(online: Online) -> void:
 	var hosting: bool = online.host != null
 	var together: bool = online.connected()
 	var known: bool = together and online.link().others().any(func(who: Person) -> bool: return who.name != "")
-	var in_now: int = online.link().people.size() if together else 1
-	if hosting and in_now > 1 and online.setup() != null:
+	if hosting and online.setup() != null:
 		mode = online.setup().mode
-	_host.say(online.friend_name() + (" is in" if in_now == 2 else " are in") if known else "Host a game",
-		"Your invite is ready" if online.invite != "" else "Getting your invite..." if hosting else "No invite",
-		"Copied" if online.invited else "Copy", online.invite != "", "Not working? Paste a friend code" if in_now < Link.MOST_PEOPLE else "",
-		("%d of %d people are in. The same invite is for everybody." % [in_now, Link.MOST_PEOPLE] if hosting and not online.host.calling else online.status) if known else online.status, known)
+		lineup.take_side(online.setup().away)
 	if _has_door():
 		_join.say("Join a friend", "Your friend code is ready" if online.invite != "" else "Getting your code...",
 			"Copied" if online.invited else "Copy", online.invite != "", "I have an invite after all", online.status)
@@ -1101,20 +1192,38 @@ func show_online(online: Online) -> void:
 		_result.show_friends(online if together else null)
 	if online.join != null and online.setup() != null:
 		_hear_rules(online.setup())
-	var in_lobby: bool = _page in [Page.SHARED, Page.RULES] or _page == Page.TEAMS and _shared
-	if in_lobby and not together:
-		_show(Page.HOST if hosting else Page.JOIN)
-		_let_friend_pick(false)
-	elif online.join != null and known and online.setup() != null and online.setup().teams_open and _page in [Page.JOIN, Page.RULES]:
-		open_lobby()
-	elif online.join != null and known and online.setup() != null and not online.setup().teams_open and (_page == Page.JOIN or in_lobby and _page != Page.RULES):
-		_show(Page.RULES)
-		_rules_list.open()
+	if online.link() == null:
+		# He lost the host, or never got to him.
+		if _page in [Page.LOBBY, Page.RULES] or _page == Page.TEAMS and _shared:
+			_show(Page.JOIN)
+	elif hosting:
+		if not together and (_page == Page.SHARED or _page == Page.TEAMS and _shared):
+			open_lobby()
+	elif known and online.setup() != null:
+		_follow_step(online.setup().step)
+	if _page == Page.LOBBY and online.link() != null:
+		_lobby.refresh(online)
 	elif _page == Page.RULES:
 		_rules_list.refresh()
 	elif _page == Page.TEAMS and _shared:
 		_set_table()
 		_teams.refresh()
+
+
+## Friends are always where the host is.
+func _follow_step(to: LobbySetup.Step) -> void:
+	var there: Page = [Page.LOBBY, Page.RULES, Page.TEAMS][to]
+	if _page == there or _page not in [Page.JOIN, Page.LOBBY, Page.RULES] and not (_page == Page.TEAMS and _shared):
+		return
+	_asker.shut()
+	match to:
+		LobbySetup.Step.LOBBY:
+			open_lobby()
+		LobbySetup.Step.RULES:
+			_show(Page.RULES)
+			_rules_list.open()
+		LobbySetup.Step.SIDES:
+			open_sides()
 
 
 ## So the friends' screen shows what the host has.

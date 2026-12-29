@@ -76,6 +76,7 @@ func _run() -> void:
 		_main.menu.open_host()
 		_main.online.player_name = "HOSTY"
 		_main.menu.host_opened.emit()
+		_main.menu.open_lobby()
 		_main.menu.invite_copied.emit()
 		await _shot("lobby")
 		if _by_door():
@@ -93,16 +94,17 @@ func _run() -> void:
 		await _shot("rules")
 		await get_tree().create_timer(1.0).timeout
 		# Two clicks on the back arrow beside Periods.
-		_main.menu._shared_list._go_to(3)
+		_main.menu._shared_list._go_to(2)
 		for i: int in 2:
-			_main.menu._shared_list._lines[3].arrow_buttons[0].pressed.emit()
+			_main.menu._shared_list._lines[2].arrow_buttons[0].pressed.emit()
 		# And from Normal to Arcade.
 		_main.menu._shared_list._go_to(SettingsPage.PRESET)
 		_main.menu._shared_list.steer(Vector2i.RIGHT)
 		await get_tree().create_timer(1.5).timeout
 		await _shot("rules_changed")
-		_main.menu.open_lobby()
-		# He changes his own team, and the friend changes his.
+		_main.menu.open_sides()
+		# He goes to the left and changes his own team, and the friend changes his.
+		_main.menu._teams.steer(Vector2i.LEFT)
 		_main.menu._teams.cycle(0, -1)
 		await _until(_main.online.can_start)
 		print("host: plays %d in %d against %d in %d" % [_main.menu.lineup.team, _main.menu.lineup.wear.x, _main.menu.lineup.foe, _main.menu.lineup.wear.y])
@@ -135,22 +137,17 @@ func _run() -> void:
 		await _until(func() -> bool: return _main.menu._page == Menu.Page.TEAMS)
 		await get_tree().create_timer(0.5).timeout
 		await _shot("lobby")
-		if _args[1] == "versus":
+		# Two on two, or all against the computer, or one against the other.
+		var half: int = 0 if _args[1] == "coop" or _people() == 4 and _args[0] == "friend2" else 1
+		_main.menu._take_half(half)
+		await _until(func() -> bool: return _main.online.link().half_of(_main.online.link().myself) == half)
+		if _args[1] == "versus" and half == 1:
 			for i: int in 3:
 				_main.menu._teams.cycle(0, 1)
 				_main.menu._teams.change(1)
 			await get_tree().create_timer(1.0).timeout
 			await _shot("lobby_picked")
 		print("%s: plays %d in %d against %d in %d" % [_args[0], _main.menu.lineup.team, _main.menu.lineup.wear.x, _main.menu.lineup.foe, _main.menu.lineup.wear.y])
-		if _people() == 4 and _args[1] == "versus":
-			# Two on two, whoever came in first. One after the other, so there is room.
-			var order: int = ["friend2", "friend", "friend3"].find(_args[0])
-			await get_tree().create_timer(0.3 + order * 0.6).timeout
-			var wanted: int = 0 if order == 0 else 1
-			if _main.online.link().myself.team != wanted:
-				_main.menu._teams.switch_side()
-			await _until(func() -> bool: return _main.online.link().myself.team == wanted)
-			await _shot("switched")
 		await get_tree().create_timer(2.5).timeout
 		_main.menu.ready_pressed.emit()
 		await get_tree().create_timer(0.3).timeout
@@ -235,14 +232,21 @@ func _to_the_end(hosting: bool) -> void:
 	if hosting:
 		_main.settings.players = 1
 		_main._propose()
+		await _until(_main.online.host.all_ready)
+		_main.menu.open_sides()
+		_main.menu._take_half(0)
 		await _until(_main.online.can_start)
 		await _shot("lobby_again")
 		_main.menu.host_started.emit()
 		_main.settings.players = 0
 	else:
 		await _until(func() -> bool: return _main.online.setup().rules[0] == 1)
+		await _until(func() -> bool: return _main.online.setup().step == LobbySetup.Step.LOBBY)
 		_main.menu.ready_pressed.emit()
-		await get_tree().process_frame
+		await _until(func() -> bool: return _main.menu._page == Menu.Page.TEAMS)
+		_main.menu._take_half(1)
+		await _until(func() -> bool: return _main.online.link().myself.seated)
+		_main.menu.ready_pressed.emit()
 		await _shot("lobby_again")
 	await _until(func() -> bool: return not _main._demo)
 	await get_tree().create_timer(0.5).timeout
@@ -283,5 +287,9 @@ func _until(done: Callable) -> void:
 
 
 func _shot(title: String) -> void:
+	# Without a screen only the way through it is checked.
+	if DisplayServer.get_name() == "headless":
+		await get_tree().process_frame
+		return
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_jpg("%s/%s_%s.jpg" % [_folder, _args[0], title], 0.9)

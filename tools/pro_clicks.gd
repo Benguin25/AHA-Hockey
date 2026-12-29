@@ -26,29 +26,32 @@ func _run() -> void:
 	menu.open_main()
 	menu.career = null
 	menu._open_new_pro()
-	await _click(_named(page, "Players next"))
-	var size: int = page._size
 	await _click(page._name)
 	_say(page._name.has_focus(), "the name can be typed in")
-	_say(page.line == ProCreator.Line.NAME, "its line is lit")
+	var number: int = page._him.number
+	await _click(_named(page, "Number next"))
+	_say(page._him.number != number and page.line == 1, "Number changes the number")
+	await _click(page._tabs[ProCreator.Section.STYLE])
+	await _click(_named(page, "Play style next"))
+	_say(page._style == 1, "Play style changes the style")
+	await _click(page._tabs[ProCreator.Section.CAREER])
+	var size: int = page._size
 	var length: int = page._length
 	await _click(_named(page, "Season next"))
 	_say(page._length != length and page._size == size, "Season changes the season, not the players")
-	var number: int = page._him.number
-	await _click(page._name)
-	await _click(_named(page, "Number next"))
-	_say(page._him.number != number and page._size == size, "Number changes the number")
-	await _click(_named(page, "Players before"))
-	await _click(page._name)
+	await _click(_named(page, "How you start next"))
+	_say(_named(page, "Third choice next").is_visible_in_tree(), "three teams can be named")
+	await _click(_named(page, "First choice next"))
+	await _click(_named(page, "Second choice next"))
+	_say(page._wishes[0] != page._wishes[1] and page._wishes[1] >= 0, "two different ones")
+	await _click(_named(page, "Players next"))
+	_say(page._size != size, "Players changes the players")
 	size = page._size
-	await _click(page._buttons[0])
+	page.back_pressed.emit()
 	_say(menu._page == Menu.Page.MAIN and page._size == size, "Back goes to the main menu and changes nothing")
 	menu._open_new_pro()
-	await _click(_named(page, "Players next"))
-	await _click(page._name)
-	size = page._size
-	await _click(page._buttons[1])
-	_say(menu._page == Menu.Page.PRO and menu.career != null and menu.career.size == size, "Start begins the career")
+	await _click(page._start)
+	_say(menu._page == Menu.Page.PRO and menu.career != null and menu.career.size == size and menu.career.wishes.size() == 2, "Start begins the career")
 	if menu._page == Menu.Page.PRO:
 		await _click(menu._pro._play)
 		await get_tree().create_timer(0.5).timeout

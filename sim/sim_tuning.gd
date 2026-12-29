@@ -439,6 +439,8 @@ extends Resource
 ## Degrees a second he turns to face the crowd.
 @export_range(90, 2000, 10) var celly_turn: float
 @export_range(0.5, 6, 0.1) var freeze_pause: float
+## Skipping a penalty in Be a Pro stops with this many seconds of it left.
+@export_range(0, 20, 0.5) var box_skip_to: float
 ## For this long after a whistle they can still hit each other.
 @export_range(0, 6, 0.1) var late_hit_time: float
 ## Time between the end of a period and the next one.
@@ -502,6 +504,9 @@ extends Resource
 @export_range(3, 20, 0.5) var solo_time: float
 @export_range(0.5, 5, 0.1) var solo_shot_time: float
 @export_range(0.5, 6, 0.1) var solo_pause: float
+## Seconds to pick the next shooter, before the best one just goes. The computer needs less.
+@export_range(2, 30, 0.5) var pick_time: float
+@export_range(0, 5, 0.1) var pick_time_computer: float
 
 @export_group("Fights")
 ## How long a dirty or huge hit is remembered, and how often it brings an offer.

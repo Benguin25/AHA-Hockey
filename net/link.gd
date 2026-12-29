@@ -18,7 +18,7 @@ signal rest_called
 ## A name, a side, a status or what the host picked is different now.
 signal lobby_changed
 
-enum Say { HELLO, WELCOME, REFUSE, START, READY, INPUT, SNAPSHOT, PAUSE, BYE, SETUP, STAGE, REPLAY, SEEN, SKIP, KNOCK, PICK, GUEST, PEOPLE, SIDE, REST }
+enum Say { HELLO, WELCOME, REFUSE, START, READY, INPUT, SNAPSHOT, PAUSE, BYE, SETUP, STAGE, REPLAY, SEEN, SKIP, KNOCK, PICK, GUEST, PEOPLE, SIDE, REST, LOOKS }
 ## Where somebody is. Loading and paused follow from the match itself.
 enum Stage { LOBBY, READY, PLAYING, RESULTS }
 ## Whether anybody plays against the host.
@@ -34,7 +34,9 @@ const FRIEND_PORT: int = 24817
 const HELLO_MSEC: float = 4000.0
 ## Change this whenever messages or rules change, so two different versions
 ## never try to play each other.
-const PROTOCOL: int = 28
+const PROTOCOL: int = 30
+## Between the two halves: he has no side yet.
+const MIDDLE: int = 2
 const MAGIC: int = 0x41484121
 
 var net: Transport
@@ -101,7 +103,7 @@ func _players() -> Array[Person]:
 
 func mode() -> Mode:
 	for who: Person in _players():
-		if who.team == 1:
+		if who.team == 1 and who.seated:
 			return Mode.VERSUS
 	return Mode.COOP
 
@@ -109,8 +111,43 @@ func mode() -> Mode:
 func count_on(team: int) -> int:
 	var count: int = 0
 	for who: Person in people:
-		count += int(who.team == team)
+		count += int(who.seated and who.team == team)
 	return count
+
+
+## On which half of the screen he picked: 0 the left one, 1 the right one, or MIDDLE.
+func half_of(who: Person) -> int:
+	return MIDDLE if not who.seated else who.team ^ int(setup != null and setup.away)
+
+
+func all_seated() -> bool:
+	return people.all(func(who: Person) -> bool: return who.seated)
+
+
+## Everybody else is here and has pressed READY, for whatever comes next.
+func all_ready() -> bool:
+	return people.size() > 1 and others().all(func(who: Person) -> bool: return who.stage == Stage.READY)
+
+
+## What the others see of you in the lobby.
+func show_looks(club: int, celly: int = 0) -> void:
+	if celly > 0:
+		myself.cellies = (myself.cellies + 1) & 0xff
+		myself.celly = celly
+	elif myself.club == club:
+		return
+	myself.club = club
+	_say_looks()
+
+
+func _say_looks() -> void:
+	pass
+
+
+## You are called this from now on.
+func rename(words: String) -> void:
+	name_here = words
+	_say_stage()
 
 
 ## No side has more people than skaters.

@@ -3,6 +3,7 @@ extends RefCounted
 ## Prints a player's name and number onto a picture for the back of his jersey.
 
 const SIZE: int = 512
+const LETTER: int = 128
 
 static var _done: Dictionary[String, Texture2D] = {}
 
@@ -11,6 +12,9 @@ static var _done: Dictionary[String, Texture2D] = {}
 static func put_on(material: ShaderMaterial, host: Node, team: TeamData, index: int) -> void:
 	var who: String = team.player_names[index % team.player_names.size()]
 	var number: int = team.player_numbers[index % team.player_numbers.size()]
+	material.set_shader_parameter("letter_there", 1.0 if team.letters.has(index) else 0.0)
+	if team.letters.has(index):
+		_put_letter(material, host, team, index)
 	var key: String = "%s %d %s %s %s" % [who, number, team.short_name, team.print_colour, team.print_edge]
 	material.set_meta(&"print", key)
 	if not _done.has(key):
@@ -22,16 +26,37 @@ static func put_on(material: ShaderMaterial, host: Node, team: TeamData, index: 
 		material.set_shader_parameter("back_print", _done[key])
 
 
+## The captain's C, or an A.
+static func _put_letter(material: ShaderMaterial, host: Node, team: TeamData, index: int) -> void:
+	var key: String = "letter %s %s %s" % [team.letters[index], team.print_colour, team.print_edge]
+	if not _done.has(key):
+		if DisplayServer.get_name() == "headless":
+			return
+		var page: SubViewport = _page(host, LETTER)
+		_text(page, team.letters[index], "res://assets/fonts/SairaCondensed-ExtraBold.ttf", 118, Rect2(0, -28, LETTER, LETTER + 56), team, 14)
+		_done[key] = await _take(page)
+	material.set_shader_parameter("letter_print", _done[key])
+
+
 static func _draw(host: Node, team: TeamData, who: String, number: int) -> Texture2D:
+	var page: SubViewport = _page(host, SIZE)
+	_text(page, who, "res://assets/fonts/BarlowCondensed-Bold.ttf", 82, Rect2(0, 6, SIZE, 100), team, 0)
+	_text(page, str(number), "res://assets/fonts/SairaCondensed-ExtraBold.ttf", 372, Rect2(0, 72, SIZE, 420), team, 20)
+	return await _take(page)
+
+
+static func _page(host: Node, size: int) -> SubViewport:
 	var page := SubViewport.new()
-	page.size = Vector2i(SIZE, SIZE)
+	page.size = Vector2i(size, size)
 	page.transparent_bg = true
 	page.disable_3d = true
 	page.render_target_update_mode = SubViewport.UPDATE_ONCE
 	# Deferred: the first players are made while the window is still being set up.
 	host.get_tree().root.add_child.call_deferred(page)
-	_text(page, who, "res://assets/fonts/BarlowCondensed-Bold.ttf", 82, Rect2(0, 6, SIZE, 100), team, 0)
-	_text(page, str(number), "res://assets/fonts/SairaCondensed-ExtraBold.ttf", 372, Rect2(0, 72, SIZE, 420), team, 20)
+	return page
+
+
+static func _take(page: SubViewport) -> Texture2D:
 	await page.ready
 	await RenderingServer.frame_post_draw
 	var picture: Image = page.get_texture().get_image()

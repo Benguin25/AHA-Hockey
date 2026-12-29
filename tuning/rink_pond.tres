@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="RinkSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sim/rink_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+length = 60.96
+width = 25.91
+corner_radius = 8.53
+goal_line_from_end = 3.35
+blue_line_from_end = 22.86
+board_height = 0.45
+glass_height = 0.0
+net_width = 1.83
+net_height = 1.22
+net_depth = 1.0
+post_radius = 0.04
+circle_radius = 4.57
+end_dot_from_goal_line = 6.1
+dot_from_centre = 6.71
+crease_radius = 1.83
+neutral_dot_from_blue_line = 1.52
+box_from_centre = 4.1
+box_outside = 1.5

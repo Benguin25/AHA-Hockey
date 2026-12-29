@@ -182,11 +182,11 @@ func test_lobby_names_ready_and_changes() -> void:
 	other.rules = plain
 	for i: int in GameSettings.sliders().all.size():
 		other.rules.append(i * 5)
-	other.teams_open = false
+	other.step = LobbySetup.Step.RULES
 	a.host.propose(other)
 	talk.call()
 	check(not a.can_start() and b.status_here() == "NOT READY", "still ready for a game he had not seen")
-	check(b.setup().size() == 5 and not b.setup().teams_open and b.setup().rules == other.rules, "the change did not arrive")
+	check(b.setup().size() == 5 and b.setup().step == LobbySetup.Step.RULES and b.setup().rules == other.rules, "the change did not arrive")
 	b.join.set_stage(Link.Stage.READY)
 	talk.call()
 	a.host.start_match(League.Matchup.new(), 4, 1, other.rules, GameSettings.config_for(4, other.rules), load("res://tuning/sim.tres") as SimTuning)

@@ -2,7 +2,7 @@ class_name Person
 extends RefCounted
 ## Somebody in an online game, as everybody's screen knows him. The host is at place 0.
 
-const FLAGS: Array[StringName] = [&"in_match", &"ready", &"paused", &"seen", &"skip", &"hurry", &"rested"]
+const FLAGS: Array[StringName] = [&"in_match", &"ready", &"paused", &"seen", &"skip", &"hurry", &"rested", &"seated"]
 
 var place: int = 0
 ## Empty until he has said it.
@@ -22,6 +22,12 @@ var skip: bool = false
 var hurry: bool = false
 ## Ready for the next period.
 var rested: bool = true
+## Has picked a side for the next game. Until then he is in the middle.
+var seated: bool = true
+## The team whose jersey he wears in the lobby, the celly he does there, and how many he has done.
+var club: int = 0
+var celly: int = 0
+var cellies: int = 0
 ## To the host and back, in ms. The host has none.
 var ping: int = 0
 var line: LineQuality.Level = LineQuality.Level.GOOD
@@ -72,6 +78,7 @@ func write(p: Packet) -> void:
 	p.put_u8(bits)
 	p.put_u16(mini(ping, 0xffff))
 	p.put_u8(line)
+	write_looks(p)
 	write_name(p, name)
 
 
@@ -84,12 +91,29 @@ static func read(p: Packet) -> Person:
 		made.set(FLAGS[i], bits >> i & 1 != 0)
 	made.ping = p.get_u16()
 	var quality: int = p.get_u8()
+	var fine: bool = made.read_looks(p)
 	made.name = read_name(p)
-	if p.bad or made.place >= Link.MOST_PEOPLE or made.team > 1 or raw_stage >= Link.Stage.size() or quality >= LineQuality.Level.size():
+	if p.bad or not fine or made.place >= Link.MOST_PEOPLE or made.team > 1 or raw_stage >= Link.Stage.size() or quality >= LineQuality.Level.size():
 		return null
 	made.stage = raw_stage as Link.Stage
 	made.line = quality as LineQuality.Level
 	return made
+
+
+func write_looks(p: Packet) -> void:
+	for value: int in [club, celly, cellies]:
+		p.put_u8(value)
+
+
+## False if it makes no sense, and then nothing changes.
+func read_looks(p: Packet) -> bool:
+	var values: Array[int] = [p.get_u8(), p.get_u8(), p.get_u8()]
+	if p.bad or values[0] >= League.size() or values[1] > Celly.COUNT:
+		return false
+	club = values[0]
+	celly = values[1]
+	cellies = values[2]
+	return true
 
 
 static func write_name(p: Packet, words: String) -> void:

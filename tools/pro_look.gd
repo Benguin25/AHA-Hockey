@@ -20,8 +20,12 @@ func _ready() -> void:
 	add_child(_main)
 	await _wait(1.0)
 	var asked: PackedStringArray = OS.get_cmdline_user_args()
-	if "game" not in asked:
+	if "game" not in asked and "new" not in asked:
 		await _menus()
+	if "new" in asked:
+		await _new_things()
+		get_tree().quit()
+		return
 	if "menus" not in asked and "pages" not in asked:
 		await _game()
 	get_tree().quit()
@@ -39,7 +43,12 @@ func _menus() -> void:
 		return
 	menu._open_new_pro()
 	await _shot("1_new")
-	menu._pro_creator._go_to(ProCreator.Line.POSITION)
+	menu._pro_creator.change(1)
+	await _shot("1_style")
+	menu._pro_creator.change(1)
+	menu._pro_creator._turn(1)
+	await _shot("1_career")
+	menu._pro_creator._turn(-1)
 	menu._pro_creator.line = ProCreator.START
 	menu._pro_creator.accept()
 	await _shot("2_tryout")
@@ -73,6 +82,83 @@ func _menus() -> void:
 	menu._pro.view = ProPage.View.CAREER
 	menu.open_pro()
 	await _shot("9_over")
+
+
+## The parts of a career that came last: the start in three parts, the trainer, a trade, the box and the letter.
+func _new_things() -> void:
+	var menu: Menu = _main.menu
+	menu._open_new_pro()
+	await _shot("n1_player")
+	menu._pro_creator.change(1)
+	menu._pro_creator._turn(1)
+	menu._pro_creator.steer(Vector2i.DOWN)
+	menu._pro_creator._turn(1)
+	await _shot("n2_style")
+	menu._pro_creator.change(1)
+	menu._pro_creator._turn(1)
+	await _shot("n3_career")
+	var him := CreatedPlayer.new()
+	him.name = "TESTY"
+	him.number = 34
+	menu.career = ProCareer.begin(him, ProLines.Position.WING, 5, 20, 5)
+	menu.career._draft(80.0)
+	menu.career.cards.clear()
+	var hurt := ProNight.new(menu.career.tuning, 0, 1, 1)
+	hurt.hurt = true
+	hurt.hurt_words = "Hit by Berg in the 2nd period"
+	menu.career._see_trainer(hurt)
+	menu.open_pro()
+	await _shot("n4_injury")
+	menu.career.cards.clear()
+	menu.career.out_games = 0
+	menu.career.letter = ProCareer.Letter.CAPTAIN
+	menu.career.sore_games = 2
+	menu.open_pro()
+	await _shot("n5_page")
+	menu._pro._trade_box.open(menu.career.club)
+	await _shot("n6_trade")
+	menu.career.line = 0
+	_main.start_pro_game()
+	menu.hide()
+	await _wait(1.0)
+	_main.light.set_quality(0)
+	for node: Node in _main.arena.find_children("*", "MultiMeshInstance3D", true, false):
+		(node as Node3D).visible = false
+	_main._skip_shot()
+	await _wait(1.0)
+	var sim: MatchSim = _main.sim
+	while not (_main.seat as ProSeat).out:
+		_main._skipping = true
+		await get_tree().process_frame
+	await _wait(4.0)
+	var id: int = _main.seat.skater
+	sim.ref.penalties.append(Penalty.new(id, 0, "roughing", 36.0, false))
+	sim.emit(SimEvent.PENALTY, sim.on_ice(sim.skaters[id].pos), id, 36.0, "roughing", 0)
+	sim.blow(0.5, Vector2.ZERO, "penalty")
+	while sim.skaters[id].place != SkaterState.Place.BOX or sim.phase != MatchSim.Phase.PLAY:
+		await get_tree().process_frame
+	await _wait(1.0)
+	await _shot("n7_box")
+	print("before the skip: %.1f s left, can skip %s" % [(_main.seat as ProSeat).box_left(sim), _main._is_box_skip()])
+	_main._skipping = true
+	while _main._skipping:
+		await get_tree().process_frame
+	print("after the skip: %.1f s left, on the ice %s" % [(_main.seat as ProSeat).box_left(sim), sim.skaters[id].place == SkaterState.Place.ICE])
+	await _shot("n8_back")
+	# The letter, from close by.
+	var view: SkaterView = _main._skater_views[id]
+	var eye := Camera3D.new()
+	_main.add_child(eye)
+	var front: Vector3 = Vector3(sim.skaters[id].facing_dir().x, 0, sim.skaters[id].facing_dir().y)
+	eye.global_position = view.global_position + front * 1.7 + Vector3(0, 1.7, 0)
+	eye.look_at(view.global_position + Vector3(0, 1.25, 0))
+	eye.fov = 45.0
+	eye.current = true
+	get_tree().paused = true
+	RenderingServer.render_loop_enabled = true
+	for i: int in 2:
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(_out + "n9_letter.png")
 
 
 func _game() -> void:

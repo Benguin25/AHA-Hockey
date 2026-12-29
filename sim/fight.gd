@@ -302,17 +302,27 @@ func _finish(sim: MatchSim) -> void:
 		# He stays there until they come for him.
 		loser.stun_left = t.fight_pause + t.carry_time + t.glass_fix_time
 		Carry.take(sim, loser, true)
+		_hurt(sim, loser, winner)
 	for s: SkaterState in sim.skaters:
 		if s.team == winner.team:
 			s.stamina = 1.0
 			s.winded = false
 			s.fired_left = t.fight_boost_time
 	for m: Man in men:
-		_sit(sim, sim.skaters[m.id])
+		if not sim.skaters[m.id].hurt:
+			_sit(sim, sim.skaters[m.id])
 	sim.fight = null
 	sim.phase = MatchSim.Phase.DEAD
 	sim.dead_timer = maxf(sim.dead_timer, t.fight_pause + sim.mend_time() + Carry.time(sim))
 	sim.emit(SimEvent.FIGHT_OVER, sim.on_ice(spot), winner.id, Referee.length_of(sim, true), "knockout" if knocked_out else "decision", winner.team, loser.id)
+
+
+## A knockout ends his night, if anybody can get hurt at all and somebody is left to take his spot.
+static func _hurt(sim: MatchSim, loser: SkaterState, winner: SkaterState) -> void:
+	if sim.tuning.injury_chance <= 0.0 or Smash.next_man(sim, loser.team) < 0:
+		return
+	loser.hurt = true
+	sim.emit(SimEvent.INJURY, sim.on_ice(loser.pos), loser.id, 0.0, "knockout", loser.team, winner.id)
 
 
 ## Five minutes each. It cancels out, so both teams keep all their men.

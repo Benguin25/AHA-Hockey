@@ -54,6 +54,13 @@ var _eye: Camera3D
 
 
 func build() -> void:
+	_build_stage(EYE, AIM, WIDE)
+	for i: int in 2:
+		_add_man(i)
+
+
+## A see-through picture with ice that only catches shadows.
+func _build_stage(from: Vector3, at: Vector3, wide: float) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stretch = false
@@ -70,8 +77,8 @@ func build() -> void:
 	_fit()
 	_eye = Camera3D.new()
 	_port.add_child(_eye)
-	_eye.look_at_from_position(EYE, AIM)
-	_eye.fov = WIDE
+	_eye.look_at_from_position(from, at)
+	_eye.fov = wide
 	_eye.near = 0.05
 	_build_air()
 	var ice := MeshInstance3D.new()
@@ -82,8 +89,6 @@ func build() -> void:
 	clear.shader = load("res://game/shaders/shadow_only.gdshader") as Shader
 	ice.material_override = clear
 	_port.add_child(ice)
-	for i: int in 2:
-		_add_man(i)
 	set_process(false)
 
 

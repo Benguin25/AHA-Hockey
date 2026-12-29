@@ -82,7 +82,7 @@ func _walk() -> void:
 	var online: OnlineBoxes = _menu._online_boxes
 	found = _reach(online.steer, func() -> int: return online._at, func(to: int) -> void: online._at = to as OnlineBoxes.Spot)
 	_check(found.size() == OnlineBoxes.Spot.size(), "online: %d of %d" % [found.size(), OnlineBoxes.Spot.size()])
-	for page: InvitePage in [_menu._host, _menu._join]:
+	for page: InvitePage in [_menu._join]:
 		for inside: bool in [false, true]:
 			page.say("a", "b", "Copy", true, "Other", "", inside)
 			page.open()

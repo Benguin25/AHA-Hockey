@@ -177,6 +177,7 @@ func test_punch_beats_grab_beats_block_beats_punch() -> void:
 
 func test_a_knockout_costs_nobody_a_man_and_fires_up_the_winners() -> void:
 	var sim: MatchSim = _calm()
+	sim.tuning.injury_chance = 0.2
 	check(_start(sim), "the fight never started")
 	var clock: float = sim.clock
 	sim.skaters[1].stamina = 0.1
@@ -193,11 +194,23 @@ func test_a_knockout_costs_nobody_a_man_and_fires_up_the_winners() -> void:
 		sim.tick(_idle(sim))
 	check(sim.count_of(0) == 3 and sim.count_of(1) == 3, "both teams should be complete")
 	check(sim.skaters[0].man != 0 and sim.skaters[3].man != 0, "both fighters should be off")
+	check(Vector2i(1, 0) in sim.unfit and sim.sitting.size() == 1, "the one who was knocked out is done for the night")
 	var sub: int = sim.skaters[0].man
 	for sit: Fight.Sitting in sim.sitting:
 		sit.left = 0.0
 	sim._set_faceoff(Vector2.ZERO)
-	check(sim.skaters[0].man == 0 and sim.skaters[3].man == 0 and sim.sitting.is_empty(), "both should be back, %d is still in" % sub)
+	check(sim.skaters[0].man == 0 and sim.sitting.is_empty(), "the winner should be back, %d is still in" % sub)
+	check(sim.skaters[3].man != 0, "the loser came back")
+
+
+func test_no_injuries_means_none_from_a_knockout_either() -> void:
+	var sim: MatchSim = _calm()
+	sim.tuning.injury_chance = 0.0
+	check(_start(sim), "the fight never started")
+	for i: int in 40:
+		if sim.fight != null:
+			_trade(sim, Fight.Act.PUNCH, Fight.Act.NONE)
+	check(sim.skaters[3].down and not sim.skaters[3].hurt and sim.sitting.size() == 2, "he should only sit his five minutes")
 
 
 func test_time_runs_out_and_the_one_with_more_left_wins() -> void:

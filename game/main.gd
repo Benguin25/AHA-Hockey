@@ -316,6 +316,7 @@ func _name_keys() -> void:
 func _use_settings() -> void:
 	online.player_name = settings.player_name
 	online.star = settings.star()
+	online.club = settings.team
 	_propose()
 	_name_keys()
 	_keys.cellies = settings.cellies
@@ -403,7 +404,8 @@ func _propose() -> void:
 	next.minutes = settings.minutes
 	next.level = settings.level
 	next.rules = settings.rules()
-	next.teams_open = menu.teams_open
+	next.step = menu.step
+	next.away = menu.lineup.away
 	online.host.propose(next)
 
 
@@ -419,6 +421,7 @@ func _open_lobby() -> void:
 		return
 	_start_demo()
 	online.back_to_lobby()
+	online.link().show_looks(settings.team)
 	menu.open_lobby()
 	_update_mouse()
 
@@ -668,6 +671,8 @@ func start_pro_game() -> void:
 	var career: ProCareer = menu.career
 	_matchup = career.matchup()
 	_use_sliders(settings.picks.duplicate())
+	if not career.injuries:
+		_played.injury_chance = 0.0
 	var config: MatchConfig = ProLines.fit(settings.config(career.size))
 	var made: MatchSim = _new_sim(config, [_level(1), _level(settings.level)], _played)
 	var man: int = career.place_on(_matchup.squad(HUMAN_TEAM))
@@ -715,8 +720,8 @@ func _start_as_host() -> void:
 	if not online.can_start():
 		return
 	_rematch = false
-	# The host is always the home team.
-	_matchup = League.Matchup.new(menu.lineup.team, menu.lineup.foe, HUMAN_TEAM, menu.lineup.wear)
+	# Whoever is on the left is at home.
+	_matchup = menu.lineup.matchup()
 	var versus: bool = online.host.mode() == Link.Mode.VERSUS
 	_matchup.invite(HUMAN_TEAM, settings.star())
 	for guest: Guest in online.host.guests:
@@ -730,12 +735,15 @@ func _start_as_host() -> void:
 	for who: Person in online.host.crew:
 		_seats.append(seat if who == online.host.myself else HumanSeat.new(who.team, sim.centre_of(who.team).id))
 	HumanSeat.share(_seats, sim)
+	# Whoever comes in from now on, and everybody afterwards, is in the lobby.
+	menu.step = LobbySetup.Step.LOBBY
+	_propose()
 
 
 ## The host started a match. This side only shows it.
 func _start_as_friend(offer: JoinLink.Offer) -> void:
 	var versus: bool = offer.mode == Link.Mode.VERSUS
-	_matchup = League.Matchup.new(offer.team, offer.foe, 1 - HUMAN_TEAM if offer.turned else HUMAN_TEAM, offer.wear)
+	_matchup = League.Matchup.new(offer.team, offer.foe, offer.home, offer.wear)
 	_matchup.guests = offer.guests
 	var theirs: MatchConfig = GameSettings.config_for(offer.minutes, offer.rules)
 	online.join.side = Side.new(offer.turned, [theirs.skaters_team_0, theirs.skaters_team_1])
@@ -1133,10 +1141,15 @@ func _skip_on() -> void:
 		for e: SimEvent in sim.events:
 			if e.type == SimEvent.GOAL and e.detail != "shootout":
 				benches.cheer(e.team)
-		if (seat as ProSeat).out or sim.phase == MatchSim.Phase.OVER:
+		if (seat as ProSeat).out and not (seat as ProSeat).can_skip_box(sim) or sim.phase == MatchSim.Phase.OVER:
 			_end_skip()
 			return
 	_remember()
+
+
+## Your pro sits in the box, and there is enough left of it to be worth skipping.
+func _is_box_skip() -> bool:
+	return night != null and shots.showing == CameraShots.Show.NONE and (seat as ProSeat).can_skip_box(sim)
 
 
 func _end_skip() -> void:
@@ -2029,7 +2042,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if any and not menu.visible and shots.showing in [CameraShots.Show.INTRO, CameraShots.Show.GOAL, CameraShots.Show.REPLAY, CameraShots.Show.REPAIR, CameraShots.Show.CARRY]:
 		_skip_shot()
 		return
-	if shots.showing == CameraShots.Show.BENCH and not menu.visible and not _skipping and sim.phase != MatchSim.Phase.OVER \
+	if (shots.showing == CameraShots.Show.BENCH or _is_box_skip()) and not menu.visible and not _skipping and sim.phase != MatchSim.Phase.OVER \
 			and _is_skip(event):
 		_skipping = true
 		hud.forget_news()

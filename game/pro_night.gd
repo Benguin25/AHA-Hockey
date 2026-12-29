@@ -33,6 +33,11 @@ var ice: float = 0.0
 ## The score when he last sat down.
 var score_then: Array[int] = [0, 0]
 var hurt: bool = false
+## Hurt by a punch, and who did it when: "Hit by Berg in the 2nd period".
+var knocked_out: bool = false
+var hurt_words: String = ""
+## Whoever hit him last.
+var _hitter: int = -1
 var _sums: Array[float] = [0.0, 0.0, 0.0]
 ## His team's last men on the puck since the other team had it, as places on the roster.
 var _touches: Array[int] = []
@@ -117,6 +122,8 @@ func _notice(e: SimEvent, sim: MatchSim, me: int, out: bool) -> void:
 		SimEvent.HIT:
 			if mine:
 				_add("hit")
+			elif me >= 0 and e.other == me:
+				_hitter = e.skater
 		SimEvent.POKE, SimEvent.STICK_LIFT:
 			if mine and e.detail == "won":
 				_add("steal")
@@ -133,9 +140,20 @@ func _notice(e: SimEvent, sim: MatchSim, me: int, out: bool) -> void:
 			if mine or me >= 0 and e.other == me:
 				_add("fight_won" if mine else "fight_lost")
 		SimEvent.INJURY:
-			hurt = hurt or mine
+			if mine and not hurt:
+				hurt = true
+				knocked_out = e.detail == "knockout"
+				hurt_words = _how(sim, e.other if knocked_out else _hitter)
 		SimEvent.GOAL:
 			_count_goal(e, sim, me, out)
+
+
+func _how(sim: MatchSim, by: int) -> String:
+	var when: String = "in overtime" if sim.is_overtime() else "in the %s period" % ["1st", "2nd", "3rd"][clampi(sim.period - 1, 0, 2)]
+	if by < 0:
+		return "It happened " + when
+	var kit: TeamData = League.team(1 - team)
+	return "%s by %s %s" % ["Knocked out" if knocked_out else "Hit", kit.player_names[sim.skaters[by].man % kit.player_names.size()].capitalize(), when]
 
 
 ## The team whose shot is on its way: whoever touched it before it hit him.

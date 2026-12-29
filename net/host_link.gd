@@ -130,9 +130,9 @@ func _has_company() -> bool:
 	return false
 
 
-## Everybody else is in the same game, and has pressed READY.
+## Everybody has a side and a team, and everybody else has pressed READY.
 func can_start() -> bool:
-	return people.size() > 1 and fits() and others().all(func(who: Person) -> bool: return who.stage == Stage.READY)
+	return all_ready() and all_seated() and fits()
 
 
 ## Everybody hears who is there and how far each of them is.
@@ -184,16 +184,30 @@ func propose(next: LobbySetup) -> void:
 	if next.same(setup):
 		return
 	var sides: bool = setup == null or next.mode != setup.mode
-	if not next.same_game(setup):
-		setup_number = (setup_number + 1) & 0xff
-		for who: Person in others():
-			if who.stage == Stage.READY:
-				who.stage = Stage.LOBBY
+	var moved_on: bool = setup != null and next.step != setup.step
+	if moved_on or not next.same_game(setup):
+		_ask_again()
+	if moved_on and next.step == LobbySetup.Step.SIDES:
+		for who: Person in people:
+			who.seated = false
 	setup = next
 	if sides and people.size() > 1 and next.mode != mode():
 		_arrange()
 		_follow_sides()
 	_after_setup()
+
+
+## READY was about something else.
+func _ask_again() -> void:
+	setup_number = (setup_number + 1) & 0xff
+	for who: Person in others():
+		if who.stage == Stage.READY:
+			who.stage = Stage.LOBBY
+
+
+func _say_looks() -> void:
+	_changed = true
+	lobby_changed.emit()
 
 
 func _after_setup() -> void:
@@ -231,38 +245,46 @@ func _open_side() -> int:
 	return 0 if count_on(0) < count_on(1) else 1
 
 
-## The host stays on side 0, so when he changes sides it is everybody else who moves.
-func choose_side(who: Person, team: int) -> void:
-	if setup == null or who.team == team or who.stage not in [Stage.LOBBY, Stage.READY]:
+## To the left (0), the right (1) or back to the middle. The host is always side 0, so when he goes
+## to the other half it is everybody else who is on another side.
+func choose_side(who: Person, half: int) -> void:
+	if setup == null or half_of(who) == half or who.stage not in [Stage.LOBBY, Stage.READY]:
 		return
-	if who == myself:
-		if count_on(1) + 1 > setup.size() or count_on(0) - 1 > setup.size():
-			return
-		for other: Person in others():
-			other.team = 1 - other.team
-			other.stage = Stage.LOBBY if other.stage == Stage.READY else other.stage
+	if half == MIDDLE:
+		who.seated = false
+		who.stage = Stage.LOBBY
+	elif who == myself:
+		if half == int(setup.away):
+			if count_on(0) >= setup.size():
+				return
+		else:
+			if count_on(1) >= setup.size():
+				return
+			var next: LobbySetup = setup.copy()
+			next.turn()
+			setup = next
+			for other: Person in others():
+				other.team = 1 - other.team
+			_ask_again()
+		who.seated = true
 	else:
-		if count_on(team) >= setup.size():
+		var team: int = half ^ int(setup.away)
+		if count_on(team) - int(who.seated and who.team == team) >= setup.size():
 			return
 		who.team = team
+		who.seated = true
 		if who.stage == Stage.READY:
 			who.stage = Stage.LOBBY
 	_follow_sides()
-	_changed = true
-	lobby_changed.emit()
+	_after_setup()
 
 
 ## Versus or co-op is whatever the sides say.
 func _follow_sides() -> void:
 	if setup == null or people.size() < 2 or setup.mode == mode():
 		return
-	var next: LobbySetup = setup.copy()
-	next.mode = mode()
-	setup_number = (setup_number + 1) & 0xff
-	for who: Person in others():
-		if who.stage == Stage.READY:
-			who.stage = Stage.LOBBY
-	setup = next
+	setup = setup.copy()
+	setup.mode = mode()
 	_after_setup()
 
 
@@ -277,7 +299,7 @@ func start_match(teams: League.Matchup, minutes: int, level_here: int, rules: Ar
 		who.begin_match()
 	var p := Packet.new()
 	p.put_u8(Say.START)
-	for value: int in [match_number, mode(), teams.clubs.x, teams.clubs.y, teams.wear.x, teams.wear.y, minutes, level_here]:
+	for value: int in [match_number, mode(), teams.clubs.x, teams.clubs.y, teams.wear.x, teams.wear.y, minutes, level_here, teams.home]:
 		p.put_u8(value)
 	for value: int in rules:
 		p.put_u8(value)
@@ -356,10 +378,13 @@ func _hear(g: Guest, what: int, p: Packet) -> void:
 			_hear_stage(g, p)
 		Say.SIDE:
 			var team: int = p.get_u8()
-			if not p.bad and team <= 1:
+			if not p.bad and team <= MIDDLE:
 				choose_side(who, team)
 			# Always an answer, even if there was no room.
 			_changed = true
+		Say.LOOKS:
+			who.read_looks(p)
+			_say_looks()
 		Say.BYE:
 			_lose(g, "left")
 		Say.READY, Say.PAUSE, Say.SEEN, Say.SKIP, Say.REST:
@@ -425,7 +450,7 @@ func _take_pick(g: Guest, p: Packet) -> void:
 	if p.bad or team >= League.size() or jersey >= League.Wear.size() or setup == null:
 		return
 	g.pick = number
-	if g.person.team == 1 and g.person.stage in [Stage.LOBBY, Stage.READY] and myself.stage in [Stage.LOBBY, Stage.READY]:
+	if g.person.team == 1 and g.person.seated and g.person.stage in [Stage.LOBBY, Stage.READY] and myself.stage in [Stage.LOBBY, Stage.READY]:
 		friend_picked.emit(team, jersey)
 	# Always an answer, even if nothing came of it, or he would wait for it forever.
 	_send_setup(g)
@@ -473,6 +498,8 @@ func _greet(g: Guest, p: Packet) -> void:
 	while people.any(func(who: Person) -> bool: return who.place == place):
 		place += 1
 	g.person = Person.new(place, _open_side())
+	# While they pick sides he starts in the middle, like everybody.
+	g.person.seated = all_seated()
 	people.append(g.person)
 	people.sort_custom(func(a: Person, b: Person) -> bool: return a.place < b.place)
 	var yes := Packet.new()

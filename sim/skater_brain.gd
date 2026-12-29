@@ -246,6 +246,9 @@ func _best_heading(sim: MatchSim, s: SkaterState) -> float:
 		var way: Vector2 = Vector2.from_angle(TAU * i / HEADINGS)
 		var start: Vector2 = s.pos + s.vel * 0.15
 		var at: Vector2 = start + way * ai.look_ahead
+		if sim.rink.net_between(s.pos, at):
+			# Not through the back of it, however good it is in front.
+			continue
 		var score: float = _place_value(sim, at, s.team) + IceSense.chance(sim, at, s.team) * 0.6
 		if at.y * MatchSim.attack_dir(s.team) > line:
 			# Wait for them to come back out.

@@ -51,6 +51,11 @@ var _called_words: Label
 var _bench: Control
 var _skip: Control
 var _skip_words: Label
+var _skip_note: Label
+## How long he still sits in the box, and how to skip it.
+var _box: Control
+var _box_words: Label
+var _box_key: Label
 var _pointer := Pointer.new()
 var _shown: String = ""
 var _clock: float = 0.0
@@ -82,7 +87,11 @@ func build() -> void:
 	_skip = _group()
 	UiKit.plate(_skip, Rect2(-420, 0, 840, 130), UiKit.DARK)
 	_skip_words = UiKit.placed(_skip, "", 56, Rect2(-420, 6, 840, 70), Color.WHITE, UiKit.HEAVY)
-	UiKit.placed(_skip, "ON TO YOUR NEXT SHIFT", 30, Rect2(-420, 78, 840, 40), UiKit.SOFT, UiKit.BOLD)
+	_skip_note = UiKit.placed(_skip, "ON TO YOUR NEXT SHIFT", 30, Rect2(-420, 78, 840, 40), UiKit.SOFT, UiKit.BOLD)
+	_box = _group()
+	UiKit.plate(_box, Rect2(-330, 0, 660, 104), UiKit.DARK)
+	_box_words = UiKit.placed(_box, "", 44, Rect2(-320, 4, 640, 54), Color.WHITE, UiKit.HEAVY)
+	_box_key = UiKit.placed(_box, "", 32, Rect2(-320, 58, 640, 40), UiKit.GOLD, UiKit.HEAVY)
 	visible = false
 
 
@@ -151,7 +160,14 @@ func show_state(night: ProNight, seat: ProSeat, sim: MatchSim, showing: CameraSh
 		_pointer.modulate.a = 0.7 + 0.3 * sin(_clock * 7.0)
 		_pointer.queue_redraw()
 	_bench.visible = showing == CameraShots.Show.BENCH and not skipping
+	var sits: float = seat.box_left(sim)
+	_box.visible = playing and not skipping and sits > 0.0
+	_box.position = Vector2(size.x * 0.5, size.y - 250.0)
+	if _box.visible:
+		_box_words.text = "IN THE BOX   %d:%02d" % [ceili(sits) / 60, ceili(sits) % 60]
+		_box_key.text = Hud._caps("{stick_move}   skip your penalty") if seat.can_skip_box(sim) else "GET READY"
 	_skip.visible = skipping
+	_skip_note.text = "TO THE END OF YOUR PENALTY" if seat.out else "ON TO YOUR NEXT SHIFT"
 	_skip.position = Vector2(size.x * 0.5, size.y * 0.42)
 	_skip_words.text = "%s   %s" % [Hud.period_name(sim), Hud.clock_text(sim)]
 	var wanted: String = "bench %d %d %s" % [night.count("shifts"), _news.size(), sim.score] if _bench.visible else "ice %s" % [night.counts]

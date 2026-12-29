@@ -33,6 +33,8 @@ class Offer:
 	var wear: Vector2i
 	var minutes: int
 	var level: int
+	## Which of the two is at home.
+	var home: int
 	## Players, referee, offside and icing, as GameSettings numbers them.
 	var rules: Array[int] = []
 	## Created players on either team, first places first.
@@ -537,6 +539,7 @@ func _come_in(place: int) -> void:
 		hello.put_u8(Say.GUEST)
 		star.write(hello)
 		net.send(hello.bytes, true)
+	_say_looks()
 	friend_joined.emit(host_person())
 
 
@@ -570,12 +573,13 @@ func _read_people(p: Packet) -> void:
 		people.append(old)
 		if old == myself:
 			myself.team = who.team
+			myself.seated = who.seated
 			myself.ping = who.ping
 			myself.line = who.line
 			# The host does not wait for anybody for ever.
 			myself.rested = myself.rested or who.rested
 			continue
-		for name: StringName in [&"name", &"team", &"stage", &"ping", &"line"] + Person.FLAGS:
+		for name: StringName in [&"name", &"team", &"stage", &"ping", &"line", &"club", &"celly", &"cellies"] + Person.FLAGS:
 			old.set(name, who.get(name))
 	for old: Person in before:
 		if old not in people:
@@ -609,13 +613,21 @@ func _say_stage() -> void:
 	net.send(p.bytes, true)
 
 
-## Asks the host for the other side. He says whether there is room.
-func ask_side(team: int) -> void:
+func _say_looks() -> void:
+	if _in:
+		var p := Packet.new()
+		p.put_u8(Say.LOOKS)
+		myself.write_looks(p)
+		net.send(p.bytes, true)
+
+
+## Asks the host for the left half (0), the right one (1) or the middle. He says whether there is room.
+func ask_side(half: int) -> void:
 	myself.stage = Stage.LOBBY
 	_say_stage()
 	var p := Packet.new()
 	p.put_u8(Say.SIDE)
-	p.put_u8(team)
+	p.put_u8(half)
 	net.send(p.bytes, true)
 
 
@@ -666,6 +678,7 @@ func _read_offer(p: Packet) -> void:
 	var wear := Vector2i(p.get_u8(), p.get_u8())
 	offer.minutes = p.get_u8()
 	offer.level = p.get_u8()
+	offer.home = p.get_u8()
 	for i: int in GameSettings.rule_count():
 		offer.rules.append(p.get_u8())
 	var plays: Dictionary[int, int] = {}
@@ -691,12 +704,14 @@ func _read_offer(p: Packet) -> void:
 		p.bad = true
 	for name: StringName in names:
 		offer.tuning.set(name, p.get_float())
-	if p.bad or not GameSettings.good_rules(offer.rules) or raw_mode >= Mode.size() or not LobbySetup.good_teams(team, foe, wear) or offer.level > 2 or offer.minutes < 1 \
+	if p.bad or not GameSettings.good_rules(offer.rules) or raw_mode >= Mode.size() or not LobbySetup.good_teams(team, foe, wear) or offer.level > 2 or offer.home > 1 or offer.minutes < 1 \
 			or count_in < 2 or count_in > MOST_PEOPLE or not plays.has(myself.place) or not plays.has(0) or plays.values().max() > 1:
 		_over = true
 		failed.emit("The host's game sent something this one does not understand.")
 		return
 	offer.mode = raw_mode as Mode
+	if offer.turned:
+		offer.home = 1 - offer.home
 	offer.team = foe if offer.turned else team
 	offer.foe = team if offer.turned else foe
 	offer.wear = Vector2i(wear.y, wear.x) if offer.turned else wear

@@ -31,7 +31,7 @@ func test_whole_games_with_lines_5() -> void:
 
 ## Who plays how much is judged over both games: in one, two pairs can come out level.
 func _whole_games(size: int) -> void:
-	var played: Array[PackedInt32Array] = []
+	var played: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array()]
 	for seed_value: int in [3, 4]:
 		var sim: MatchSim = lines_sim(size, seed_value)
 		if size == 5:
@@ -69,15 +69,18 @@ func _whole_games(size: int) -> void:
 				for man: int in line:
 					sum += ice.get(Vector2i(0, man), 0.0)
 				share.append(roundi(sum / line.size()))
-			if played.size() <= unit:
-				played.append(PackedInt32Array(share))
+			check(share[-1] > 70, "the last line hardly played: %s" % [share])
+			print("      %d a side: %d changes, %d during play, seconds a man by line %s" % [size, changes, flying, share])
+			if Array(u.lines[0]).any(func(man: int) -> bool: return Vector2i(0, man) in sim.unfit):
+				# Without one of its men the first line hardly plays, so this game says nothing.
+				continue
+			if played[unit].is_empty():
+				played[unit] = PackedInt32Array(share)
 			else:
 				for i: int in share.size():
 					played[unit][i] += share[i]
-			check(share[-1] > 70, "the last line hardly played: %s" % [share])
-			print("      %d a side: %d changes, %d during play, seconds a man by line %s" % [size, changes, flying, share])
 	for share: PackedInt32Array in played:
-		check(share[0] > share[-1], "the first line did not play most: %s" % [share])
+		check(not share.is_empty() and share[0] > share[-1], "the first line did not play most: %s" % [share])
 
 
 func test_he_goes_off_when_he_wants_to() -> void:

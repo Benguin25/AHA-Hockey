@@ -134,7 +134,15 @@ func _init(p_rink: RinkSpec, p_tuning: SimTuning, p_config: MatchConfig, seed_va
 	_reset_puck()
 	for g: GoalieState in goalies:
 		GoalieBrain.reset(g, self)
-	if config.periods > 0:
+	pulls = config.benches
+	if config.mode != MatchConfig.Mode.GAME:
+		# Everybody skates about for a moment before the first one goes.
+		shootout = Shootout.new(config.turns if config.mode == MatchConfig.Mode.DUEL else config.shootout_rounds, rng.randi_range(0, 1))
+		clock = config.turn_seconds
+		phase = Phase.DEAD
+		dead_timer = tuning.solo_pause
+		emit(SimEvent.PERIOD_START, puck.pos, -1, float(period))
+	elif config.periods > 0:
 		clock = config.period_seconds
 		emit(SimEvent.PERIOD_START, puck.pos, -1, float(period))
 		_set_faceoff(Vector2.ZERO)
@@ -212,6 +220,9 @@ func tick(given: Array[SkaterInput]) -> void:
 	var inputs: Array[SkaterInput] = _fill_inputs(given)
 	if solo != null and solo.wait > 0.0:
 		inputs[solo.shooter] = SkaterInput.new()
+	if Duel.is_waiting(self):
+		for i: int in inputs.size():
+			inputs[i] = SkaterInput.new()
 	if phase == Phase.FIGHT:
 		for s: SkaterState in skaters:
 			if fight.side_of(s.id) < 0:
@@ -239,6 +250,8 @@ func tick(given: Array[SkaterInput]) -> void:
 			_play(inputs)
 			if solo != null:
 				_run_solo()
+			elif config.mode == MatchConfig.Mode.DUEL:
+				Duel.step(self)
 			elif phase == Phase.PLAY:
 				ref.step(self)
 				_run_clock()
@@ -465,6 +478,12 @@ func _wait_for_restart(inputs: Array[SkaterInput]) -> void:
 	elif is_decided():
 		phase = Phase.OVER
 		emit(SimEvent.GAME_END, puck.pos)
+	elif config.mode == MatchConfig.Mode.DUEL:
+		Duel.begin(self)
+	elif config.mode == MatchConfig.Mode.SHOOTOUT:
+		var man: int = ShooterPick.step(self, inputs)
+		if man >= 0:
+			_start_solo(ShooterPick.send(self, man), true)
 	elif _period_over and (is_overtime() or (period == config.periods and config.overtime_factor <= 0.0)):
 		_next_try()
 	else:
@@ -483,6 +502,10 @@ func _wait_for_restart(inputs: Array[SkaterInput]) -> void:
 ## After the last period a lead wins, and any overtime goal ends it. Then it is
 ## the shootout, or a tie if there is none.
 func is_decided() -> bool:
+	if config.mode != MatchConfig.Mode.GAME:
+		return shootout.winner() >= 0
+	if config.first_to > 0:
+		return maxi(score[0], score[1]) >= config.first_to
 	if score[0] != score[1]:
 		return is_overtime() or (_period_over and period == config.periods)
 	var last: int = config.periods + int(config.overtime_factor > 0.0)
@@ -504,8 +527,19 @@ func _next_try() -> void:
 
 ## Clears the ice for one man and puts the puck on his stick at centre.
 func _start_solo(shooter: int, for_shootout: bool) -> void:
-	star = -1
 	solo = Solo.new(shooter, for_shootout, tuning.solo_wait)
+	clear_ice_for([shooter])
+	var man: SkaterState = skaters[shooter]
+	man.pos = Vector2(0.0, -attack_dir(man.team) * tuning.stick_reach)
+	man.facing = Vector2(0.0, attack_dir(man.team)).angle()
+	phase = Phase.PLAY
+	_give_puck(man)
+	emit(SimEvent.SOLO_SET, puck.pos, shooter, 0.0, "shootout" if for_shootout else "", man.team)
+
+
+## Only these stay out there, rested. Everybody else watches along the boards.
+func clear_ice_for(staying: Array[int]) -> void:
+	star = -1
 	glass_out = false
 	ice_clear = false
 	carried = -1
@@ -515,10 +549,8 @@ func _start_solo(shooter: int, for_shootout: bool) -> void:
 	var watching: Array[int] = [0, 0]
 	for s: SkaterState in skaters:
 		s.stand_ready(0.0)
-		if s.id == shooter:
+		if s.id in staying:
 			s.place = SkaterState.Place.ICE
-			s.pos = Vector2(0.0, -attack_dir(s.team) * tuning.stick_reach)
-			s.facing = Vector2(0.0, attack_dir(s.team)).angle()
 			s.stamina = 1.0
 			s.winded = false
 			s.deke_wait = 0.0
@@ -531,9 +563,6 @@ func _start_solo(shooter: int, for_shootout: bool) -> void:
 	_reset_puck()
 	for g: GoalieState in goalies:
 		GoalieBrain.reset(g, self)
-	phase = Phase.PLAY
-	_give_puck(skaters[shooter])
-	emit(SimEvent.SOLO_SET, puck.pos, shooter, 0.0, "shootout" if for_shootout else "", skaters[shooter].team)
 
 
 ## He has to keep going forward, and there are no rebounds.
@@ -568,7 +597,9 @@ func _end_solo(scored: bool) -> void:
 		Celly.begin(self, team)
 	if was.shootout:
 		shootout.tries[team].append(int(scored))
-		if shootout.winner() >= 0:
+		if config.mode == MatchConfig.Mode.SHOOTOUT:
+			score[team] += int(scored)
+		elif shootout.winner() >= 0:
 			score[shootout.winner()] += 1
 	elif scored:
 		score[team] += 1
@@ -615,6 +646,9 @@ func bench_spot(s: SkaterState) -> Vector2:
 
 ## The referee's whistle.
 func blow(seconds: float, spot: Vector2, why: String = "") -> void:
+	if config.mode == MatchConfig.Mode.DUEL:
+		Duel.finish(self, "out")
+		return
 	if puck.carrier != PuckState.NOBODY:
 		release_puck(skaters[puck.carrier])
 	emit(SimEvent.WHISTLE, puck.pos, -1, 0.0, why)
@@ -631,11 +665,15 @@ func _allow_late_hits() -> void:
 
 ## 10 to 1 in the last ten seconds of a period while the clock runs, or else 0.
 func last_second() -> int:
-	return ceili(clock) if phase == Phase.PLAY and config.periods > 0 and solo == null and clock <= COUNTED_LOUD else 0
+	return ceili(clock) if phase == Phase.PLAY and config.periods > 0 and solo == null and config.first_to == 0 and clock <= COUNTED_LOUD and not Duel.is_waiting(self) else 0
 
 
 func _run_clock() -> void:
 	if phase != Phase.PLAY or config.periods == 0:
+		return
+	if config.first_to > 0:
+		# No clock to beat: it shows how long they have been at it.
+		clock += DT
 		return
 	clock = maxf(clock - DT, 0.0)
 	for sit: Fight.Sitting in sitting:
@@ -1159,6 +1197,9 @@ func _catch(g: GoalieState) -> void:
 	if solo != null:
 		held_by = g.team
 		_end_solo(false)
+	elif config.mode == MatchConfig.Mode.DUEL:
+		held_by = g.team
+		Duel.finish(self, "saved")
 	elif config.periods > 0 and count_of(g.team) > 0:
 		_shot_live = false
 		GoalieHold.start(self, g)
@@ -1214,6 +1255,9 @@ func _score_goal(end: int) -> void:
 	if solo != null:
 		_end_solo(team == skaters[solo.shooter].team)
 		return
+	if config.mode == MatchConfig.Mode.DUEL:
+		Duel.goal(self, team)
+		return
 	ref.on_goal(self, team)
 	GoaliePull.forget(self)
 	score[team] += 1
@@ -1222,6 +1266,11 @@ func _score_goal(end: int) -> void:
 	emit(SimEvent.GOAL, puck.pos, puck.last_touch, puck.vel.length(), "", team)
 	_stop_play(_goal_time(), Vector2.ZERO)
 	Celly.begin(self, team)
+
+
+## Whether a shot is on its way that nobody has stopped yet.
+func shot_is_live() -> bool:
+	return _shot_live and puck.carrier == PuckState.NOBODY
 
 
 ## Long enough for the celebration. Practice goes straight on.

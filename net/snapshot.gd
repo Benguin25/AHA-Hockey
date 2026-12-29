@@ -120,6 +120,11 @@ static func _write_calls(p: Packet, sim: MatchSim) -> void:
 				bits |= tries[i] << i
 			p.put_u8(mini(tries.size(), 31))
 			p.put_u32(bits)
+			var men: PackedInt32Array = sim.shootout.men[team]
+			p.put_u8(mini(men.size(), 31))
+			for i: int in mini(men.size(), 31):
+				p.put_u8(men[i])
+		p.put_half(sim.shootout.wait)
 	if sim.fight != null:
 		_write_fight(p, sim.fight)
 
@@ -208,6 +213,10 @@ static func _read_calls(p: Packet, side: Side, n: Snapshot) -> void:
 			var bits: int = p.get_u32()
 			for i: int in mini(count, 31):
 				n.shootout.tries[side.team(team)].append(bits >> i & 1)
+			count = p.get_u8()
+			for i: int in mini(count, 31):
+				n.shootout.men[side.team(team)].append(p.get_u8())
+		n.shootout.wait = p.get_half()
 	if what & 4:
 		n.fight = _read_fight(p, side)
 
@@ -364,7 +373,7 @@ func load_into(sim: MatchSim) -> void:
 	sim.ref.penalties = _copies(penalties)
 	sim.ref.delayed = _copies(delayed)
 	sim.ref.shot_for = shot_for
-	sim.shootout = shootout
+	sim.shootout = shootout.copy() if shootout != null else null
 	sim.star = star
 	sim.celly = celly
 	sim.together = together
