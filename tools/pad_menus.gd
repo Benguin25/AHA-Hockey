@@ -12,6 +12,7 @@ var _failed: int = 0
 
 func _ready() -> void:
 	GameSettings.keep_file = true
+	Online.only_this_pc = true
 	_menu = Menu.new()
 	add_child(_menu)
 	_menu.build(GameSettings.new())
@@ -94,15 +95,7 @@ func _walk() -> void:
 	await _press(JOY_BUTTON_A)
 	_check(_menu.settings.kind == GameSettings.Kind.POND and _menu._page == Menu.Page.TEAMS, "Cross picks the pond")
 	_menu.settings.kind = GameSettings.Kind.MATCH
-	var online: OnlineBoxes = _menu._online_boxes
-	found = _reach(online.steer, func() -> int: return online._at, func(to: int) -> void: online._at = to as OnlineBoxes.Spot)
-	_check(found.size() == OnlineBoxes.Spot.size(), "online: %d of %d" % [found.size(), OnlineBoxes.Spot.size()])
-	for page: InvitePage in [_menu._join]:
-		for inside: bool in [false, true]:
-			page.say("a", "b", "Copy", true, "Other", "", inside)
-			page.open()
-			_ring("invite, friend in: %s" % inside, page._ring)
-	_paste()
+	await _online()
 	var cellies: CellyPage = _menu._cellies
 	found = _reach(cellies.steer, func() -> int: return cellies.at, func(to: int) -> void: cellies.at = to)
 	_check(found.size() == Celly.COUNT + 1, "cellies and Back: %d of %d" % [found.size(), Celly.COUNT + 1])
@@ -240,16 +233,48 @@ func _backs() -> void:
 	_check(_menu._page == Menu.Page.TEAMS, "back from the match settings")
 
 
-func _paste() -> void:
-	var page: InvitePage = _menu._join
-	page.ask("Join", "", "Other", "")
-	page._box.text = "not an invite"
-	page._name_main()
-	_check(page._main.text == "Join", "a new invite can be tried")
-	page._tried = page._box.text
-	page._name_main()
-	_check(page._main.text == "Paste", "after a bad invite he can paste another")
-	page._box.text = ""
+## Host, paste, copy, the name and three friends, and then the lobby and the way in.
+func _online() -> void:
+	_menu.settings.player_name = "ZACH"
+	var online := Online.new(load("res://tuning/net.tres") as NetTuning)
+	online.changed.connect(func() -> void: _menu.show_online(online))
+	_menu.host_opened.connect(online.open_host)
+	_menu.online_closed.connect(func() -> void: online.close())
+	_menu.show_online(online)
+	_menu._show(Menu.Page.ONLINE)
+	for i: int in 3:
+		var who := Friend.new(100 + i)
+		who.name = ["BEN", "MIKE", "BIG TOMMY"][i]
+		who.club = i * 5 + 1
+		who.kept = true
+		_menu._online.phone.book.friends.append(who)
+	_menu.show_online(_menu._online)
+	var page: OnlinePage = _menu._online_page
+	var where := func() -> int: return page._at if page._at != OnlinePage.Spot.FRIENDS else 10 + page._list.at
+	var found: Array = _reach(page.steer, where, func(to: int) -> void:
+		if to >= 10:
+			page._point_at_friend(to - 10)
+		else:
+			page._point_at(to as OnlinePage.Spot))
+	_check(found.size() == 7, "online: %d of 7" % found.size())
+	page._point_at_friend(1)
+	await _press(JOY_BUTTON_X)
+	_check(_menu._online.phone.friends().size() == 3, "one press removes nobody")
+	await _press(JOY_BUTTON_X)
+	_check(_menu._online.phone.friends().size() == 2, "Square twice removes a friend")
+	_menu.host_now()
+	var lobby: LobbyPage = _menu._lobby
+	found = _reach(lobby.steer, func() -> int: return lobby._at, lobby._go_to)
+	_check(found.size() == 4, "lobby: %d of 4" % found.size())
+	_menu.go_back()
+	_check(_menu._page == Menu.Page.ONLINE, "back from the lobby")
+	for way: Online.Way in Online.Way.values():
+		_menu._online.way = way
+		_menu._online.target = _menu._online.phone.book.friends[0]
+		_menu._join.refresh(_menu._online, false)
+		_ring("way in %d" % way, _menu._join._ring)
+	online.quit()
+	_menu.go_back()
 
 
 func _season() -> void:

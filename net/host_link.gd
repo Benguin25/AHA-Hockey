@@ -3,8 +3,6 @@ extends Link
 ## The host's end. His game is the real one: it takes everybody's inputs, one
 ## per tick, and sends back what happened.
 
-## Called a friend, and he is not there or not there any more.
-signal out_of_reach
 ## Somebody on the other side wants this team in this jersey.
 signal friend_picked(team: int, jersey: int)
 
@@ -15,15 +13,7 @@ const NEWS_MSEC: float = 1000.0
 const PATIENCE_MSEC: float = 2500.0
 
 var guests: Array[Guest] = []
-## Why the last one was turned away, if he was.
-var refused: String = ""
-var calling: bool:
-	get:
-		return _call != null
 var side: Side
-## Where the host is calling a friend.
-var _call: Transport
-var _call_code: int = 0
 var _placed: int = 0
 var _changed: bool = false
 var _news_at: float = 0.0
@@ -38,26 +28,11 @@ func open(port: int, bind: String = "*") -> Error:
 	return net.host(port, bind)
 
 
-## A friend whose router opens when the host's does not. Only who calls whom is
-## different. The others can still come in, and the match still runs here.
-func call_friend(by: Transport, addresses: PackedStringArray, port: int, his_code: int) -> Error:
-	refused = ""
-	if _call != null:
-		_call.close()
-	_call = by
-	_call_code = his_code
-	var error: Error = by.join(addresses, port)
-	if error != OK:
-		_call = null
-	return error
-
-
 func poll(now: float) -> void:
 	super.poll(now)
 	net.poll(now)
 	for line: Transport in net.arrivals():
 		guests.append(Guest.new(line, tuning, code))
-	_poll_call(now)
 	for g: Guest in guests.duplicate():
 		_poll_guest(g, now)
 	if myself.in_match and myself.seen and in_replay():
@@ -79,25 +54,6 @@ func poll(now: float) -> void:
 		_changed = true
 	if _changed:
 		_send_people()
-
-
-func _poll_call(now: float) -> void:
-	if _call == null:
-		return
-	_call.poll(now)
-	if _call.state == Transport.State.OPEN:
-		var g := Guest.new(_call, tuning, _call_code)
-		g.called = true
-		guests.append(g)
-		_call = null
-		var p := Packet.new()
-		p.put_u8(Say.KNOCK)
-		p.put_u32(MAGIC)
-		p.put_u32(g.code)
-		g.net.send(p.bytes, true)
-	elif _call.state == Transport.State.CLOSED:
-		_call = null
-		out_of_reach.emit()
 
 
 func _poll_guest(g: Guest, now: float) -> void:
@@ -489,8 +445,6 @@ func _lose(g: Guest, why: String) -> void:
 	guests.erase(g)
 	g.net.drop()
 	if g.person == null:
-		if g.called:
-			out_of_reach.emit()
 		return
 	people.erase(g.person)
 	g.person.in_match = false
@@ -510,7 +464,7 @@ func _greet(g: Guest, p: Packet) -> void:
 	var ticket: int = p.get_u32()
 	var why: String = ""
 	if p.bad or magic != MAGIC or their_code != g.code:
-		why = "That invite is not for this game. Ask for a new one."
+		why = "That code is not for this game. Ask for a new one."
 	elif protocol != PROTOCOL or theirs != version():
 		why = "You have different versions of the game. The host has %s." % version()
 	elif _was_here(ticket) != null:
@@ -519,7 +473,6 @@ func _greet(g: Guest, p: Packet) -> void:
 		why = "Somebody else has your place now."
 	elif people.size() >= MOST_PEOPLE:
 		why = "That game is full. %d can play." % MOST_PEOPLE
-	refused = why
 	if why != "":
 		var no := Packet.new()
 		no.put_u8(Say.REFUSE)
@@ -529,7 +482,6 @@ func _greet(g: Guest, p: Packet) -> void:
 		return
 	g.person = Person.new(_free_place(), _open_side())
 	g.person.ticket = new_code()
-	g.person.door = g.code if g.called else 0
 	# While they pick sides he starts in the middle, like everybody.
 	g.person.seated = all_seated()
 	people.append(g.person)
@@ -584,7 +536,6 @@ func _take_back(g: Guest, who: Person) -> bool:
 		return false
 	var watching: bool = in_replay()
 	g.person = who
-	who.door = g.code if g.called else 0
 	who.begin_match()
 	who.ready = true
 	who.skip = watching
@@ -617,14 +568,9 @@ func leave() -> void:
 			g.net.send(p.bytes, true)
 			g.net.poll(_now)
 		g.net.drop()
-		if g.called:
-			g.net.close()
 	guests.clear()
 	people = [myself]
 	myself.in_match = false
-	if _call != null:
-		_call.close()
-		_call = null
 	net.close()
 
 

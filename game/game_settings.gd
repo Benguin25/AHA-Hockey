@@ -98,6 +98,8 @@ var crowd: int = 7
 var music: int = 7
 var graphics: int = 2
 var fullscreen: bool = true
+## Friends see that your game is open, and can invite you, even while you are not online.
+var seen_online: bool = true
 ## Your team and the other one, as League.CLUBS numbers them.
 var team: int = 0
 var foe: int = 1
@@ -479,6 +481,7 @@ func read() -> void:
 		wear[side] = clampi(_whole(file, "game", "jersey_%d" % side, usual), 0, League.Wear.size() - 1)
 	player_name = clean_name(str(file.get_value("game", "name", player_name)))
 	taught = _yes(file, "game", "taught", taught)
+	seen_online = _yes(file, "game", "seen_online", seen_online)
 	kind = clampi(_whole(file, "game", "kind", kind), 0, Kind.size() - 1) as Kind
 	for i: int in lengths.size():
 		var long: int = _whole(file, "game", "length_%d" % i, lengths[i])
@@ -630,6 +633,7 @@ func write() -> void:
 		file.set_value("game", "jersey_%d" % side, wear[side])
 	file.set_value("game", "name", player_name)
 	file.set_value("game", "taught", taught)
+	file.set_value("game", "seen_online", seen_online)
 	file.set_value("game", "kind", kind)
 	for i: int in lengths.size():
 		file.set_value("game", "length_%d" % i, lengths[i])

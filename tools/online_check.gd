@@ -2,7 +2,7 @@ extends Node
 ## One of two to four real copies of the game playing each other on this PC, with the
 ## computer at the keyboard. tools/online_check.ps1 starts both.
 ## Args after "--": role(host|friend|friend2|friend3) mode(versus|coop) ping leaver(host|friend|crash) folder way people
-## The way "door" makes the host call the first friend with a friend code. The others use the invite.
+## The way "door" makes the host call the first friend with that friend's code. The others use the host's.
 ## Leaver "goals" scores once for each side and prints which camera each screen shows, while everybody mashes a button.
 ## Leaver "drop" breaks the first friend's line without a word, and he has to find his way back by himself.
 ## Leaver "crash" plays to the end, starts another game, and then the friend's dies without a goodbye.
@@ -75,18 +75,15 @@ func _run() -> void:
 	var ticket: String = _folder + ("/invite_all.txt" if _args[0] in ["friend2", "friend3"] and _args[5] == "door" else "/invite.txt")
 	if hosting:
 		_main.menu.mode = Link.Mode.VERSUS if _args[1] == "versus" else Link.Mode.COOP
-		_main.menu.open_host()
 		_main.online.player_name = "HOSTY"
-		_main.menu.host_opened.emit()
-		_main.menu.open_lobby()
-		_main.menu.invite_copied.emit()
+		_main.menu.host_now()
 		await _shot("lobby")
 		if _by_door():
 			while not FileAccess.file_exists(ticket) or FileAccess.get_file_as_string(ticket) == "":
 				await get_tree().process_frame
-			_main.menu.friend_code_pasted.emit(FileAccess.get_file_as_string(ticket))
+			_main.menu.code_pasted.emit(FileAccess.get_file_as_string(ticket))
 		if not _by_door() or _people() > 2:
-			FileAccess.open(_folder + "/invite_all.txt" if _by_door() else ticket, FileAccess.WRITE).store_string(_main.online.invite)
+			FileAccess.open(_folder + "/invite_all.txt" if _by_door() else ticket, FileAccess.WRITE).store_string(_main.online.phone.code)
 		while not _main.online.connected():
 			await get_tree().process_frame
 		await _until(_all_in)
@@ -121,18 +118,19 @@ func _run() -> void:
 	else:
 		_main.menu._show(Menu.Page.ONLINE)
 		await _shot("online")
-		_main.menu.open_join()
+		_main.online.player_name = NAMES[_args[0]]
+		_main.online.looking = true
+		await _until(func() -> bool: return _main.online.phone.code != "")
 		if _by_door():
-			await _shot("before_code")
-			_main.online.player_name = NAMES[_args[0]]
-			_main.menu.friend_code_wanted.emit()
 			await _shot("code")
-			FileAccess.open(ticket, FileAccess.WRITE).store_string(_main.online.invite)
+			FileAccess.open(ticket, FileAccess.WRITE).store_string(_main.online.phone.code)
+			await _until(func() -> bool: return _main.menu._ring.visible)
+			await _shot("invited")
+			_main.menu._answer_ring(true)
 		while not _by_door() and not FileAccess.file_exists(ticket) or FileAccess.get_file_as_string(ticket) == "":
 			await get_tree().process_frame
-		_main.online.player_name = NAMES[_args[0]]
 		if not _by_door():
-			_main.menu.invite_pasted.emit(FileAccess.get_file_as_string(ticket))
+			_main.menu.paste(FileAccess.get_file_as_string(ticket))
 		await _shot("joining")
 		await _until(func() -> bool: return _main.online.setup() != null and _main.online.friend_name().begins_with("HOSTY"))
 		await get_tree().create_timer(0.4).timeout
@@ -233,22 +231,26 @@ func _drop(hosting: bool) -> void:
 	if _args[0] == "friend":
 		# As if somebody pulled the cable: nothing goes out any more, not even a goodbye.
 		var shots_before: int = _main.stats.passes[0] + _main.stats.passes[1]
-		var dead: BadNet = _main.online.join.net as BadNet
-		if dead.inner is EnetTransport:
-			(dead.inner as EnetTransport)._nets.clear()
-			(dead.inner as EnetTransport)._mine.state = Transport.State.CLOSED
-		dead.inner.state = Transport.State.CLOSED
-		var port: int = _main.online._way.port if _main.online._way != null else 0
-		if port > 0:
-			# Nobody answers for a while.
-			_main.online._way.port = 9
+		var phone: Phone = _main.online.phone
+		var host: Friend = _main.online.target
+		var where: PackedStringArray = host.addresses
+		if host.line is EnetTransport:
+			(host.line as EnetTransport)._nets.clear()
+			(host.line as EnetTransport)._mine.state = Transport.State.CLOSED
+		else:
+			(host.line as EnetTransport.Line)._peer.reset()
+		host.line.state = Transport.State.CLOSED
+		# Nobody answers for a while, neither here nor there.
+		host.addresses = ["127.0.0.9"]
+		var key: int = phone.book.key
+		phone.book.key = 1
 		await _until(func() -> bool: return _main._demo)
 		await get_tree().create_timer(0.3).timeout
 		await _shot("on_the_way")
 		print("friend: %s | %s" % [_main.menu._join._title.text, _main.online.status.replace("\n", " ")])
-		if port > 0:
-			await get_tree().create_timer(11.0).timeout
-			_main.online._way.port = port
+		await get_tree().create_timer(11.0).timeout
+		phone.book.key = key
+		host.addresses = where
 		await _until(func() -> bool: return not _main._demo)
 		print("friend: back after %.1f s, passes counted %d and now %d" % [(Time.get_ticks_msec() - since) / 1000.0, shots_before, _main.stats.passes[0] + _main.stats.passes[1]])
 	else:

@@ -12,10 +12,15 @@ var address: String = ""
 var done: bool = false
 var _port: int = 0
 var _thread: Thread
+## The router that opened it, so closing it again takes no search.
+var _router: UPNP
+## Given up while their router was still thinking.
+static var _late: Array[PortOpener] = []
 
 
 func open(port: int) -> void:
 	_port = port
+	done = false
 	_thread = Thread.new()
 	_thread.start(_ask.bind(port))
 
@@ -33,15 +38,35 @@ func close() -> void:
 	if _thread != null:
 		address = String(_thread.wait_to_finish())
 		_thread = null
-	if address != "":
-		address = ""
-		_thread = Thread.new()
-		_thread.start(_undo.bind(_port))
-		_thread.wait_to_finish()
-		_thread = null
+	if address != "" and _router != null:
+		_router.delete_port_mapping(_port, "UDP")
+	address = ""
+	_router = null
 
 
-static func _ask(port: int) -> String:
+## The same without waiting for a router that is still thinking.
+func close_later() -> void:
+	if _thread != null and _thread.is_alive():
+		_late.append(self)
+	else:
+		close()
+
+
+static func mind_late() -> void:
+	for one: PortOpener in _late.duplicate():
+		if not one._thread.is_alive():
+			_late.erase(one)
+			one.close()
+
+
+static func finish_late() -> void:
+	for one: PortOpener in _late:
+		one.close()
+	_late.clear()
+
+
+## On the thread. The router is only looked at from outside once this is over.
+func _ask(port: int) -> String:
 	var router := UPNP.new()
 	if router.discover(WAIT_MSEC) != UPNP.UPNP_RESULT_SUCCESS or router.get_gateway() == null:
 		return ""
@@ -56,13 +81,8 @@ static func _ask(port: int) -> String:
 	var outside: String = router.query_external_address()
 	# Behind a second router, or a provider that shares one address between houses,
 	# the opened port leads nowhere.
-	if not outside.is_valid_ip_address() or Invite.is_private(outside) or Invite.is_tailscale(outside):
+	if not outside.is_valid_ip_address() or ":" in outside or Invite.is_private(outside) or Invite.is_tailscale(outside):
 		router.delete_port_mapping(port, "UDP")
 		return ""
+	_router = router
 	return outside
-
-
-static func _undo(port: int) -> void:
-	var router := UPNP.new()
-	if router.discover(WAIT_MSEC) == UPNP.UPNP_RESULT_SUCCESS and router.get_gateway() != null:
-		router.delete_port_mapping(port, "UDP")

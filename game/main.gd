@@ -182,7 +182,7 @@ func _ready() -> void:
 	_sim_tuning = TuningStore.load_tuning(SIM_FILE) as SimTuning
 	_camera_tuning = TuningStore.load_tuning(CAMERA_FILE) as CameraTuning
 	_net_tuning = TuningStore.load_tuning(NET_FILE) as NetTuning
-	online = Online.new(_net_tuning)
+	online = Online.new(_net_tuning, FriendBook.open())
 	light = ArenaLight.new()
 	add_child(light)
 	_preview = AimPreview.new()
@@ -267,7 +267,6 @@ func _ready() -> void:
 		if _rematch and online.can_start():
 			# Not from inside the message that said so.
 			_start_as_host.call_deferred())
-	menu.invite_copied.connect(func() -> void: online.mark_invited())
 	menu.ready_pressed.connect(_toggle_ready)
 	menu.lobby_opened.connect(_open_lobby)
 	menu.host_opened.connect(func() -> void:
@@ -281,9 +280,15 @@ func _ready() -> void:
 				if _demo:
 					menu.friend_picked(team, jersey)))
 	online.join_made.connect(_listen_to_host)
-	menu.invite_pasted.connect(func(words: String) -> void: online.open_join(words))
-	menu.friend_code_wanted.connect(func() -> void: online.open_door())
-	menu.friend_code_pasted.connect(func(words: String) -> void: online.call_friend(words))
+	menu.code_pasted.connect(func(words: String) -> void:
+		if online.host != null:
+			online.fetch(words)
+		else:
+			online.open_join(words))
+	online.lobby_wanted.connect(func() -> void:
+		if not _demo:
+			_open_main_menu()
+		menu.host_now())
 	menu.host_started.connect(_start_as_host)
 	menu.online_closed.connect(func() -> void: online.close())
 	menu.show_online(online)
@@ -343,6 +348,8 @@ func _use_settings() -> void:
 	online.player_name = settings.player_name
 	online.star = settings.star()
 	online.club = settings.team
+	# Tools and tests put this scene inside their own, and those stay off the network.
+	online.always_on = settings.seen_online and settings.player_name != GameSettings.NO_NAME and get_tree().current_scene == self and DisplayServer.get_name() != "headless"
 	_propose()
 	_name_keys()
 	_keys.cellies = settings.cellies
@@ -1032,6 +1039,7 @@ func _build_players() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	online.playing = not _demo
 	online.poll()
 	if opening != null or _thaw_at > 0 or _ice_show != null and not online.connected():
 		return
@@ -2472,5 +2480,5 @@ func _build_world(rink: RinkSpec, players: int) -> void:
 
 func _notification(what: int) -> void:
 	# Say goodbye, and close the router's port again.
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and online != null:
-		online.close()
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_EXIT_TREE] and online != null:
+		online.quit()

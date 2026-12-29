@@ -154,12 +154,8 @@ func test_lobby_names_ready_and_changes() -> void:
 	var a := Online.new(t)
 	var b := Online.new(t)
 	a.host = HostLink.new(hall, t)
-	check(a.status_there() == "OPEN", "an empty spot is " + a.status_there())
-	a.mark_invited()
-	check(a.status_there() == "INVITED", "after copying it is " + a.status_there())
 	b.join = JoinLink.new(hall.let_in(), t)
 	a.host.poll(0.0)
-	check(a.status_there() == "JOINING", "on his way in he is " + a.status_there())
 	a.host.name_here = "ANNA"
 	b.join.name_here = "a very\nlong name indeed"
 	a.host.propose(LobbySetup.new())
@@ -170,10 +166,10 @@ func test_lobby_names_ready_and_changes() -> void:
 	talk.call()
 	check(b.friend_name() == "ANNA" and a.friend_name() == "A VERYLONG", "names are %s and %s" % [b.friend_name(), a.friend_name()])
 	check(b.setup().same(a.setup()), "the friend sees another setup")
-	check(a.status_there() == "NOT READY" and b.status_there() == "READY" and not a.can_start(), "wrong before he is ready")
+	check(_there(a) == "NOT READY" and _there(b) == "READY" and not a.can_start(), "wrong before he is ready")
 	b.join.set_stage(Link.Stage.READY)
 	talk.call()
-	check(a.can_start() and a.status_there() == "READY", "ready did not arrive")
+	check(a.can_start() and _there(a) == "READY", "ready did not arrive")
 	# He pressed READY just before he saw the change, so it does not count.
 	b.join.set_stage(Link.Stage.LOBBY)
 	b.join.set_stage(Link.Stage.READY)
@@ -191,18 +187,18 @@ func test_lobby_names_ready_and_changes() -> void:
 	talk.call()
 	a.host.start_match(League.Matchup.new(), 4, 1, 0, 0, other.rules, GameSettings.config_for(4, other.rules), load("res://tuning/sim.tres") as SimTuning)
 	talk.call()
-	check(a.status_there() == "LOADING" and b.status_there() == "LOADING", "not loading but " + a.status_there())
+	check(_there(a) == "LOADING" and _there(b) == "LOADING", "not loading but " + _there(a))
 	b.join.set_ready()
 	a.host.set_ready()
 	talk.call()
-	check(a.status_there() == "PLAYING" and b.status_there() == "PLAYING", "not playing but " + a.status_there())
+	check(_there(a) == "PLAYING" and _there(b) == "PLAYING", "not playing but " + _there(a))
 	b.join.set_stage(Link.Stage.RESULTS)
 	talk.call()
-	check(a.status_there() == "AFTER GAME", "after the game he is " + a.status_there())
+	check(_there(a) == "AFTER GAME", "after the game he is " + _there(a))
 	a.back_to_lobby()
 	b.back_to_lobby()
 	talk.call()
-	check(a.status_there() == "NOT READY" and b.status_there() == "READY", "back in the lobby he is " + a.status_there())
+	check(_there(a) == "NOT READY" and _there(b) == "READY", "back in the lobby he is " + _there(a))
 
 
 func test_the_friend_picks_his_own_team_and_jersey() -> void:
@@ -262,37 +258,9 @@ func test_the_friend_picks_his_own_team_and_jersey() -> void:
 	a.friend_picked.disconnect(heard)
 
 
-## Over the real connection, on this PC only.
-func test_friend_leaves_the_lobby_and_comes_back_on_the_same_invite() -> void:
-	var t: NetTuning = load("res://tuning/net.tres") as NetTuning
-	Online.only_this_pc = true
-	var a := Online.new(t)
-	a.open_host()
-	check(a.invite != "", "no invite")
-	a.host.propose(LobbySetup.new())
-	a.mark_invited()
-	for round_number: int in 2:
-		var b := Online.new(t)
-		b.player_name = "BUDDY"
-		b.open_join(a.invite)
-		_wait_for([a, b], func() -> bool: return a.status_there() == "NOT READY")
-		check(a.status_there() == "NOT READY" and a.friend_name() == "BUDDY", "visit %d: he is %s" % [round_number, a.status_there()])
-		b.join.set_stage(Link.Stage.READY)
-		_wait_for([a, b], a.can_start)
-		check(a.can_start(), "visit %d: ready did not count" % round_number)
-		b.close()
-		_wait_for([a, b], func() -> bool: return a.status_there() == "LEFT")
-		check(a.status_there() == "LEFT" and not a.can_start(), "visit %d: after leaving he is %s" % [round_number, a.status_there()])
-	a.close()
-
-
-func _wait_for(both: Array[Online], done: Callable) -> void:
-	for i: int in 600:
-		for one: Online in both:
-			one.poll()
-		if done.call():
-			return
-		OS.delay_msec(5)
+## What the first of the others is doing.
+func _there(one: Online) -> String:
+	return one.link().others()[0].status()
 
 
 func test_wrong_code_or_version_is_refused() -> void:
@@ -367,57 +335,6 @@ func test_two_ends_meet_over_enet() -> void:
 		OS.delay_msec(5)
 	check(line != null and line.state == Transport.State.CLOSED and a.state == Transport.State.OPENING, "the host did not notice him leave")
 	a.close()
-
-
-## The host's router stays shut, so he calls the friend. The match is still his.
-func test_the_host_can_call_a_friend_with_his_code() -> void:
-	var t: NetTuning = load("res://tuning/net.tres") as NetTuning
-	Online.only_this_pc = true
-	var a := Online.new(t)
-	a.open_host()
-	a.host.propose(LobbySetup.new())
-	var own: String = a.invite
-	a.call_friend(own)
-	check(not a.host.calling, "called himself with his own invite")
-	for round_number: int in 2:
-		var b := Online.new(t)
-		b.player_name = "BUDDY"
-		b.open_door()
-		check(b.invite.begins_with(Invite.FRIEND_START), "no friend code: %s" % b.invite)
-		a.call_friend(b.invite)
-		_wait_for([a, b], func() -> bool: return a.status_there() == "NOT READY")
-		check(a.friend_name() == "BUDDY" and b.connected(), "visit %d: he is %s, '%s'" % [round_number, a.status_there(), a.status])
-		b.join.set_stage(Link.Stage.READY)
-		_wait_for([a, b], a.can_start)
-		check(a.can_start(), "visit %d: ready did not count" % round_number)
-		b.close()
-		_wait_for([a, b], func() -> bool: return a.host.guests.is_empty())
-		check(not a.connected() and not a.host.calling and a.status.contains("left"), "after he left: '%s'" % a.status)
-	# His own invite works again afterwards.
-	var c := Online.new(t)
-	c.open_join(own)
-	_wait_for([a, c], a.connected)
-	check(a.connected(), "nobody can join the ordinary way any more")
-	c.close()
-	a.close()
-
-
-func test_a_stranger_at_the_friends_door_hears_nothing() -> void:
-	for right: bool in [false, true]:
-		var ends: Array[LoopTransport] = LoopTransport.pair()
-		var friend := JoinLink.new(ends[1], load("res://tuning/net.tres") as NetTuning)
-		friend.waiting = true
-		friend.code = 5
-		friend.poll(0.0)
-		check(ends[0].receive().is_empty(), "he spoke before anybody knocked")
-		var knock := Packet.new()
-		knock.put_u8(Link.Say.KNOCK)
-		knock.put_u32(Link.MAGIC)
-		knock.put_u32(5 if right else 6)
-		ends[0].send(knock.bytes, true)
-		friend.poll(16.0)
-		check(ends[0].receive().size() == int(right), "wrong answer to a %s code" % right)
-		check((ends[1].state == Transport.State.OPEN) == right, "a wrong code was not dropped")
 
 
 func test_connection_is_judged_by_its_gaps() -> void:

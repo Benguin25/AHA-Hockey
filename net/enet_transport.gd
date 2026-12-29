@@ -4,8 +4,8 @@ extends Transport
 ## and through an opened router port: only the address differs.
 
 const CHANNELS: int = 2
-## More than can play, so somebody can come back before we noticed that he was gone.
-const SLOTS: int = 8
+## One for every friend, and some to spare.
+const SLOTS: int = 64
 const GIVE_UP_MSEC: int = 8000
 
 
@@ -62,6 +62,9 @@ var _hosting: bool = false
 var _lines: Dictionary[ENetPacketPeer, Line] = {}
 var _came: Array[Transport] = []
 var _mine: Line
+## Joiner: where each of them calls, and the address that answered.
+var _where: Dictionary[ENetConnection, String] = {}
+var answered: String = ""
 
 
 func host(port: int, bind: String = "*") -> Error:
@@ -83,6 +86,7 @@ func join(addresses: PackedStringArray, port: int) -> Error:
 		var net := ENetConnection.new()
 		if net.create_host(1, CHANNELS) == OK and net.connect_to_host(address, port, CHANNELS) != null:
 			_nets.append(net)
+			_where[net] = address
 	if _nets.is_empty():
 		return ERR_CANT_CONNECT
 	state = State.OPENING
@@ -153,11 +157,12 @@ func close() -> void:
 		line.state = State.CLOSED
 	for net: ENetConnection in _nets:
 		for other: ENetPacketPeer in net.get_peers():
-			if other.get_state() == ENetPacketPeer.STATE_CONNECTED:
+			if other.get_state() != ENetPacketPeer.STATE_DISCONNECTED:
 				other.peer_disconnect_now()
 		net.flush()
 		net.destroy()
 	_nets.clear()
+	_where.clear()
 	_lines.clear()
 	_came.clear()
 	_mine = null
@@ -182,8 +187,10 @@ func _meet(who: ENetPacketPeer, net: ENetConnection) -> void:
 		_came.append(line)
 		return
 	_mine = line
+	answered = _where.get(net, "")
 	state = State.OPEN
 	for other: ENetConnection in _nets:
 		if other != net:
 			other.destroy()
 	_nets = [net]
+	_where.clear()

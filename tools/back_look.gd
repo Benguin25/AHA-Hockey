@@ -16,13 +16,14 @@ func _ready() -> void:
 	way.port = 9
 	way.code = 5
 	main.online.open_join(way.to_text())
+	main.online.target.name = "ZACH"
+	main.online.join = main.online._new_join(LoopTransport.pair()[0])
 	main.online.join.myself.ticket = 7
-	main.online.join.host_person().name = "ZACH"
 	main.online.go_back("The connection to the host was lost.")
 	await get_tree().create_timer(1.0).timeout
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("res://screenshots/back.png")
 	print("returning %s: %s" % [main.online.returning(), main.online.status])
-	main.menu._join.other_pressed.emit()
+	main.menu._join.back_pressed.emit()
 	print("stopped: returning %s, link %s" % [main.online.returning(), main.online.link()])
 	get_tree().quit()

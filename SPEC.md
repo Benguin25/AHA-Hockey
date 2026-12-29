@@ -254,7 +254,10 @@ Under PLAY and online there are also:
 
 ## 13. Online
 
-- One player hosts from inside the game and up to three others join with the same invite. No server to pay for.
+- One player hosts from inside the game and up to three others join. No server to pay for.
+- Everybody has one code. Pasting a friend's joins that friend, or invites them if you are in your own lobby. Whoever's lobby it is hosts.
+- Friends you played with once are saved on your PC. You see who is online, and invite or join them with one press.
+- Whenever something loads or connects, something turns on the screen.
 - First a lobby where everybody's man stands on the ice, then the rules (everybody sees them, the host changes them), then the sides. The host goes on when all are ready.
 - They will be in different houses, so home routers are in the way. The connection method must be free and must be proven with a real two-house test. See `INSTRUCTIONS.md`, milestone 5.
 - The host runs the real game. Every joining player's own skater must still respond instantly on his screen, and one bad connection must not slow anybody else.

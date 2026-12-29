@@ -48,8 +48,6 @@ class Offer:
 
 ## The player you made, who comes along. Null for none.
 var star: CreatedPlayer
-## The host calls us, because his router stays shut and ours does not.
-var waiting: bool = false
 var side: Side
 var line: LineQuality
 var playback: Playback
@@ -74,13 +72,10 @@ var _reader := PressReader.new()
 var _fresh: Snapshot
 ## The host let us in.
 var _in: bool = false
-## Where we wait for the host to call.
-var _door: Transport
 var _said_hello: bool = false
 var _again: bool = false
 ## The host said goodbye himself, so there is nothing to go back to.
 var told_bye: bool = false
-var _met_at: float = -1.0
 ## Already told why it did not work out.
 var _over: bool = false
 var _foretold: Array[SimEvent] = []
@@ -120,48 +115,18 @@ func open(addresses: PackedStringArray, port: int) -> Error:
 	return net.join(addresses, port)
 
 
-## Waits for the host to call. The match still runs on his PC.
-func open_door(port: int, bind: String = "*") -> Error:
-	waiting = true
-	_door = net
-	return net.host(port, bind)
-
-
 func poll(now: float) -> void:
 	super.poll(now)
-	if _door != null:
-		_open_up(now)
-	if net != _door:
-		net.poll(now)
-		_listen(now)
+	net.poll(now)
+	_listen(now)
 	if _in and net.state != Transport.State.OPEN:
 		_lose("The connection to the host was lost.")
 	line.step(now, ping(), playing() and not paused() and not in_replay() and not resting() and myself.stage == Stage.PLAYING)
-	if waiting and not _in:
-		# Our port is open to anybody, so nobody hears from us before he knocks right.
-		if net == _door or net.state != Transport.State.OPEN:
-			net = _door
-			_met_at = -1.0
-			_said_hello = false
-		elif _met_at < 0.0:
-			_met_at = now
-		elif now - _met_at > HELLO_MSEC:
-			net.drop()
-	elif net.state == Transport.State.OPEN and not _said_hello:
+	if net.state == Transport.State.OPEN and not _said_hello:
 		_say_hello()
 	elif net.state == Transport.State.CLOSED and not _in and not _over:
 		_over = true
 		failed.emit(NOBODY)
-
-
-## One at a time comes in through our own door.
-func _open_up(now: float) -> void:
-	_door.poll(now)
-	for came: Transport in _door.arrivals():
-		if net == _door:
-			net = came
-		else:
-			came.drop()
 
 
 func _listen(now: float) -> void:
@@ -194,8 +159,6 @@ func leave() -> void:
 	_let_go()
 	net.drop()
 	net.close()
-	if _door != null:
-		_door.close()
 
 
 func _let_go() -> void:
@@ -497,13 +460,6 @@ func _send_input() -> void:
 
 func _hear(what: int, p: Packet) -> void:
 	match what:
-		Say.KNOCK:
-			if waiting and not _in and not _said_hello:
-				if p.get_u32() == MAGIC and p.get_u32() == code and not p.bad:
-					_say_hello()
-				else:
-					net.drop()
-			return
 		Say.WELCOME:
 			if not _in and _said_hello and not _over:
 				var place: int = p.get_u8()

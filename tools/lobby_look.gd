@@ -65,6 +65,7 @@ func _pal(i: int, invite: String) -> Online:
 	var made := Online.new(_t)
 	made.player_name = NAMES[i]
 	made.club = [1, 5, 9][i]
+	made.looking = true
 	made.open_join(invite)
 	_pals.append(made)
 	return made
@@ -78,12 +79,12 @@ func _as_host() -> void:
 	_menu._asker._field.text = "zach"
 	_menu._asker.accept()
 	_is(_main.settings.player_name == "ZACH" and not _menu._asker.visible, "it is kept")
-	_menu._online_boxes.host_chosen.emit()
+	_menu._online_page.host_chosen.emit()
 	await _wait(0.3)
 	_is(_menu._page == Menu.Page.LOBBY and not _menu._lobby.can_go(), "hosting opens the lobby")
 	await _shot("lobby_alone")
 	for i: int in 3:
-		_pal(i, _main.online.invite)
+		_pal(i, _main.online.phone.code)
 		await _wait(0.4)
 	_is(_main.online.link().people.size() == 4, "all are in")
 	_pals[0].join.set_stage(Link.Stage.READY)
@@ -91,7 +92,7 @@ func _as_host() -> void:
 	await _wait(0.8)
 	_is(not _menu._lobby.can_go(), "no start before all are ready")
 	await _shot("lobby_four")
-	_menu._lobby.steer(Vector2i.DOWN)
+	_menu._lobby.steer(Vector2i.RIGHT)
 	for pal: Online in _pals:
 		pal.join.set_stage(Link.Stage.READY)
 	await _wait(1.0)
@@ -136,8 +137,7 @@ func _as_friend() -> void:
 	host.host.propose(setup)
 	_menu._open_box(MenuBoxes.Box.ONLINE)
 	_is(not _menu._asker.visible, "it knows his name")
-	_menu.open_join()
-	_menu.invite_pasted.emit(host.invite)
+	_menu.paste(host.phone.code)
 	await _wait(0.8)
 	_is(_menu._page == Menu.Page.LOBBY, "he is in the lobby")
 	_menu._lobby.accept()

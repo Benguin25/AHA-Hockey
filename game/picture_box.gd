@@ -43,6 +43,16 @@ func build(words: String, picture: String, box: Rect2, letters: int, help: Strin
 	button.pressed.connect(func() -> void: pressed.emit())
 
 
+## A wide box cuts a lot off a tall picture: this is how far down it starts, 0 to 1.
+func show_from(top: float) -> void:
+	var whole: Texture2D = _photo.texture
+	var cut := AtlasTexture.new()
+	cut.atlas = whole
+	var high: float = whole.get_width() * size.y / size.x
+	cut.region = Rect2(0, minf(top * whole.get_height(), whole.get_height() - high), whole.get_width(), high)
+	_photo.texture = cut
+
+
 func light(on: bool, at_once: bool = false) -> void:
 	z_index = 1 if on else 0
 	_edge.visible = on

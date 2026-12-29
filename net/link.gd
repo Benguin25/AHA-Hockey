@@ -20,7 +20,7 @@ signal rest_called
 ## A name, a side, a status or what the host picked is different now.
 signal lobby_changed
 
-enum Say { HELLO, WELCOME, REFUSE, START, READY, INPUT, SNAPSHOT, PAUSE, BYE, SETUP, STAGE, REPLAY, SEEN, SKIP, KNOCK, PICK, GUEST, PEOPLE, SIDE, REST, LOOKS }
+enum Say { HELLO, WELCOME, REFUSE, START, READY, INPUT, SNAPSHOT, PAUSE, BYE, SETUP, STAGE, REPLAY, SEEN, SKIP, PICK, GUEST, PEOPLE, SIDE, REST, LOOKS }
 ## Where somebody is. Loading and paused follow from the match itself.
 enum Stage { LOBBY, READY, PLAYING, RESULTS }
 ## Whether anybody plays against the host.
@@ -29,14 +29,13 @@ enum Mode { VERSUS, COOP }
 const STREAMS: Array[int] = [Say.INPUT, Say.SNAPSHOT]
 ## The host and his friends.
 const MOST_PEOPLE: int = 4
+## The first of the ports we may wait at: see Phone.
 const PORT: int = 24816
-## Where a friend waits when the host is the one who calls.
-const FRIEND_PORT: int = 24817
 ## Whoever connects and does not say the right thing is dropped after this.
 const HELLO_MSEC: float = 4000.0
 ## Change this whenever messages or rules change, so two different versions
 ## never try to play each other.
-const PROTOCOL: int = 33
+const PROTOCOL: int = 34
 ## Between the two halves: he has no side yet.
 const MIDDLE: int = 2
 const NOBODY: String = "Could not reach the host's game."
@@ -44,7 +43,7 @@ const MAGIC: int = 0x41484121
 
 var net: Transport
 var tuning: NetTuning
-## From the invite or the friend code. Whoever does not know it stays out.
+## The host's own code. Whoever does not know it stays out.
 var code: int = 0
 ## Counts matches, so late messages from the last one are ignored.
 var match_number: int = 0

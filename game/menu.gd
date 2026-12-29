@@ -26,12 +26,10 @@ signal heard(sound: String, loudness: float)
 signal settings_changed
 signal host_opened
 signal host_started
-signal invite_copied
 signal ready_pressed
-signal friend_code_wanted
-signal friend_code_pasted(words: String)
 signal lobby_opened
-signal invite_pasted(words: String)
+## A friend's code, to join him with or, in your lobby, to invite him with.
+signal code_pasted(words: String)
 signal online_closed
 
 ## LOBBY is where everybody in an online game meets. SHARED is the match settings of a game with a friend, and RULES is where the
@@ -95,11 +93,15 @@ var _controls: ControlsPage
 var _pause: PauseList
 var _period: PeriodPage
 var _result: ResultPage
-var _online_boxes: OnlineBoxes
+var _online_page: OnlinePage
 var _lobby: LobbyPage
 ## Asks for your name, on top of any screen.
 var _asker: NameBox
-var _join: InvitePage
+var _join: ConnectPage
+## A friend who wants something, on top of everything.
+var _ring: RingCard
+## Your code was copied since this page came up.
+var _copied: bool = false
 var _men: MenuMen
 var _cellies: CellyPage
 var _roster: RosterPage
@@ -152,6 +154,15 @@ func build(p_settings: GameSettings) -> void:
 	_asker.z_index = 10
 	_asker.clicked.connect(func() -> void: clicked.emit())
 	_asker.named.connect(_take_name)
+	_asker.closed.connect(func() -> void:
+		# Friends have to know who you are.
+		if _page == Page.ONLINE and settings.player_name == GameSettings.NO_NAME:
+			_show(Page.MAIN))
+	_ring = RingCard.new()
+	add_child(_ring)
+	_ring.build()
+	_ring.z_index = 11
+	_ring.said.connect(_answer_ring)
 	visibility_changed.connect(_on_shown)
 	_refresh()
 
@@ -235,7 +246,10 @@ func go_back() -> bool:
 		Page.PRO:
 			if not _pro.end_show():
 				_show(Page.MAIN)
-		Page.ONLINE, Page.PLAYERS:
+		Page.ONLINE:
+			online_closed.emit()
+			_show(Page.MAIN)
+		Page.PLAYERS:
 			_show(Page.MAIN)
 		Page.CREATOR:
 			if not _creator.go_back():
@@ -258,7 +272,7 @@ func go_back() -> bool:
 			open_lobby()
 		Page.LOBBY, Page.JOIN, Page.RULES:
 			online_closed.emit()
-			_show(Page.ONLINE)
+			_open_online()
 		_:
 			return false
 	return true
@@ -286,6 +300,7 @@ func can_resume() -> bool:
 func _show(page: Page) -> void:
 	if page != _page:
 		_drop_pictures()
+		_copied = false
 	_page = page
 	visible = true
 	_rest_the_game()
@@ -293,8 +308,9 @@ func _show(page: Page) -> void:
 		_pages[i].visible = i == page
 	if page == Page.PAUSE:
 		_pause.open()
-	if page == Page.JOIN:
-		_join.open()
+	if _online != null:
+		_online.looking = page in [Page.ONLINE, Page.JOIN]
+		_show_ring()
 
 
 ## Nothing is drawn in the arena while a menu covers it.
@@ -305,6 +321,8 @@ func _rest_the_game() -> void:
 ## The pictures are big, so they only stay in memory while they are looked at.
 func _on_shown() -> void:
 	_rest_the_game()
+	if _online != null:
+		_show_ring()
 	if not visible:
 		_drop_pictures()
 	elif _page == Page.TEAMS:
@@ -374,6 +392,9 @@ func _take_pad(event: InputEvent) -> bool:
 		Pad.ACCEPT:
 			_front().call(&"accept")
 			return true
+	if _ring.visible and button.button_index in [JOY_BUTTON_Y, JOY_BUTTON_X]:
+		_answer_ring(button.button_index == JOY_BUTTON_Y)
+		return true
 	if _asker.visible:
 		return false
 	match button.button_index:
@@ -391,7 +412,7 @@ func _take_pad(event: InputEvent) -> bool:
 				_lobby.paste_code()
 			return true
 		JOY_BUTTON_X:
-			if _page in [Page.TEAMS, Page.CREATOR]:
+			if _page in [Page.TEAMS, Page.CREATOR, Page.ONLINE]:
 				_screens[_page].call(&"press_square")
 			elif _page == Page.LOBBY:
 				_lobby.copy()
@@ -426,8 +447,9 @@ func name_keys() -> void:
 	_creator.name_keys()
 	_roster.name_keys()
 	_period.name_keys()
-	_join.name_keys()
+	_online_page.name_keys()
 	_lobby.name_keys()
+	_show_ring()
 	for screen: Control in _screens:
 		if screen is SettingsPage:
 			(screen as SettingsPage).name_keys()
@@ -455,8 +477,25 @@ func _input(event: InputEvent) -> void:
 		_teams.roll(-1 if wheel.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 		get_viewport().set_input_as_handled()
 		return
+	if wheel != null and wheel.pressed and _page in [Page.ONLINE, Page.LOBBY] and wheel.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_screens[_page].call(&"roll", -1 if wheel.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+		get_viewport().set_input_as_handled()
+		return
 	var key := event as InputEventKey
 	if key == null or not key.pressed:
+		return
+	if _ring.visible and key.physical_keycode in [KEY_Y, KEY_X]:
+		if not key.echo:
+			_answer_ring(key.physical_keycode == KEY_Y)
+		get_viewport().set_input_as_handled()
+		return
+	if _page == Page.ONLINE and not _asker.visible and (key.physical_keycode == KEY_X or key.is_action_pressed(&"ui_paste")):
+		if not key.echo:
+			if key.physical_keycode == KEY_X:
+				_online_page.press_square()
+			else:
+				_paste_code()
+		get_viewport().set_input_as_handled()
 		return
 	if _page == Page.LOBBY and not _asker.visible and key.physical_keycode in [KEY_N, KEY_C, KEY_V]:
 		if not key.echo:
@@ -767,6 +806,11 @@ func _build_settings() -> void:
 			func() -> int: return int(settings.auto_shooter), func(to: int) -> void:
 				settings.auto_shooter = to == 1
 				_changed(), 0, ["I pick", "Best one"])]
+	var together: Array[SettingsPage.Row] = [
+		SettingsPage.Row.choice("Friends see you", "online", "Friends see when your game is open and can invite you. Your router keeps a door open for that. When off, only while you are on the Online page.",
+			func() -> int: return int(settings.seen_online), func(to: int) -> void:
+				settings.seen_online = to == 1
+				_changed(), 1, ["Off", "On"])]
 	var about: Array[SettingsPage.Row] = [
 		SettingsPage.Row.opens("Credits", "versus", "Who made the songs and the sounds.", func() -> void: _show(Page.CREDITS))]
 	_cellies = CellyPage.new()
@@ -775,7 +819,7 @@ func _build_settings() -> void:
 	_cellies.clicked.connect(func() -> void: clicked.emit())
 	_cellies.finished.connect(func() -> void: go_back())
 	_settings_list = _list(Page.SETTINGS, "Settings", [SettingsPage.Section.new("Sound", sound), SettingsPage.Section.new("Picture", picture),
-		SettingsPage.Section.new("Controls", controls), SettingsPage.Section.new("About", about)])
+		SettingsPage.Section.new("Controls", controls), SettingsPage.Section.new("Online", together), SettingsPage.Section.new("About", about)])
 
 
 ## A screen of settings. With presets it needs to know whose.
@@ -1004,29 +1048,42 @@ func _build_result() -> void:
 ## Everybody meets in the lobby. When all are ready the host sets the rules while the others
 ## watch, and then they all pick sides and teams.
 func _build_online() -> void:
-	_online_boxes = OnlineBoxes.new()
-	_fill(Page.ONLINE, _online_boxes)
-	_online_boxes.build(settings.player_name)
-	_online_boxes.name_changed.connect(func(name: String) -> void:
-		settings.player_name = name
-		_changed())
-	_online_boxes.back_chosen.connect(_click_back)
-	_online_boxes.host_chosen.connect(func() -> void:
+	_online_page = OnlinePage.new()
+	_fill(Page.ONLINE, _online_page)
+	_online_page.build()
+	_online_page.back_chosen.connect(_click_back)
+	_online_page.host_chosen.connect(func() -> void:
 		clicked.emit()
-		open_host()
-		host_opened.emit()
-		open_lobby())
-	_online_boxes.join_chosen.connect(func() -> void:
+		host_now())
+	_online_page.pasted.connect(_paste_code)
+	_online_page.copy_pressed.connect(_copy_code)
+	_online_page.name_pressed.connect(func() -> void:
 		clicked.emit()
-		open_join())
+		_ask_name("Your name"))
+	_online_page.friend_pressed.connect(func(who: Friend) -> void:
+		clicked.emit()
+		if who.can_be_joined():
+			join_friend(who)
+		else:
+			host_now()
+			_online.invite(who))
+	_online_page.friend_removed.connect(func(who: Friend) -> void:
+		clicked.emit()
+		_online.phone.remove(who))
 	_lobby = LobbyPage.new()
 	_fill(Page.LOBBY, _lobby)
 	_lobby.build()
 	_lobby.back_pressed.connect(_click_back)
-	_lobby.invite_pressed.connect(_copy_invite)
+	_lobby.copy_pressed.connect(_copy_code)
 	_lobby.code_pressed.connect(func() -> void:
 		clicked.emit()
-		friend_code_pasted.emit(DisplayServer.clipboard_get()))
+		code_pasted.emit(DisplayServer.clipboard_get()))
+	_lobby.friend_pressed.connect(func(who: Friend) -> void:
+		clicked.emit()
+		if who.invited or _online.is_fetching(who):
+			_online.take_back(who)
+		else:
+			_online.invite(who))
 	_lobby.name_pressed.connect(func() -> void:
 		clicked.emit()
 		_ask_name("Your name"))
@@ -1039,45 +1096,81 @@ func _build_online() -> void:
 			open_shared()
 		else:
 			ready_pressed.emit())
-	_join = _invite_page(Page.JOIN, "join")
-	_join.main_pressed.connect(func() -> void:
-		if _online.returning():
-			_online.try_now()
-		elif _has_door():
-			_copy_invite())
-	_join.entered.connect(func(words: String) -> void:
+	_join = ConnectPage.new()
+	_fill(Page.JOIN, _join)
+	_join.build()
+	_join.back_pressed.connect(_click_back)
+	_join.copy_pressed.connect(_copy_code)
+	_join.try_pressed.connect(func() -> void:
 		clicked.emit()
-		invite_pasted.emit(words))
-	_join.other_pressed.connect(func() -> void:
-		clicked.emit()
-		if _has_door() or _online.returning():
-			online_closed.emit()
-		else:
-			friend_code_wanted.emit())
+		_online.try_now())
 
 
-func _invite_page(page: Page, picture: String) -> InvitePage:
-	var made := InvitePage.new()
-	_fill(page, made)
-	made.build(picture)
-	made.back_pressed.connect(_click_back)
-	return made
-
-
-## Your own router is open and the host is to call you.
-func _has_door() -> bool:
-	return _online != null and _online.join != null and _online.join.waiting
-
-
-func _copy_invite() -> void:
+func _copy_code() -> void:
 	clicked.emit()
-	DisplayServer.clipboard_set(_online.invite)
-	invite_copied.emit()
+	DisplayServer.clipboard_set(_online.phone.code)
+	_copied = true
+	show_online(_online)
 
 
-## The first time online you have no name yet.
+## Whatever was copied last is used at once.
+func _paste_code() -> void:
+	clicked.emit()
+	paste(DisplayServer.clipboard_get())
+
+
+func paste(words: String) -> void:
+	lineup = GameSettings.new()
+	code_pasted.emit(words)
+	if _online.way != Online.Way.NONE:
+		open_join()
+
+
+func join_friend(who: Friend) -> void:
+	lineup = GameSettings.new()
+	_online.join_friend(who)
+	open_join()
+
+
+## A new lobby, with you in it.
+func host_now() -> void:
+	open_host()
+	host_opened.emit()
+	if _online.host != null:
+		open_lobby()
+
+
+func _answer_ring(yes: bool) -> void:
+	clicked.emit()
+	if not yes:
+		_online.refuse_ring()
+		return
+	_asker.shut()
+	var asks: bool = _online.ringing[-1].asks
+	# Whatever is behind the menu makes room for it.
+	quit_to_menu.emit()
+	lineup = GameSettings.new()
+	_online.accept_ring()
+	if not asks:
+		open_join()
+
+
+## Never over a game that is being played.
+func _show_ring() -> void:
+	if _online == null:
+		return
+	var can: bool = _page not in [Page.PAUSE, Page.PERIOD] and not _online.ringing.is_empty() and not (_online.link() != null and _online.link().myself.in_match)
+	if can and visible and not _ring.visible:
+		heard.emit("bell", 0.6)
+	_ring.refresh(_online.ringing[-1] if can and visible else null)
+
+
+## The first time online you have no name yet, and nobody can play without one.
 func _open_online() -> void:
 	_show(Page.ONLINE)
+	_online_page.open()
+	_online.phone.look_again()
+	show_online(_online)
 	if settings.player_name == GameSettings.NO_NAME:
 		_ask_name("What do they call you?")
 
@@ -1085,20 +1178,21 @@ func _open_online() -> void:
 func _ask_name(title: String) -> void:
 	var known: bool = settings.player_name != GameSettings.NO_NAME
 	_asker.ask(title, "Your friends see this over your head and in the game. Type it, or go through a few ideas.",
-		settings.player_name if known else "", GameSettings.NICKNAMES, "OK", "", "Cancel" if known else "Later")
+		settings.player_name if known else "", GameSettings.NICKNAMES, "OK", "", "Cancel" if known else "Back")
 
 
 func _take_name(words: String) -> void:
 	var name: String = GameSettings.clean_name(words)
 	if name == GameSettings.NO_NAME:
-		_asker.say("Type a name first, or choose Later.")
+		_asker.say("Type a name first. Your friends have to know who you are.")
 		return
 	_asker.shut()
 	settings.player_name = name
-	_online_boxes.show_name(name)
 	_changed()
 	if _online != null and _online.link() != null:
 		_online.link().rename(name)
+	if _online != null:
+		show_online(_online)
 
 
 func open_host() -> void:
@@ -1119,7 +1213,7 @@ func open_join() -> void:
 func open_lobby() -> void:
 	_shared = true
 	_show(Page.LOBBY)
-	_lobby.refresh(_online)
+	_lobby.refresh(_online, _copied)
 	_lobby.open()
 	_go_to_step(LobbySetup.Step.LOBBY)
 
@@ -1249,14 +1343,8 @@ func show_online(online: Online) -> void:
 	if hosting and online.setup() != null:
 		mode = online.setup().mode
 		lineup.take_side(online.setup().away)
-	if online.returning() and not together:
-		_join.say("Getting you back in", "", "" if _has_door() else "Try now", true, "Stop trying", online.status)
-	elif _has_door():
-		_join.say("Join a friend", "Your friend code is ready" if online.invite != "" else "Getting your code...",
-			"Copied" if online.invited else "Copy", online.invite != "", "I have an invite after all", online.status)
-	else:
-		_join.ask("Join a friend", "Paste the invite here", "Not working? Make a friend code",
-			online.status if online.status != "" else "Copy the message your friend sent you first.")
+	_online_page.refresh(online, settings.player_name, _copied)
+	_join.refresh(online, _copied)
 	var words := PackedStringArray()
 	if together:
 		for who: Person in online.link().others():
@@ -1266,6 +1354,7 @@ func show_online(online: Online) -> void:
 	_pause.show_friend("    ".join(words))
 	if online.join != null and together and online.setup() != null:
 		_hear_lineup()
+	_show_ring()
 	if not visible:
 		return
 	if _page == Page.RESULT:
@@ -1276,13 +1365,15 @@ func show_online(online: Online) -> void:
 		# He lost the host, or never got to him.
 		if _page in [Page.LOBBY, Page.RULES] or _page == Page.TEAMS and _shared:
 			_show(Page.JOIN)
+		elif _page == Page.ONLINE and online.way != Online.Way.NONE:
+			open_join()
 	elif hosting:
 		if not together and (_page == Page.SHARED or _page == Page.TEAMS and _shared):
 			open_lobby()
 	elif known and online.setup() != null:
 		_follow_step(online.setup().step)
 	if _page == Page.LOBBY and online.link() != null:
-		_lobby.refresh(online)
+		_lobby.refresh(online, _copied)
 	elif _page == Page.RULES:
 		_rules_list.refresh()
 	elif _page == Page.TEAMS and _shared:

@@ -15,8 +15,6 @@ var tuning: NetTuning
 ## Null until he has said the right thing.
 var person: Person
 var code: int = 0
-## The host called him, because the host's own router stays shut.
-var called: bool = false
 var met_at: float = -1.0
 ## The player he made, or null.
 var star: CreatedPlayer

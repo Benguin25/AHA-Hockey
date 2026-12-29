@@ -1,16 +1,12 @@
 class_name Invite
 extends RefCounted
-## One line of text that holds everything a friend needs to join: every address
-## this PC can be reached at, the port and a code only he has.
+## Your code: one line of text with every address this PC can be reached at, the port
+## and the number that says who you are. The same one for everybody, to join you or to invite you.
 
 const LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const START := "AHA-"
-## The same made by the friend, when the host has to call him.
-const FRIEND_START := "AHF-"
 const MOST: int = 6
 
-## A friend code instead of an invite.
-var from_friend: bool = false
 var addresses := PackedStringArray()
 var port: int = 0
 var code: int = 0
@@ -35,15 +31,14 @@ func to_text() -> String:
 			words += LETTERS[held >> bits & 31]
 	if bits > 0:
 		words += LETTERS[held << (5 - bits) & 31]
-	return (FRIEND_START if from_friend else START) + words
+	return START + words
 
 
-## Null if it is not a whole invite.
+## Null if it is not a whole code.
 static func from_text(words: String) -> Invite:
 	var clean: String = ""
 	var whole: String = words.strip_edges().to_upper()
-	var friends: bool = whole.begins_with(FRIEND_START)
-	for letter: String in whole.trim_prefix(FRIEND_START if friends else START):
+	for letter: String in whole.trim_prefix(START):
 		if letter in LETTERS:
 			clean += letter
 		elif letter not in " -\n\r\t":
@@ -62,7 +57,6 @@ static func from_text(words: String) -> Invite:
 	if raw[-1] != _sum(raw.slice(0, -1)):
 		return null
 	var invite := Invite.new()
-	invite.from_friend = friends
 	invite.port = raw[1] << 8 | raw[2]
 	invite.code = raw[3] << 24 | raw[4] << 16 | raw[5] << 8 | raw[6]
 	for i: int in raw[0]:
@@ -101,7 +95,8 @@ static func is_private(address: String) -> bool:
 
 
 static func _sum(raw: PackedByteArray) -> int:
-	var total: int = 7
+	# Another number than before 0.36, whose invites mean something else.
+	var total: int = 11
 	for byte: int in raw:
 		total = (total * 31 + byte) & 0xff
 	return total
