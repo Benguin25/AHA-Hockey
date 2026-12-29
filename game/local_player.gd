@@ -15,6 +15,8 @@ var preview: AimPreview
 var ring: FaceoffRing
 ## 0 for the first.
 var number: int = 0
+## Which of COLOURS and RINGS is his: the one his controller had on team select.
+var colour: int = 0
 ## Only their own skater, and never the goalie: Be a Pro.
 var one_man: bool = false
 var _sim: MatchSim
@@ -24,6 +26,7 @@ var _view: CameraTuning
 
 func _init(p_number: int, p_keys: LocalInput, p_preview: AimPreview) -> void:
 	number = p_number
+	colour = p_number
 	keys = p_keys
 	preview = p_preview
 

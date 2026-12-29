@@ -87,6 +87,8 @@ func _face(at: PackedVector2Array, who: int, two: bool = true) -> void:
 	_main.sim._set_faceoff(Vector2.ZERO)
 	_main.sim.phase = MatchSim.Phase.PLAY
 	_main.sim.arrange(at, who)
+	# Put down in their zone out of nowhere, his team would be offside.
+	_main.sim.config.offside = false
 	_main.seat.skater = 0
 	if two:
 		_main._others[0].seat.skater = 3 if _main._others[0].seat.team == 1 else 1

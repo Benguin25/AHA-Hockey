@@ -24,6 +24,8 @@ func _sit(sides: Array[int]) -> void:
 	# Real ones stand in the order they are plugged in. These are put in front one by one.
 	for i: int in 4:
 		teams.picker.chip_of(MADE_UP + 3 - i)
+	await _ticks(20)
+	await _picture("4_middle")
 	for i: int in sides.size():
 		await _button(i, JOY_BUTTON_DPAD_LEFT if sides[i] < 0 else JOY_BUTTON_DPAD_RIGHT)
 

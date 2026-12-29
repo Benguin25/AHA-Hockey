@@ -1,8 +1,8 @@
 class_name SkillStick
 extends RefCounted
-## The right stick. Forward is the way he attacks, so for a man who goes down the screen it is
-## down. With the puck: pull it back and push it forward to shoot, straight forward for
-## a quick wrist shot, and to the side for a deke. Without it any flick is a body check, and
+## The right stick. For shots and dekes forward is the way he attacks, so for a man who goes down
+## the screen it is down. Hits are always up on the screen. With the puck: pull it back and push it forward to shoot, straight forward for
+## a quick wrist shot, and to the side for a deke. Without it a flick up or to the side is a body check, and
 ## in a fight a punch. While a pass is on its way, holding it is a one-timer.
 
 ## What a flick means right now.
@@ -20,6 +20,8 @@ var _zone: Zone = Zone.REST
 var _pulled: bool = false
 ## Pulled back since before it meant anything, or done with. Has to move first.
 var _spent: bool = false
+## Forward is down on the screen right now.
+var _turned: bool = false
 var _slack: float = 0.0
 var _shoot_ticks: int = 0
 var _deke_ticks: int = 0
@@ -39,8 +41,11 @@ func forget() -> void:
 
 ## Once a tick. Down is positive, like on the screen. Down_ice when he attacks down the screen.
 func read(at: Vector2, play: Play, dt: float, down_ice: bool = false) -> void:
-	if down_ice:
+	var turned: bool = down_ice and play in [Play.PUCK, Play.PASS_COMING]
+	if turned:
 		at.y = -at.y
+	if turned != _turned:
+		_turn(play)
 	keep = false
 	var before: Zone = _zone
 	_zone = _zone_of(at)
@@ -66,6 +71,16 @@ func read(at: Vector2, play: Play, dt: float, down_ice: bool = false) -> void:
 				_shoot_ticks = _t.flick_ticks
 	shoot = _pulled or _shoot_ticks > 0
 	deke = _deke_ticks > 0
+
+
+## Up is down from now on. The stick itself did not move, so that is no flick, and a hit he is
+## still holding does not become a wind-up when he gets the puck.
+func _turn(play: Play) -> void:
+	_turned = not _turned
+	_pulled = false
+	if _zone in [Zone.UP, Zone.DOWN]:
+		_zone = Zone.DOWN if _zone == Zone.UP else Zone.UP
+		_spent = play == Play.PUCK
 
 
 func _with_puck(at: Vector2, flicked: bool, dt: float) -> void:

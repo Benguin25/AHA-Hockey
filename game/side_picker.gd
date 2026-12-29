@@ -23,6 +23,8 @@ class Chip:
 	var device: int
 	## -1 on the left, 1 on the right, 0 not playing.
 	var place: int = 0
+	## Which of LocalPlayer.COLOURS is his, in the middle as well. -1 if they ran out.
+	var colour: int = -1
 	## Where it is drawn and how big, on its way there. Zero is not drawn yet.
 	var at := Vector2.ZERO
 	var size: float = SMALL
@@ -50,12 +52,14 @@ func list_devices(fresh: bool = false) -> void:
 		for old: Chip in before:
 			if old not in chips:
 				chips.push_front(old)
+	_give_colours()
 	queue_redraw()
 
 
 ## He pulled it out.
 func forget(device: int) -> void:
 	chips.assign(chips.filter(func(chip: Chip) -> bool: return chip.device != device))
+	_give_colours()
 	queue_redraw()
 
 
@@ -66,7 +70,28 @@ func chip_of(device: int) -> Chip:
 	# One that Windows has not told about, but somebody is pressing it.
 	var made := Chip.new(device)
 	chips.push_front(made)
+	_give_colours()
 	return made
+
+
+## Everybody keeps the colour he has. With more of them than colours, whoever plays has one
+## first, then the controllers, then the keyboard.
+func _give_colours() -> void:
+	for chip: Chip in chips:
+		if chip.colour >= 0:
+			continue
+		for i: int in LocalPlayer.COLOURS.size():
+			if not chips.any(func(other: Chip) -> bool: return other.colour == i):
+				chip.colour = i
+				break
+		if chip.colour >= 0:
+			continue
+		for k: int in range(chips.size() - 1, -1, -1):
+			var other: Chip = chips[k]
+			if other.colour >= 0 and other.place == 0 and (chip.place != 0 or other.device == LocalInput.KEYS):
+				chip.colour = other.colour
+				other.colour = -1
+				break
 
 
 ## -1 and 1 are the sides, 0 is not playing. True if it moved.
@@ -76,6 +101,7 @@ func put(device: int, place: int) -> bool:
 		chip.shake = 1.0
 		return false
 	chip.place = place
+	_give_colours()
 	return true
 
 
@@ -147,8 +173,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var full: bool = who_plays().size() >= MOST
 	for chip: Chip in chips:
-		var number: int = number_of(chip.device)
-		draw_device(self, chip.device, chip.at + Vector2(sin(chip.shake * 25.0) * 12.0 * chip.shake, 0), chip.size, WAITING if number < 0 else LocalPlayer.COLOURS[number])
+		draw_device(self, chip.device, chip.at + Vector2(sin(chip.shake * 25.0) * 12.0 * chip.shake, 0), chip.size, WAITING if chip.colour < 0 else LocalPlayer.COLOURS[chip.colour])
 		# Where he can go: to both sides, or back to the middle.
 		for way: int in [-1, 1]:
 			if chip.place == 0 and not full or chip.place == -way:

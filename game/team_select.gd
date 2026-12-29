@@ -319,8 +319,10 @@ func _seat() -> void:
 	var all: Array[SidePicker.Chip] = picker.who_plays()
 	settings.holding.clear()
 	settings.sitting.clear()
+	settings.colours.clear()
 	for chip: SidePicker.Chip in all:
 		settings.holding.append(chip.device)
+		settings.colours.append(chip.colour)
 		settings.sitting.append(int(chip.place != all[0].place))
 	settings.sharing = GameSettings.Sharing.OFF if all.size() < 2 else GameSettings.Sharing.VERSUS if picker.is_versus() else GameSettings.Sharing.COOP
 	if not all.is_empty():

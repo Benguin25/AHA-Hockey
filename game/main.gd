@@ -493,6 +493,8 @@ func _sit_down_together(teams: Array[int]) -> void:
 		one.keys.cellies = settings.cellies
 		_others.append(one)
 		_seats.append(one.seat)
+	for one: LocalPlayer in _everybody():
+		one.colour = settings.colours[one.number] if settings.colours.size() == _seats.size() else one.number
 	HumanSeat.share(_seats, sim)
 	camera.people = _seats.size()
 	camera.versus = _is_against()
@@ -1680,9 +1682,10 @@ func _mark_skaters() -> void:
 				names.append(Hud.NameTag.new(who.title(), rings[man.id], camera.unproject_position(head)))
 		if playing_now and seat.is_watching(sim):
 			hud.notice("YOU ARE BACK IN AS SOON AS THERE IS A FREE MAN", 0.2, true)
-	for one: LocalPlayer in _others:
-		if one.me().place == SkaterState.Place.ICE:
-			rings[one.seat.skater] = LocalPlayer.RINGS[one.number]
+	if not _others.is_empty():
+		for one: LocalPlayer in _everybody():
+			if one.me().place == SkaterState.Place.ICE:
+				rings[one.seat.skater] = LocalPlayer.RINGS[one.colour]
 	hud.show_names(names)
 	for i: int in _skater_views.size():
 		var playing: bool = playing_now and sim.skaters[i].place == SkaterState.Place.ICE

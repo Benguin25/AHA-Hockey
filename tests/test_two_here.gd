@@ -53,6 +53,34 @@ func test_everybody_pushes_himself_to_a_side() -> void:
 	picker.free()
 
 
+## His colour is there before he picks a side, and stays his wherever he goes.
+func test_everybody_has_his_colour_in_the_middle() -> void:
+	var picker := SidePicker.new()
+	for device: int in [4, 5, 6, LocalInput.KEYS]:
+		picker.chips.append(SidePicker.Chip.new(device))
+	picker._give_colours()
+	var had: Array[int] = []
+	for chip: SidePicker.Chip in picker.chips:
+		had.append(chip.colour)
+	check(had == ([0, 1, 2, 3] as Array[int]), "a colour each in the middle: %s" % [had])
+	picker.put(6, -1)
+	picker.put(4, 1)
+	picker.put(6, 0)
+	check(picker.chip_of(4).colour == 0 and picker.chip_of(6).colour == 2, "nobody's changes when they move")
+	picker.chip_of(7)
+	check(picker.chip_of(7).colour == 3 and picker.chip_of(LocalInput.KEYS).colour == -1, "a fourth controller goes before the keyboard")
+	picker.put(LocalInput.KEYS, 1)
+	picker.put(5, 1)
+	picker.put(7, -1)
+	var seen: Dictionary[int, bool] = {}
+	for chip: SidePicker.Chip in picker.who_plays():
+		seen[chip.colour] = true
+	check(seen.size() == 4 and -1 not in seen, "four who play have four colours: %s" % [seen.keys()])
+	picker.forget(5)
+	check(picker.chips.all(func(chip: SidePicker.Chip) -> bool: return chip.colour >= 0), "one goes, and his colour is free")
+	picker.free()
+
+
 ## However many there are, nobody is drawn over anybody else, or outside the space between the teams.
 func test_everybody_has_a_row_of_his_own() -> void:
 	for count: int in range(1, 10):
@@ -107,6 +135,31 @@ func test_a_shot_down_the_screen_is_up_then_down() -> void:
 		check(stick.shoot, "he winds up, down the screen: %s" % down_ice)
 		stick.read(Vector2(0, -back), SkillStick.Play.PUCK, 1.0 / 60.0, down_ice)
 		check(not stick.shoot and not stick.keep, "he lets it go, down the screen: %s" % down_ice)
+
+
+## Hitting is up on the screen whichever way he attacks. Only shots and dekes turn round.
+func test_a_hit_is_always_up() -> void:
+	const DT: float = 1.0 / 60.0
+	for down_ice: bool in [false, true]:
+		var stick := SkillStick.new(load(LocalInput.PAD_FILE) as PadTuning)
+		stick.read(Vector2.ZERO, SkillStick.Play.LOOSE, DT, down_ice)
+		stick.read(Vector2.DOWN, SkillStick.Play.LOOSE, DT, down_ice)
+		check(not stick.shoot, "down is no hit, down the screen: %s" % down_ice)
+		stick.read(Vector2.ZERO, SkillStick.Play.LOOSE, DT, down_ice)
+		stick.read(Vector2.UP, SkillStick.Play.LOOSE, DT, down_ice)
+		check(stick.shoot, "up is a hit, down the screen: %s" % down_ice)
+		# He wins the puck with the stick still up.
+		for i: int in 20:
+			stick.read(Vector2.UP, SkillStick.Play.PUCK, DT, down_ice)
+		check(not stick.shoot and not stick.deke, "the hit does not become a shot, down the screen: %s" % down_ice)
+		var back: Vector2 = Vector2.UP if down_ice else Vector2.DOWN
+		stick.read(Vector2.ZERO, SkillStick.Play.PUCK, DT, down_ice)
+		stick.read(back, SkillStick.Play.PUCK, DT, down_ice)
+		check(stick.shoot, "then he winds up, down the screen: %s" % down_ice)
+		# He loses it with the stick still there.
+		for i: int in 20:
+			stick.read(back, SkillStick.Play.LOOSE, DT, down_ice)
+		check(not stick.shoot, "losing it is no hit, down the screen: %s" % down_ice)
 
 
 func test_nobody_hears_the_other() -> void:

@@ -378,7 +378,7 @@ func show_marks(is_you: bool, is_target: bool, ring := Color.TRANSPARENT) -> voi
 	var is_friend: bool = ring.a > 0.0 and not is_you
 	_marks.visible = is_you or is_target or is_friend
 	_marks_paint.set_shader_parameter("target", 0.0 if is_you or (is_friend and not is_target) else 1.0)
-	_marks_paint.set_shader_parameter("you", ring if is_friend else YOUR_RING)
+	_marks_paint.set_shader_parameter("you", ring if ring.a > 0.0 else YOUR_RING)
 
 
 ## Starts a move from SkaterMoves, aimed at a world direction.

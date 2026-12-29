@@ -38,8 +38,21 @@
 - **Ben's list after 0.29 (pick sides with controllers, two-player camera and stick, faceoff buttons, X to skip, sticks in replays, pulled goalie, goal replays):** version 0.30.0, protocol 26. See below. Waiting for Ben to play it.
 - **Ben's list after 0.30 (one replay per stoppage, sprint only while held, one team screen, button pictures, saucer by holding, faster countdown):** version 0.31.0, protocol 27. See below. Waiting for Ben to play it.
 - **Up to four people on one PC (Ben's ask):** version 0.32.0, protocol 27. See below. Waiting for Ben to play it.
+- **Controller colours in the middle of team select, hits always right stick up (Ben's asks):** version 0.32.1, protocol 27. See below. Waiting for Ben to play it.
 - **Steam or Epic:** Ben would probably sell it, but that is for later. The names and the numbers taken from real players would be a legal risk then. He said to leave both as they are for now.
 - **Order from here:** Ben's feedback, the two-house test for 5.
+
+## Version 0.32.1: controller colours in the middle, hits always up
+
+Protocol 27, the same as 0.32.0. Ben asked for the colour to show before a controller joins a team.
+
+- **Every controller has its colour as soon as it is on team select,** and keeps it when it moves and in the game (ring, mark, plate, stamina). Before, the colour came from the player number, so it could change when somebody else joined (`SidePicker._give_colours`, `GameSettings.colours`, `LocalPlayer.colour`).
+- **Player numbers are as before,** first on the left is P1, so P1 is not always blue any more. Alone your ring is still blue.
+- **There are four colours.** With more than four things plugged in, whoever plays has one first, then controllers, then the keyboard. The rest are grey.
+- **Hits are always right stick up,** also for whoever attacks down the screen. Only shots, one-timers and dekes are turned round for him. A hit he still holds when he gets the puck does not become a wind-up (`SkillStick._turn`).
+- **`two_look` said player 2 could not shoot.** He could: the check put his team in the other zone out of nowhere, and offside was called. The check now plays without offside.
+
+Checked: all tests, `two_look` and all of `four_look` with made-up controllers, and the pictures looked at. **Not checked:** played with real controllers.
 
 ## Version 0.32.0: up to four on one PC
 
@@ -106,7 +119,7 @@ Protocol 26 (the pile-on is gone), so everybody needs the new game.
 
 - **Pick your side:** "Two on this PC" is gone from Match settings. `game/side_picker.gd` shows every controller and the keyboard in the middle, and each is pushed to a side. The left one is player 1. In versus each controller only changes its own team, and both have to be ready. X / Square or Tab picks sides again.
 - **Camera in versus:** whoever attacked down the screen saw about 7 m ahead, the other 23 m. It now follows the puck only, and moves towards the near end by `versus_shift`.
-- **Shot stick:** turned round for whoever attacks down the screen (`LocalInput.down_ice`).
+- **Shot stick:** turned round for whoever attacks down the screen (`LocalInput.down_ice`). Since 0.32.1 not for hits.
 - **Faceoffs** name the buttons: flick the right stick or press the pass button. Shoot and pass both win it.
 - **X to skip:** Godot's `ui_accept` has no controller button on it, so X never skipped anything. `Main._is_skip`.
 - **Missing sticks in replays:** a stick thrown aside for a fight or a dance stayed thrown aside when a replay started. `SkaterView.calm_down` gives it back. Somebody who really lost his has none in the replay either.

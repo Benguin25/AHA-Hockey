@@ -45,6 +45,8 @@ var sharing: Sharing = Sharing.OFF
 var holding: Array[int] = []
 ## Whose team each of them is on, 0 or 1. The first is always on 0.
 var sitting: Array[int] = []
+## Which of LocalPlayer.COLOURS each of them has.
+var colours: Array[int] = []
 ## How much the referee calls, 0 to 100.
 var refs: int = 50
 ## Where each slider of tuning/sliders.tres stands, 0 to 100.

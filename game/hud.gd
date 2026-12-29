@@ -218,6 +218,11 @@ func share(who: Array[LocalPlayer]) -> void:
 		_plates.append(_build_other(i))
 
 
+## The colour of the first one here: his controller's, or blue if he is alone.
+func _first_colour() -> Color:
+	return LocalPlayer.COLOURS[_locals[0].colour] if _is_shared() else UiKit.ICE
+
+
 func _is_shared() -> bool:
 	return _locals.size() > 1
 
@@ -595,10 +600,10 @@ func show_state(s: SkaterState, sim: MatchSim, stats: MatchStats, over_head: Vec
 	_plate.modulate.a = 0.0 if _banner.visible else 1.0
 	_marker.visible = _plate.visible and s.place == SkaterState.Place.ICE
 	_stamina.size.x = maxf(290.0 * s.stamina, 1.0)
-	(_stamina.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Color(0.95, 0.24, 0.16) if s.winded else UiKit.ICE
+	(_stamina.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Color(0.95, 0.24, 0.16) if s.winded else _first_colour()
 	_marker.at = over_head
 	_marker.charge = Shooting.slap_charge(s, sim.tuning)
-	_marker.tint = UiKit.ICE if s.stamina > 0.0 else UiKit.SOFT
+	_marker.tint = _first_colour() if s.stamina > 0.0 else UiKit.SOFT
 	_marker.queue_redraw()
 	_show_hold(sim, s)
 	_teach(sim, s, dt)
@@ -1050,7 +1055,7 @@ func _build_plate() -> void:
 
 ## A small number in his colour at the inner end of a plate, so everybody finds his own.
 func _put_number(box: Control, who: int, x: float) -> void:
-	UiKit.plate(box, Rect2(x, 0, 46, 56), LocalPlayer.COLOURS[who])
+	UiKit.plate(box, Rect2(x, 0, 46, 56), LocalPlayer.COLOURS[_locals[who].colour])
 	UiKit.placed(box, "P%d" % (who + 1), 30, Rect2(x, 0, 46, 56), UiKit.INK, UiKit.HEAVY)
 
 
@@ -1060,7 +1065,7 @@ func _build_other(who: int) -> Plate:
 	var team: int = _locals[who].seat.team
 	plate.right = team == 1 if _is_versus() else who % 2 == 1
 	plate.above = _all_of(team).find(who) if _is_versus() else who / 2
-	plate.tint = LocalPlayer.COLOURS[who]
+	plate.tint = LocalPlayer.COLOURS[_locals[who].colour]
 	plate.box = _group(Vector2.ZERO)
 	var right: bool = plate.right
 	UiKit.plate(plate.box, Rect2(0, 0, 320, 56), UiKit.DARK)
