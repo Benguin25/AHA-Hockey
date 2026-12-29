@@ -107,6 +107,10 @@ var goals: Array[Reel] = []
 ## The best goal or hit of the whole game, and how good it was.
 var top: Moment
 var _top_worth: float = 0.0
+## The hardest hit of this period, for when it is over, and how hard. And the hardest of the game.
+var hit: Moment
+var _hit_power: float = 0.0
+var _hardest: float = 0.0
 ## Only there to be drawn. Its clock and score mean nothing.
 var stage: MatchSim
 var best: Moment
@@ -144,10 +148,13 @@ func record(sim: MatchSim, events: Array[SimEvent]) -> void:
 	for e: SimEvent in events:
 		if e.type == SimEvent.PERIOD_START:
 			goals.clear()
+			hit = null
+			_hit_power = 0.0
 		if e.type in [SimEvent.FACEOFF_SET, SimEvent.SOLO_SET, SimEvent.PUCK_RESET]:
 			cut = true
 		if e.type in [SimEvent.FACEOFF_SET, SimEvent.SOLO_SET]:
 			# Everyone was put somewhere else.
+			_finish_hit()
 			_frames.clear()
 			_clip = []
 			_fouls.clear()
@@ -169,6 +176,8 @@ func record(sim: MatchSim, events: Array[SimEvent]) -> void:
 	if best != null and _clip.is_empty() and _count >= best.until:
 		_cut()
 		_keep(sim)
+	if hit != null and _count >= hit.until:
+		_finish_hit()
 	for m: Moment in _fouls:
 		if m.clip.is_empty() and _count >= m.until:
 			_cut_foul(m)
@@ -187,6 +196,10 @@ func _notice(e: SimEvent, sim: MatchSim) -> void:
 			var late: Moment = _foul(e, sim)
 			late.called = true
 			_fouls.append(late)
+	if e.flattened() and not _was_dead and e.skater >= 0 and e.other >= 0 and e.power > _hit_power:
+		_hit_power = e.power
+		hit = _foul(e, sim)
+		hit.foul = ""
 	var worth: bool = RANKS.has(e.type)
 	if e.type == SimEvent.HIT:
 		worth = e.detail == "smash"
@@ -260,11 +273,29 @@ func _keep(sim: MatchSim) -> void:
 		top.clip_from = _clip_from
 
 
-## The best thing of the game once more, for the three stars.
-func begin_top() -> void:
-	best = top
-	_clip = top.clip
-	_clip_from = top.clip_from
+func _finish_hit() -> void:
+	if hit != null and hit.clip.is_empty():
+		_cut_foul(hit)
+
+
+## The hardest hit of the period that just ended, or null. Nobody has hit harder in this game
+## if is_hardest says so.
+func hit_of_period() -> Moment:
+	_finish_hit()
+	return hit if hit != null and hit.clip.size() > 20 else null
+
+
+func is_hardest() -> bool:
+	return _hit_power >= _hardest
+
+
+## Something from earlier once more: the best of the game, or the hit of a period.
+func begin_old(m: Moment) -> void:
+	best = m
+	_clip = m.clip
+	_clip_from = m.clip_from
+	if m == hit:
+		_hardest = maxf(_hardest, _hit_power)
 	begin()
 
 

@@ -38,6 +38,9 @@ extends Resource
 @export_range(0, 40, 1) var replay_patience: float
 ## Seconds between two periods before the game goes on without waiting for anybody.
 @export_range(5, 120, 1) var rest_seconds: float
+## Seconds somebody whose connection broke keeps trying to get back in, and between two tries.
+@export_range(10, 300, 5) var return_seconds: float
+@export_range(2, 20, 1) var return_every: float
 ## Up to this ping and this gap between messages (ms) the connection is called good.
 @export_range(20, 300, 5) var good_ping: float
 @export_range(40, 400, 5) var good_gap: float

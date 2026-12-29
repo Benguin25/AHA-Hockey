@@ -39,9 +39,20 @@
 - **Ben's list after 0.30 (one replay per stoppage, sprint only while held, one team screen, button pictures, saucer by holding, faster countdown):** version 0.31.0, protocol 27. See below. Waiting for Ben to play it.
 - **Up to four people on one PC (Ben's ask):** version 0.32.0, protocol 27. See below. Waiting for Ben to play it.
 - **Controller colours in the middle of team select, hits always right stick up (Ben's asks):** version 0.32.1, protocol 27. See below. Waiting for Ben to play it.
-- **The big overnight list after 0.32 (modes, lobby, replay room, settings, Be a Pro, knockouts):** version 0.34.0, protocol 32. See below. Waiting to be played.
+- **The big overnight list after 0.32 (modes, lobby, replay room, settings, Be a Pro, knockouts):** version 0.35.0, protocol 33. See below. Waiting to be played.
 - **Steam or Epic:** Ben would probably sell it, but that is for later. The names and the numbers taken from real players would be a legal risk then. He said to leave both as they are for now. What it takes is in `STEAM.md`.
 - **Order from here:** Ben's feedback, the two-house test for 5.
+
+## Version 0.35.0: hit of the period, chirps, getting back into a game
+
+Waiting for Ben to play it. Protocol 33, so everybody needs this version.
+
+- **Hit of the period (Ben's pick):** after the horn the period's hardest hit plays before the numbers come up, called HIT OF THE GAME from the second period on if nobody has hit harder. One press skips it. Not after the last period, which has the three stars. `Replay.hit`, `begin_old`, and `_hit_on` in `game/main.gd`. Online each PC shows its own while the break runs, so nobody waits for anybody.
+- **Chirps (Ben's pick):** a speech bubble over whoever flattened somebody, after every huge hit and about one in three of the others. The lines are in `data/chirps.gd`. The tick of the hit picks the line, so it is the same on every screen. Not in replays.
+- **Getting back in (Ben's pick):** when a friend's connection breaks, his game keeps trying by itself for 2 minutes, every 5 seconds (`return_seconds`, `return_every` in `tuning/net.tres`). He gets his own seat back, and nobody waits for him: the computer plays until his first input. The host gives everybody a secret ticket (`Person.ticket`), so nobody else can take the place. With friend codes the host's game calls him again by itself. If he quit, the same invite gets him his place back as long as his game was not closed.
+- **Limits:** a cut without a goodbye is only noticed after up to about 8 seconds. What he counted himself (stats, goals on the sheet) misses the time he was away, so his three stars can be others than on the host's screen. The score is always right. If his whole game crashed, he is a newcomer and waits in the lobby. If the host's connection breaks, the friends try to come back to him.
+- **Checked** with two real copies on one PC (`tools/online_check.tscn`, leaver "drop"), by invite with the line dead for 11 seconds and by friend code. **Not** between two houses.
+- **Fair online** (hold the host's keys back as long as the friends' take): offered. Ben worried it makes both feel laggy, so not now.
 
 ## Version 0.34.0: stats, the MVP, the cup and the three stars on the ice
 
@@ -1191,7 +1202,7 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 
 - **International teams and minor league teams** (asked for, as a later feature).
 - **Be a Ref** (asked for, as a later feature): you are the referee, make the calls and drop the puck.
-- Hit of the game replayed at the period end, Be a Pro awards besides the MVP, records, and chirps after big hits (all three offered, kept for later).
+- Be a Pro awards besides the MVP, and records (offered, kept for later).
 - The computer pulls its goalie when it is a goal down in the last minute. Now it only does so on delayed penalties and injuries.
 - The backup goalie starts some games, or comes in when the starter lets in too many.
 - Picking your own lines, and seeing them on the roster page.
@@ -1203,7 +1214,8 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 - Easier hosting in one house: the game finds the other PC by itself, no invite (Ben asked if it was possible, not for it to be built).
 - A how-to-host page (Ben: later).
 - The game on a PS4 itself (Ben asked, also by USB): a normal PS4 only runs games signed by Sony. A PS4 controller on the PC works.
-- Rejoining a game after losing the connection.
+- A friends list: see who is online and invite them with one press. Ben asked. Best with Steam, which has the names, the list and the invites for free. Before that it would need our own server for accounts.
+- An online season with friends, a trophy room (offered with this list), and Fair online (see 0.35.0).
 - Getting through routers when neither one opens a port (hole punching or Steam).
 - See-through shot cone from the look reference in `SPEC.md` section 14.
 - The same new look for Online, Rules, Controls, Pause and the final score.

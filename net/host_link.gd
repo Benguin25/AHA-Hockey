@@ -29,6 +29,9 @@ var _changed: bool = false
 var _news_at: float = 0.0
 var _seen_at: float = -1.0
 var _rest_at: float = 0.0
+## What this match was started with, for whoever comes back to it.
+var _start: PackedByteArray
+var _is_over: bool = false
 
 
 func open(port: int, bind: String = "*") -> Error:
@@ -315,6 +318,8 @@ func start_match(teams: League.Matchup, minutes: int, level_here: int, kind: int
 	p.put_u16(names.size())
 	for name: StringName in names:
 		p.put_float(sim_tuning.get(name))
+	_start = p.bytes
+	_is_over = false
 	for g: Guest in guests:
 		if g.is_playing():
 			g.begin_match()
@@ -335,11 +340,12 @@ func take_orders() -> Array[PressReader.Order]:
 
 ## Call after every tick of the sim, with the skater everybody plays: -1 for who left.
 func after_tick(sim: MatchSim, seats: Array[int]) -> void:
-	if not connected:
-		return
 	for e: SimEvent in sim.events:
 		if e.type in [SimEvent.FACEOFF_SET, SimEvent.PUCK_RESET, SimEvent.SOLO_SET, SimEvent.PENALTY_OVER, SimEvent.OVER_BOARDS, SimEvent.FIGHT_START]:
 			_placed = sim.tick_count
+	_is_over = sim.phase == MatchSim.Phase.OVER
+	if not connected:
+		return
 	var due: bool = sim.tick_count % int(tuning.send_every) == 0
 	var body := Packet.new()
 	if due:
@@ -356,6 +362,28 @@ func after_tick(sim: MatchSim, seats: Array[int]) -> void:
 			p.bytes.encode_u32(2 + Snapshot.USED_AT, g.used)
 			g.mail.write(p)
 			g.net.send(p.bytes, false)
+
+
+## How it is right now, for somebody who came back while the game stands still.
+func show_now(sim: MatchSim, seats: Array[int], who: Person) -> void:
+	for g: Guest in guests:
+		if g.person == who and g.is_playing():
+			var p := Packet.new()
+			p.put_u8(Say.SNAPSHOT)
+			p.put_u8(match_number)
+			Snapshot.write(p, sim, seats, g.used, _placed)
+			g.mail.write(p)
+			g.net.send(p.bytes, true)
+
+
+## Somebody came back while the host, alone until then, was between two periods or in a replay.
+func wait_with(resting_now: bool, replay_now: bool) -> void:
+	if resting_now and not resting():
+		myself.rested = false
+		_rest_at = _now
+	if replay_now and not in_replay():
+		myself.seen = false
+	_changed = true
 
 
 func _hear(g: Guest, what: int, p: Packet) -> void:
@@ -479,11 +507,16 @@ func _greet(g: Guest, p: Packet) -> void:
 	var protocol: int = p.get_u16()
 	var theirs: String = p.get_text()
 	var their_code: int = p.get_u32()
+	var ticket: int = p.get_u32()
 	var why: String = ""
 	if p.bad or magic != MAGIC or their_code != g.code:
 		why = "That invite is not for this game. Ask for a new one."
 	elif protocol != PROTOCOL or theirs != version():
 		why = "You have different versions of the game. The host has %s." % version()
+	elif _was_here(ticket) != null:
+		if _take_back(g, _was_here(ticket)):
+			return
+		why = "Somebody else has your place now."
 	elif people.size() >= MOST_PEOPLE:
 		why = "That game is full. %d can play." % MOST_PEOPLE
 	refused = why
@@ -494,23 +527,78 @@ func _greet(g: Guest, p: Packet) -> void:
 		g.net.send(no.bytes, true)
 		_lose(g, why)
 		return
-	var place: int = 1
-	while people.any(func(who: Person) -> bool: return who.place == place):
-		place += 1
-	g.person = Person.new(place, _open_side())
+	g.person = Person.new(_free_place(), _open_side())
+	g.person.ticket = new_code()
+	g.person.door = g.code if g.called else 0
 	# While they pick sides he starts in the middle, like everybody.
 	g.person.seated = all_seated()
 	people.append(g.person)
 	people.sort_custom(func(a: Person, b: Person) -> bool: return a.place < b.place)
-	var yes := Packet.new()
-	yes.put_u8(Say.WELCOME)
-	yes.put_u8(place)
-	g.net.send(yes.bytes, true)
+	_welcome(g, false)
 	if not myself.in_match:
 		_follow_sides()
 	_send_setup(g)
 	friend_joined.emit(g.person)
 	_send_people()
+
+
+func _welcome(g: Guest, again: bool) -> void:
+	var yes := Packet.new()
+	yes.put_u8(Say.WELCOME)
+	yes.put_u8(g.person.place)
+	yes.put_u32(g.person.ticket)
+	yes.put_u8(int(again))
+	g.net.send(yes.bytes, true)
+
+
+## The lowest one, and not that of somebody who may still come back, as long as there is another.
+func _free_place() -> int:
+	var spare: int = 0
+	for place: int in range(MOST_PEOPLE - 1, 0, -1):
+		var is_his := func(who: Person) -> bool: return who.place == place
+		if people.any(is_his):
+			continue
+		if spare == 0 or not myself.in_match or not crew.any(is_his):
+			spare = place
+	return spare
+
+
+## Who had this ticket in the match that is on now, or null.
+func _was_here(ticket: int) -> Person:
+	if ticket == 0 or not myself.in_match or myself.stage != Stage.PLAYING or _start.is_empty() or _is_over:
+		return null
+	for who: Person in crew:
+		if who != myself and who.ticket == ticket:
+			return who
+	return null
+
+
+## Back into the same match, in his own place. Nobody waits for him: until his game is there
+## the computer plays on. False if his place is taken.
+func _take_back(g: Guest, who: Person) -> bool:
+	for old: Guest in guests.duplicate():
+		if old != g and old.person == who:
+			# We had not noticed yet that his line broke.
+			_lose(old, "lost the connection")
+	if people.size() >= MOST_PEOPLE or people.any(func(other: Person) -> bool: return other.place == who.place):
+		return false
+	var watching: bool = in_replay()
+	g.person = who
+	who.door = g.code if g.called else 0
+	who.begin_match()
+	who.ready = true
+	who.skip = watching
+	people.append(who)
+	people.sort_custom(func(a: Person, b: Person) -> bool: return a.place < b.place)
+	g.begin_match()
+	g.silent = Guest.AWAY
+	_welcome(g, true)
+	# Before anything else, or he would say that he is in the lobby.
+	g.net.send(_start, true)
+	_send_setup(g)
+	friend_back.emit(who)
+	_send_people()
+	return true
 
 
 func _send_flag(g: Guest, what: Say, on: bool) -> void:

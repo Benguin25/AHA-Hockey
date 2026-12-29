@@ -307,3 +307,96 @@ func _mix_up(five: bool) -> void:
 	print("      ticks somebody watched: %d" % watched)
 	check(watched > 0, "nobody ever had to watch, so that was not tested")
 
+
+
+## Line breaks, line back: the same place, the same side, and nobody waits for him.
+func test_back_in_after_the_line_broke() -> void:
+	for noticed: bool in [true, false]:
+		var l := Lobby.new(2, Link.Mode.VERSUS)
+		l.all_ready()
+		l.start()
+		for link: Link in [l.host, l.friends[0], l.friends[1]] as Array[Link]:
+			link.set_ready()
+		l.talk()
+		var back: Array[String] = []
+		l.host.friend_back.connect(func(who: Person) -> void: back.append(who.name))
+		l.friends[1].friend_back.connect(func(who: Person) -> void: back.append(who.name))
+		var old: JoinLink = l.friends[0]
+		var his: Person = l.host.crew[1]
+		check(his.name == "PAL1" and old.myself.ticket != 0 and old.myself.ticket == his.ticket, "no ticket")
+		if noticed:
+			(old.net as LoopTransport).close()
+		l.friends.remove_at(0)
+		l.talk()
+		check(l.host.people.size() == (2 if noticed else 3), "people %d" % l.host.people.size())
+		var again := JoinLink.new(l.hall.let_in(), l.host.tuning)
+		again.name_here = "PAL1"
+		again.myself.ticket = old.myself.ticket
+		var offers: Array[JoinLink.Offer] = []
+		again.match_offered.connect(func(offer: JoinLink.Offer) -> void: offers.append(offer))
+		l.friends.append(again)
+		l.talk()
+		check(offers.size() == 1 and offers[0].again, "he got %d games" % offers.size())
+		check(l.host.crew[1] == his and his in l.host.people and his.in_match, "not in his own place")
+		check(again.myself.place == his.place and again.myself.team == his.team and again.crew.find(again.myself) == 1, "he thinks he is somebody else")
+		check(l.host.playing() and l.friends[0].playing(), "they wait for him")
+		# Where nobody saw him go, the other friend has nothing to hear.
+		check(back.size() == (2 if noticed else 1), "who heard it: %s" % [back])
+		check(l.friends[0].crew[1] in l.friends[0].people, "the other friend has him twice")
+		again.set_ready()
+		l.talk()
+		check(again.playing() and l.host.take_orders().size() == 3, "he does not play")
+		check(l.host.names_of(&"in_match", false) == "Your friends", "somebody is out")
+
+
+func test_no_way_back_with_a_wrong_ticket_or_after_the_end() -> void:
+	for wrong: bool in [true, false]:
+		var l := Lobby.new(2, Link.Mode.VERSUS)
+		l.all_ready()
+		l.start()
+		var old: JoinLink = l.friends[0]
+		l.friends.remove_at(0)
+		(old.net as LoopTransport).close()
+		l.talk()
+		if not wrong:
+			l.host.set_stage(Link.Stage.RESULTS)
+		var again := JoinLink.new(l.hall.let_in(), l.host.tuning)
+		again.name_here = "PAL1"
+		again.myself.ticket = old.myself.ticket ^ int(wrong)
+		l.friends.append(again)
+		l.talk()
+		check(again.connected and not again.myself.in_match, "he should be in the lobby")
+		check(again.myself.ticket != old.myself.ticket, "a new place, a new ticket")
+		check(not wrong or l.host.people[-1].place == 3, "he took the place of the one who may come back: %d" % l.host.people[-1].place)
+
+
+## The host was alone, so his pause, his replay or his break between periods was his own business.
+## Whoever comes back has to wait for them all the same.
+func test_back_in_while_the_host_stands_still() -> void:
+	for what: String in ["pause", "rest", "replay"]:
+		var l := Lobby.new(1, Link.Mode.VERSUS)
+		l.all_ready()
+		l.start()
+		l.host.set_ready()
+		var ticket: int = l.friends[0].myself.ticket
+		(l.friends[0].net as LoopTransport).close()
+		l.friends.clear()
+		l.talk()
+		check(not l.host.connected, "he is still there")
+		var again := JoinLink.new(l.hall.let_in(), l.host.tuning)
+		again.myself.ticket = ticket
+		l.host.friend_back.connect(func(_who: Person) -> void:
+			l.host.wait_with(what == "rest", what == "replay")
+			l.host.set_paused(what == "pause"))
+		l.friends.append(again)
+		l.talk()
+		again.set_ready()
+		l.talk()
+		for link: Link in [l.host, again] as Array[Link]:
+			check(link.paused() == (what == "pause") and link.resting() == (what == "rest") and link.in_replay() == (what == "replay"), "%s: not the same for both" % what)
+		l.host.set_paused(false)
+		l.host.set_rested()
+		l.host.set_seen()
+		l.talk()
+		for link: Link in [l.host, again] as Array[Link]:
+			check(link.playing() and not link.paused() and not link.resting() and not link.in_replay(), "%s: it does not go on" % what)

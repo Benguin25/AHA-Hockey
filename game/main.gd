@@ -105,6 +105,13 @@ var _was_winding: bool = false
 ## The three stars are on, or have been.
 var _stars: StarsCard
 var _stars_on: bool = false
+## The hit of the period is on, before the page between two periods.
+var _hit_on: bool = false
+## Friend: just back in a game whose connection broke, and nothing has moved here yet.
+var _just_back: bool = false
+## What was counted before it broke, and in which match.
+var _kept_stats: MatchStats
+var _kept_match: int = -1
 ## The three stars or the champions on the ice, while the game itself is out of sight.
 var _ice_show: IceShow
 ## Your team has just won it all, and nobody has seen the cup yet.
@@ -268,16 +275,14 @@ func _ready() -> void:
 		if online.host != null:
 			_propose()
 			online.host.friend_left.connect(_on_friend_left)
+			online.host.friend_back.connect(_on_friend_back)
 			online.host.friend_paused.connect(_on_friend_paused)
 			online.host.friend_picked.connect(func(team: int, jersey: int) -> void:
 				if _demo:
 					menu.friend_picked(team, jersey)))
-	menu.invite_pasted.connect(func(words: String) -> void:
-		online.open_join(words)
-		_listen_to_host())
-	menu.friend_code_wanted.connect(func() -> void:
-		online.open_door()
-		_listen_to_host())
+	online.join_made.connect(_listen_to_host)
+	menu.invite_pasted.connect(func(words: String) -> void: online.open_join(words))
+	menu.friend_code_wanted.connect(func() -> void: online.open_door())
 	menu.friend_code_pasted.connect(func(words: String) -> void: online.call_friend(words))
 	menu.host_started.connect(_start_as_host)
 	menu.online_closed.connect(func() -> void: online.close())
@@ -290,16 +295,15 @@ func _ready() -> void:
 		play_opening()
 
 
-func _listen_to_host() -> void:
-	if online.join == null:
-		return
-	online.join.friend_left.connect(_on_friend_left)
-	online.join.host_lost.connect(_on_host_lost)
-	online.join.friend_paused.connect(_on_friend_paused)
-	online.join.replay_called.connect(_on_replay_called)
-	online.join.rest_called.connect(_begin_rest)
-	online.join.truth_moved.connect(_record_truth)
-	online.join.match_offered.connect(_start_as_friend)
+func _listen_to_host(made: JoinLink) -> void:
+	made.friend_left.connect(_on_friend_left)
+	made.friend_back.connect(_on_friend_back)
+	made.host_lost.connect(_on_host_lost)
+	made.friend_paused.connect(_on_friend_paused)
+	made.replay_called.connect(_on_replay_called)
+	made.rest_called.connect(_begin_rest)
+	made.truth_moved.connect(_record_truth)
+	made.match_offered.connect(_start_as_friend)
 
 
 ## Puts the sliders on top of the tuning. Works in the middle of a match too, for F1.
@@ -790,8 +794,12 @@ func _start_as_friend(offer: JoinLink.Offer) -> void:
 	ahead.offside = false
 	ahead.icing = false
 	online.join.begin(shown, _new_sim(ahead, levels, offer.tuning, rink), _new_sim(config, levels, offer.tuning, rink))
-	_open_match(shown, false, true)
+	_open_match(shown, false, not offer.again)
 	seat = online.join.seat_now()
+	_just_back = offer.again
+	if offer.again and _kept_match == online.join.match_number:
+		stats = _kept_stats
+	_kept_stats = null
 
 
 func _level(which: int) -> AiLevel:
@@ -843,6 +851,8 @@ func _open_match(p_sim: MatchSim, practice: bool, intro: bool) -> void:
 	_resting = false
 	_rematch = false
 	_stars_on = false
+	_hit_on = false
+	hud.chirp.hush()
 	_stars.close()
 	_drop_ice_show()
 	_cup_due = false
@@ -916,9 +926,27 @@ func _on_host_lost(why: String) -> void:
 
 
 func _leave_lost_game(why: String) -> void:
-	_open_main_menu()
+	_kept_stats = stats
+	_kept_match = online.join.match_number if online.join != null else -1
+	_start_demo()
+	menu.open_main()
+	_update_mouse()
 	menu.open_join()
-	online.close(why)
+	online.go_back(why)
+
+
+## His connection had broken. He takes his skater back from the computer.
+func _on_friend_back(who: Person) -> void:
+	if _demo:
+		return
+	if online.host != null:
+		_seats[online.host.crew.find(who)].come_back(sim)
+		# Alone until now, the host may have stopped the game without telling anybody.
+		online.host.wait_with(_resting, _replay.showing and not _hit_on and not _stars_on)
+		if (menu.visible or _room.visible) and not _resting:
+			online.host.set_paused(true)
+		online.host.show_now(sim, _seated(), who)
+	hud.notice("%s IS BACK." % who.title().to_upper(), 3.0)
 
 
 func _on_friend_paused(on: bool) -> void:
@@ -1014,7 +1042,7 @@ func _physics_process(_delta: float) -> void:
 			if not _replay.showing and not _room.visible:
 				_stand_still()
 			return
-		if _replay.showing or online.link().in_replay():
+		if not _just_back and (_replay.showing or online.link().in_replay()):
 			# The replay looks after who is drawn where. The match must not.
 			if not _replay.showing:
 				hud.waiting_for = "WAITING FOR " + online.link().names_of(&"seen", false)
@@ -1103,6 +1131,13 @@ func _is_held_up() -> bool:
 	if shots.showing != CameraShots.Show.INTRO:
 		link.set_ready()
 	hud.waiting_for = ""
+	if _just_back:
+		_just_back = link.resting() or link.in_replay()
+		if link.resting():
+			hud.waiting_for = "BETWEEN TWO PERIODS"
+		elif link.in_replay():
+			hud.waiting_for = "THE OTHERS WATCH A REPLAY"
+		return false
 	if link.resting():
 		return true
 	if link.playing() and not link.paused():
@@ -1152,19 +1187,24 @@ func _step(inputs: Array[SkaterInput]) -> void:
 	if _seats.is_empty():
 		seat.follow_play(sim)
 	else:
-		var skaters: Array[int] = []
 		for one: HumanSeat in _seats:
 			one.follow_play(sim)
-		for one: HumanSeat in _seats:
-			skaters.append(-1 if one.gone else one.skater)
 		if online.host != null:
-			online.host.after_tick(sim, skaters)
+			online.host.after_tick(sim, _seated())
 	if night != null:
 		night.update(sim)
 	_tell_everyone(sim.events)
 	if shots.showing in [CameraShots.Show.NONE, CameraShots.Show.BENCH] and shots.showing != _play_view():
 		_cut_to(_play_view())
 		_forget_keys()
+
+
+## Which skater everybody plays: -1 for who left.
+func _seated() -> Array[int]:
+	var skaters: Array[int] = []
+	for one: HumanSeat in _seats:
+		skaters.append(-1 if one.gone else one.skater)
+	return skaters
 
 
 ## Runs the game on without showing it, a bit every tick, until you are back on the ice.
@@ -1282,7 +1322,7 @@ func _offer_skip(rest: float) -> void:
 ## asked for it yet, where it takes everybody.
 func _show_skip(delta: float) -> void:
 	var flag: StringName = &""
-	var ends: bool = _until_result > 0.0 or _stars_on and _replay.showing or _ice_show != null
+	var ends: bool = _until_result > 0.0 or (_stars_on or _hit_on) and _replay.showing or _ice_show != null
 	if menu.visible or _room.visible or _demo or hud.asks_celly():
 		_skip_card.hide_card()
 		return
@@ -1351,15 +1391,16 @@ func _on_replay_called() -> void:
 		online.link().set_seen()
 
 
-func _start_replay(stars: bool = false) -> void:
+## Of what just happened, or of something from earlier in the game.
+func _start_replay(old: Replay.Moment = null) -> void:
 	_until_goal_shot = 0.0
 	if online.connected():
 		online.link().forget_hurry()
 	_replay_time = 0.0
 	_panes = arena.broken_glass()
 	arena.mend_glass()
-	if stars:
-		_replay.begin_top()
+	if old != null:
+		_replay.begin_old(old)
 	else:
 		_replay.begin()
 	effects.snow = null
@@ -1374,8 +1415,12 @@ func _start_replay(stars: bool = false) -> void:
 		_seek(start, _replay.tape)
 	_cut_to(CameraShots.Show.REPLAY)
 	shots.begin_replay(_replay.best, _replay.first_look(), _replay.in_the_way())
-	if not stars:
+	hud.chirp.hush()
+	if _hit_on:
+		hud.name_clip("HIT OF THE GAME" if _replay.is_hardest() and sim.period > 1 else "HIT OF THE PERIOD", old.by, _replay.stage)
+	elif old == null:
 		hud.name_foul(_replay.best.foul, _replay.best.by, sim)
+	if not _stars_on:
 		hud.show_replay(true)
 	sounds.play("sweep", 0.6)
 
@@ -1397,7 +1442,7 @@ func _end_replay() -> void:
 	_cut_to(_play_view())
 	_forget_keys()
 	sounds.play("sweep", 0.4)
-	if _stars_on:
+	if _stars_on or _hit_on:
 		return
 	if online.connected():
 		online.link().set_seen()
@@ -1415,6 +1460,18 @@ func _begin_rest() -> void:
 		_end_replay()
 	if online.connected():
 		online.link().set_paused(false)
+	var hit: Replay.Moment = _replay.hit_of_period()
+	if hit == null:
+		_open_period()
+		return
+	_hit_on = true
+	_start_replay(hit)
+
+
+func _open_period() -> void:
+	if _hit_on:
+		_end_replay()
+		_hit_on = false
 	menu.open_period(sim, stats, not _replay.tape.is_empty())
 	_update_mouse()
 
@@ -1440,6 +1497,10 @@ func _wait_for_rest() -> void:
 
 func _end_rest() -> void:
 	_resting = false
+	if _hit_on:
+		# The others are ready already.
+		_end_replay()
+		_hit_on = false
 	if _room.visible:
 		_close_room()
 	menu.visible = false
@@ -1598,7 +1659,7 @@ func _begin_stars() -> void:
 		return
 	_stars.open(best, stats)
 	if _replay.top != null:
-		_start_replay(true)
+		_start_replay(_replay.top)
 		_stars.show_clip()
 	else:
 		_skate_stars()
@@ -1795,6 +1856,10 @@ func _show_replay(delta: float) -> void:
 		if not going:
 			_skate_stars()
 		return
+	if _hit_on:
+		if not going:
+			_open_period()
+		return
 	if not going or (online.connected() and online.link().skipped()):
 		_end_replay()
 
@@ -1852,6 +1917,8 @@ func _show_event(e: SimEvent) -> void:
 	if night != null:
 		pro_hud.on_event(e, seat as ProSeat, sim)
 	arena.on_event(e, League.now.home)
+	if not _demo:
+		hud.chirp.on_event(e)
 	match e.type:
 		SimEvent.SHOT:
 			if e.detail != "wrist":
@@ -2089,6 +2156,10 @@ func _process(delta: float) -> void:
 		var heard: int = pro_hud.heard_by()
 		var above := Vector3(0, 2.15, 0) + _skater_views[maxi(heard, 0)].global_position
 		pro_hud.show_heard(camera.unproject_position(above), delta)
+	if hud.chirp.skater >= 0:
+		var over: Vector3 = _skater_views[hud.chirp.skater].global_position + Vector3(0, 2.2, 0)
+		var eye: Camera3D = get_viewport().get_camera_3d()
+		hud.chirp.follow(eye.unproject_position(over), not eye.is_position_behind(over) and sim.skaters[hud.chirp.skater].place == SkaterState.Place.ICE and not _room.visible, delta)
 	hud.show_state(me, sim, stats, camera.unproject_position(_skater_views[seat.skater].global_position + Vector3(0, 2.15, 0)), delta)
 	if hud.taught() and not settings.taught:
 		settings.taught = true
@@ -2273,6 +2344,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _until_result > 0.0:
 		if any and _until_result < RESULT_WAIT - RESULT_GUARD:
 			_go_to_result()
+		return
+	if _hit_on and _replay.showing:
+		if any and _replay_time > REPLAY_GUARD:
+			_open_period()
+			get_viewport().set_input_as_handled()
 		return
 	if _stars_on and _replay.showing:
 		if any and _replay_time > REPLAY_GUARD:

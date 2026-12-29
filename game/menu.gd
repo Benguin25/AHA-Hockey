@@ -1041,14 +1041,16 @@ func _build_online() -> void:
 			ready_pressed.emit())
 	_join = _invite_page(Page.JOIN, "join")
 	_join.main_pressed.connect(func() -> void:
-		if _has_door():
+		if _online.returning():
+			_online.try_now()
+		elif _has_door():
 			_copy_invite())
 	_join.entered.connect(func(words: String) -> void:
 		clicked.emit()
 		invite_pasted.emit(words))
 	_join.other_pressed.connect(func() -> void:
 		clicked.emit()
-		if _has_door():
+		if _has_door() or _online.returning():
 			online_closed.emit()
 		else:
 			friend_code_wanted.emit())
@@ -1247,7 +1249,9 @@ func show_online(online: Online) -> void:
 	if hosting and online.setup() != null:
 		mode = online.setup().mode
 		lineup.take_side(online.setup().away)
-	if _has_door():
+	if online.returning() and not together:
+		_join.say("Getting you back in", "", "" if _has_door() else "Try now", true, "Stop trying", online.status)
+	elif _has_door():
 		_join.say("Join a friend", "Your friend code is ready" if online.invite != "" else "Getting your code...",
 			"Copied" if online.invited else "Copy", online.invite != "", "I have an invite after all", online.status)
 	else:

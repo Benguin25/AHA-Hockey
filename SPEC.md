@@ -211,6 +211,8 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 - Pop up on their own after goals, huge hits and every penalty, which shows its name and who did it (Ben's call), in slow motion from a dramatic angle, with a big skip button. Never for a hit after the whistle that was not called, or for a knockout in a fight (Ben's calls). The last 30 seconds can be watched again from the pause menu and at the period end, with a free camera. Hits only when the whistle came within 15 seconds (Ben's call).
 - Presses in the first second of a celebration do not skip it, and online it goes on for everybody until everybody skips, so all screens show the same pictures.
 - Online, a replay ends early only when everybody skips, and the screen says who has **[default]**. Nobody waits more than 2.5 seconds for somebody whose connection is stuck, once the host has seen it.
+- At a period end the hardest hit of the period plays first, with a skip button (Ben's call).
+- Whoever flattens somebody may say something about it, in a speech bubble (Ben's call).
 
 ## 11. Teams and players
 
@@ -257,7 +259,7 @@ Under PLAY and online there are also:
 - They will be in different houses, so home routers are in the way. The connection method must be free and must be proven with a real two-house test. See `INSTRUCTIONS.md`, milestone 5.
 - The host runs the real game. Every joining player's own skater must still respond instantly on his screen, and one bad connection must not slow anybody else.
 - Target: feels good at 60 ms ping and stays playable at 120 ms **[default]**.
-- If someone drops, the AI takes over his spot until the game ends, and he can come back in the lobby after it (Ben's call). If the host leaves, the game is over for everybody.
+- If someone drops, the AI takes over his spot, and his game tries by itself to get him back into the same spot (Ben's call). Nobody waits for him. If the host leaves, the game is over for everybody.
 
 ## 14. Look and sound
 

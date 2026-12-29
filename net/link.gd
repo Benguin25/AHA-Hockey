@@ -8,6 +8,8 @@ signal friend_joined(who: Person)
 ## Somebody left. The game goes on without him.
 signal friend_left(who: Person, why: String)
 signal friend_paused(on: bool)
+## Somebody whose connection broke in this match is in it again.
+signal friend_back(who: Person)
 ## The host is gone, so the game is over for us.
 signal host_lost(why: String)
 signal failed(why: String)
@@ -34,9 +36,10 @@ const FRIEND_PORT: int = 24817
 const HELLO_MSEC: float = 4000.0
 ## Change this whenever messages or rules change, so two different versions
 ## never try to play each other.
-const PROTOCOL: int = 32
+const PROTOCOL: int = 33
 ## Between the two halves: he has no side yet.
 const MIDDLE: int = 2
+const NOBODY: String = "Could not reach the host's game."
 const MAGIC: int = 0x41484121
 
 var net: Transport
@@ -71,6 +74,11 @@ func _init(p_net: Transport, p_tuning: NetTuning) -> void:
 	net = p_net
 	tuning = p_tuning
 	myself.name = "PLAYER"
+
+
+## Hard to guess, and never 0.
+static func new_code() -> int:
+	return maxi(Crypto.new().generate_random_bytes(4).decode_u32(0), 1)
 
 
 static func version() -> String:

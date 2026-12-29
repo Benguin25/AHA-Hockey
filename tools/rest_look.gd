@@ -11,6 +11,9 @@ func _check(ok: bool, what: String) -> void:
 
 
 func _picture(name: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		# Only the walk through it.
+		return
 	RenderingServer.render_loop_enabled = true
 	for i: int in 3:
 		await get_tree().process_frame
@@ -21,6 +24,8 @@ func _picture(name: String) -> void:
 
 func _run(ticks: int, until: Callable = Callable()) -> void:
 	for i: int in ticks:
+		# A hit stops the picture for a moment of real time, and this is much faster than that.
+		_main._thaw_at = 0
 		_main._physics_process(MatchSim.DT)
 		_main._process(MatchSim.DT)
 		if until.is_valid() and until.call():
@@ -42,8 +47,31 @@ func _play() -> void:
 	_main._cut_to(CameraShots.Show.NONE)
 	_main.seat.gone = true
 	var sim: MatchSim = _main.sim
-	sim.clock = 45.0
+	sim.clock = 230.0 if "long" in OS.get_cmdline_user_args() else 45.0
 	_run(1700)
+	# Somebody has something to say.
+	_main.hud.chirp.on_event(SimEvent.new(SimEvent.HIT, 5, sim.puck.pos, sim.puck.carrier if sim.puck.carrier >= 0 else 1, 12.0, "smash", 0, 4))
+	_run(55)
+	await _picture("0_chirp")
+	if "hit" in OS.get_cmdline_user_args():
+		# Only the replay of the hardest hit, with one that never happened.
+		_run(60 * 30, func() -> bool: return sim.phase == MatchSim.Phase.PLAY and sim.solo == null)
+		_run(5)
+		var by: int = maxi(sim.puck.carrier, 0)
+		_main._replay.record(sim, [SimEvent.new(SimEvent.HIT, sim.tick_count, Vector3(sim.skaters[by].pos.x, 0, sim.skaters[by].pos.y), by, 15.0, "smash", sim.skaters[by].team, 5 if by < 3 else 0)] as Array[SimEvent])
+		_run(120)
+		_main._begin_rest()
+		_check(_main._hit_on and not _main.menu.visible, "the hit comes first")
+		for i: int in 3:
+			_run(50)
+			await _picture("5_hit_%d" % i)
+		_run(60 * 20, func() -> bool: return _main.menu.visible)
+		_check(_main._resting and not _main._hit_on and _main.menu.visible, "and then the page")
+		await _picture("5_hit_page")
+		_main.menu.next_period.emit()
+		_check(not _main._resting and not _main._replay.showing, "and then play")
+		get_tree().quit()
+		return
 	# In the middle of play first: everybody has to come back as he was.
 	var where: Array[Vector2] = []
 	for s: SkaterState in sim.skaters:
@@ -93,7 +121,12 @@ func _play() -> void:
 	_check(same, "nobody moved")
 	_run(3)
 	await _picture("4_back")
-	_run(60 * 60, func() -> bool: return _main._resting)
+	_run(60 * 500, func() -> bool: return _main._resting)
+	if _main._hit_on:
+		print("      the hit of the period, hard ", _main._replay._hit_power)
+		_run(110)
+		await _picture("5_hit")
+		_run(60 * 20, func() -> bool: return _main.menu.visible)
 	_check(_main._resting and _main.menu.visible, "the period page came up")
 	await _picture("5_period")
 	tick = sim.tick_count

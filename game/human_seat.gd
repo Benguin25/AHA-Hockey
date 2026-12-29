@@ -44,6 +44,13 @@ static func part(seats: Array[HumanSeat]) -> void:
 		seat.mates.clear()
 
 
+## His connection is back, and so is he.
+func come_back(sim: MatchSim) -> void:
+	gone = false
+	if _is_mates(skater) or is_watching(sim):
+		skater = _closest(sim, -1)
+
+
 func is_first() -> bool:
 	for mate: HumanSeat in mates:
 		if not mate.gone and mate.turn < turn:

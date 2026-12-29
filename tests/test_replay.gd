@@ -200,3 +200,44 @@ func test_a_knockout_in_a_fight_is_not_shown() -> void:
 			_record(replay, sim, 10)
 		_record(replay, sim, 100, [_event(SimEvent.INJURY, "knockout", 3)])
 		check(not replay.ready(), "dead %s: the knockout is shown" % dead)
+
+
+## The hardest hit is kept until the period is over, through every whistle after it.
+func test_the_hit_of_the_period() -> void:
+	var sim := MatchSim.new(load("res://tuning/rink.tres") as RinkSpec, load("res://tuning/sim.tres") as SimTuning, load("res://tuning/match.tres") as MatchConfig, 3)
+	var replay := Replay.new(sim)
+	var hits: Dictionary[int, SimEvent] = {60: SimEvent.new(SimEvent.HIT, 60, Vector3.ZERO, 0, 9.0, "down", 0, 3),
+		200: SimEvent.new(SimEvent.HIT, 200, Vector3(1, 0, 0), 1, 14.0, "smash", 0, 4), 420: SimEvent.new(SimEvent.HIT, 420, Vector3.ZERO, 2, 11.0, "down", 0, 5),
+		460: SimEvent.new(SimEvent.HIT, 460, Vector3.ZERO, 2, 30.0, "stagger", 0, 5)}
+	var none: Array[SimEvent] = []
+	check(replay.hit_of_period() == null, "nobody was hit yet")
+	for tick: int in 700:
+		var events: Array[SimEvent] = []
+		if hits.has(tick):
+			events.append(hits[tick])
+		if tick == 230:
+			# A whistle right after it cuts it short, but does not lose it.
+			events.append(SimEvent.new(SimEvent.FACEOFF_SET, tick, Vector3.ZERO))
+		replay.record(sim, events)
+	var best: Replay.Moment = replay.hit_of_period()
+	check(best != null and best.by == 1 and best.skater == 4, "the smash is the one")
+	check(best.clip.size() > 60 and best.clip.any(func(f: Replay.Frame) -> bool: return hits[200] in f.events), "and it is in the clip")
+	replay.begin_old(best)
+	check(replay.is_hardest() and replay.showing, "it can be shown")
+	replay.finish()
+	replay.record(sim, [SimEvent.new(SimEvent.PERIOD_START, 701, Vector3.ZERO)] as Array[SimEvent])
+	check(replay.hit_of_period() == null, "a new period starts from nothing")
+	replay.record(sim, [SimEvent.new(SimEvent.HIT, 702, Vector3.ZERO, 0, 9.0, "down", 0, 3)] as Array[SimEvent])
+	for i: int in 100:
+		replay.record(sim, none)
+	check(replay.hit_of_period() != null and not replay.is_hardest(), "a softer one is not the hit of the game")
+
+
+func test_chirps() -> void:
+	for line: String in Chirps.HUGE + Chirps.BIG:
+		check(line.length() <= 28, "%s fits" % line)
+	check(Chirps.line_for(true, 77) == Chirps.line_for(true, 77), "the same on every screen")
+	var said: int = 0
+	for tick: int in 300:
+		said += int(Chirps.speaks(false, tick))
+	check(said > 60 and said < 140, "%d of 300 smaller hits get one" % said)

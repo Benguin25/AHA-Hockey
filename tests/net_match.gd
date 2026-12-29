@@ -96,6 +96,7 @@ func _init(ping: float, jitter: float, loss: float, mode: Link.Mode = Link.Mode.
 	host = HostLink.new(hall, load("res://tuning/net.tres") as NetTuning)
 	host.code = 77
 	host.friend_left.connect(_on_left)
+	host.friend_back.connect(_on_back)
 	var setup := LobbySetup.new()
 	setup.rules = rules
 	setup.mode = mode
@@ -161,6 +162,45 @@ func tick() -> void:
 	for i: int in pals.size():
 		if not pals[i].gone and not pals[i].frozen:
 			_tick_friend(i)
+
+
+## His line breaks without a word. The host may not know for a while.
+func break_line(which: int) -> void:
+	pals[which].gone = true
+	for g: Guest in host.guests:
+		if g.person == host.crew[which + 1]:
+			g.net.state = Transport.State.CLOSED
+			(g.net as LoopTransport).other = null
+
+
+## A new line and his old ticket.
+func come_back(which: int) -> void:
+	var pal: Pal = pals[which]
+	var ticket: int = pal.link.myself.ticket
+	pal.bad = BadNet.new((host.net as LoopTransport).let_in(), pal.tuning, 99)
+	pal.link = JoinLink.new(pal.bad, pal.tuning)
+	pal.link.name_here = "PAL%d" % (which + 1)
+	pal.link.code = 77
+	pal.link.myself.ticket = ticket
+	pal.link.failed.connect(func(why: String) -> void: problems.append(why))
+	pal.link.match_offered.connect(_build_friend.bind(which))
+	pal.events.clear()
+	pal.gone = false
+	pal.frozen = true
+	for i: int in 60:
+		pal.link.poll(now)
+		tick()
+	pal.link.set_ready()
+	pal.frozen = false
+
+
+func _on_back(who: Person) -> void:
+	var seat: HumanSeat = seats[host.crew.find(who)]
+	seat.come_back(sim)
+	var ids: Array[int] = []
+	for one: HumanSeat in seats:
+		ids.append(-1 if one.gone else one.skater)
+	host.show_now(sim, ids, who)
 
 
 func _on_left(who: Person, _why: String) -> void:

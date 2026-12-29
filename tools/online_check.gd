@@ -4,6 +4,7 @@ extends Node
 ## Args after "--": role(host|friend|friend2|friend3) mode(versus|coop) ping leaver(host|friend|crash) folder way people
 ## The way "door" makes the host call the first friend with a friend code. The others use the invite.
 ## Leaver "goals" scores once for each side and prints which camera each screen shows, while everybody mashes a button.
+## Leaver "drop" breaks the first friend's line without a word, and he has to find his way back by himself.
 ## Leaver "crash" plays to the end, starts another game, and then the friend's dies without a goodbye.
 
 
@@ -179,6 +180,9 @@ func _run() -> void:
 	if _args[3] == "goals":
 		await _goals(hosting)
 		return
+	if _args[3] == "drop":
+		await _drop(hosting)
+		return
 	# The same moments of the match on both screens.
 	for tick: int in [420, 600, 780, 960, 1140]:
 		while _main.sim.tick_count < tick:
@@ -218,6 +222,47 @@ func _run() -> void:
 	print("%s: after one left: connected %s, ticks went on by %d" % [_args[0], _main.online.connected(), _main.sim.tick_count - before])
 	# Everybody else is done here too.
 	await get_tree().create_timer(4.0 if hosting else 0.5).timeout
+	_main.online.close()
+	get_tree().quit()
+
+
+func _drop(hosting: bool) -> void:
+	await get_tree().create_timer(4.0).timeout
+	var link: Link = _main.online.link()
+	var since: int = Time.get_ticks_msec()
+	if _args[0] == "friend":
+		# As if somebody pulled the cable: nothing goes out any more, not even a goodbye.
+		var shots_before: int = _main.stats.passes[0] + _main.stats.passes[1]
+		var dead: BadNet = _main.online.join.net as BadNet
+		if dead.inner is EnetTransport:
+			(dead.inner as EnetTransport)._nets.clear()
+			(dead.inner as EnetTransport)._mine.state = Transport.State.CLOSED
+		dead.inner.state = Transport.State.CLOSED
+		var port: int = _main.online._way.port if _main.online._way != null else 0
+		if port > 0:
+			# Nobody answers for a while.
+			_main.online._way.port = 9
+		await _until(func() -> bool: return _main._demo)
+		await get_tree().create_timer(0.3).timeout
+		await _shot("on_the_way")
+		print("friend: %s | %s" % [_main.menu._join._title.text, _main.online.status.replace("\n", " ")])
+		if port > 0:
+			await get_tree().create_timer(11.0).timeout
+			_main.online._way.port = port
+		await _until(func() -> bool: return not _main._demo)
+		print("friend: back after %.1f s, passes counted %d and now %d" % [(Time.get_ticks_msec() - since) / 1000.0, shots_before, _main.stats.passes[0] + _main.stats.passes[1]])
+	else:
+		await _until(func() -> bool: return link.people.size() < _people())
+		var at: int = _main.sim.tick_count
+		print("%s: noticed after %.1f s: %s" % [_args[0], (Time.get_ticks_msec() - since) / 1000.0, _main.hud._notice])
+		await _until(func() -> bool: return link.people.size() == _people())
+		print("%s: he is back after %d ticks of play: %s" % [_args[0], _main.sim.tick_count - at, _main.hud._notice])
+	await get_tree().create_timer(5.0).timeout
+	await _shot("together_again")
+	link = _main.online.link()
+	print("%s: playing %s, score %s, clock %.0f, seats %s, menu %s" % [_args[0], link.playing(), _main.sim.score, _main.sim.clock,
+		(_main._seats if hosting else _main.online.join.forecast.seats).map(func(one: HumanSeat) -> bool: return not one.gone), _main.menu.visible])
+	await get_tree().create_timer(3.0 if hosting else 0.5).timeout
 	_main.online.close()
 	get_tree().quit()
 

@@ -158,6 +158,7 @@ var _practice_line: Label
 var _practice: bool = false
 var _marker := Marker.new()
 var _names := NameTags.new()
+var chirp := ChirpBubble.new()
 var _hint: Control
 var _hint_key: Label
 var _hint_text: Label
@@ -199,6 +200,7 @@ func build() -> void:
 	_names.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_names.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_names)
+	_root.add_child(chirp)
 	_root.add_child(_marker)
 
 
@@ -305,7 +307,7 @@ func _show_hold(sim: MatchSim, me: SkaterState) -> void:
 func new_match(practice: bool) -> void:
 	_practice = practice
 	for child: Node in _root.get_children():
-		if child != _marker and child != _names:
+		if child != _marker and child != _names and child != chirp:
 			child.queue_free()
 	_plates.clear()
 	_notice_left = 0.0
@@ -426,8 +428,13 @@ func forget_news() -> void:
 
 
 func name_foul(foul: String, id: int, sim: MatchSim) -> void:
+	name_clip(foul.replace("_", " ").to_upper(), id, sim)
+
+
+## What this replay shows, and who did it. No words, no sign.
+func name_clip(words: String, id: int, sim: MatchSim) -> void:
 	_clear(_foul)
-	_foul_named = foul != ""
+	_foul_named = words != ""
 	if not _foul_named:
 		return
 	var kit: TeamData = League.team(sim.skaters[id].team)
@@ -435,7 +442,7 @@ func name_foul(foul: String, id: int, sim: MatchSim) -> void:
 	var y: float = _bottom() - 210.0
 	UiKit.plate(_foul, Rect2(90, y, 700, 96), kit.brand_colour)
 	UiKit.plate(_foul, Rect2(764, y, 22, 96), UiKit.GOLD)
-	UiKit.placed(_foul, foul.replace("_", " ").to_upper(), 66, Rect2(120, y, 640, 96), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
+	UiKit.placed(_foul, words, 66, Rect2(120, y, 640, 96), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
 	UiKit.plate(_foul, Rect2(74, y + 104, 520, 56), UiKit.DARK)
 	UiKit.placed(_foul, "#%d  %s" % [kit.player_numbers[who], kit.player_names[who]], 42, Rect2(104, y + 104, 480, 56), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
 

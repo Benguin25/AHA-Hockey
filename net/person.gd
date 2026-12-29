@@ -35,6 +35,11 @@ var hand: Hand = Hand.KEYS
 var ping: int = 0
 var line: LineQuality.Level = LineQuality.Level.GOOD
 
+## Only he and the host know it. With it he gets his own place back after a broken connection.
+var ticket: int = 0
+## The code the host called him with, or 0 if he came in by himself. Only the host knows.
+var door: int = 0
+
 
 func _init(p_place: int = 0, p_team: int = 0) -> void:
 	place = p_place

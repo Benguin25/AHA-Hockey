@@ -271,3 +271,32 @@ func test_people_leave_in_the_middle() -> void:
 	_play(m, 600)
 	_check_all(m, "after two left")
 	check(m.stats.bad_numbers == 0, "bad numbers after they left")
+
+
+## His internet drops for ten seconds. He gets the same seat back and plays like before.
+func test_back_in_the_same_game() -> void:
+	var m := NetMatch.new(80.0, 10.0, 1.0, Link.Mode.VERSUS, 31, GameSettings.new().rules(), null, [1, 0])
+	for i: int in 900:
+		m.tick()
+	m.break_line(0)
+	for i: int in 600:
+		m.tick()
+	check(m.seats[1].gone and not m.seats[2].gone, "the computer did not take over")
+	m.come_back(0)
+	check(not m.seats[1].gone, "he is not back")
+	for i: int in 60:
+		m.tick()
+	var p: NetMatch.Pal = m.pals[0]
+	check(p.view.score == [m.sim.score[1], m.sim.score[0]] and p.view.period == m.sim.period, "his score is %s" % [p.view.score])
+	check(absf(p.view.clock - m.sim.clock) < 1.0, "his clock says %.1f, not %.1f" % [p.view.clock, m.sim.clock])
+	p.jumps.clear()
+	p.puck_jumps.clear()
+	p.key_delay.clear()
+	var before: int = m.play_ticks
+	for i: int in 3000:
+		m.tick()
+	check(m.play_ticks > before, "nothing goes on")
+	check(m.pals.all(func(one: NetMatch.Pal) -> bool: return one.link.playing()), "somebody does not play")
+	check(p.worst_desync < 0.05 and p.compared > 2000, "his picture is %.2f m off" % p.worst_desync)
+	check(NetMatch.share_of(p.key_delay, 0.5) < 200.0 and not p.key_delay.is_empty(), "his keys take %.0f ms" % NetMatch.share_of(p.key_delay, 0.5))
+	check(m.problems.is_empty() and m.shared == 0, "problems: %s, one skater for two: %d" % [m.problems, m.shared])

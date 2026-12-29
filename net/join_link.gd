@@ -42,6 +42,8 @@ class Offer:
 	## Created players on either team, first places first.
 	var guests: Array[Array] = [[], []]
 	var tuning: SimTuning
+	## We were in this match before, and the connection broke.
+	var again: bool = false
 
 
 ## The player you made, who comes along. Null for none.
@@ -75,6 +77,9 @@ var _in: bool = false
 ## Where we wait for the host to call.
 var _door: Transport
 var _said_hello: bool = false
+var _again: bool = false
+## The host said goodbye himself, so there is nothing to go back to.
+var told_bye: bool = false
 var _met_at: float = -1.0
 ## Already told why it did not work out.
 var _over: bool = false
@@ -146,7 +151,7 @@ func poll(now: float) -> void:
 		_say_hello()
 	elif net.state == Transport.State.CLOSED and not _in and not _over:
 		_over = true
-		failed.emit("Could not reach the host's game.")
+		failed.emit(NOBODY)
 
 
 ## One at a time comes in through our own door.
@@ -218,6 +223,7 @@ func _say_hello() -> void:
 	p.put_u16(PROTOCOL)
 	p.put_text(version())
 	p.put_u32(code)
+	p.put_u32(myself.ticket)
 	net.send(p.bytes, true)
 
 
@@ -500,7 +506,10 @@ func _hear(what: int, p: Packet) -> void:
 			return
 		Say.WELCOME:
 			if not _in and _said_hello and not _over:
-				_come_in(p.get_u8())
+				var place: int = p.get_u8()
+				myself.ticket = p.get_u32()
+				_again = p.get_u8() == 1
+				_come_in(place)
 			return
 		Say.REFUSE:
 			if not _in and not _over:
@@ -528,6 +537,7 @@ func _hear(what: int, p: Packet) -> void:
 			if playback != null and myself.in_match and p.get_u8() == match_number:
 				_read_snapshot(p)
 		Say.BYE:
+			told_bye = true
 			_lose("The host closed the game.")
 
 
@@ -563,12 +573,19 @@ func _read_people(p: Packet) -> void:
 		return
 	var was_paused: bool = _others_paused()
 	var before: Array[Person] = people
+	var back: Array[Person] = []
 	people = []
 	for who: Person in fresh:
 		var old: Person = null
 		for known: Person in before:
 			if known.place == who.place:
 				old = known
+		if old == null and who.in_match and myself.in_match:
+			# He is back. The seats go by the one we know.
+			for known: Person in crew:
+				if known.place == who.place and not known.in_match and known != myself:
+					old = known
+					back.append(known)
 		if old == null or old == myself and who.place != myself.place:
 			people.append(who)
 			continue
@@ -587,6 +604,8 @@ func _read_people(p: Packet) -> void:
 		if old not in people:
 			old.in_match = false
 			friend_left.emit(old, "left")
+	for who: Person in back:
+		friend_back.emit(who)
 	if _others_paused() != was_paused:
 		friend_paused.emit(not was_paused)
 	lobby_changed.emit()
@@ -714,6 +733,8 @@ func _read_offer(p: Packet) -> void:
 		failed.emit("The host's game sent something this one does not understand.")
 		return
 	offer.mode = raw_mode as Mode
+	offer.again = _again
+	_again = false
 	if offer.turned:
 		offer.home = 1 - offer.home
 	offer.team = foe if offer.turned else team
