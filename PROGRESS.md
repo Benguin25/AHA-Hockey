@@ -930,7 +930,7 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 ## Waiting on Ben
 
 - **Play 1 v 1, a shootout and pond hockey,** and say what is too easy or too long.
-- **Online with the new lobby** between two houses. Both need version 0.33.1 or later.
+- **Online with the new lobby** between two houses. Both need the same version.
 - **Try a controller** and say whether the right stick shoots and dekes when you mean it to. No real one was ever plugged in here.
 - **Get knocked out,** and say whether the stretcher is funny enough or comes too often.
 - **Play the Be a Pro tryout and three career games.** Say whether the shifts are too long or short, whether the grades feel fair, and which stories are not funny.
