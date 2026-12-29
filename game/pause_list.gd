@@ -4,11 +4,12 @@ extends Control
 
 signal chosen(which: Item)
 
-enum Item { RESUME, NEW_GAME, SETTINGS, CONTROLS, MAIN_MENU }
+enum Item { RESUME, REPLAY, NEW_GAME, SETTINGS, CONTROLS, MAIN_MENU }
 
-const WORDS: Array[String] = ["Resume", "New game", "Settings", "Controls", "Main menu"]
+const WORDS: Array[String] = ["Resume", "Instant replay", "New game", "Settings", "Controls", "Main menu"]
 const TOP: float = 343.0
 const ROW: float = 120.0
+const LOWEST: float = 1010.0
 const PERIODS: Dictionary[String, String] = {"1ST": "1st period", "2ND": "2nd period", "3RD": "3rd period", "OT": "Overtime", "SO": "Shootout"}
 const DIM := Color(1, 1, 1, 0.6)
 
@@ -39,13 +40,15 @@ func build(men: MenuMen) -> void:
 
 
 ## Practice has no score, and only a single game on your own can be started again.
-func set_game(sim: MatchSim, can_restart: bool) -> void:
+func set_game(sim: MatchSim, can_restart: bool, can_replay: bool = false) -> void:
 	var y: float = TOP
+	var row: float = minf(ROW, (LOWEST - TOP) / (WORDS.size() - int(not can_restart) - int(not can_replay)))
 	for i: int in WORDS.size():
-		_buttons[i].visible = can_restart or i != Item.NEW_GAME
+		_buttons[i].visible = (can_restart or i != Item.NEW_GAME) and (can_replay or i != Item.REPLAY)
 		if _buttons[i].visible:
 			_buttons[i].position.y = y
-			y += ROW
+			_buttons[i].size.y = row
+			y += row
 	var counts: bool = sim != null and sim.config.periods > 0
 	_score.clear()
 	if counts:

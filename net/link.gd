@@ -13,10 +13,12 @@ signal host_lost(why: String)
 signal failed(why: String)
 ## The host says it is time for a replay.
 signal replay_called
+## The host says the period is over.
+signal rest_called
 ## A name, a side, a status or what the host picked is different now.
 signal lobby_changed
 
-enum Say { HELLO, WELCOME, REFUSE, START, READY, INPUT, SNAPSHOT, PAUSE, BYE, SETUP, STAGE, REPLAY, SEEN, SKIP, KNOCK, PICK, GUEST, PEOPLE, SIDE }
+enum Say { HELLO, WELCOME, REFUSE, START, READY, INPUT, SNAPSHOT, PAUSE, BYE, SETUP, STAGE, REPLAY, SEEN, SKIP, KNOCK, PICK, GUEST, PEOPLE, SIDE, REST }
 ## Where somebody is. Loading and paused follow from the match itself.
 enum Stage { LOBBY, READY, PLAYING, RESULTS }
 ## Whether anybody plays against the host.
@@ -32,7 +34,7 @@ const FRIEND_PORT: int = 24817
 const HELLO_MSEC: float = 4000.0
 ## Change this whenever messages or rules change, so two different versions
 ## never try to play each other.
-const PROTOCOL: int = 27
+const PROTOCOL: int = 28
 const MAGIC: int = 0x41484121
 
 var net: Transport
@@ -128,6 +130,22 @@ func paused() -> bool:
 ## Nobody plays on until all have seen the replay.
 func in_replay() -> bool:
 	return connected and not _players().all(func(who: Person) -> bool: return who.seen)
+
+
+## Between two periods, until everybody is ready or the time is up.
+func resting() -> bool:
+	return connected and not _players().all(func(who: Person) -> bool: return who.rested)
+
+
+func set_rested() -> void:
+	if not myself.rested:
+		myself.rested = true
+		_tell(Say.REST, true)
+
+
+func _start_rest() -> void:
+	for who: Person in _players():
+		who.rested = false
 
 
 ## Everybody has had enough.

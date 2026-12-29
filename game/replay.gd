@@ -4,8 +4,9 @@ extends RefCounted
 ## and plays it back in slow motion. It never touches the real match: it fills in
 ## a match of its own that is only there to be drawn.
 
-## Ticks kept.
+## Ticks kept for the replays that come by themselves, and for the one you open: 30 seconds.
 const KEEP: int = 420
+const TAPE: int = 1800
 ## A moment older than this at the whistle is not shown any more: 15 seconds.
 const TOO_OLD: int = 900
 ## Ticks before and after the moment, and before a shot that went in.
@@ -34,9 +35,15 @@ class Frame:
 	var puck := PuckState.new()
 	var held_by: int = -1
 	var events: Array[SimEvent] = []
+	## Everybody was put somewhere else, so nothing glides here from the frame before.
+	var cut: bool = false
 
-	func _init(sim: MatchSim, p_events: Array[SimEvent]) -> void:
+	func _init(sim: MatchSim, p_events: Array[SimEvent], last: Frame = null) -> void:
 		for s: SkaterState in sim.skaters:
+			if last != null and s.place == SkaterState.Place.BENCH and last.skaters[s.id].place == s.place:
+				# Nothing happens there that anybody sees.
+				skaters.append(last.skaters[s.id])
+				continue
 			var copy := SkaterState.new()
 			copy.copy_from(s)
 			skaters.append(copy)
@@ -72,6 +79,24 @@ class Moment:
 	var clip_from: int = 0
 
 
+## Something to look at in the replay room.
+class Reel:
+	extends RefCounted
+	var title: String
+	var frames: Array[Frame] = []
+
+	func _init(p_title: String, p_frames: Array[Frame]) -> void:
+		title = p_title
+		frames = p_frames
+
+
+## The last 30 seconds, whistles and all.
+var tape: Array[Frame] = []
+## The goals of this period.
+var goals: Array[Reel] = []
+## The best goal or hit of the whole game, and how good it was.
+var top: Moment
+var _top_worth: float = 0.0
 ## Only there to be drawn. Its clock and score mean nothing.
 var stage: MatchSim
 var best: Moment
@@ -100,15 +125,25 @@ func _init(sim: MatchSim) -> void:
 
 ## Call once a tick with what happened in it.
 func record(sim: MatchSim, events: Array[SimEvent]) -> void:
+	var cut: bool = false
 	for e: SimEvent in events:
+		if e.type == SimEvent.PERIOD_START:
+			goals.clear()
+		if e.type in [SimEvent.FACEOFF_SET, SimEvent.SOLO_SET, SimEvent.PUCK_RESET]:
+			cut = true
 		if e.type in [SimEvent.FACEOFF_SET, SimEvent.SOLO_SET]:
 			# Everyone was put somewhere else.
 			_frames.clear()
-			_clip.clear()
+			_clip = []
 			_fouls.clear()
 			best = null
 			_had_one = false
-	_frames.append(Frame.new(sim, events))
+	var frame := Frame.new(sim, events, tape[-1] if not tape.is_empty() else null)
+	frame.cut = cut
+	tape.append(frame)
+	if tape.size() > TAPE:
+		tape.pop_front()
+	_frames.append(frame)
 	_count += 1
 	if _frames.size() > KEEP:
 		_frames.pop_front()
@@ -116,6 +151,7 @@ func record(sim: MatchSim, events: Array[SimEvent]) -> void:
 		_notice(e, sim)
 	if best != null and _clip.is_empty() and _count >= best.until:
 		_cut()
+		_keep(sim)
 	for m: Moment in _fouls:
 		if m.clip.is_empty() and _count >= m.until:
 			_cut_foul(m)
@@ -171,7 +207,31 @@ func _notice(e: SimEvent, sim: MatchSim) -> void:
 		now.slow_from = best.slow_from
 		now.way = best.way
 	best = now
-	_clip.clear()
+	_clip = []
+
+
+## Goals can be watched again until the next period, and the best thing of the game until the end.
+func _keep(sim: MatchSim) -> void:
+	if best.kind == SimEvent.GOAL:
+		var kit: TeamData = League.team(best.team)
+		goals.append(Reel.new("%s, %s" % [kit.player_names[sim.roster_spot(best.skater)], Hud.clock_text(sim)] if best.skater >= 0 else kit.nickname, _clip))
+	elif best.kind not in [SimEvent.HIT, SimEvent.OVER_BOARDS, SimEvent.GLASS_BREAK]:
+		return
+	# A goal beats a hit, a late one beats an early one.
+	var worth: float = best.rank * 10.0 + sim.period
+	if worth >= _top_worth and _clip.size() > 20:
+		_top_worth = worth
+		top = best
+		top.clip = _clip
+		top.clip_from = _clip_from
+
+
+## The best thing of the game once more, for the three stars.
+func begin_top() -> void:
+	best = top
+	_clip = top.clip
+	_clip_from = top.clip_from
+	begin()
 
 
 func _foul(e: SimEvent, sim: MatchSim) -> Moment:
@@ -270,7 +330,7 @@ func in_the_way() -> Array[Vector2]:
 func finish() -> void:
 	showing = false
 	best = null
-	_clip.clear()
+	_clip = []
 
 
 ## Moves the picture on. Returns false when the clip is over.
@@ -298,7 +358,11 @@ func blend() -> float:
 
 
 func _load(i: int) -> void:
-	var f: Frame = _clip[i]
+	put(_clip[i])
+
+
+## Puts one moment on the stage.
+func put(f: Frame) -> void:
 	for s: SkaterState in f.skaters:
 		stage.skaters[s.id].copy_from(s)
 	for g: GoalieState in f.goalies:

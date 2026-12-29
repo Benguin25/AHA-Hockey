@@ -30,7 +30,6 @@ const SAVE_AT := Rect2(1672, 58, 178, 66)
 const FOOT: float = 996.0
 const PANEL := Color(0.043, 0.063, 0.118, 0.94)
 const RAISED := Color(1, 1, 1, 0.12)
-const HINT_INK := Color8(10, 13, 20)
 const OFF := Color(0.6, 0.65, 0.75, 0.35)
 const PRESET: int = -1
 
@@ -183,7 +182,7 @@ func build(title: String, sections: Array[Section], next_words: String = "") -> 
 	_stage = UiKit.stage(self)
 	UiKit.placed(_stage, title, 80, TITLE_AT, Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
 	_build_side()
-	_rows_plate = _round(UiKit.plate(_stage, Rect2(ROWS_AT, ROW), PANEL, 0.0), 10)
+	_rows_plate = UiKit.round_off(UiKit.plate(_stage, Rect2(ROWS_AT, ROW), PANEL, 0.0), 10)
 	var most: int = 0
 	for one: Section in sections:
 		most = maxi(most, one.rows.size())
@@ -234,11 +233,6 @@ func add_presets(settings: GameSettings, changed: Callable) -> void:
 		refresh())
 
 
-static func _round(node: Panel, corner: int) -> Panel:
-	(node.get_theme_stylebox("panel") as StyleBoxFlat).set_corner_radius_all(corner)
-	return node
-
-
 static func _colour(node: Panel, colour: Color) -> void:
 	(node.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = colour
 
@@ -257,14 +251,14 @@ func _build_line(i: int) -> Line:
 	var made := Line.new()
 	var at: Vector2 = ROWS_AT + Vector2(PADDING, PADDING + i * ROW.y)
 	var wide: float = ROW.x - PADDING * 2.0
-	made.plate = _round(UiKit.plate(_stage, Rect2(at, Vector2(wide, ROW.y)), Color.WHITE, 0.0), 8)
+	made.plate = UiKit.round_off(UiKit.plate(_stage, Rect2(at, Vector2(wide, ROW.y)), Color.WHITE, 0.0), 8)
 	var rule: Panel = UiKit.plate(_stage, Rect2(at + Vector2(0, ROW.y - 1), Vector2(wide, 1)), Color(1, 1, 1, 0.08), 0.0)
 	rule.z_index = 0
 	made.words = UiKit.placed(_stage, "", 38, Rect2(at + Vector2(28, 0), Vector2(BAR_AT - 40, ROW.y)), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
 	var low: Vector2 = at + Vector2(BAR_AT - PADDING, (ROW.y - BAR.y) * 0.5)
-	made.low = _round(UiKit.plate(_stage, Rect2(low, BAR), Color(1, 1, 1, 0.2), 0.0), 6)
-	made.full = _round(UiKit.plate(_stage, Rect2(low, BAR), UiKit.ICE, 0.0), 6)
-	made.knob = _round(UiKit.plate(_stage, Rect2(low - Vector2(0, 9), Vector2(12, BAR.y + 18)), Color.WHITE, 0.0), 3)
+	made.low = UiKit.round_off(UiKit.plate(_stage, Rect2(low, BAR), Color(1, 1, 1, 0.2), 0.0), 6)
+	made.full = UiKit.round_off(UiKit.plate(_stage, Rect2(low, BAR), UiKit.ICE, 0.0), 6)
+	made.knob = UiKit.round_off(UiKit.plate(_stage, Rect2(low - Vector2(0, 9), Vector2(12, BAR.y + 18)), Color.WHITE, 0.0), 3)
 	made.value = UiKit.placed(_stage, "", 38, Rect2(at, Vector2(wide, ROW.y)), Color.WHITE, UiKit.HEAVY)
 	made.button = UiKit.clear_button(_stage, "", Rect2(at, Vector2(wide, ROW.y)))
 	made.button.mouse_entered.connect(func() -> void: _hover(i))
@@ -282,7 +276,7 @@ func _build_line(i: int) -> Line:
 
 
 func _build_card() -> void:
-	_round(UiKit.plate(_stage, CARD_AT, PANEL, 0.0), 10)
+	UiKit.round_off(UiKit.plate(_stage, CARD_AT, PANEL, 0.0), 10)
 	_picture = UiKit.picture(_stage, null, Rect2(CARD_AT.position, Vector2(CARD_AT.size.x, CARD_PICTURE)))
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_name = UiKit.placed(_stage, "", 50, Rect2(CARD_AT.position + Vector2(28, CARD_PICTURE + 20), Vector2(CARD_AT.size.x - 56, 64)), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
@@ -307,31 +301,15 @@ func name_keys() -> void:
 	var pad: bool = Pad.on
 	if _sections.size() > 1:
 		var turns: String = "%s %s" % [Pad.name_of(JOY_BUTTON_LEFT_SHOULDER), Pad.name_of(JOY_BUTTON_RIGHT_SHOULDER)] if pad else "Q / E"
-		x = _hint(x, turns, "Section", func() -> void: go_to_section(posmod(section + 1, _sections.size())))
-	x = _hint(x, "\u2191 \u2193", "Move")
+		x = UiKit.hint(_foot, FOOT, x, turns, "Section", func() -> void: go_to_section(posmod(section + 1, _sections.size())))
+	x = UiKit.hint(_foot, FOOT, x, "\u2191 \u2193", "Move")
 	if not watching:
-		x = _hint(x, "\u2190 \u2192", "Change")
-		x = _hint(x, Pad.name_of(JOY_BUTTON_X) if pad else "R", "Reset", reset)
+		x = UiKit.hint(_foot, FOOT, x, "\u2190 \u2192", "Change")
+		x = UiKit.hint(_foot, FOOT, x, Pad.name_of(JOY_BUTTON_X) if pad else "R", "Reset", reset)
 	_on_preset = line == PRESET
 	if _on_preset:
-		x = _hint(x, Pad.name_of(Pad.ACCEPT) if pad else "Enter", "Save as...", func() -> void: _save.pressed.emit())
-	_hint(x, Pad.back_name(), "Back" if not watching else "Leave", func() -> void: back_pressed.emit())
-
-
-## A key and what it does, and where the next one goes.
-func _hint(x: float, key: String, words: String, press: Callable = Callable()) -> float:
-	var font := load(UiKit.HEAVY) as Font
-	var wide: float = font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x + 24.0
-	var at := Vector2(x, FOOT + 23.0)
-	var picture: bool = key.unicode_at(0) >= Pad.FIRST_PICTURE
-	if not picture:
-		_round(UiKit.plate(_foot, Rect2(at, Vector2(wide, 40)), Color.WHITE, 0.0), 7)
-	UiKit.placed(_foot, key, 40 if picture else 28, Rect2(at, Vector2(wide, 40)), Color.WHITE if picture else HINT_INK, UiKit.HEAVY)
-	var long: float = (load(UiKit.BOLD) as Font).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
-	UiKit.placed(_foot, words, 34, Rect2(at + Vector2(wide + 12, 0), Vector2(long + 4, 40)), Color.WHITE, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
-	if press.is_valid():
-		UiKit.clear_button(_foot, words, Rect2(at - Vector2(8, 12), Vector2(wide + long + 34, 64))).pressed.connect(press)
-	return x + wide + long + 54.0
+		x = UiKit.hint(_foot, FOOT, x, Pad.name_of(Pad.ACCEPT) if pad else "Enter", "Save as...", func() -> void: _save.pressed.emit())
+	UiKit.hint(_foot, FOOT, x, Pad.back_name(), "Back" if not watching else "Leave", func() -> void: back_pressed.emit())
 
 
 func open(p_line: int = 0, p_section: int = 0) -> void:

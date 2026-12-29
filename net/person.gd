@@ -2,7 +2,7 @@ class_name Person
 extends RefCounted
 ## Somebody in an online game, as everybody's screen knows him. The host is at place 0.
 
-const FLAGS: Array[StringName] = [&"in_match", &"ready", &"paused", &"seen", &"skip", &"hurry"]
+const FLAGS: Array[StringName] = [&"in_match", &"ready", &"paused", &"seen", &"skip", &"hurry", &"rested"]
 
 var place: int = 0
 ## Empty until he has said it.
@@ -20,6 +20,8 @@ var seen: bool = true
 var skip: bool = false
 ## Wants to skip the men who mend the glass.
 var hurry: bool = false
+## Ready for the next period.
+var rested: bool = true
 ## To the host and back, in ms. The host has none.
 var ping: int = 0
 var line: LineQuality.Level = LineQuality.Level.GOOD
@@ -42,6 +44,7 @@ func begin_match() -> void:
 	seen = true
 	skip = false
 	hurry = false
+	rested = true
 
 
 ## JOINING, READY, NOT READY, LOADING, PLAYING, PAUSED or AFTER GAME.

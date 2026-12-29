@@ -189,3 +189,24 @@ static func tint(node: Button, colour: Color, ink: Color, corner: int = 0) -> vo
 static func shrink(label: Label, wide: float, letters: int) -> void:
 	var long: float = label.get_theme_font(&"font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x
 	label.add_theme_font_size_override("font_size", floori(letters * minf(1.0, wide / maxf(long, 1.0))))
+
+
+## A key and what it does, in the bar along the bottom that starts at y. Returns where the next one goes.
+static func hint(parent: Control, y: float, x: float, key: String, words: String, press: Callable = Callable()) -> float:
+	var font := load(HEAVY) as Font
+	var wide: float = font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x + 24.0
+	var at := Vector2(x, y + 23.0)
+	var drawn: bool = key.unicode_at(0) >= Pad.FIRST_PICTURE
+	if not drawn:
+		round_off(plate(parent, Rect2(at, Vector2(wide, 40)), Color.WHITE, 0.0), 7)
+	placed(parent, key, 40 if drawn else 28, Rect2(at, Vector2(wide, 40)), Color.WHITE if drawn else INK, HEAVY)
+	var long: float = (load(BOLD) as Font).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
+	placed(parent, words, 34, Rect2(at + Vector2(wide + 12, 0), Vector2(long + 4, 40)), Color.WHITE, BOLD, HORIZONTAL_ALIGNMENT_LEFT)
+	if press.is_valid():
+		clear_button(parent, words, Rect2(at - Vector2(8, 12), Vector2(wide + long + 34, 64))).pressed.connect(press)
+	return x + wide + long + 54.0
+
+
+static func round_off(node: Panel, corner: int) -> Panel:
+	(node.get_theme_stylebox("panel") as StyleBoxFlat).set_corner_radius_all(corner)
+	return node

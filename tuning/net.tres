@@ -16,6 +16,7 @@ skater_near = 5.0
 skater_far = 14.0
 skater_blend_rate = 3.0
 replay_patience = 24.0
+rest_seconds = 20.0
 good_ping = 100.0
 good_gap = 110.0
 bad_ping = 180.0

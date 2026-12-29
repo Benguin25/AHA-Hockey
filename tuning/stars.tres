@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="StarTuning" format=3]
+
+[ext_resource type="Script" path="res://sim/star_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+goal = 3.0
+assist = 2.0
+hit = 0.2
+smash = 0.7
+steal = 0.3
+block = 0.3
+save = 0.3
+against = -1.0
+winner = 0.8

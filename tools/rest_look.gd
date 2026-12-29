@@ -1,0 +1,108 @@
+extends "res://tools/smash_look.gd"
+## Plays the computer against itself through a period end, the replay room, the three stars
+## and the result, and checks and draws each. Run: tools/draw.sh res://tools/rest_look.tscn
+
+var _wrong: int = 0
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("ok    " if ok else "WRONG ") + what)
+	_wrong += int(not ok)
+
+
+func _picture(name: String) -> void:
+	RenderingServer.render_loop_enabled = true
+	for i: int in 3:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("res://screenshots/rest/%s.png" % name)
+	RenderingServer.render_loop_enabled = false
+
+
+func _run(ticks: int, until: Callable = Callable()) -> void:
+	for i: int in ticks:
+		_main._physics_process(MatchSim.DT)
+		_main._process(MatchSim.DT)
+		if until.is_valid() and until.call():
+			return
+
+
+func _push(button: JoyButton) -> void:
+	var press := InputEventJoypadButton.new()
+	press.button_index = button
+	press.pressed = true
+	_main._room._press(button, KEY_NONE)
+
+
+func _play() -> void:
+	DirAccess.make_dir_recursive_absolute("res://screenshots/rest")
+	# Sizes of a real screen from here on, or the words do not fit.
+	_main.start(false)
+	_main.process_mode = Node.PROCESS_MODE_DISABLED
+	_main._cut_to(CameraShots.Show.NONE)
+	_main.seat.gone = true
+	var sim: MatchSim = _main.sim
+	sim.clock = 45.0
+	_run(1700)
+	# In the middle of play first: everybody has to come back as he was.
+	var where: Array[Vector2] = []
+	for s: SkaterState in sim.skaters:
+		where.append(s.pos)
+	_main.menu.open_pause(Menu.Role.ALONE, sim, true)
+	_check(_main.menu._pause._buttons[PauseList.Item.REPLAY].visible, "the pause has a replay")
+	await _picture("0_pause")
+	_main.menu.replay_opened.emit()
+	var room: ReplayRoom = _main._room
+	_check(room.visible and not _main.menu.visible, "the room is open")
+	var tick: int = sim.tick_count
+	_run(150)
+	_check(sim.tick_count == tick, "the game waits")
+	_check(room.at > 100, "it plays: %.0f" % room.at)
+	await _picture("1_high")
+	room.follow(1)
+	room.speed = 1
+	_run(60)
+	await _picture("2_follow")
+	room.view = ReplayRoom.View.FREE
+	room.fly(Vector2(0, 0), Vector2(0.4, 0.1), 0.02)
+	_run(10)
+	await _picture("3_free")
+	var before: float = room.at
+	room.going = false
+	_push(JOY_BUTTON_DPAD_LEFT)
+	_run(1)
+	_check(is_equal_approx(floorf(before) - 1.0, room.at), "one moment back")
+	_push(JOY_BUTTON_X)
+	_check(not room._all.visible, "words hidden")
+	room.left.emit()
+	_check(not room.visible and _main.menu.visible, "back at the pause")
+	_main.menu.resumed.emit()
+	var same: bool = true
+	for s: SkaterState in sim.skaters:
+		same = same and s.pos == where[s.id]
+	_check(same, "nobody moved")
+	_run(3)
+	await _picture("4_back")
+	_run(60 * 60, func() -> bool: return _main._resting)
+	_check(_main._resting and _main.menu.visible, "the period page came up")
+	await _picture("5_period")
+	tick = sim.tick_count
+	_run(120)
+	_check(sim.tick_count == tick and sim.period == 1, "nothing goes on without him")
+	_main.menu.next_period.emit()
+	_check(not _main._resting and not _main.menu.visible, "and off it goes")
+	_run(300, func() -> bool: return sim.phase == MatchSim.Phase.FACEOFF)
+	_check(sim.period == 2 and sim.phase == MatchSim.Phase.FACEOFF, "the second period")
+	# The end of the game.
+	sim.period = 3
+	sim.score = [3, 2]
+	sim.clock = 30.0
+	_run(60 * 70, func() -> bool: return _main._stars_on)
+	_check(_main._stars_on, "the three stars")
+	_run(70)
+	await _picture("6_stars")
+	_run(60 * 20, func() -> bool: return _main.menu.visible)
+	_check(_main.menu._page == Menu.Page.RESULT, "and then the result")
+	await _picture("7_result")
+	print("%d wrong" % _wrong)
+	get_tree().quit()

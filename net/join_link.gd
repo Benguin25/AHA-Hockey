@@ -127,7 +127,7 @@ func poll(now: float) -> void:
 		_listen(now)
 	if _in and net.state != Transport.State.OPEN:
 		_lose("The connection to the host was lost.")
-	line.step(now, ping(), playing() and not paused() and not in_replay() and myself.stage == Stage.PLAYING)
+	line.step(now, ping(), playing() and not paused() and not in_replay() and not resting() and myself.stage == Stage.PLAYING)
 	if waiting and not _in:
 		# Our port is open to anybody, so nobody hears from us before he knocks right.
 		if net == _door or net.state != Transport.State.OPEN:
@@ -516,6 +516,10 @@ func _hear(what: int, p: Packet) -> void:
 			if p.get_u8() == match_number and myself.in_match:
 				_start_replay()
 				replay_called.emit()
+		Say.REST:
+			if p.get_u8() == match_number and myself.in_match:
+				_start_rest()
+				rest_called.emit()
 		Say.SNAPSHOT:
 			if playback != null and myself.in_match and p.get_u8() == match_number:
 				_read_snapshot(p)
@@ -568,6 +572,8 @@ func _read_people(p: Packet) -> void:
 			myself.team = who.team
 			myself.ping = who.ping
 			myself.line = who.line
+			# The host does not wait for anybody for ever.
+			myself.rested = myself.rested or who.rested
 			continue
 		for name: StringName in [&"name", &"team", &"stage", &"ping", &"line"] + Person.FLAGS:
 			old.set(name, who.get(name))

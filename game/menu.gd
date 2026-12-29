@@ -13,6 +13,10 @@ signal pro_game_chosen
 signal pro_opened
 signal tutorial_chosen
 signal resumed
+signal next_period
+signal replay_opened
+## Everybody in an online game who wants to play the same again.
+signal rematch_wanted
 signal quit_to_menu
 signal clicked
 ## One of SoundBoard's sounds.
@@ -30,7 +34,7 @@ signal online_closed
 
 ## SHARED is the match settings of a game with a friend, and RULES is where the
 ## friend watches the host set them. TEAMS is for both.
-enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, HOST, JOIN, SHARED, RULES, PLAYERS, CREATOR, SEASON, NEW_SEASON, SEASON_RULES, PRO, NEW_PRO, PRO_RULES, CREDITS, CELLIES }
+enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, HOST, JOIN, SHARED, RULES, PERIOD, PLAYERS, CREATOR, SEASON, NEW_SEASON, SEASON_RULES, PRO, NEW_PRO, PRO_RULES, CREDITS, CELLIES }
 ## Playing alone, or which end of an online game this is.
 enum Role { ALONE, HOST, FRIEND }
 
@@ -84,6 +88,7 @@ var _settings_list: SettingsPage
 var _his := GameSettings.new()
 var _controls: ControlsPage
 var _pause: PauseList
+var _period: PeriodPage
 var _result: ResultPage
 var _online_boxes: OnlineBoxes
 var _host: InvitePage
@@ -129,6 +134,7 @@ func build(p_settings: GameSettings) -> void:
 	_build_pro()
 	_build_controls()
 	_build_pause()
+	_build_period()
 	_build_result()
 	_build_online()
 	visibility_changed.connect(_on_shown)
@@ -140,12 +146,32 @@ func open_main() -> void:
 	_show(Page.MAIN)
 
 
-func open_pause(role: Role = Role.ALONE, sim: MatchSim = null) -> void:
+func open_pause(role: Role = Role.ALONE, sim: MatchSim = null, replays: bool = false) -> void:
 	_home = Page.PAUSE
-	_pause.set_game(sim, role == Role.ALONE and not season_game and not pro_game)
+	_pause.set_game(sim, role == Role.ALONE and not season_game and not pro_game, replays)
 	if _online != null:
 		show_online(_online)
 	_show(Page.PAUSE)
+
+
+## Between two periods. The game waits until next_period.
+func open_period(sim: MatchSim, stats: MatchStats, replays: bool) -> void:
+	_home = Page.PERIOD
+	_period.open(sim, stats, replays)
+	_show(Page.PERIOD)
+
+
+func is_period() -> bool:
+	return _home == Page.PERIOD
+
+
+## Back from the replay room, to whatever screen it was opened from.
+func come_back() -> void:
+	visible = true
+
+
+func say_period(words: String, ready: bool) -> void:
+	_period.say(words, ready)
 
 
 ## The final score, with everything that was counted.
@@ -155,7 +181,7 @@ func open_result(sim: MatchSim, stats: MatchStats, role: Role = Role.ALONE, line
 		line = "Your grade: %s%s" % [ProNight.letter(career.last["grade"], career.tuning), ", %d skill points" % career.last["points"] if int(career.last["points"]) > 0 else ""]
 		if int(career.last["tasks"]) > 0:
 			line += "\n%d of the coach's %d goals" % [career.last["done"], career.last["tasks"]]
-	_result.open(sim, stats, "Career" if pro_game else "Season" if season_game else "Play again" if role == Role.ALONE else "Back to lobby", line)
+	_result.open(sim, stats, "Career" if pro_game else "Season" if season_game else "Rematch", line, role != Role.ALONE)
 
 
 ## True if Escape did something here, such as leaving the controls page.
@@ -224,7 +250,7 @@ func keeps_song() -> bool:
 
 
 func hides_song() -> bool:
-	return not (_page in [Page.MAIN, Page.PAUSE, Page.CONTROLS, Page.CREDITS] or _screens[_page] is SettingsPage)
+	return not (_page in [Page.MAIN, Page.PAUSE, Page.PERIOD, Page.CONTROLS, Page.CREDITS] or _screens[_page] is SettingsPage)
 
 
 ## The game stops behind these screens. Behind the others something is showing.
@@ -279,7 +305,7 @@ func _on_shown() -> void:
 
 
 func _drop_pictures() -> void:
-	if _page in [Page.TEAMS, Page.PAUSE, Page.RESULT, Page.PLAYERS, Page.CREATOR, Page.SEASON, Page.PRO, Page.NEW_PRO, Page.CELLIES] or _screens[_page] is SettingsPage:
+	if _page in [Page.TEAMS, Page.PAUSE, Page.PERIOD, Page.RESULT, Page.PLAYERS, Page.CREATOR, Page.SEASON, Page.PRO, Page.NEW_PRO, Page.CELLIES] or _screens[_page] is SettingsPage:
 		_screens[_page].call(&"close")
 
 
@@ -354,6 +380,7 @@ func name_keys() -> void:
 	_cellies.name_keys()
 	_season.name_keys()
 	_pro.name_keys()
+	_period.name_keys()
 	_join.name_keys()
 	for screen: Control in _screens:
 		if screen is SettingsPage:
@@ -797,6 +824,28 @@ func _build_pause() -> void:
 	_pause.chosen.connect(_choose_in_pause)
 
 
+func _build_period() -> void:
+	_period = PeriodPage.new()
+	_fill(Page.PERIOD, _period)
+	_period.build()
+	_period.chosen.connect(_choose_in_break)
+
+
+func _choose_in_break(which: PeriodPage.Item) -> void:
+	clicked.emit()
+	match which:
+		PeriodPage.Item.GO:
+			next_period.emit()
+		PeriodPage.Item.REPLAY:
+			replay_opened.emit()
+		PeriodPage.Item.SETTINGS:
+			_open_settings()
+		PeriodPage.Item.CONTROLS:
+			_open_controls()
+		PeriodPage.Item.QUIT:
+			quit_to_menu.emit()
+
+
 func _choose_in_pause(which: PauseList.Item) -> void:
 	clicked.emit()
 	match which:
@@ -804,6 +853,8 @@ func _choose_in_pause(which: PauseList.Item) -> void:
 			resumed.emit()
 		PauseList.Item.NEW_GAME:
 			play_chosen.emit()
+		PauseList.Item.REPLAY:
+			replay_opened.emit()
 		PauseList.Item.SETTINGS:
 			_open_settings()
 		PauseList.Item.CONTROLS:
@@ -819,10 +870,13 @@ func _build_result() -> void:
 	_result.menu_pressed.connect(func() -> void:
 		clicked.emit()
 		quit_to_menu.emit())
+	_result.lobby_pressed.connect(func() -> void:
+		clicked.emit()
+		lobby_opened.emit())
 	_result.again_pressed.connect(func() -> void:
 		clicked.emit()
 		if _online != null and _online.connected():
-			lobby_opened.emit()
+			rematch_wanted.emit()
 		elif season_game:
 			season_opened.emit()
 		elif pro_game:
@@ -1043,6 +1097,8 @@ func show_online(online: Online) -> void:
 		_hear_lineup()
 	if not visible:
 		return
+	if _page == Page.RESULT:
+		_result.show_friends(online if together else null)
 	if online.join != null and online.setup() != null:
 		_hear_rules(online.setup())
 	var in_lobby: bool = _page in [Page.SHARED, Page.RULES] or _page == Page.TEAMS and _shared
@@ -1070,37 +1126,6 @@ func _hear_rules(setup: LobbySetup) -> void:
 
 
 # ---- pieces ----
-
-## The two teams side by side. The period break uses it too.
-static func stats_table(parent: Control, at: Vector2, sim: MatchSim, stats: MatchStats, title: String) -> void:
-	const TABLE: float = 860.0
-	UiKit.plate(parent, Rect2(at, Vector2(TABLE, 600)), UiKit.DARK, 0.0)
-	for i: int in 2:
-		var kit: TeamData = League.team(i)
-		var x: float = at.x + (0.0 if i == 0 else TABLE - 310.0)
-		UiKit.plate(parent, Rect2(x, at.y, 310, 150), kit.brand_colour, 0.0)
-		UiKit.picture(parent, kit.crest, Rect2(x + (12 if i == 0 else 182), at.y + 17, 116, 116))
-		UiKit.placed(parent, str(sim.score[i]), 120, Rect2(x + (140 if i == 0 else 12), at.y, 158, 150), Color.WHITE, UiKit.NUMBERS)
-	UiKit.placed(parent, title, 44, Rect2(at.x + 310, at.y + 45, TABLE - 620, 60), UiKit.GOLD, UiKit.HEAVY)
-	var rows: Array[Array] = [
-		["SHOTS ON GOAL", stats.on_goal[0], stats.on_goal[1]],
-		["SAVES", stats.saves[0], stats.saves[1]],
-		["HITS", stats.hits[0], stats.hits[1]],
-		["PASSES", "%d/%d" % [stats.passes_done[0], stats.passes[0]], "%d/%d" % [stats.passes_done[1], stats.passes[1]]],
-		["FACEOFFS WON", stats.faceoffs[0], stats.faceoffs[1]],
-		["STEALS", stats.steals[0], stats.steals[1]],
-		["PENALTIES", stats.penalties[0], stats.penalties[1]],
-		["POWER PLAYS", "%d/%d" % [stats.power_play_goals[0], stats.power_plays[0]], "%d/%d" % [stats.power_play_goals[1], stats.power_plays[1]]],
-	]
-	const ROW: float = 54.0
-	for i: int in rows.size():
-		var y: float = at.y + 160 + i * ROW
-		if i % 2 == 0:
-			UiKit.plate(parent, Rect2(at.x, y, TABLE, ROW), Color(1, 1, 1, 0.04), 0.0)
-		UiKit.placed(parent, str(rows[i][0]), 30, Rect2(at.x, y, TABLE, ROW), UiKit.SOFT)
-		UiKit.placed(parent, str(rows[i][1]), 42, Rect2(at.x + 60, y, 200, ROW), Color.WHITE, UiKit.HEAVY)
-		UiKit.placed(parent, str(rows[i][2]), 42, Rect2(at.x + TABLE - 260, y, 200, ROW), Color.WHITE, UiKit.HEAVY)
-
 
 func _changed() -> void:
 	settings.write()

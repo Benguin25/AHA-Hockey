@@ -4,6 +4,7 @@ extends RefCounted
 
 ## A goal this soon after a save or post is a rebound.
 const REBOUND_TIME: float = 2.5
+const GOALIE: int = -1
 const MOMENTS: Array[StringName] = [SimEvent.GLASS_BREAK, SimEvent.OVER_BOARDS, SimEvent.GOALIE_DOWN, SimEvent.INJURY, SimEvent.FIGHT_OFFER, SimEvent.FIGHT_OVER, SimEvent.GOALIE_OUT]
 
 var shots: Array[int] = [0, 0]
@@ -50,6 +51,15 @@ var loose_time: float = 0.0
 var possessions: int = 0
 var shot_distances: Array[float] = []
 var _owner_team: int = -1
+## Seconds the puck was in the other team's zone.
+var zone_time: Array[float] = [0.0, 0.0]
+## Goals and penalties in order, for the period end: what, team, man, period, clock and which penalty.
+var sheet: Array[Dictionary] = []
+## What every man did, by (team, man). A goalie is GOALIE. For the three stars.
+var men: Dictionary[Vector2i, Dictionary] = {}
+## Who of the team with the puck had it last, by man.
+var _had_it: Array[int] = []
+var _had_it_team: int = -1
 
 var _still: float = 0.0
 var _shot: Dictionary = {}
@@ -59,6 +69,8 @@ var _last_stop_tick: int = -100000
 func update(sim: MatchSim) -> void:
 	for e: SimEvent in sim.events:
 		_count(e, sim)
+	if sim.phase == MatchSim.Phase.PLAY and sim.solo == null and absf(sim.puck.pos.z) > sim.rink.blue_line_z():
+		zone_time[0 if sim.puck.pos.z * MatchSim.attack_dir(0) > 0.0 else 1] += MatchSim.DT
 	if sim.phase == MatchSim.Phase.PLAY:
 		if sim.puck.carrier != PuckState.NOBODY:
 			carried_time += MatchSim.DT
@@ -82,7 +94,66 @@ func update(sim: MatchSim) -> void:
 			bad_numbers += 1
 
 
+func add_to(team: int, man: int, what: String) -> void:
+	var key := Vector2i(team, man)
+	if not men.has(key):
+		men[key] = {}
+	men[key][what] = int(men[key].get(what, 0)) + 1
+
+
+## What each man did, for the stars. The last two before the scorer get an assist.
+func _count_man(e: SimEvent, sim: MatchSim) -> void:
+	if sim.shootout != null:
+		return
+	var man: int = sim.skaters[e.skater].man if e.skater >= 0 and e.skater < sim.skaters.size() else GOALIE
+	match e.type:
+		SimEvent.PICKUP, SimEvent.PASS, SimEvent.SHOT:
+			if e.team != _had_it_team:
+				_had_it.clear()
+				_had_it_team = e.team
+			if man != GOALIE:
+				_had_it.erase(man)
+				_had_it.append(man)
+		SimEvent.SAVE:
+			add_to(e.team, GOALIE, "save")
+		SimEvent.HIT:
+			add_to(e.team, man, "smash" if e.detail == "smash" else "hit")
+		SimEvent.POKE, SimEvent.STICK_LIFT:
+			if e.detail == "won":
+				add_to(e.team, man, "steal")
+		SimEvent.BODY:
+			if _had_it_team >= 0 and _had_it_team != e.team and man != GOALIE:
+				add_to(e.team, man, "block")
+		SimEvent.PENALTY:
+			sheet.append({"what": "penalty", "team": e.team, "man": man, "period": sim.period, "clock": sim.clock, "detail": e.detail})
+		SimEvent.GOAL:
+			var scorer: int = sim.skaters[Celly.scorer_of(sim, e.skater, e.team, e.pos)].man
+			add_to(e.team, scorer, "goal")
+			add_to(1 - e.team, GOALIE, "against")
+			if _had_it_team == e.team:
+				_had_it.erase(scorer)
+				for helper: int in _had_it.slice(-2):
+					add_to(e.team, helper, "assist")
+			sheet.append({"what": "goal", "team": e.team, "man": scorer, "period": sim.period, "clock": sim.clock, "detail": ""})
+			_had_it.clear()
+
+
+## The three who did the most, best first, as (team, man).
+func stars(sim: MatchSim, worth: StarTuning) -> Array[Vector2i]:
+	var points: Dictionary[Vector2i, float] = {}
+	for key: Vector2i in men:
+		var sum: float = worth.winner if sim.score[key.x] > sim.score[1 - key.x] else 0.0
+		for what: String in men[key]:
+			sum += float(worth.get(what)) * int(men[key][what])
+		points[key] = sum
+	var best: Array[Vector2i] = points.keys()
+	# The same points: the one who comes first, so both PCs of an online game agree.
+	best.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a < b if is_equal_approx(points[a], points[b]) else points[a] > points[b])
+	return best.slice(0, 3)
+
+
 func _count(e: SimEvent, sim: MatchSim) -> void:
+	_count_man(e, sim)
 	if e.type in MOMENTS or e.detail in ["smash", "cross", "slash"]:
 		var word: String = String(e.type) if e.type in MOMENTS else e.detail
 		moments[word] = moments.get(word, 0) + 1

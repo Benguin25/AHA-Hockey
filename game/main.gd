@@ -91,6 +91,19 @@ var _star: int = 0
 var _until_goal_shot: float = 0.0
 ## Seconds until the final score covers the winners.
 var _until_result: float = 0.0
+## The replay room, and the frame of it that is on the stage.
+var _room: ReplayRoom
+var _room_at: int = 0
+var _was_winding: bool = false
+## The three stars are on, or have been.
+var _stars: StarsCard
+var _stars_on: bool = false
+## The period is over, and then: everybody looks at the numbers.
+var _rest_due: bool = false
+var _resting: bool = false
+var _rest_since: int = 0
+## The host wants to play the same again as soon as the others do too.
+var _rematch: bool = false
 var _replay: Replay
 ## Panes that were out before the replay started, and seconds it has been on.
 var _panes := PackedFloat32Array()
@@ -105,6 +118,14 @@ const REPLAY_AT: float = 0.05
 const REPLAY_GUARD: float = 0.4
 ## How long the winners celebrate before the final score, and how soon a click ends that.
 const RESULT_WAIT: float = 4.0
+## How much is left of the stop after a period when the numbers come up.
+const REST_AT: float = 0.04
+## The three stars stay this long if there is nothing to show under them.
+const STARS_WAIT: float = 6.0
+## Ticks played again before a moment you jump to, so everybody lies or stands as he should,
+## and how far one drawn picture may run on without that.
+const RUN_UP: int = 45
+const FAR: int = 30
 const RESULT_GUARD: float = 1.0
 ## How fast the linesman throws the puck down.
 const DROP_SPEED: float = 2.6
@@ -163,6 +184,13 @@ func _ready() -> void:
 	pro_hud = ProHud.new()
 	add_child(pro_hud)
 	pro_hud.build()
+	_room = ReplayRoom.new()
+	add_child(_room)
+	_room.build()
+	_room.left.connect(_close_room)
+	_stars = StarsCard.new()
+	add_child(_stars)
+	_stars.build()
 	panel = TuningPanel.new()
 	add_child(panel)
 	var files: Dictionary[String, Resource] = {SIM_FILE: _sim_tuning, CAMERA_FILE: _camera_tuning, NET_FILE: _net_tuning}
@@ -197,12 +225,19 @@ func _ready() -> void:
 	menu.practice_chosen.connect(func() -> void: start(true))
 	menu.tutorial_chosen.connect(start_tutorial)
 	menu.resumed.connect(_resume)
+	menu.next_period.connect(_ready_to_go)
+	menu.replay_opened.connect(_open_room)
+	menu.rematch_wanted.connect(_want_rematch)
 	menu.heard.connect(func(sound: String, loudness: float) -> void: sounds.play(sound, loudness))
 	menu.clicked.connect(func() -> void: sounds.play("click", 1.0))
 	UiKit.on_move = func() -> void: sounds.play("move", 1.0)
 	menu.quit_to_menu.connect(_open_main_menu)
 	menu.settings_changed.connect(_use_settings)
-	online.changed.connect(func() -> void: menu.show_online(online))
+	online.changed.connect(func() -> void:
+		menu.show_online(online)
+		if _rematch and online.can_start():
+			# Not from inside the message that said so.
+			_start_as_host.call_deferred())
 	menu.invite_copied.connect(func() -> void: online.mark_invited())
 	menu.ready_pressed.connect(_toggle_ready)
 	menu.lobby_opened.connect(_open_lobby)
@@ -240,6 +275,7 @@ func _listen_to_host() -> void:
 	online.join.host_lost.connect(_on_host_lost)
 	online.join.friend_paused.connect(_on_friend_paused)
 	online.join.replay_called.connect(_on_replay_called)
+	online.join.rest_called.connect(_begin_rest)
 	online.join.truth_moved.connect(_record_truth)
 	online.join.match_offered.connect(_start_as_friend)
 
@@ -268,6 +304,8 @@ func _on_device_changed() -> void:
 
 
 func _name_keys() -> void:
+	if _room.visible:
+		_room.name_keys()
 	hud.show_keys()
 	song_card.show_key()
 	if lessons != null:
@@ -558,7 +596,7 @@ func _on_pads_changed() -> void:
 	_name_for_first()
 	if now.count(LocalInput.NOTHING) > before.count(LocalInput.NOTHING) or LocalInput.KEYS in now and LocalInput.KEYS not in before:
 		if not menu.visible and sim.phase != MatchSim.Phase.OVER:
-			menu.open_pause(_role(), sim)
+			menu.open_pause(_role(), sim, not online.connected() and sim.config.periods > 0 and _replay.tape.size() > 60)
 			_update_mouse()
 
 
@@ -676,6 +714,7 @@ func _on_lesson_placed() -> void:
 func _start_as_host() -> void:
 	if not online.can_start():
 		return
+	_rematch = false
 	# The host is always the home team.
 	_matchup = League.Matchup.new(menu.lineup.team, menu.lineup.foe, HUMAN_TEAM, menu.lineup.wear)
 	var versus: bool = online.host.mode() == Link.Mode.VERSUS
@@ -759,6 +798,13 @@ func _open_match(p_sim: MatchSim, practice: bool, intro: bool) -> void:
 	lessons = null
 	_until_goal_shot = 0.0
 	_until_result = 0.0
+	_rest_due = false
+	_resting = false
+	_rematch = false
+	_stars_on = false
+	_stars.close()
+	if _room.visible:
+		_room.close()
 	HumanSeat.part(_seats)
 	_seats.clear()
 	for one: LocalPlayer in _others:
@@ -838,6 +884,8 @@ func _on_friend_paused(on: bool) -> void:
 
 
 func _resume() -> void:
+	if _resting:
+		return
 	if online.connected():
 		online.link().set_paused(false)
 	menu.visible = false
@@ -913,9 +961,11 @@ func _physics_process(_delta: float) -> void:
 	online.poll()
 	if opening != null or _thaw_at > 0:
 		return
+	if _resting and online.connected():
+		_wait_for_rest()
 	if online.connected() and not _demo:
 		if _is_held_up():
-			if not _replay.showing:
+			if not _replay.showing and not _room.visible:
 				_stand_still()
 			return
 		if _replay.showing or online.link().in_replay():
@@ -924,7 +974,7 @@ func _physics_process(_delta: float) -> void:
 				hud.waiting_for = "WAITING FOR " + online.link().names_of(&"seen", false)
 				_stand_still()
 			return
-	elif (menu.visible and menu.can_pause_play(_demo)) or shots.showing == CameraShots.Show.INTRO or _replay.showing:
+	elif (menu.visible and menu.can_pause_play(_demo)) or shots.showing == CameraShots.Show.INTRO or _replay.showing or _resting or _room.visible:
 		return
 	if _skipping:
 		_skip_on()
@@ -933,6 +983,11 @@ func _physics_process(_delta: float) -> void:
 		if online.host != null:
 			online.host.call_replay()
 		_start_replay()
+		return
+	if online.join == null and _rest_due and sim.phase == MatchSim.Phase.DEAD and sim.dead_timer <= REST_AT and not _demo:
+		if online.host != null and online.connected():
+			online.host.call_rest()
+		_begin_rest()
 		return
 	_remember()
 	if online.join != null and not _demo:
@@ -1002,6 +1057,8 @@ func _is_held_up() -> bool:
 	if shots.showing != CameraShots.Show.INTRO:
 		link.set_ready()
 	hud.waiting_for = ""
+	if link.resting():
+		return true
 	if link.playing() and not link.paused():
 		if online.join != null and online.join.is_quiet():
 			hud.waiting_for = "WAITING FOR THE CONNECTION"
@@ -1208,12 +1265,15 @@ func _on_replay_called() -> void:
 		online.link().set_seen()
 
 
-func _start_replay() -> void:
+func _start_replay(stars: bool = false) -> void:
 	_until_goal_shot = 0.0
 	_replay_time = 0.0
 	_panes = arena.broken_glass()
 	arena.mend_glass()
-	_replay.begin()
+	if stars:
+		_replay.begin_top()
+	else:
+		_replay.begin()
 	effects.snow = null
 	for view: SkaterView in _skater_views:
 		view.set_helmet_aside()
@@ -1222,8 +1282,9 @@ func _start_replay() -> void:
 	officials.place(_replay.stage)
 	_cut_to(CameraShots.Show.REPLAY)
 	shots.begin_replay(_replay.best, _replay.first_look(), _replay.in_the_way())
-	hud.name_foul(_replay.best.foul, _replay.best.by, sim)
-	hud.show_replay(true)
+	if not stars:
+		hud.name_foul(_replay.best.foul, _replay.best.by, sim)
+		hud.show_replay(true)
 	sounds.play("sweep", 0.6)
 
 
@@ -1241,8 +1302,230 @@ func _end_replay() -> void:
 	_cut_to(_play_view())
 	_forget_keys()
 	sounds.play("sweep", 0.4)
+	if _stars_on:
+		return
 	if online.connected():
 		online.link().set_seen()
+
+
+# ---- between two periods ----
+
+func _begin_rest() -> void:
+	if _demo or _resting:
+		return
+	_rest_due = false
+	_resting = true
+	_rest_since = Time.get_ticks_msec()
+	if _replay.showing:
+		_end_replay()
+	if online.connected():
+		online.link().set_paused(false)
+	menu.open_period(sim, stats, not _replay.tape.is_empty())
+	_update_mouse()
+
+
+## He pressed the button. Alone that is all it takes.
+func _ready_to_go() -> void:
+	if online.connected():
+		online.link().set_rested()
+		_wait_for_rest()
+	else:
+		_end_rest()
+
+
+func _wait_for_rest() -> void:
+	var link: Link = online.link()
+	if not link.resting():
+		_end_rest()
+		return
+	var left: int = maxi(ceili(_net_tuning.rest_seconds - (Time.get_ticks_msec() - _rest_since) * 0.001), 0)
+	var ready: bool = link.myself.rested
+	menu.say_period(("Waiting for %s, %d" % [link.names_of(&"rested", false), left]) if ready else "Starts in %d seconds" % left, ready)
+
+
+func _end_rest() -> void:
+	_resting = false
+	if _room.visible:
+		_close_room()
+	menu.visible = false
+	_forget_keys()
+	_update_mouse()
+
+
+# ---- the replay room ----
+
+func _open_room() -> void:
+	var reels: Array[Replay.Reel] = [Replay.Reel.new("the last 30 seconds", _replay.tape)]
+	reels.append_array(_replay.goals)
+	if _replay.tape.size() < 2:
+		return
+	menu.visible = false
+	_panes = arena.broken_glass()
+	effects.snow = null
+	for view: SkaterView in _skater_views:
+		view.set_helmet_aside()
+	hud.visible = false
+	pro_hud.visible = false
+	_draw_ring.visible = false
+	_stick_ring.visible = false
+	for view: SkaterView in _skater_views:
+		view.show_marks(false, false)
+	_puck_view.show_mark(false)
+	_preview.visible = false
+	roof.show_board(false)
+	_crew.visible = false
+	_stretcher.visible = false
+	_room.open(reels, Vector2(sim.rink.half_width(), sim.rink.half_length()))
+	_seek(0)
+	_update_mouse()
+
+
+func _close_room() -> void:
+	if not _room.visible:
+		return
+	# Everybody is put back where he was, in the middle of whatever he was doing.
+	_seek(_replay.tape.size() - 1, _replay.tape)
+	_room.close()
+	arena.leave_broken(_panes)
+	_put_on_stage(sim)
+	for view: SkaterView in _skater_views:
+		view.bring_helmet_back()
+	officials.place(sim)
+	effects.set_speed(1.0)
+	effects.snow = rink_view.snow
+	_crew.visible = true
+	_stretcher.visible = true
+	pro_hud.visible = night != null
+	if shots.showing == CameraShots.Show.NONE:
+		camera.current = true
+	else:
+		shots.current = true
+	roof.show_board(shots.showing != CameraShots.Show.NONE)
+	hud.visible = true
+	_preview.visible = shots.showing == CameraShots.Show.NONE
+	_puck_view.show_mark(shots.showing == CameraShots.Show.NONE)
+	if not _resting or online.connected() and online.link().resting() or not online.connected():
+		menu.come_back()
+	_update_mouse()
+
+
+## Jumps to a moment. What came just before is played first, unseen, so whoever fell is down.
+func _seek(to: int, frames: Array[Replay.Frame] = _room.frames()) -> void:
+	_clear_views()
+	arena.mend_glass()
+	var from: int = maxi(to - RUN_UP, 0)
+	for i: int in from:
+		for e: SimEvent in frames[i].events:
+			if e.type == SimEvent.GLASS_BREAK:
+				arena.break_glass(e.pos, 0.0)
+	_replay.put(frames[from])
+	_put_on_stage(_replay.stage)
+	officials.place(_replay.stage)
+	_room_at = from
+	while _room_at < to:
+		_step_room(frames, false)
+		_draw_play(_replay.stage, 1.0, MatchSim.DT)
+
+
+## The next frame comes on the stage, and what happened in it is acted out.
+func _step_room(frames: Array[Replay.Frame], loud: bool) -> void:
+	var stage: MatchSim = _replay.stage
+	_room_at += 1
+	var last: Replay.Frame = frames[_room_at - 1]
+	_replay.put(frames[_room_at])
+	if frames[_room_at].cut:
+		_put_on_stage(stage)
+		officials.place(stage)
+		_clear_views()
+		return
+	_before_puck.copy_from(last.puck)
+	for s: SkaterState in stage.skaters:
+		_before_skaters[s.id].copy_from(last.skaters[s.id])
+	for i: int in stage.goalies.size():
+		_goalie_views[i].remember(stage.goalies[i])
+	effects.track_puck(stage.puck, stage.rink)
+	officials.step(stage)
+	for e: SimEvent in stage.events:
+		SkaterView.act(e, stage, _skater_views)
+		if loud:
+			sounds.on_replay(e)
+			if e.flattened():
+				effects.burst(e.pos, 0.35)
+		if e.type == SimEvent.GLASS_BREAK:
+			arena.break_glass(e.pos, e.power if loud else 0.0)
+		elif e.type == SimEvent.GOALIE_DOWN:
+			_goalie_views[e.team].flatten(e.power)
+
+
+func _show_room(delta: float) -> void:
+	_room.advance(delta)
+	var frames: Array[Replay.Frame] = _room.frames()
+	var to: int = mini(floori(_room.at) + 1, frames.size() - 1)
+	var winding: bool = _room.winding != 0.0
+	var puck_at: Vector3
+	if winding:
+		# Nobody acts anything out on the way. That is done where it stops.
+		_clear_views()
+		_replay.put(frames[to])
+		_put_on_stage(_replay.stage)
+		officials.place(_replay.stage)
+		_room_at = to
+		puck_at = _draw_play(_replay.stage, 1.0, delta)
+	else:
+		if _was_winding or to < _room_at or to - _room_at > FAR:
+			_seek(to)
+		while _room_at < to:
+			_step_room(frames, _room.pace() >= 0.25)
+		effects.set_speed(maxf(_room.pace(), 0.01))
+		puck_at = _draw_play(_replay.stage, clampf(_room.at - (to - 1), 0.0, 1.0), delta * _room.pace())
+	_was_winding = winding
+	arena.follow_play(_replay.stage, delta * _room.pace())
+	var man: Vector3 = _skater_views[_room.man].global_position if _room.man >= 0 else puck_at
+	_room.aim(man, puck_at, delta)
+	# Whoever is right in front of the camera is not in the picture.
+	for view: SkaterView in _skater_views:
+		if view.visible and view.global_position.distance_to(_room.camera.position - Vector3(0, 1.1, 0)) < SkaterView.TOO_CLOSE * 0.5:
+			view.visible = false
+
+
+# ---- after the game ----
+
+func _begin_stars() -> void:
+	_stars_on = true
+	var best: Array[Vector2i] = stats.stars(sim, load("res://tuning/stars.tres") as StarTuning)
+	if best.is_empty():
+		_open_result()
+		return
+	if _replay.top != null:
+		_start_replay(true)
+	else:
+		_until_result = STARS_WAIT
+	hud.visible = false
+	_stars.open(best, stats, Hud.skip_words())
+
+
+func _end_stars() -> void:
+	_replay_time = 0.0
+	if _replay.showing:
+		_end_replay()
+	_stars.close()
+	_cut_to(CameraShots.Show.FINAL)
+	_open_result()
+
+
+## Online everybody has to want it. The host's PC then starts it.
+func _want_rematch() -> void:
+	if online.host != null:
+		_rematch = not _rematch
+		online.host.set_stage(Link.Stage.LOBBY if _rematch else Link.Stage.RESULTS)
+		if _rematch and online.can_start():
+			_start_as_host()
+			return
+	else:
+		var wants: bool = online.join.myself.stage != Link.Stage.READY
+		online.join.set_stage(Link.Stage.LOBBY)
+		online.join.set_stage(Link.Stage.READY if wants else Link.Stage.RESULTS)
+	menu.show_online(online)
 
 
 ## Nobody is in the middle of a move any more.
@@ -1295,6 +1578,10 @@ func _show_replay(delta: float) -> void:
 	effects.set_speed(_replay.speed)
 	_draw_play(stage, _replay.blend(), delta * _replay.speed)
 	shots.advance(delta, _replay_subject())
+	if _stars_on:
+		if not going:
+			_end_stars()
+		return
 	if online.connected() and online.link().myself.skip:
 		hud.show_replay(true, "WAITING FOR %s TO SKIP" % online.link().names_of(&"skip", false).to_upper())
 	if not going or (online.connected() and online.link().skipped()):
@@ -1321,6 +1608,10 @@ func _tell_everyone(events: Array[SimEvent]) -> void:
 			sounds.on_event(e, HUMAN_TEAM)
 			music.on_event(e, HUMAN_TEAM)
 		_show_event(e)
+		if e.type == SimEvent.PERIOD_END and not _demo and not sim.is_decided():
+			_rest_due = true
+		if e.type == SimEvent.FACEOFF_SET or e.type == SimEvent.SOLO_SET:
+			_rest_due = false
 		if e.type == SimEvent.GAME_END:
 			_end_game()
 		if (e.type == SimEvent.FACEOFF_SET or e.type == SimEvent.SOLO_SET) and online.connected():
@@ -1494,13 +1785,16 @@ func _process(delta: float) -> void:
 	sounds.follow_play(sim, null if _demo or shots.showing == CameraShots.Show.INTRO else sim.skaters[seat.skater], menu.visible, delta)
 	arena.follow_play(sim, delta * (_replay.speed if _replay.showing else 1.0))
 	roof.show_score(sim, Hud.clock_text(sim), Hud.period_name(sim))
+	if _room.visible:
+		_show_room(delta)
+		return
 	if menu.visible and menu.can_pause_play(_demo):
 		sounds.hush()
 		return
 	if _until_result > 0.0:
 		_until_result -= delta
 		if _until_result <= 0.0:
-			_open_result()
+			_go_to_result()
 	if _until_goal_shot > 0.0:
 		_until_goal_shot -= delta
 		if _until_goal_shot <= 0.0:
@@ -1645,6 +1939,15 @@ func _end_game() -> void:
 	_until_result = RESULT_WAIT
 
 
+func _go_to_result() -> void:
+	_until_result = 0.0
+	if _stars_on:
+		_stars.close()
+		_open_result()
+	else:
+		_begin_stars()
+
+
 func _open_result() -> void:
 	_until_result = 0.0
 	if online.connected():
@@ -1674,7 +1977,7 @@ func _mark_skaters() -> void:
 	# Everybody else in the game has a ring in his own colour, and his name over his head.
 	var rings: Dictionary[int, Color] = {}
 	var names: Array[Hud.NameTag] = []
-	var playing_now: bool = shots.showing == CameraShots.Show.NONE
+	var playing_now: bool = shots.showing == CameraShots.Show.NONE and not _room.visible
 	if online.connected() and not _demo:
 		var link: Link = online.link()
 		var everybody: Array[HumanSeat] = _seats if online.host != null else online.join.forecast.seats
@@ -1714,7 +2017,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	var any: bool = click != null and click.pressed or event.is_action_pressed(&"pause") or _is_skip(event)
 	if _until_result > 0.0:
 		if any and _until_result < RESULT_WAIT - RESULT_GUARD:
-			_open_result()
+			_go_to_result()
+		return
+	if _stars_on and _replay.showing:
+		if any and _replay_time > REPLAY_GUARD:
+			_end_stars()
 		return
 	if any and not menu.visible and hud.asks_celly() and not event.is_action_pressed(&"pause"):
 		# He was still shooting when it went in. That must not skip the picking.
@@ -1734,7 +2041,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_update_mouse()
 	elif event.is_action_pressed(&"pause") or menu.visible and _is_back(event):
 		if not menu.visible:
-			menu.open_pause(_role(), sim)
+			menu.open_pause(_role(), sim, not online.connected() and sim.config.periods > 0 and _replay.tape.size() > 60)
 			if online.connected():
 				online.link().set_paused(true)
 			_update_mouse()
@@ -1763,7 +2070,7 @@ static func _is_back(event: InputEvent) -> bool:
 ## Keep the cursor in the window while playing, so a click never lands on
 ## another screen.
 func _update_mouse() -> void:
-	var held: bool = not panel.visible and not menu.visible
+	var held: bool = not panel.visible and not menu.visible and not _room.visible
 	_name_for_first()
 	var mouse: bool = not Pad.on
 	if not _others.is_empty() and not menu.visible:

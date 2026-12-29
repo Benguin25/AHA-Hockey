@@ -5,6 +5,8 @@ extends Control
 
 signal again_pressed
 signal menu_pressed
+## Online: back to where everybody picks a team.
+signal lobby_pressed
 
 const ROW: float = 73.0
 const TOP: float = 246.0
@@ -14,6 +16,8 @@ const WIDE: float = 640.0
 var _scene: FaceToFace
 var _sheet: Control
 var _again: Button
+var _lobby: Button
+var _friends: Label
 var _ring: ButtonRing
 
 
@@ -28,12 +32,16 @@ func build(men: MenuMen) -> void:
 	back.pressed.connect(func() -> void: menu_pressed.emit())
 	_again = UiKit.pill(stage, "", 67, Rect2(1453, 938, 400, 101), Color.WHITE, UiKit.INK, 0)
 	_again.pressed.connect(func() -> void: again_pressed.emit())
+	_lobby = UiKit.pill(stage, "Lobby", 43, Rect2(311, 955, 190, 72), Color(0.12, 0.15, 0.20, 0.92), Color.WHITE)
+	_lobby.pressed.connect(func() -> void: lobby_pressed.emit())
+	_friends = UiKit.placed(stage, "", 36, Rect2(560, 966, 800, 48), Color.WHITE)
 	_ring = ButtonRing.new(stage)
 	_ring.add(back, 40)
+	_ring.add(_lobby, 40)
 	_ring.add(_again)
 
 
-func open(sim: MatchSim, stats: MatchStats, again: String, line: String) -> void:
+func open(sim: MatchSim, stats: MatchStats, again: String, line: String, online: bool = false) -> void:
 	for child: Node in _sheet.get_children():
 		child.queue_free()
 	var ours: int = sim.score[0]
@@ -46,8 +54,25 @@ func open(sim: MatchSim, stats: MatchStats, again: String, line: String) -> void
 	_draw_stats(stats, left)
 	UiKit.placed(_sheet, line, 32, Rect2(560, TOP + 8 * ROW + 24, 800, 84), UiKit.SOFT)
 	_again.text = again
+	_lobby.visible = online
+	_friends.text = ""
 	_scene.open(sim.score)
 	_ring.open(_again)
+
+
+## Who wants a rematch, and who has not said so yet.
+func show_friends(online: Online) -> void:
+	if online == null:
+		_friends.text = "Nobody else is here any more."
+		return
+	var link: Link = online.link()
+	var keen := PackedStringArray()
+	for who: Person in link.others():
+		if who.stage == Link.Stage.READY or who.place == 0 and who.stage == Link.Stage.LOBBY:
+			keen.append(who.title())
+	var pressed: bool = link.myself.stage in [Link.Stage.READY, Link.Stage.LOBBY]
+	_again.text = "Waiting..." if pressed else "Rematch"
+	_friends.text = "Waiting for %s" % online.friend_name(true) if pressed else Link.list_names(keen) + (" wants" if keen.size() == 1 else " want") + " a rematch" if not keen.is_empty() else ""
 
 
 func close() -> void:

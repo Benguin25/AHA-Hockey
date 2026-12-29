@@ -150,12 +150,9 @@ var _count: Control
 var _count_text: Label
 var _end_left: float = 0.0
 ## The table with the numbers comes this much later, so you see it end first.
-var _break_left: float = 0.0
-var _break_of: Callable
 var _call_kept: bool = false
 var _banner: Control
 var _banner_left: float = 0.0
-var _break: Control
 var _title: Control
 var _practice_line: Label
 var _practice: bool = false
@@ -338,7 +335,6 @@ func new_match(practice: bool) -> void:
 	_hint_text = UiKit.placed(_hint, "", 32, Rect2(-210, 0, 650, 62), Color.WHITE, UiKit.LIGHT, HORIZONTAL_ALIGNMENT_LEFT)
 	_lesson = _group(Vector2.ZERO)
 	_banner = _group(Vector2.ZERO)
-	_break = _group(Vector2.ZERO)
 	_count = _group(Vector2.ZERO)
 	_count_text = UiKit.placed(_count, "", 200, Rect2(-600, -130, 1200, 260), Color.WHITE, UiKit.HEAVY)
 	_count_text.pivot_offset = Vector2(600, 130)
@@ -347,7 +343,6 @@ func new_match(practice: bool) -> void:
 	_count_text.add_theme_constant_override(&"outline_size", 26)
 	_count.visible = false
 	_end_left = 0.0
-	_break_left = 0.0
 	_title = _group(Vector2.ZERO)
 	_banner_left = 0.0
 	_call_left = 0.0
@@ -371,7 +366,7 @@ func new_match(practice: bool) -> void:
 	UiKit.plate(_replay, Rect2(-8, 0, 14, 64), UiKit.GOLD)
 	UiKit.placed(_replay, "REPLAY", 46, Rect2(0, 0, 230, 64), Color.WHITE, UiKit.HEAVY)
 	_replay_text = UiKit.placed(_replay, "", 28, Rect2(6, 70, 500, 40), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
-	for part: Control in [_call, _hint, _banner, _break, _title, _replay, _foul]:
+	for part: Control in [_call, _hint, _banner, _title, _replay, _foul]:
 		part.visible = false
 	_bug.visible = not practice
 	_practice_line.visible = practice
@@ -421,8 +416,6 @@ func show_replay(on: bool, words: String = "") -> void:
 	_foul.visible = on and _foul_named
 	_replay_text.text = words
 	if on:
-		_break.visible = false
-		_break_left = 0.0
 		_end_left = 0.0
 		_banner_left = 0.0
 		_call_left = 0.0
@@ -430,8 +423,6 @@ func show_replay(on: bool, words: String = "") -> void:
 
 ## Time jumps ahead: nothing from before is news any more.
 func forget_news() -> void:
-	_break.visible = false
-	_break_left = 0.0
 	_end_left = 0.0
 	_banner_left = 0.0
 	_call_left = 0.0
@@ -514,8 +505,6 @@ func on_event(e: SimEvent, sim: MatchSim, stats: MatchStats) -> void:
 			if e.detail == "missed":
 				_say("NO GOAL", 1.2, true)
 		SimEvent.FACEOFF_SET:
-			_break.visible = false
-			_break_left = 0.0
 			_end_left = 0.0
 			_banner_left = 0.0
 			_say("FACEOFF", sim.tuning.faceoff_wait_max + 1.2, true)
@@ -534,15 +523,10 @@ func on_event(e: SimEvent, sim: MatchSim, stats: MatchStats) -> void:
 			var whose: String = "GOALIE" if e.team == 0 and not _is_versus() else League.team(e.team).short_name + " GOALIE"
 			_say(whose + (" PULLED" if e.power > 0.0 else " BACK IN"), CALL_TIME, true)
 		SimEvent.PERIOD_END:
-			if not sim.is_overtime():
-				_break_left = END_TIME
-				_break_of = func() -> void: _show_break(sim, stats)
 			_count_text.text = "END OF " + period_name(sim)
 			_count_text.modulate = Color.WHITE
 			_end_left = END_TIME
 		SimEvent.GAME_END:
-			_break.visible = false
-			_break_left = 0.0
 			_end_left = 0.0
 
 
@@ -623,7 +607,7 @@ func tick(dt: float) -> void:
 		_fit(_wait_text, 800.0, 44)
 	_wait.position = Vector2(_middle(), _bottom() - 110.0 if _notice_low and waiting_for == "" else _bottom() * 0.42)
 	_call_left -= dt
-	_call.visible = _call_left > 0.0 and not _banner.visible and not _break.visible
+	_call.visible = _call_left > 0.0 and not _banner.visible
 	_call.position = Vector2(_middle(), 24.0)
 	_end_left -= dt
 	if _end_left > 0.0:
@@ -633,10 +617,6 @@ func tick(dt: float) -> void:
 		_count_text.modulate.a = minf(_end_left / 0.3, 1.0)
 	elif _count_text.text.length() > 2:
 		_count.visible = false
-	if _break_left > 0.0:
-		_break_left -= dt
-		if _break_left <= 0.0:
-			_break_of.call()
 	# The goal banner waits until he has picked his celebration.
 	if not asks_celly():
 		_banner_left -= dt
@@ -945,10 +925,6 @@ func _show_tries(sim: MatchSim) -> void:
 			UiKit.plate(_tries, Rect2(98 + i * 42, y + 9, 30, 28), tint, 0.0)
 
 
-func _show_break(sim: MatchSim, stats: MatchStats) -> void:
-	_clear(_break)
-	Menu.stats_table(_break, Vector2(_middle() - 430.0, _bottom() * 0.5 - 300.0), sim, stats, "END OF " + period_name(sim))
-	_break.visible = true
 
 
 ## One hint at a time, each until you have done it or had long enough to read it.

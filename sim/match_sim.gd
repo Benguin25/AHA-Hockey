@@ -462,7 +462,7 @@ func _wait_for_restart(inputs: Array[SkaterInput]) -> void:
 	elif ref.shot_for >= 0 and not (is_overtime() and score[0] != score[1]):
 		_start_solo(ref.shot_for, false)
 		ref.shot_for = Referee.NOBODY
-	elif _is_decided():
+	elif is_decided():
 		phase = Phase.OVER
 		emit(SimEvent.GAME_END, puck.pos)
 	elif _period_over and (is_overtime() or (period == config.periods and config.overtime_factor <= 0.0)):
@@ -482,7 +482,7 @@ func _wait_for_restart(inputs: Array[SkaterInput]) -> void:
 
 ## After the last period a lead wins, and any overtime goal ends it. Then it is
 ## the shootout, or a tie if there is none.
-func _is_decided() -> bool:
+func is_decided() -> bool:
 	if score[0] != score[1]:
 		return is_overtime() or (_period_over and period == config.periods)
 	var last: int = config.periods + int(config.overtime_factor > 0.0)

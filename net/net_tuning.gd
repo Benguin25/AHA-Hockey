@@ -36,6 +36,8 @@ extends Resource
 @export_range(0.5, 30, 0.5) var skater_blend_rate: float
 ## Ticks the friend's replays are recorded behind, so late messages still count.
 @export_range(0, 40, 1) var replay_patience: float
+## Seconds between two periods before the game goes on without waiting for anybody.
+@export_range(5, 120, 1) var rest_seconds: float
 ## Up to this ping and this gap between messages (ms) the connection is called good.
 @export_range(20, 300, 5) var good_ping: float
 @export_range(40, 400, 5) var good_gap: float

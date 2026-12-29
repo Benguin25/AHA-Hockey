@@ -28,6 +28,7 @@ var _placed: int = 0
 var _changed: bool = false
 var _news_at: float = 0.0
 var _seen_at: float = -1.0
+var _rest_at: float = 0.0
 
 
 func open(port: int, bind: String = "*") -> Error:
@@ -65,7 +66,11 @@ func poll(now: float) -> void:
 			_changed = true
 	else:
 		_seen_at = -1.0
-	var live: bool = playing() and not paused() and not in_replay() and myself.stage == Stage.PLAYING
+	if myself.in_match and resting() and now - _rest_at > tuning.rest_seconds * 1000.0:
+		for who: Person in _players():
+			who.rested = true
+		_changed = true
+	var live: bool = playing() and not paused() and not in_replay() and not resting() and myself.stage == Stage.PLAYING
 	if not live and now - _news_at >= NEWS_MSEC:
 		_news_at = now
 		_changed = true
@@ -112,7 +117,7 @@ func _poll_guest(g: Guest, now: float) -> void:
 		elif now - g.met_at > HELLO_MSEC:
 			_lose(g, "")
 		return
-	var live: bool = playing() and not paused() and not in_replay() and myself.stage == Stage.PLAYING and g.person.stage == Stage.PLAYING
+	var live: bool = playing() and not paused() and not in_replay() and not resting() and myself.stage == Stage.PLAYING and g.person.stage == Stage.PLAYING
 	g.line.step(now, g.net.ping(), live)
 	g.person.ping = roundi(g.net.ping())
 	g.person.line = g.line.level if live else LineQuality.guess(g.net.ping(), g.net.wobble(), tuning)
@@ -160,6 +165,16 @@ func call_replay() -> void:
 	for g: Guest in guests:
 		if g.is_playing():
 			_send_flag(g, Say.REPLAY, true)
+	_changed = true
+
+
+## The period is over. Everybody looks at the numbers until all are ready for the next one.
+func call_rest() -> void:
+	_start_rest()
+	_rest_at = _now
+	for g: Guest in guests:
+		if g.is_playing():
+			_send_flag(g, Say.REST, true)
 	_changed = true
 
 
@@ -347,7 +362,7 @@ func _hear(g: Guest, what: int, p: Packet) -> void:
 			_changed = true
 		Say.BYE:
 			_lose(g, "left")
-		Say.READY, Say.PAUSE, Say.SEEN, Say.SKIP:
+		Say.READY, Say.PAUSE, Say.SEEN, Say.SKIP, Say.REST:
 			_hear_flag(who, what, p)
 
 
@@ -365,6 +380,8 @@ func _hear_flag(who: Person, what: int, p: Packet) -> void:
 			friend_paused.emit(on)
 		Say.SEEN:
 			who.seen = true
+		Say.REST:
+			who.rested = true
 		Say.SKIP:
 			if on:
 				who.skip = true
