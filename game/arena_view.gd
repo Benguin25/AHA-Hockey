@@ -170,6 +170,12 @@ func on_event(e: SimEvent, home_team: int) -> void:
 			_hold = 6.0
 
 
+## The home crowd on its feet for this long.
+func roar(seconds: float) -> void:
+	_home_noise = 1.25
+	_hold = maxf(_hold, seconds)
+
+
 func follow_play(sim: MatchSim, dt: float) -> void:
 	_clock += dt
 	var depth: float = -sim.puck.pos.z / sim.rink.goal_line_z()

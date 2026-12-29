@@ -11,7 +11,7 @@ const FEELINGS: Array[String] = ["coach", "mates", "fans"]
 const KEPT: Array[StringName] = [&"position", &"size", &"length", &"drafted", &"pick", &"club", &"line", &"coach", &"mates", &"fans", &"points",
 	&"part_points", &"grades", &"totals", &"history", &"years_left", &"pay", &"year", &"cards", &"seen", &"tryout", &"last", &"closed"]
 ## Came later, so a career from before goes on without them.
-const NEWER: Array[StringName] = [&"wishes", &"injuries", &"trades", &"letter", &"out_games", &"sore_games", &"asked", &"asked_left"]
+const NEWER: Array[StringName] = [&"wishes", &"injuries", &"trades", &"letter", &"out_games", &"sore_games", &"asked", &"asked_left", &"book"]
 
 ## How a career begins.
 enum Way { DRAFT, WISHES, PICK }
@@ -55,6 +55,10 @@ var points: int = 0
 var part_points: float = 0.0
 ## Every grade since he came to this team, newest last.
 var grades: Array[float] = []
+## His games of this season, one page each: day, club, foe, home, us, them, late, series, goals,
+## assists, shots, hits, plus and grade, "sim" if he did not play it himself, and "men" with
+## everybody's goals and assists by (club, place on the roster) if he did.
+var book: Array[Dictionary] = []
 ## This season, by what is counted.
 var totals: Dictionary[String, int] = {}
 ## One entry for every finished season.
@@ -231,6 +235,26 @@ func matchup() -> League.Matchup:
 	return made
 
 
+## The season is over and his team won it all.
+func is_champion() -> bool:
+	return closed and season.champion() == club
+
+
+## The final once more, for the cup.
+func cup_matchup() -> League.Matchup:
+	var made := League.Matchup.new(club, season.beaten())
+	made.casting = func(kit: TeamData, side: int) -> void: cast(kit, made.clubs[side], side == 0)
+	return made
+
+
+## Under the photo with the cup.
+func photo_words() -> PackedStringArray:
+	var words: PackedStringArray = season.photo_words()
+	var done: Dictionary = history.back()
+	words[1] += ".  %s: %d goals, %d assists%s" % [player.name.capitalize(), done["goals"], done["assists"], ", MVP" if done.get("mvp", false) else ""]
+	return words
+
+
 ## The lines of both teams, for Shifts.
 func lines_for(game: League.Matchup) -> Array[Array]:
 	var kit: TeamData = game.squad(0)
@@ -242,22 +266,46 @@ func lines_for(game: League.Matchup) -> Array[Array]:
 
 # ---- after a game ----
 
-## He played it. His team's goals first.
-func finish_game(night: ProNight, score: Vector2i, late: bool) -> void:
+## He played it. His team's goals first. Men is what everybody did, as MatchStats counts it.
+func finish_game(night: ProNight, score: Vector2i, late: bool, men: Dictionary[Vector2i, Dictionary] = {}) -> void:
 	var grade: float = snappedf(night.grade(), 0.1)
 	if not drafted:
 		last = _look_back(grade, night, score, 0)
 		_draft(grade)
 		_see_trainer(night)
 		return
-	var home: bool = season.next_game().clubs.x == club
+	var game: Season.Game = season.next_game()
+	var home: bool = game.clubs.x == club
 	season.play(score if home else Vector2i(score.y, score.x), late)
 	var gained: float = _worth(grade) + night.task_points() * _season_share()
 	_take_in(night.counts, grade, gained, night.task_points())
 	last = _look_back(grade, night, score, last.get("points", 0))
+	_write_page(game, night.counts, grade)
+	for who: Vector2i in men:
+		var did := Vector2i(int(men[who].get("goal", 0)), int(men[who].get("assist", 0)))
+		if who.y != MatchStats.GOALIE and who != Vector2i(0, night.man) and did != Vector2i.ZERO:
+			(book.back()["men"] as Dictionary)[Vector2i(game.clubs[who.x if home else 1 - who.x], who.y)] = did
 	if season.next_game() != null:
 		_see_trainer(night)
 	_what_now(score.x > score.y)
+
+
+func _write_page(game: Season.Game, counts: Dictionary[String, int], grade: float) -> void:
+	book.append({"day": game.day, "club": club, "foe": game.other(club), "home": game.clubs.x == club, "us": game.goals_of(club), "them": game.goals_of(game.other(club)),
+		"late": game.late, "series": game.series, "goals": counts.get("goal", 0), "assists": counts.get("assist", 0), "shots": counts.get("shot", 0),
+		"hits": counts.get("hit", 0), "plus": counts.get("goal_for", 0) - counts.get("goal_against", 0), "grade": grade, "sim": false, "men": {}})
+
+
+## What he did before the playoffs. A season that began before there was a book has all of
+## its games in the totals.
+func regular_totals() -> Dictionary[String, int]:
+	var made: Dictionary[String, int] = {"games": totals.get("games", 0), "goal": totals.get("goal", 0), "assist": totals.get("assist", 0)}
+	for page: Dictionary in book:
+		if int(page["series"]) >= 0:
+			made["games"] -= 1
+			made["goal"] -= int(page["goals"])
+			made["assist"] -= int(page["assists"])
+	return made
 
 
 ## How bad is it? Only what happens in a game he plays himself can hurt him for longer.
@@ -576,12 +624,18 @@ func _close_season() -> void:
 	closed = true
 	season.sim_all()
 	var played: int = totals.get("games", 0)
-	history.append({"year": season.tuning.first_year + year, "club": club, "games": played, "goals": totals.get("goal", 0), "assists": totals.get("assist", 0),
+	var race: ScoringRace = ScoringRace.of(self)
+	var mvp: bool = race.is_his()
+	history.append({"mvp": mvp, "shots": totals.get("shot", 0), "hits": totals.get("hit", 0), "plus": totals.get("goal_for", 0) - totals.get("goal_against", 0), "year": season.tuning.first_year + year, "club": club, "games": played, "goals": totals.get("goal", 0), "assists": totals.get("assist", 0),
 		"grade": snappedf(float(totals.get("grade", 0)) / maxi(played, 1), 0.1), "cup": season.champion() == club})
 	var best: TeamData = League.club(season.champion())
+	var first: ScoringRace.Row = race.rows[0]
+	if mvp:
+		_tell("You're the MVP", "%d points in the regular season, more than anybody else. They give you a trophy, a car you can't drive on ice, and a very long handshake." % first.points())
 	_tell("You won it all!" if season.champion() == club else "The season is over",
-		"%d games, %d goals, %d assists, and a %s from the coach for the season. %s" % [played, totals.get("goal", 0), totals.get("assist", 0), ProNight.letter(history.back()["grade"], tuning),
-		"The cup is yours. Somebody has already filled it with soup." if season.champion() == club else "The %s took the cup." % best.nickname])
+		"%d games, %d goals, %d assists, and a %s from the coach for the season. %s%s" % [played, totals.get("goal", 0), totals.get("assist", 0), ProNight.letter(history.back()["grade"], tuning),
+		"The cup is yours. Somebody has already filled it with soup." if season.champion() == club else "The %s took the cup." % best.nickname,
+		"" if mvp else " %s of the %s is the MVP with %d points." % [first.name.capitalize(), League.club(first.club).nickname, first.points()]])
 	out_games = 0
 	sore_games = 0
 	asked.clear()
@@ -629,6 +683,7 @@ func start_season() -> void:
 	year += 1
 	closed = false
 	totals.clear()
+	book.clear()
 	season = Season.begin(club, length, _rng.randi())
 	season.year = year
 
@@ -724,11 +779,26 @@ func sim_game() -> void:
 	counts["shot"] = counts["goal"] + _draw(2.0 * better)
 	counts["hit"] = _draw(1.5 * tuning.line_worth[line])
 	counts["steal"] = _draw(1.0 * better)
+	# He was out there for his own goals, and for his share of all the others.
+	var share: float = tuning.sim_on_ice * tuning.line_worth[line]
+	var mine: int = counts["goal"] + counts["assist"]
+	counts["goal_for"] = mine + _some_of(ours - mine, share)
+	counts["goal_against"] = _some_of(game.goals_of(game.other(club)), share)
 	grade = snappedf(clampf(grade + counts["goal"] * 9.0 + counts["assist"] * 6.0 - 5.0, 0.0, 100.0), 0.1)
 	_take_in(counts, grade, _worth(grade) * tuning.sim_share)
 	var won: bool = game.winner() == club
 	last = {"grade": grade, "points": last["points"], "goals": counts["goal"], "assists": counts["assist"], "won": won, "done": 0, "tasks": 0}
+	_write_page(game, counts, grade)
+	book.back()["sim"] = true
 	_what_now(won)
+
+
+## How many of these came about while something was going on this much of the time.
+func _some_of(count: int, share: float) -> int:
+	var some: int = 0
+	for i: int in count:
+		some += int(_rng.randf() < share)
+	return some
 
 
 ## The tryout never had a score, only a grade. This makes one up for whoever wants to see it.

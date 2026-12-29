@@ -8,14 +8,19 @@ signal play_pressed
 signal rules_pressed
 signal new_pressed
 signal back_pressed
+signal cup_won
 ## One of SoundBoard's sounds.
 signal heard(sound: String, loudness: float)
 ## Something changed, so the career should be kept.
 signal moved_on
 
-enum View { SKILLS, CAREER, TABLE }
+enum View { SKILLS, STATS, CAREER, TABLE }
 
-const VIEWS: Array[String] = ["Skills", "Career", "Table"]
+const VIEWS: Array[String] = ["Skills", "Stats", "Career", "Table"]
+## How many of his last games and of the best scorers are listed.
+const LAST_GAMES: int = 7
+const LEADERS: int = 7
+const HALF: float = 520.0
 const LEFT: float = 67.0
 const CARD: float = 660.0
 const RIGHT: float = 790.0
@@ -48,10 +53,14 @@ var _others: Array[Button] = []
 var _ring: ButtonRing
 var _over_ring: ButtonRing
 var _show: SimShow
+var _cup_due: bool = false
 var _trade: Button
 var _trade_box: TradeBox
 ## What came of the last answer, until he has read it.
 var _outcome: String = ""
+## The scoring race, and the last day played when it was worked out.
+var _race: ScoringRace
+var _race_day := Vector2i(-1, -1)
 
 
 func build() -> void:
@@ -110,6 +119,7 @@ func build() -> void:
 	_show = SimShow.new()
 	add_child(_show)
 	_show.build()
+	_show.finished.connect(_after_show)
 	_show.heard.connect(func(sound: String, loudness: float) -> void: heard.emit(sound, loudness))
 
 
@@ -133,6 +143,7 @@ func _button(words: String, letters: int, box: Rect2, colour: Color, ink: Color,
 func open(p_career: ProCareer) -> void:
 	career = p_career
 	_outcome = ""
+	_race = null
 	count = 1
 	_photo.texture = load(TeamSelect.rink_picture(career.club if career.drafted else career.tryout.x)) as Texture2D
 	refresh()
@@ -174,8 +185,11 @@ func _skip_games() -> void:
 	pro.side = 0 if game.clubs.x == club else 1
 	pro.man = career.place_on(sides.squad(0))
 	career.sim_games(count)
+	_cup_due = career.is_champion()
 	# Kept first, so nothing is lost if he quits during the show.
 	moved_on.emit()
+	if not tried_out:
+		view = View.STATS
 	open(career)
 	var skipped: Array[Season.Game] = [game]
 	if not tried_out:
@@ -203,6 +217,13 @@ func change(way: int) -> void:
 	refresh()
 
 
+## A simmed final that your team won ends with the cup.
+func _after_show() -> void:
+	if _cup_due:
+		_cup_due = false
+		cup_won.emit()
+
+
 ## True if there was a show to end, or to hurry to its end, or the box for a trade to close.
 func end_show() -> bool:
 	if _trade_box.cancel():
@@ -219,7 +240,13 @@ func _answer(which: int) -> void:
 	if _outcome != "":
 		_outcome = ""
 	else:
+		var before: bool = career.is_champion()
 		_outcome = career.answer(which)
+		if career.is_champion() and not before:
+			# They won it without him, while he was hurt. He still gets the cup.
+			moved_on.emit()
+			cup_won.emit()
+			return
 		moved_on.emit()
 	var kept: String = _outcome
 	open(career)
@@ -324,6 +351,8 @@ func refresh() -> void:
 	match view:
 		View.SKILLS:
 			_draw_skills()
+		View.STATS:
+			_draw_stats()
 		View.CAREER:
 			_draw_career()
 		View.TABLE:
@@ -349,7 +378,7 @@ func _draw_him() -> void:
 	if career.drafted:
 		tells.append(["Your spot", career.line_words().capitalize()])
 		tells.append(["Contract", ProCareer.money(career.pay).replace(" million", "M")])
-		tells.append(["Points", str(career.points)])
+		tells.append(["Skill points", str(career.points)])
 	for i: int in tells.size():
 		var x: float = RIGHT + WIDE - (tells.size() - i) * 230
 		_say(tells[i][1], 48 if i > 0 and i < 3 else 84, Rect2(x, 34, 225, 90), UiKit.GOLD if i == 3 and career.points > 0 else Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_CENTER)
@@ -416,6 +445,83 @@ func _draw_skills() -> void:
 		_say(str(career.player.skills[i]), 52, Rect2(RIGHT + 715, y, 110, 66), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_CENTER)
 
 
+func _draw_stats() -> void:
+	if not career.drafted:
+		_say("Your stats start with your first season.", 36, Rect2(RIGHT, TOP, WIDE, 56), UiKit.SOFT)
+		return
+	var all: Dictionary[String, int] = career.totals
+	var goals: int = all.get("goal", 0)
+	var assists: int = all.get("assist", 0)
+	var tiles: Array[Array] = [["Games", str(all.get("games", 0))], ["Goals", str(goals)], ["Assists", str(assists)], ["Points", str(goals + assists)],
+		["+/-", signed(all.get("goal_for", 0) - all.get("goal_against", 0))], ["Shots", str(all.get("shot", 0))], ["Hits", str(all.get("hit", 0))]]
+	var middle := HORIZONTAL_ALIGNMENT_CENTER
+	var wide: float = WIDE / tiles.size()
+	UiKit.plate(_sheet, Rect2(RIGHT, TOP, WIDE, 140), FAINT, 0.0)
+	for i: int in tiles.size():
+		_say(tiles[i][1], 74, Rect2(RIGHT + i * wide, TOP + 4, wide, 88), UiKit.GOLD if i == 3 else Color.WHITE, UiKit.HEAVY, middle)
+		_say(tiles[i][0], 32, Rect2(RIGHT + i * wide, TOP + 88, wide, 42), UiKit.SOFT, UiKit.BOLD, middle)
+	_draw_last_games(TOP + 168)
+	_draw_race(TOP + 168)
+
+
+static func signed(value: int) -> String:
+	return "%+d" % value if value != 0 else "0"
+
+
+## His last games, newest first. The ones he did not play himself are marked.
+func _draw_last_games(top: float) -> void:
+	_say("Last games", 40, Rect2(RIGHT, top, 300, 52), Color.WHITE, UiKit.HEAVY)
+	var at: Array[float] = [300.0, 350.0, 400.0, 455.0]
+	for i: int in at.size():
+		_say(["G", "A", "+/-", "Grade"][i], 28, Rect2(RIGHT + at[i] - 10, top + 8, 70, 44), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	if career.book.is_empty():
+		_say("No games yet this season." if career.totals.is_empty() else "Games you play from now on are listed here.", 32, Rect2(RIGHT, top + 62, HALF, 50), UiKit.SOFT)
+		return
+	for i: int in mini(LAST_GAMES, career.book.size()):
+		var page: Dictionary = career.book[-1 - i]
+		var y: float = top + 58 + i * 56
+		if i % 2 == 0:
+			UiKit.plate(_sheet, Rect2(RIGHT, y, HALF, 56), FAINT, 0.0)
+		var won: bool = int(page["us"]) > int(page["them"])
+		_say("W" if won else "L", 34, Rect2(RIGHT + 8, y, 34, 56), UiKit.GREEN if won else UiKit.RED, UiKit.HEAVY)
+		_say("%d-%d" % [page["us"], page["them"]], 34, Rect2(RIGHT + 44, y, 90, 56), Color.WHITE, UiKit.HEAVY)
+		_say("%s %s%s" % ["v" if page["home"] else "at", League.club(page["foe"]).short_name, "  sim" if page["sim"] else ""], 30, Rect2(RIGHT + 134, y, 170, 56), UiKit.SOFT)
+		var cells: Array[String] = [str(page["goals"]), str(page["assists"]), signed(int(page["plus"])), ProNight.letter(page["grade"], career.tuning)]
+		for k: int in cells.size():
+			_say(cells[k], 34, Rect2(RIGHT + at[k] - 10, y, 70, 56), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## The best scorers, with him below them if he is not one of them.
+func _draw_race(top: float) -> void:
+	var x: float = RIGHT + HALF + 23
+	var wide: float = WIDE - HALF - 23
+	_say("MVP race", 40, Rect2(x, top, 260, 52), Color.WHITE, UiKit.HEAVY)
+	var at: Array[float] = [330.0, 390.0, 450.0]
+	for i: int in at.size():
+		_say(["G", "A", "Pts"][i], 28, Rect2(x + at[i], top + 8, 64, 44), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	var day := Vector2i(career.year, career.totals.get("games", 0))
+	if _race == null or _race_day != day:
+		_race = ScoringRace.of(career)
+		_race_day = day
+	if _race.rows.size() < 2:
+		_say("It starts with the first game.", 32, Rect2(x, top + 62, wide, 50), UiKit.SOFT)
+		return
+	var his: int = _race.place_of_him()
+	for i: int in mini(LEADERS, _race.rows.size()):
+		var which: int = his if i == LEADERS - 1 and his >= LEADERS else i
+		var row: ScoringRace.Row = _race.rows[which]
+		var y: float = top + 58 + i * 56
+		if i % 2 == 0:
+			UiKit.plate(_sheet, Rect2(x, y, wide, 56), FAINT, 0.0)
+		var ink: Color = UiKit.GOLD if row.is_him() else Color.WHITE
+		_say(str(which + 1), 30, Rect2(x + 4, y, 50, 56), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		UiKit.picture(_sheet, League.club(row.club).crest, Rect2(x + 58, y + 6, 44, 44))
+		UiKit.shrink(_say(row.name, 32, Rect2(x + 110, y, 220, 56), ink, UiKit.HEAVY), 220, 32)
+		var cells: Array[String] = [str(row.goals), str(row.assists), str(row.points())]
+		for k: int in cells.size():
+			_say(cells[k], 34, Rect2(x + at[k], y, 64, 56), ink, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_CENTER)
+
+
 func _draw_career() -> void:
 	var feel: Array[Array] = [["Coach", career.coach, "gives you ice time"], ["Teammates", career.mates, "pass to you when you call"], ["Fans", career.fans, "make you worth more money"]]
 	for i: int in feel.size():
@@ -434,7 +540,8 @@ func _draw_career() -> void:
 	var rows: Array[Dictionary] = career.history.duplicate()
 	if career.drafted and not career.closed:
 		rows.append({"year": career.season.tuning.first_year + career.year, "club": career.club, "games": career.totals.get("games", 0), "goals": career.totals.get("goal", 0),
-			"assists": career.totals.get("assist", 0), "grade": float(career.totals.get("grade", 0)) / maxi(career.totals.get("games", 0), 1), "cup": false})
+			"assists": career.totals.get("assist", 0), "grade": float(career.totals.get("grade", 0)) / maxi(career.totals.get("games", 0), 1), "cup": false, "mvp": false,
+			"plus": career.totals.get("goal_for", 0) - career.totals.get("goal_against", 0)})
 	var all: Dictionary = {"games": 0, "goals": 0, "assists": 0}
 	for row: Dictionary in rows:
 		for part: String in all:
@@ -449,7 +556,7 @@ func _draw_career() -> void:
 		if i % 2 == 0:
 			UiKit.plate(_sheet, Rect2(RIGHT, y, WIDE, 50), FAINT, 0.0)
 		var grade: String = "" if whole or int(row["games"]) == 0 else ProNight.letter(row["grade"], career.tuning)
-		var cells: Array[String] = ["All" if whole else "%d-%02d" % [row["year"], (int(row["year"]) + 1) % 100], "" if whole else League.club(row["club"]).nickname + (" (cup)" if row["cup"] else ""),
+		var cells: Array[String] = ["All" if whole else "%d-%02d" % [row["year"], (int(row["year"]) + 1) % 100], "" if whole else League.club(row["club"]).nickname + (" (cup, MVP)" if row["cup"] and row.get("mvp", false) else " (cup)" if row["cup"] else " (MVP)" if row.get("mvp", false) else ""),
 			str(row["games"]), str(row["goals"]), str(row["assists"]), str(int(row["goals"]) + int(row["assists"])), grade]
 		for k: int in cells.size():
 			_say(cells[k], 34, Rect2(RIGHT + at[k], y, 290 if k == 1 else 110, 50), UiKit.GOLD if whole else Color.WHITE, UiKit.HEAVY if k != 1 else UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT if k < 2 else HORIZONTAL_ALIGNMENT_CENTER)

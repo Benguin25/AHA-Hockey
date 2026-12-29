@@ -111,6 +111,8 @@ extends Resource
 ## Goals and assists a game for an average man on the second line, by position.
 @export var sim_goals: PackedFloat32Array
 @export var sim_assists: PackedFloat32Array
+## Part of a game an average line is on the ice.
+@export var sim_on_ice: float = 0.27
 @export var line_worth: PackedFloat32Array
 @export var skill_worth: float
 @export var sim_grade_spread: float

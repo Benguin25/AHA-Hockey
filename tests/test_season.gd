@@ -151,3 +151,21 @@ func test_good_teams_win_more() -> void:
 	check(best > 105.0 and best < 130.0, "the best team gets %.0f points" % best)
 	check(worst > 45.0 and worst < 75.0, "the worst team gets %.0f points" % worst)
 	check(goals > 2.6 and goals < 3.6, "%.2f goals a team" % goals)
+
+
+## The cup, its photo, and who lost the final.
+func test_the_cup() -> void:
+	var season := Season.begin(4, 10, 7)
+	check(season.champion() == Season.NOBODY, "nobody has won before it is over")
+	season.sim_all()
+	var final: Season.Series = season.series.back()
+	check(season.beaten() != season.champion(), "the one who lost is not the champion")
+	check(season.beaten() in [final.clubs.x, final.clubs.y] and season.champion() in [final.clubs.x, final.clubs.y], "both were in the final")
+	check(season.photo_words().size() == 2 and League.club(season.champion()).nickname in season.photo_words()[0], "their name is under the photo")
+
+
+func test_best_skater() -> void:
+	for which: int in League.size():
+		var kit: TeamData = League.club(which)
+		var man: int = kit.best_skater()
+		check(man >= 0 and man < kit.skaters(), "%s has a best skater" % kit.nickname)

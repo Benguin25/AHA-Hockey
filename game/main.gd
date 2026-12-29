@@ -105,6 +105,12 @@ var _was_winding: bool = false
 ## The three stars are on, or have been.
 var _stars: StarsCard
 var _stars_on: bool = false
+## The three stars or the champions on the ice, while the game itself is out of sight.
+var _ice_show: IceShow
+## Your team has just won it all, and nobody has seen the cup yet.
+var _cup_due: bool = false
+## The final was simmed: from the cup it goes back to that page of the menu.
+var _cup_back: Callable
 ## The period is over, and then: everybody looks at the numbers.
 var _rest_due: bool = false
 var _resting: bool = false
@@ -131,8 +137,8 @@ const GOAL_GUARD: float = 1.0
 const RESULT_WAIT: float = 4.0
 ## How much is left of the stop after a period when the numbers come up.
 const REST_AT: float = 0.04
-## The three stars stay this long if there is nothing to show under them.
-const STARS_WAIT: float = 6.0
+## Seconds the crowd is on its feet for the three stars, and twice that for the cup.
+const CHEERING: float = 20.0
 ## Ticks played again before a moment you jump to, so everybody lies or stands as he should. For
 ## somebody who lies there it is from before he fell, but never more than the longest. And how far one drawn picture may run on without that.
 const RUN_UP: int = 45
@@ -229,6 +235,7 @@ func _ready() -> void:
 	menu.play_chosen.connect(func() -> void: start(false, true, settings.sharing))
 	menu.season_game_chosen.connect(start_season_game)
 	menu.pro_game_chosen.connect(start_pro_game)
+	menu.cup_won.connect(_show_simmed_cup)
 	menu.pro_opened.connect(func() -> void:
 		_start_demo()
 		menu.open_pro()
@@ -684,6 +691,7 @@ func _keep_season_game() -> void:
 	var home: int = _matchup.home
 	menu.season.play(Vector2i(sim.score[home], sim.score[1 - home]), sim.is_overtime() or sim.shootout != null)
 	menu.season.write()
+	_cup_due = menu.season.champion() == menu.season.club
 
 
 ## The next game of your career, or the tryout that decides the draft.
@@ -836,6 +844,9 @@ func _open_match(p_sim: MatchSim, practice: bool, intro: bool) -> void:
 	_rematch = false
 	_stars_on = false
 	_stars.close()
+	_drop_ice_show()
+	_cup_due = false
+	_cup_back = Callable()
 	if _room.visible:
 		_room.close()
 	HumanSeat.part(_seats)
@@ -994,7 +1005,7 @@ func _build_players() -> void:
 
 func _physics_process(_delta: float) -> void:
 	online.poll()
-	if opening != null or _thaw_at > 0:
+	if opening != null or _thaw_at > 0 or _ice_show != null and not online.connected():
 		return
 	if _resting and online.connected():
 		_wait_for_rest()
@@ -1271,7 +1282,7 @@ func _offer_skip(rest: float) -> void:
 ## asked for it yet, where it takes everybody.
 func _show_skip(delta: float) -> void:
 	var flag: StringName = &""
-	var ends: bool = _until_result > 0.0 or _stars_on and _replay.showing
+	var ends: bool = _until_result > 0.0 or _stars_on and _replay.showing or _ice_show != null
 	if menu.visible or _room.visible or _demo or hud.asks_celly():
 		_skip_card.hide_card()
 		return
@@ -1585,21 +1596,134 @@ func _begin_stars() -> void:
 	if best.is_empty():
 		_open_result()
 		return
+	_stars.open(best, stats)
 	if _replay.top != null:
 		_start_replay(true)
+		_stars.show_clip()
 	else:
-		_until_result = STARS_WAIT
+		_skate_stars()
 	hud.visible = false
-	_stars.open(best, stats)
 
 
-func _end_stars() -> void:
+## After the best moment of the game the three of them come out, third star first.
+func _skate_stars() -> void:
 	_replay_time = 0.0
 	if _replay.showing:
 		_end_replay()
+	var show := StarsShow.new()
+	_open_ice_show(show)
+	show.turn.connect(func(which: int) -> void:
+		_stars.reveal(which)
+		sounds.react("claps" if which > 0 else "cheer", 0.7))
+	show.threw.connect(func() -> void:
+		sounds.play("sweep", 0.7)
+		sounds.react("ooh", 0.7))
+	show.caught.connect(func() -> void: sounds.react("cheer", 0.9))
+	show.begin(_stars.stars)
+	arena.roar(CHEERING)
+
+
+func _end_stars() -> void:
 	_stars.close()
-	_cut_to(CameraShots.Show.FINAL)
+	_drop_ice_show()
 	_open_result()
+
+
+## Everybody in the game makes room for them.
+func _open_ice_show(show: IceShow) -> void:
+	_cut_to(CameraShots.Show.FINAL)
+	hud.visible = false
+	_show_rink_only(true)
+	_ice_show = show
+	add_child(show)
+	show.build(sim.rink, _sim_tuning)
+	show.eye.current = true
+	_replay_time = 0.0
+
+
+func _drop_ice_show() -> void:
+	if _ice_show == null:
+		return
+	_ice_show.queue_free()
+	_ice_show = null
+	_show_rink_only(false)
+	_cut_to(CameraShots.Show.FINAL)
+
+
+func _show_rink_only(on: bool) -> void:
+	_players.visible = not on
+	_preview.visible = false
+	for one: LocalPlayer in _others:
+		one.preview.visible = false
+
+
+## One drawn frame of it.
+func _show_ice(delta: float) -> void:
+	_replay_time += delta
+	if not _ice_show.advance(minf(delta, LONGEST_FRAME)):
+		_end_ice_show()
+
+
+func _push_ice_show() -> void:
+	if _replay_time < REPLAY_GUARD:
+		return
+	var cup := _ice_show as CupShow
+	if cup != null and cup.push():
+		return
+	_end_ice_show()
+
+
+func _end_ice_show() -> void:
+	if _ice_show is StarsShow:
+		_end_stars()
+		return
+	_drop_ice_show()
+	if _cup_back.is_valid():
+		var back: Callable = _cup_back
+		_open_main_menu()
+		back.call()
+	else:
+		_open_result()
+
+
+## Yours is the first pair of hands on it in your career, and in a season the best scorer's.
+func _begin_cup() -> void:
+	_cup_due = false
+	var show := CupShow.new()
+	_open_ice_show(show)
+	show.lifted.connect(func() -> void:
+		sounds.play("horn", 0.8)
+		sounds.react("cheer", 1.0))
+	show.lap_began.connect(func() -> void: sounds.react("cheer", 0.9))
+	show.photo_taken.connect(func() -> void:
+		sounds.play("click", 1.0)
+		sounds.play("claps", 0.8))
+	var squad: TeamData = League.team(HUMAN_TEAM)
+	var man: int = squad.best_skater()
+	var words: PackedStringArray = []
+	if menu.pro_game:
+		man = menu.career.place_on(squad)
+		words = menu.career.photo_words()
+	else:
+		words = menu.season.photo_words()
+	show.begin(HUMAN_TEAM, man, words)
+	arena.roar(CHEERING * 2.0)
+
+
+## The final was simmed, so the rink is opened just for the cup.
+func _show_simmed_cup(career: bool) -> void:
+	online.close()
+	_matchup = menu.career.cup_matchup() if career else League.Matchup.new(menu.season.club, menu.season.beaten())
+	if not career:
+		_matchup.invite(HUMAN_TEAM, settings.star())
+	_use_sliders(settings.picks.duplicate())
+	_open_match(_new_sim(settings.config(), [_level(1), _level(settings.level)], _played), false, false)
+	menu.pro_game = career
+	menu.season_game = not career
+	_cup_back = menu.open_pro if career else menu.open_season
+	menu.visible = false
+	_begin_cup()
+	_update_mouse()
 
 
 ## Online everybody has to want it. The host's PC then starts it.
@@ -1669,7 +1793,7 @@ func _show_replay(delta: float) -> void:
 	shots.advance(delta, _replay_subject())
 	if _stars_on:
 		if not going:
-			_end_stars()
+			_skate_stars()
 		return
 	if not going or (online.connected() and online.link().skipped()):
 		_end_replay()
@@ -1889,6 +2013,9 @@ func _process(delta: float) -> void:
 	if menu.visible and menu.can_pause_play(_demo):
 		sounds.hush()
 		return
+	if _ice_show != null:
+		_show_ice(delta)
+		return
 	if _until_result > 0.0:
 		_until_result -= delta
 		if _until_result <= 0.0:
@@ -2034,8 +2161,9 @@ func _end_game() -> void:
 	if menu.season_game:
 		_keep_season_game()
 	if menu.pro_game:
-		menu.career.finish_game(night, Vector2i(sim.score[0], sim.score[1]), sim.is_overtime() or sim.shootout != null)
+		menu.career.finish_game(night, Vector2i(sim.score[0], sim.score[1]), sim.is_overtime() or sim.shootout != null, stats.men)
 		menu.career.write()
+		_cup_due = menu.career.is_champion()
 	var won: int = 0 if sim.score[0] >= sim.score[1] else 1
 	for s: SkaterState in sim.skaters:
 		if s.team == won:
@@ -2048,15 +2176,15 @@ func _end_game() -> void:
 
 func _go_to_result() -> void:
 	_until_result = 0.0
-	if _stars_on:
-		_stars.close()
-		_open_result()
-	else:
+	if not _stars_on:
 		_begin_stars()
 
 
 func _open_result() -> void:
 	_until_result = 0.0
+	if _cup_due:
+		_begin_cup()
+		return
 	if online.connected():
 		online.link().set_stage(Link.Stage.RESULTS)
 	menu.open_result(sim, stats, _role(), online.link().summary() if online.connected() else "")
@@ -2148,7 +2276,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _stars_on and _replay.showing:
 		if any and _replay_time > REPLAY_GUARD:
-			_end_stars()
+			_skate_stars()
+		return
+	if _ice_show != null:
+		if any and not menu.visible:
+			_push_ice_show()
+			get_viewport().set_input_as_handled()
 		return
 	if any and not menu.visible and hud.asks_celly() and not event.is_action_pressed(&"pause"):
 		# He was still shooting when it went in. That must not skip the picking.

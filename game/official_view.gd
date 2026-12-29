@@ -83,6 +83,18 @@ func build_hurt(kit: TeamData, man: int, looks: int, bare: bool) -> void:
 	hobbles = true
 
 
+## A player with nothing in his hands and no helmet.
+func build_bare(kit: TeamData, man: int, looks: int) -> void:
+	build(kit, man, looks)
+	_shaft.visible = false
+	_blade.visible = false
+	wear_helmet(false)
+
+
+func wear_helmet(on: bool) -> void:
+	_rig.wear_helmet(on)
+
+
 ## How far he has to be lifted, turned like this, so that no part of him is in the ice.
 func lift_for(turned: Basis) -> float:
 	var lift: float = 0.0

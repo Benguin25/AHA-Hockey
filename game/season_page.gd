@@ -8,6 +8,7 @@ signal play_pressed
 signal rules_pressed
 signal new_pressed
 signal back_pressed
+signal cup_won
 ## Something was worked out, so the season should be kept.
 signal moved_on
 ## One of SoundBoard's sounds, for the show of a skipped game.
@@ -53,6 +54,7 @@ var _rules: Button
 var _new: Button
 var _ring: ButtonRing
 var _show: SimShow
+var _cup_due: bool = false
 ## Which month the calendar shows, counted in months from year 0.
 var _month: int = 0
 ## The bracket was opened by itself once, when the playoffs started.
@@ -97,6 +99,7 @@ func build() -> void:
 	_show = SimShow.new()
 	add_child(_show)
 	_show.build()
+	_show.finished.connect(_after_show)
 	_show.heard.connect(func(sound: String, loudness: float) -> void: heard.emit(sound, loudness))
 
 
@@ -196,6 +199,7 @@ func _skip_games() -> void:
 				season.sim_all()
 	else:
 		season.sim_to(_left_to_play()[count - 1].day)
+	_cup_due = season.champion() == season.club
 	# Kept first, so nothing is lost if he quits during the show.
 	moved_on.emit()
 	_look_ahead()
@@ -421,6 +425,13 @@ func _draw_playoffs() -> void:
 			UiKit.picture(_sheet, kit.crest, Rect2(box.position.x + 6, y + 2, 32, 32)).modulate.a = ink.a
 			_say(kit.nickname, 28, Rect2(box.position.x + 46, y, 160, 36), ink, UiKit.HEAVY)
 			_say(str(fight.wins[side]), 32, Rect2(box.end.x - 42, y, 34, 36), ink, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## A simmed final that your team won ends with the cup.
+func _after_show() -> void:
+	if _cup_due:
+		_cup_due = false
+		cup_won.emit()
 
 
 ## True if a show was on, which this ends.

@@ -129,3 +129,17 @@ func sign_up(man: int, player: CreatedPlayer) -> void:
 	faces[man] = player.face
 	for i: int in player.skills.size():
 		skater_skills[man * player.skills.size() + i] = player.skills[i]
+
+
+## Whoever has the highest skills. The first of them if some are as good.
+func best_skater() -> int:
+	var best: int = 0
+	var most: int = -1
+	for man: int in skaters():
+		var all: int = 0
+		for skill: int in skills_of(man):
+			all += skill
+		if all > most:
+			most = all
+			best = man
+	return best

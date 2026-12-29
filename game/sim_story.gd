@@ -13,7 +13,7 @@ const GAP: float = 0.6
 ## How often a defender is the one who scores, against a forward as good as he is.
 const BACK_SHARE: float = 0.35
 ## How much more a better shooter scores.
-const SKILL_WORTH: float = 0.07
+const SKILL_WORTH: float = 0.045
 const SAYS: Dictionary[Kind, String] = {Kind.SAVE: "Huge save", Kind.POST: "Off the post", Kind.HIT: "Big hit", Kind.FIGHT: "Fight"}
 
 
@@ -24,6 +24,8 @@ class Moment:
 	var kind: Kind = Kind.GOAL
 	## 0 for the home team.
 	var side: int = 0
+	## Their places on the roster, for a goal: the scorer first.
+	var men: Array[int] = []
 	var who: String = ""
 	var helpers: PackedStringArray = []
 
@@ -47,6 +49,8 @@ var ends: float = FULL
 ## The home team first.
 var _kits: Array[TeamData] = []
 var _pro: Pro
+## How often each man scores, by side.
+var _chances: Array[PackedFloat64Array] = [PackedFloat64Array(), PackedFloat64Array()]
 ## What he did in each of his team's goals still to come: "goal", "assist" or nothing.
 var _his: Array[String] = []
 
@@ -112,9 +116,10 @@ func _goal(dice: RandomNumberGenerator, side: int, at: float) -> void:
 	it.at = at
 	it.side = side
 	var kit: TeamData = _kits[side]
-	var chances: Array[float] = []
-	for man: int in kit.skaters():
-		chances.append(exp((Skills.offense(kit.skills_of(man)) - 75) * SKILL_WORTH) * (BACK_SHARE if man in kit.backs else 1.0))
+	if _chances[side].is_empty():
+		for man: int in kit.skaters():
+			_chances[side].append(exp((Skills.offense(kit.skills_of(man)) - 75) * SKILL_WORTH) * (BACK_SHARE if man in kit.backs else 1.0))
+	var chances: PackedFloat64Array = _chances[side].duplicate()
 	var did: String = ""
 	if _pro != null and _pro.side == side:
 		did = _his.pop_back()
@@ -131,13 +136,14 @@ func _goal(dice: RandomNumberGenerator, side: int, at: float) -> void:
 			continue
 		men.append(_draw(dice, chances))
 		chances[men.back()] = 0.0
+	it.men = men
 	it.who = kit.player_names[men[0]]
 	for i: int in range(1, men.size()):
 		it.helpers.append(kit.player_names[men[i]])
 	moments.append(it)
 
 
-static func _draw(dice: RandomNumberGenerator, chances: Array[float]) -> int:
+static func _draw(dice: RandomNumberGenerator, chances: PackedFloat64Array) -> int:
 	var all: float = 0.0
 	for one: float in chances:
 		all += one
@@ -146,7 +152,11 @@ static func _draw(dice: RandomNumberGenerator, chances: Array[float]) -> int:
 		left -= chances[i]
 		if left <= 0.0 and chances[i] > 0.0:
 			return i
-	return chances.find(chances.max())
+	var best: int = 0
+	for i: int in chances.size():
+		if chances[i] > chances[best]:
+			best = i
+	return best
 
 
 ## The scoreboard clock counts down.

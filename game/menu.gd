@@ -11,6 +11,8 @@ signal season_opened
 ## The same for the career.
 signal pro_game_chosen
 signal pro_opened
+## A simmed final went your way: in a career, or in a season.
+signal cup_won(career: bool)
 signal tutorial_chosen
 signal resumed
 signal next_period
@@ -810,6 +812,7 @@ func _build_season() -> void:
 	_season.play_pressed.connect(func() -> void: season_game_chosen.emit())
 	_season.moved_on.connect(func() -> void: season.write())
 	_season.back_pressed.connect(go_back)
+	_season.cup_won.connect(func() -> void: cup_won.emit(false))
 	_season.new_pressed.connect(_open_new_season)
 	_season.rules_pressed.connect(func() -> void:
 		_show(Page.SEASON_RULES)
@@ -869,6 +872,7 @@ func _build_pro() -> void:
 	_pro.play_pressed.connect(func() -> void: pro_game_chosen.emit())
 	_pro.moved_on.connect(func() -> void: career.write())
 	_pro.back_pressed.connect(go_back)
+	_pro.cup_won.connect(func() -> void: cup_won.emit(true))
 	_pro.new_pressed.connect(_open_new_pro)
 	_pro.rules_pressed.connect(func() -> void:
 		_show(Page.PRO_RULES)

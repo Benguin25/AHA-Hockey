@@ -32,6 +32,7 @@ var _cover: float = 0.0
 var _wind: float = 0.0
 var _throw: float = 9.0
 var _drawn_back: float = 0.0
+var _reach: float = 0.0
 const THROW_TIME: float = 0.55
 var _mood_goal: float = 0.0
 var rink: RinkSpec
@@ -102,6 +103,20 @@ func throw_it() -> void:
 ## Where the puck is while he has it: in his glove, or under it.
 func in_glove() -> Vector3:
 	return global_transform * (_rig.place_of(&"hand_L") + _rig.pose_of(&"hand_L") * Vector3(0.0, -0.02, 0.0))
+
+
+## He is about to throw his stick, so a loose one is drawn in his hand from now on.
+func drop_stick() -> void:
+	_stick.visible = false
+
+
+## 1 is his stick hand back over his shoulder, below 0 is out in front of him.
+func reach(back: float) -> void:
+	_reach = back
+
+
+func stick_hand() -> Vector3:
+	return global_transform * _rig.held_point(1)
 
 
 ## Back on his skates at once, for when everyone is placed somewhere.
@@ -210,6 +225,7 @@ func show_state(blend: float, puck: Vector3, dt: float) -> void:
 	# the blocker at the angle the stick is made with, so that decides the spot.
 	var grip: Vector3 = at[7] + Vector3(0, 0.25, 0) * proud
 	grip = _in_front(1, chest, grip)
+	grip += Vector3(0.0, 0.45 * absf(_reach), 0.55 * _reach)
 	var lean: float = clampf((grip.z + 0.52) / maxf(grip.y, 0.2), 0.0, 0.9)
 	var up: Vector3 = Vector3(0.60, 0.80 * cos(lean), 0.80 * sin(lean))
 	var heel: Vector3 = grip - up * (grip.y / up.y)

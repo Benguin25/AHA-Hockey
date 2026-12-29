@@ -238,8 +238,13 @@ Under PLAY and online there are also:
    - A tryout game decides the draft: a better grade is a higher pick, and a joke team takes you.
    - You start well below average. Every game gives a grade and points for six skills. The coach sets goals each game.
    - Play badly for a while and you drop down the lines. Keep it up and you are traded or cut.
-   - Contracts, joke story moments, and career stats season after season. No awards or records.
+   - Contracts, joke story moments, and career stats season after season. No records.
+   - A Stats page, kept through simmed games too. Most points in the regular season is the MVP.
    - Injuries cost real games and have silly names. You can ask for a trade, and good players get the A and then the C.
+
+**The cup (Ben's ask):** winning the final, played or simmed, in Be a Pro or a season, ends with the team lifting our own trophy, a lap round the ice with it, and a team photo.
+
+**Three stars (Ben's ask):** after the best moment of the game the three skate out one by one, third first. The first star throws his stick into the crowd.
 
 **Opening:** every start of the game plays a slow-motion hit that ends in the logo, under 5 seconds. Any key or click skips it.
 

@@ -346,3 +346,77 @@ func test_an_old_career_goes_on() -> void:
 	file.save(KEPT)
 	again = ProCareer.read(KEPT, KEPT_SEASON)
 	check(again != null and again.letter == 0 and again.injuries and again.trades, "a career from before is lost")
+
+
+## Every simmed game has its page, the pages add up, and the best scorer of the league is the MVP.
+func test_his_stats_and_the_mvp() -> void:
+	var clubs: Array[TeamData] = []
+	for i: int in League.size():
+		clubs.append(League.club(i))
+	var pro: ProCareer = career(5, 4)
+	pro.sim_game()
+	clear_cards(pro)
+	check(pro.book.is_empty(), "the tryout is no game of the season")
+	pro.sim_games(1)
+	clear_cards(pro)
+	for i: int in 200:
+		if pro.closed:
+			break
+		pro.sim_game()
+		if not pro.closed:
+			clear_cards(pro)
+	var goals: int = 0
+	var plus: int = 0
+	for page: Dictionary in pro.book:
+		goals += int(page["goals"])
+		plus += int(page["plus"])
+		check(int(page["goals"]) + int(page["assists"]) <= int(page["us"]), "more points than goals")
+		check(int(page["plus"]) <= int(page["us"]) and int(page["plus"]) >= -int(page["them"]), "plus %d" % page["plus"])
+	check(pro.book.size() == pro.totals["games"] and goals == pro.totals["goal"] and plus == pro.totals["goal_for"] - pro.totals["goal_against"], "the pages do not add up")
+	var race: ScoringRace = ScoringRace.of(pro)
+	var him: ScoringRace.Row = race.rows[race.place_of_him()]
+	check(him.games == 10 and him.goals <= goals, "%d regular games" % him.games)
+	var told: int = 0
+	var scored: int = 0
+	for row: ScoringRace.Row in race.rows:
+		told += row.goals
+	for game: Season.Game in pro.season.games:
+		if game.series < 0:
+			scored += game.score.x + game.score.y
+	check(told == scored, "%d goals in the race, %d scored" % [told, scored])
+	check(pro.history.back()["mvp"] == race.is_his(), "the wrong MVP")
+	# The same season with him far ahead.
+	pro.closed = false
+	pro.cards.clear()
+	pro.history.clear()
+	pro.totals["assist"] = 500
+	pro._close_season()
+	check(pro.history.back()["mvp"] and pro.cards[0]["title"] == "You're the MVP", "the most points and no MVP")
+
+
+## In a game he played himself, whoever really scored has the goals.
+func test_a_played_game_counts_for_everybody() -> void:
+	var pro: ProCareer = career(5, 6)
+	pro.sim_game()
+	clear_cards(pro)
+	var game: Season.Game = pro.season.next_game()
+	var foe: int = game.other(pro.club)
+	var night := ProNight.new(pro.tuning, pro.place_on(pro.matchup().squad(0)), pro.position, 1)
+	night.counts = {"goal": 2, "assist": 1, "shot": 4, "goal_for": 3, "goal_against": 1}
+	var men: Dictionary[Vector2i, Dictionary] = {Vector2i(0, night.man): {"goal": 2, "assist": 1}, Vector2i(0, (night.man + 1) % 18): {"goal": 1, "assist": 2},
+		Vector2i(1, 5): {"goal": 1, "hit": 3}, Vector2i(1, MatchStats.GOALIE): {"save": 20}}
+	pro.finish_game(night, Vector2i(3, 1), false, men)
+	pro.write(KEPT, KEPT_SEASON)
+	var back: ProCareer = ProCareer.read(KEPT, KEPT_SEASON)
+	check(back != null and back.book == pro.book and back.book[0]["plus"] == 2 and not back.book[0]["sim"], "the page is not kept")
+	var found: Array[int] = [0, 0, 0]
+	for row: ScoringRace.Row in ScoringRace.of(back).rows:
+		if row.is_him():
+			found[0] = row.points()
+		elif row.club == pro.club:
+			found[1] += row.goals * 10 + row.assists
+		elif row.club == foe:
+			found[2] += row.goals * 10 + row.assists
+	check(found == [3, 12, 10], "points %s" % [found])
+	for file: String in [KEPT, KEPT_SEASON]:
+		DirAccess.remove_absolute(file)

@@ -39,9 +39,21 @@
 - **Ben's list after 0.30 (one replay per stoppage, sprint only while held, one team screen, button pictures, saucer by holding, faster countdown):** version 0.31.0, protocol 27. See below. Waiting for Ben to play it.
 - **Up to four people on one PC (Ben's ask):** version 0.32.0, protocol 27. See below. Waiting for Ben to play it.
 - **Controller colours in the middle of team select, hits always right stick up (Ben's asks):** version 0.32.1, protocol 27. See below. Waiting for Ben to play it.
-- **The big overnight list after 0.32 (modes, lobby, replay room, settings, Be a Pro, knockouts):** version 0.33.4, protocol 32. See below. Waiting to be played.
+- **The big overnight list after 0.32 (modes, lobby, replay room, settings, Be a Pro, knockouts):** version 0.34.0, protocol 32. See below. Waiting to be played.
 - **Steam or Epic:** Ben would probably sell it, but that is for later. The names and the numbers taken from real players would be a legal risk then. He said to leave both as they are for now. What it takes is in `STEAM.md`.
 - **Order from here:** Ben's feedback, the two-house test for 5.
+
+## Version 0.34.0: stats, the MVP, the cup and the three stars on the ice
+
+Waiting for Ben to play it. Protocol still 32, but online needs the same version.
+
+- **Stats in Be a Pro:** a Stats page with his season, his last games (simmed ones marked) and the MVP race. Every game writes a page in `ProCareer.book`.
+- **MVP:** most points in the regular season; a tie goes to him. `ScoringRace` works the league's points out of `SimStory`, so nothing extra is saved.
+- **The cup:** `CupShow` (lift, lap, photo) with `Trophy`, our own design made in code. After a played final it comes between the three stars and the result, after a simmed one straight from the menu page. One press goes to the photo, the next one out.
+- **Three stars:** `StarsShow`. The best goal or hit first, then the men, third star first. The first star throws his stick over the glass. Each PC shows it by itself online.
+- Both are an `IceShow`: men without the sim, on the real ice, with their own camera, while the game is hidden.
+- **Tuning:** `SimStory.SKILL_WORTH` 0.07 to 0.045, so league leaders get about 125 to 145 points in 82 games instead of about 175. `pro.tres` has a new `sim_on_ice` 0.27, his share of the goals for plus and minus in simmed games.
+- **Tools:** `cup_check.tscn` (headless, walks through it all with a controller), `stars_look.tscn` (pictures; "goalie", "cup", "cup late").
 
 ## Version 0.33.4: online team select, the same celebration on every screen, ragdolls in replays
 
@@ -1179,11 +1191,12 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 
 - **International teams and minor league teams** (asked for, as a later feature).
 - **Be a Ref** (asked for, as a later feature): you are the referee, make the calls and drop the puck.
-- Hit of the game replayed at the period end, Be a Pro awards and records, and chirps after big hits (all three offered, kept for later).
+- Hit of the game replayed at the period end, Be a Pro awards besides the MVP, records, and chirps after big hits (all three offered, kept for later).
 - The computer pulls its goalie when it is a goal down in the last minute. Now it only does so on delayed penalties and injuries.
 - The backup goalie starts some games, or comes in when the starter lets in too many.
 - Picking your own lines, and seeing them on the roster page.
-- Be a Pro as a goalie. Awards and records (Ben: not now).
+- Be a Pro as a goalie. Records, and awards besides the MVP (Ben: not now).
+- Keep the photo with the cup, to look at again in Be a Pro.
 - The joke players' stat lines (goals, assists) on the Players page. Offered to Ben, not picked.
 - Season extras: player stats, trades, more than one season in a row, conferences.
 - Have the joke names and logos checked by somebody before the game is ever sold.

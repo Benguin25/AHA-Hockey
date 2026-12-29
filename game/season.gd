@@ -204,6 +204,17 @@ func champion() -> int:
 	return _winner_of(series.back()) if is_over() and in_playoffs() else NOBODY
 
 
+## Whoever lost the final.
+func beaten() -> int:
+	var final: Series = series.back()
+	return final.clubs.y if final.clubs.x == champion() else final.clubs.x
+
+
+## Under the photo with the cup.
+func photo_words() -> PackedStringArray:
+	return ["%s %s, champions" % [League.club(champion()).city, League.club(champion()).nickname], "Season %d-%02d" % [tuning.first_year + year, (tuning.first_year + year + 1) % 100]]
+
+
 # ---- playing ----
 
 ## Your next game was played for real. Home score first. Everybody else plays that day too.
