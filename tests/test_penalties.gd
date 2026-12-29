@@ -218,3 +218,35 @@ func test_level_games_go_to_a_shootout_and_somebody_wins() -> void:
 				goals += sim.shootout.made(team)
 	print("      shootout: %d of %d went in" % [goals, tries])
 	check(goals > tries * 0.15 and goals < tries * 0.6, "%d of %d" % [goals, tries])
+
+
+## Two of the same team in the box's queue: whoever is done comes out at once, also when
+## the next one only starts now, and he had a rest.
+func test_nobody_is_stuck_in_the_box_after_his_time() -> void:
+	for size: int in [3, 5]:
+		for major: bool in [false, true]:
+			var sim: MatchSim = match_sim(1, _config(size))
+			for id: int in (2 if size == 3 else 3):
+				_give(sim, id, 6.0 + 4.0 * id, major)
+			sim._set_faceoff(Vector2.ZERO)
+			sim.skaters[0].stamina = 0.0
+			_wait(sim, 5.0)
+			check(sim.skaters[0].place == SkaterState.Place.BOX and sim.skaters[0].stamina > 0.5, "no rest in the box: %.2f" % sim.skaters[0].stamina)
+			_wait(sim, 1.2)
+			check(sim.skaters[0].place == SkaterState.Place.ICE, "%d a side: he is still in there" % size)
+			check(sim.count_of(0) == size - (1 if size == 3 else 2), "%d a side: %d men" % [size, sim.count_of(0)])
+
+
+func test_nobody_stays_in_the_box_without_a_penalty() -> void:
+	for seed_value: int in [5, 6]:
+		var sim: MatchSim = match_sim(seed_value, _config(3))
+		var inputs: Array[SkaterInput] = []
+		inputs.resize(sim.skaters.size())
+		var owed: Array[float] = [0, 0, 0, 0, 0, 0, 0, 0]
+		for i: int in 60 * 60 * 9:
+			sim.tick(inputs)
+			for s: SkaterState in sim.skaters:
+				var free: bool = s.place == SkaterState.Place.BOX and sim.phase == MatchSim.Phase.PLAY and sim.solo == null and not sim.ref._owes(s.id)
+				owed[s.id] = owed[s.id] + MatchSim.DT if free else 0.0
+				# The next man may have the puck on his stick for a while.
+				check(owed[s.id] < 6.0, "he sat there for nothing at %d" % sim.tick_count)

@@ -1347,6 +1347,8 @@ func _tell_everyone(events: Array[SimEvent]) -> void:
 ## Animation, snow and camera shake for something that just happened.
 func _show_event(e: SimEvent) -> void:
 	SkaterView.act(e, sim, _skater_views)
+	if night != null:
+		pro_hud.on_event(e, seat as ProSeat, sim)
 	arena.on_event(e, League.now.home)
 	match e.type:
 		SimEvent.SHOT:
@@ -1422,7 +1424,9 @@ func _show_event(e: SimEvent) -> void:
 		SimEvent.TOGETHER:
 			benches.cheer(e.team)
 			shots.see_team(int(e.power), Vector2(0.0, sim.bench_spot(sim.skaters[e.skater]).y).normalized())
-			sounds.react("cheer", 0.6)
+			# The computer plays behind the menu, where nobody should hear it.
+			if not _demo:
+				sounds.react("cheer", 0.6)
 		SimEvent.PERIOD_START:
 			_turn_view()
 			rink_view.marks.clean()
@@ -1554,6 +1558,9 @@ func _process(delta: float) -> void:
 	if night != null:
 		var gate := Vector3(sim.rink.bench_x(0.0), 1.0, sim.bench_spot(me).y)
 		pro_hud.show_state(night, seat as ProSeat, sim, shots.showing, camera.unproject_position(gate), _skipping, delta)
+		var heard: int = pro_hud.heard_by()
+		var above := Vector3(0, 2.15, 0) + _skater_views[maxi(heard, 0)].global_position
+		pro_hud.show_heard(camera.unproject_position(above), delta)
 	hud.show_state(me, sim, stats, camera.unproject_position(_skater_views[seat.skater].global_position + Vector3(0, 2.15, 0)), delta)
 	if hud.taught() and not settings.taught:
 		settings.taught = true

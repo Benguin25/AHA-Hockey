@@ -34,6 +34,9 @@ func _whole_games(size: int) -> void:
 	var played: Array[PackedInt32Array] = []
 	for seed_value: int in [3, 4]:
 		var sim: MatchSim = lines_sim(size, seed_value)
+		if size == 5:
+			# A pair with a hurt man hardly plays. The other size has injuries.
+			sim.tuning.injury_chance = 0.0
 		var inputs: Array[SkaterInput] = nobody(sim)
 		var ice: Dictionary[Vector2i, float] = {}
 		var changes: int = 0

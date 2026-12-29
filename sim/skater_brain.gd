@@ -116,7 +116,9 @@ func _carry(input: SkaterInput, sim: MatchSim, s: SkaterState) -> void:
 	_carry_time += MatchSim.DT
 	_hold = maxf(_hold - MatchSim.DT, 0.0)
 	_think_wait -= MatchSim.DT
-	if _act == Act.SKATE and _think_wait <= 0.0:
+	if _act == Act.SKATE and _carry_time > sim.ai.call_answer_time and _answer_call(sim, s):
+		_think_wait = level.think_time
+	elif _act == Act.SKATE and _think_wait <= 0.0:
 		_think_wait = level.think_time
 		_decide(sim, s)
 
@@ -181,6 +183,28 @@ func _decide(sim: MatchSim, s: SkaterState) -> void:
 	elif choice == Act.PASS:
 		_aim = Vector3(receiver.pos.x, 0.0, receiver.pos.y)
 		_hold = clampf(receiver.pos.distance_to(s.pos) / ai.longest_pass, 0.05, 1.0) * sim.tuning.pass_full_time
+
+
+## Somebody shouts for it: he gets it at once if the way is clear, and otherwise as soon as
+## it is, for as long as the shout is remembered. True if it is going.
+func _answer_call(sim: MatchSim, s: SkaterState) -> bool:
+	for mate: SkaterState in sim.active:
+		if mate.team != s.team or mate.id == s.id or mate.wants_puck <= 0.0 or mate.stun_left > 0.0 or mate.stickless:
+			continue
+		if sim.config.offside and Referee.is_over_line(sim, mate) and not Referee.puck_is_in(sim, s.team):
+			continue
+		var from: Vector2 = sim.puck.flat_pos()
+		var speed: float = sim.tuning.pass_speed_max
+		var to: Vector2 = Passing.lead(from, mate, speed, sim)
+		var clear: bool = IceSense.lane_room(sim, from, to, speed, s.team) > sim.ai.call_lane_room
+		if not clear or sim.rink.net_between(from, to) or from.distance_to(to) > sim.ai.longest_pass * 1.4:
+			continue
+		_act = Act.PASS
+		_aim = Vector3(mate.pos.x, 0.0, mate.pos.y)
+		_hold = clampf(mate.pos.distance_to(s.pos) / sim.ai.longest_pass, 0.05, 1.0) * sim.tuning.pass_full_time
+		mate.wants_puck = 0.0
+		return true
+	return false
 
 
 func _pass_value(sim: MatchSim, s: SkaterState, mate: SkaterState) -> float:

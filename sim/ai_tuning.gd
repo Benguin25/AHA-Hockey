@@ -139,3 +139,7 @@ extends Resource
 @export_group("Calling for the puck")
 ## How much better a pass looks when the man it goes to shouts for it.
 @export_range(0, 1, 0.01) var call_worth: float
+## Seconds he has had it before he answers a shout, and the room the pass needs from
+## the nearest opponent, in metres.
+@export_range(0, 1, 0.01) var call_answer_time: float
+@export_range(-1, 2, 0.05) var call_lane_room: float

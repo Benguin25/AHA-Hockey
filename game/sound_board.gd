@@ -213,6 +213,8 @@ func on_event(e: SimEvent, our_team: int) -> void:
 	match e.type:
 		SimEvent.PASS:
 			play("pass", 0.55, 0.05, e.pos)
+		SimEvent.CALL:
+			play("stick", 0.6, 0.06, e.pos)
 		SimEvent.PASS_DONE:
 			play("catch", 0.6, 0.05, e.pos)
 		SimEvent.PICKUP, SimEvent.GOALIE_HOLD:

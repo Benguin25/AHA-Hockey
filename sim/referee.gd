@@ -178,14 +178,16 @@ func step(sim: MatchSim) -> void:
 			p.left -= MatchSim.DT
 			if p.left <= 0.0:
 				penalties.erase(p)
-		if serving.is_empty():
-			continue
 		var boxed: Array[SkaterState] = []
 		for s: SkaterState in sim.skaters:
 			if s.team == team and s.place == SkaterState.Place.BOX:
 				boxed.append(s)
-		if boxed.size() > running(sim, team).size():
+				s.stamina = minf(s.stamina + MatchSim.DT / sim.tuning.stamina_refill_seconds, 1.0)
+		var now: Array[Penalty] = running(sim, team)
+		if boxed.size() > now.size():
 			_let_out(sim, boxed)
+		elif serving.size() > 0:
+			_trade_places(sim, boxed, now)
 	if delayed.is_empty():
 		return
 	var both: bool = false
@@ -197,8 +199,21 @@ func step(sim: MatchSim) -> void:
 		sim.blow(sim.tuning.penalty_pause, sim.rink.nearest_dot(spot), "penalty")
 
 
-## Whoever has done his time first. In a pile-up that may not be the man whose
-## penalty just ended: the rest swap at the next whistle.
+## In a pile-up his time is up, but the next man's starts: they trade places, and he is
+## not stuck in there until a whistle. Not while the next man has the puck.
+func _trade_places(sim: MatchSim, boxed: Array[SkaterState], now: Array[Penalty]) -> void:
+	for done: SkaterState in boxed:
+		if _owes(done.id):
+			continue
+		for p: Penalty in now:
+			var next: SkaterState = sim.skaters[p.skater]
+			if next.place == SkaterState.Place.ICE and sim.puck.carrier != next.id and sim.puck.pass_target != next.id:
+				_sit_down(sim, next, boxed.find(done))
+				_let_out(sim, [done])
+				return
+
+
+## Whoever has done his time first.
 func _let_out(sim: MatchSim, boxed: Array[SkaterState]) -> void:
 	var out: SkaterState = boxed[0]
 	for s: SkaterState in boxed:
@@ -295,9 +310,7 @@ func line_up(sim: MatchSim) -> void:
 		var out: int = 0
 		for s: SkaterState in _in_order(sim, team):
 			if s.id in boxed:
-				s.place = SkaterState.Place.BOX
-				s.stand_ready(PI)
-				s.pos = box_spot(sim, team) + Vector2(0.0, 0.9 * boxed.find(s.id) * -MatchSim.attack_dir(team))
+				_sit_down(sim, s, boxed.find(s.id))
 			elif out < men[team]:
 				s.place = SkaterState.Place.ICE
 				out += 1
@@ -306,6 +319,12 @@ func line_up(sim: MatchSim) -> void:
 				s.stand_ready(0.0)
 				s.pos = Vector2(sim.rink.bench_x(sim.rink.box_outside), box_spot(sim, team).y)
 	sim.count_players()
+
+
+static func _sit_down(sim: MatchSim, s: SkaterState, seat: int) -> void:
+	s.place = SkaterState.Place.BOX
+	s.stand_ready(PI)
+	s.pos = box_spot(sim, s.team) + Vector2(0.0, 0.9 * seat * -MatchSim.attack_dir(s.team))
 
 
 ## The team's men, the ones who stay on longest first.

@@ -24,13 +24,6 @@ title = "Hot Rock"
 artist = "Kevin MacLeod"
 licence = "CC BY 4.0"
 
-[sub_resource type="Resource" id="raving_energy_faster"]
-script = ExtResource("2")
-file = "res://assets/music/raving_energy_faster.ogg"
-title = "Raving Energy (faster)"
-artist = "Kevin MacLeod"
-licence = "CC BY 4.0"
-
 [sub_resource type="Resource" id="voltaic"]
 script = ExtResource("2")
 file = "res://assets/music/voltaic.ogg"
@@ -123,6 +116,6 @@ starts = PackedFloat32Array(0.8)
 
 [resource]
 script = ExtResource("1")
-menu = Array[ExtResource("2")]([SubResource("exhilarate"), SubResource("neolith"), SubResource("hotrock"), SubResource("raving_energy_faster"), SubResource("voltaic"), SubResource("furious_freak"), SubResource("airplane_mode"), SubResource("omaha"), SubResource("swansong"), SubResource("nincompoop")])
+menu = Array[ExtResource("2")]([SubResource("exhilarate"), SubResource("neolith"), SubResource("hotrock"), SubResource("voltaic"), SubResource("furious_freak"), SubResource("airplane_mode"), SubResource("omaha"), SubResource("swansong"), SubResource("nincompoop")])
 stoppage = Array[ExtResource("2")]([SubResource("metalmania"), SubResource("pump"), SubResource("rock_hybrid"), SubResource("blown_away"), SubResource("cool_rock")])
 goal = SubResource("kick_shock")

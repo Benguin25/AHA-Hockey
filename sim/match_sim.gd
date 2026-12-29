@@ -317,7 +317,8 @@ func _move_skater(s: SkaterState, input: SkaterInput) -> void:
 ## His teammates hear him, for a moment.
 func _hear_call(s: SkaterState, input: SkaterInput) -> void:
 	s.wants_puck = maxf(s.wants_puck - DT, 0.0)
-	if input.want_puck and not s.call_was_down and team_with_puck() == s.team and puck.carrier != s.id:
+	# Also while it is on its way between two others, or loose.
+	if input.want_puck and not s.call_was_down and team_with_puck() != 1 - s.team and puck.carrier != s.id:
 		s.wants_puck = tuning.call_time
 		emit(SimEvent.CALL, on_ice(s.pos), s.id, 0.0, "", s.team)
 	s.call_was_down = input.want_puck
@@ -745,26 +746,54 @@ func _hold_faceoff(inputs: Array[SkaterInput]) -> void:
 		elif faceoff_timer < -tuning.faceoff_patience:
 			winners.append(s)
 	if not winners.is_empty():
-		_win_faceoff(winners[rng.randi_range(0, winners.size() - 1)])
+		var winner: SkaterState = winners[rng.randi_range(0, winners.size() - 1)]
+		_win_faceoff(winner, inputs[winner.id].move.x)
 
 
-func _win_faceoff(s: SkaterState) -> void:
-	var back: Vector2 = Vector2(0.0, -attack_dir(s.team))
-	var target: Vector2 = s.pos + back * config.start_back
-	var best: float = INF
-	for mate: SkaterState in active:
-		if mate.team == s.team and mate.id != s.id and mate.pos.distance_to(s.pos) < best:
-			best = mate.pos.distance_to(s.pos)
-			target = mate.pos
-	var way: Vector2 = (target - puck.flat_pos()).normalized()
+## Straight back to a defender, like a pass. The left stick picks which one.
+func _win_faceoff(s: SkaterState, steer: float) -> void:
+	var back: float = -attack_dir(s.team)
+	var from: Vector2 = puck.flat_pos()
+	var mate: SkaterState = _draw_man(s, steer)
+	var target: Vector2 = s.pos + Vector2(0.0, back * config.start_back)
+	if mate != null:
+		target = Passing.lead(from, mate, tuning.faceoff_speed, self)
+	var way: Vector2 = (target - from).normalized()
 	way = way.rotated(deg_to_rad(rng.randfn(0.0, tuning.faceoff_error))) * tuning.faceoff_speed
 	puck.vel = Vector3(way.x, 0.0, way.y)
 	puck.last_touch = s.id
+	puck.pass_from = s.id
+	puck.pass_team = s.team
+	puck.pass_target = mate.id if mate != null else PuckState.NOBODY
 	for team: int in 2:
 		if centre_of(team) != null:
 			centre_of(team).pickup_wait = tuning.stripped_wait
 	phase = Phase.PLAY
 	emit(SimEvent.FACEOFF_WON, puck.pos, s.id, 0.0, "", s.team)
+	emit(SimEvent.PASS, puck.pos, s.id, tuning.faceoff_speed, "draw", s.team, puck.pass_target)
+
+
+## The men furthest back are the defenders. Without a side to go to, the one with more room.
+func _draw_man(s: SkaterState, steer: float) -> SkaterState:
+	var back: float = -attack_dir(s.team)
+	var deepest: float = -INF
+	var mates: Array[SkaterState] = []
+	for mate: SkaterState in active:
+		if mate.team == s.team and mate.id != s.id and mate.id not in extras and not mate.stickless:
+			mates.append(mate)
+			deepest = maxf(deepest, mate.pos.y * back)
+	var best: SkaterState = null
+	var most: float = -INF
+	for mate: SkaterState in mates:
+		if mate.pos.y * back < deepest - tuning.faceoff_back_line:
+			continue
+		var worth: float = IceSense.opponent_gap(self, mate.pos, s.team)
+		if absf(steer) > tuning.faceoff_steer:
+			worth = (mate.pos.x - s.pos.x) * signf(steer)
+		if worth > most:
+			most = worth
+			best = mate
+	return best
 
 
 func _play(inputs: Array[SkaterInput]) -> void:
@@ -988,8 +1017,8 @@ func _try_pickup(before: Vector2, inputs: Array[SkaterInput]) -> void:
 		var reach: float = tuning.receive_radius if meant else lerpf(tuning.pickup_radius, tuning.intercept_radius,
 			clampf(inverse_lerp(tuning.intercept_speed, tuning.intercept_hard_speed, closing), 0.0, 1.0))
 		var blade: Vector2 = Skating.blade(s, tuning)
-		if closing <= tuning.intercept_speed:
-			# A slow one at his feet counts too: anywhere along the stick will do.
+		if meant or closing <= tuning.intercept_speed:
+			# His own pass or a slow one at his feet counts too: anywhere along the stick will do.
 			blade = Geometry2D.get_closest_point_to_segment(puck.flat_pos(), s.pos, blade)
 		# The whole path this tick counts, so a crisp pass never skips a stick.
 		var spot: Vector2 = Geometry2D.get_closest_point_to_segment(blade, before, puck.flat_pos())

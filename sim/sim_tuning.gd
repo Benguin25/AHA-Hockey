@@ -460,6 +460,10 @@ extends Resource
 @export_range(2, 25, 0.5) var faceoff_speed: float
 @export_range(0, 45, 1) var faceoff_error: float
 @export_range(0.8, 3, 0.05) var faceoff_gap: float
+## Whoever is within this many metres of the deepest man counts as a defender, and how far
+## the stick has to be pushed to pick one.
+@export_range(0, 5, 0.1) var faceoff_back_line: float
+@export_range(0, 1, 0.05) var faceoff_steer: float
 
 @export_group("Lines")
 ## How far over the blue line he has to be before it counts as offside.

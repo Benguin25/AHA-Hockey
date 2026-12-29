@@ -24,6 +24,23 @@ class Pointer:
 		draw_string(load(UiKit.HEAVY) as Font, Vector2(-60, -56 if turn == 0.0 else 74), "BENCH", HORIZONTAL_ALIGNMENT_CENTER, 120, 34, tint)
 
 
+## Over the man with the puck: he heard you.
+class Heard:
+	extends Control
+	const TIME: float = 1.0
+	var at := Vector2.ZERO
+	var left: float = 0.0
+
+	func _draw() -> void:
+		var pop: float = 1.0 + 0.5 * smoothstep(TIME - 0.12, TIME, left)
+		draw_set_transform(at - Vector2(0.0, 46.0), 0.0, Vector2.ONE * pop)
+		draw_colored_polygon(PackedVector2Array([Vector2(-12, 24), Vector2(12, 24), Vector2(0, 42)]), UiKit.GOLD)
+		draw_circle(Vector2.ZERO, 28.0, UiKit.GOLD)
+		draw_string(load(UiKit.HEAVY) as Font, Vector2(-30, 16), "!", HORIZONTAL_ALIGNMENT_CENTER, 60, 46, UiKit.DARK)
+
+
+var _heard := Heard.new()
+var _heard_by: int = -1
 var _root: Control
 var _ice: Control
 var _energy: Panel
@@ -50,6 +67,8 @@ func build() -> void:
 	_pointer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_pointer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_pointer)
+	_heard.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_heard)
 	_ice = _group()
 	UiKit.plate(_ice, Rect2(-12, 0, 300, 40), UiKit.DARK)
 	_energy_words = UiKit.placed(_ice, "", 24, Rect2(0, 0, 280, 26), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
@@ -79,6 +98,25 @@ func begin() -> void:
 	_shown = ""
 	_visits = 0
 	_news.clear()
+
+
+func on_event(e: SimEvent, seat: ProSeat, sim: MatchSim) -> void:
+	if e.type == SimEvent.CALL and e.skater == seat.skater and seat.out and sim.team_with_puck() == seat.team and sim.puck.carrier >= 0:
+		_heard_by = sim.puck.carrier
+		_heard.left = Heard.TIME
+
+
+## Where to draw it: whose head, on the screen.
+func heard_by() -> int:
+	return _heard_by if _heard.left > 0.0 else -1
+
+
+func show_heard(at: Vector2, dt: float) -> void:
+	_heard.left = maxf(_heard.left - dt, 0.0)
+	_heard.visible = _heard.left > 0.0
+	_heard.modulate.a = minf(_heard.left * 4.0, 1.0)
+	_heard.at = at
+	_heard.queue_redraw()
 
 
 func tell(news: String) -> void:

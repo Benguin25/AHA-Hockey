@@ -699,6 +699,10 @@ static func act(e: SimEvent, sim: MatchSim, views: Array[SkaterView]) -> void:
 			views[e.skater].play(&"pass", sim.skaters[e.skater].facing, way)
 		SimEvent.PASS_DONE:
 			views[e.other].play(&"receive")
+		SimEvent.CALL:
+			views[e.skater].play(&"tap")
+		SimEvent.STICK_FOUND when e.detail == "":
+			views[e.skater].play(&"pick_up")
 		SimEvent.STICK_LIFT:
 			views[e.skater].play(&"lift")
 		SimEvent.POKE:

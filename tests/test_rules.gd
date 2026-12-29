@@ -243,3 +243,34 @@ func test_ai_games_repeat_exactly_from_their_seed() -> void:
 			end.append(s.pos)
 		ends.append(end)
 	check(ends[0] == ends[1], "same seed gave two different games")
+
+
+func test_a_won_draw_goes_back_to_the_defender_you_pick() -> void:
+	for steer: float in [0.0, -1.0, 1.0]:
+		var got: int = 0
+		for seed_value: int in 12:
+			var sim: MatchSim = match_sim(seed_value, load("res://tuning/match_5.tres") as MatchConfig)
+			var inputs: Array[SkaterInput] = []
+			inputs.resize(sim.skaters.size())
+			inputs[0] = SkaterInput.new()
+			var taker: int = -1
+			var start: Vector2 = Vector2.ZERO
+			for i: int in 60 * 8:
+				inputs[0].shoot = sim.faceoff_timer < 0.0
+				inputs[0].move = Vector2(steer, 0.0)
+				sim.tick(inputs)
+				for e: SimEvent in sim.events:
+					if e.type == SimEvent.PASS and e.detail == "draw" and e.team == 0 and taker < 0:
+						taker = e.other
+						start = sim.skaters[taker].pos
+						check(start.y > 5.0, "not a defender: %s" % start)
+						check(steer == 0.0 or start.x * steer > 0.0, "the wrong side: %s" % start)
+					elif e.type == SimEvent.PICKUP and taker >= 0:
+						got += int(e.skater == taker)
+						taker = 99
+				if taker == 99:
+					break
+				if sim.phase == MatchSim.Phase.PLAY and taker < 0:
+					taker = 99
+		print("      stick %.0f: he got %d of 12 draws" % [steer, got])
+		check(got >= 9, "he only got %d of 12" % got)

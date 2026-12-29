@@ -176,6 +176,9 @@ func step(sim: MatchSim, inputs: Array[SkaterInput]) -> void:
 			if u.clock > t.shift_seconds and _is_good_time(sim, team, u.clock > t.shift_seconds + t.shift_wait):
 				_change(sim, b, u)
 	for s: SkaterState in sim.skaters:
+		if s.place == SkaterState.Place.BOX:
+			# Sitting is a rest, too.
+			s.energy = benches[s.team].energy[s.man]
 		if s.place != SkaterState.Place.ICE or s.id in sim.extras:
 			continue
 		benches[s.team].unit_of(_spot(sim, s)).note(s.man, MatchSim.DT)

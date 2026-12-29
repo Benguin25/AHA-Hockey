@@ -212,3 +212,66 @@ func test_the_last_man_joins_the_attack_in_their_zone() -> void:
 		sim.tick(inputs)
 		highest = minf(highest, maxf(sim.skaters[1].pos.y, sim.skaters[2].pos.y))
 	check(highest < -sim.rink.blue_line_z() - 1.0, "the point man stayed at %.1f" % highest)
+
+
+## A shout is answered at once with the way clear, and not into somebody's stick.
+func test_a_call_is_answered_if_the_lane_is_open() -> void:
+	for blocked: bool in [false, true]:
+		var sim: MatchSim = match_sim(4)
+		sim.phase = MatchSim.Phase.PLAY
+		var spots: Array[Vector2] = [Vector2(0, 5), Vector2(8, 0), Vector2(-10, 12), Vector2(3.9, 2.8) if blocked else Vector2(-9, -20), Vector2(-6, -22), Vector2(6, -24)]
+		for s: SkaterState in sim.active:
+			s.pos = spots[s.id]
+			s.vel = Vector2.ZERO
+		sim._give_puck(sim.skaters[0])
+		var inputs: Array[SkaterInput] = []
+		inputs.resize(sim.skaters.size())
+		inputs[1] = SkaterInput.new()
+		for id: int in range(3, 6):
+			inputs[id] = SkaterInput.new()
+		var passed: float = -1.0
+		for i: int in 60:
+			inputs[1].want_puck = i == 12
+			if blocked:
+				# He stays in the way, whatever the man with the puck does.
+				sim.skaters[3].pos = sim.skaters[0].pos.lerp(sim.skaters[1].pos, 0.5)
+			sim.tick(inputs)
+			for e: SimEvent in sim.events:
+				if e.type == SimEvent.PASS and e.other == 1 and passed < 0.0 and i >= 12:
+					passed = (i - 12) / 60.0
+			if blocked and i > 40:
+				break
+		print("      blocked %s: passed after %.2f s" % [blocked, passed])
+		if not blocked:
+			check(passed >= 0.0 and passed < 0.5, "he took %.2f s" % passed)
+		else:
+			check(passed < 0.0, "straight into him")
+
+
+## Standing with his back to it, the pass still finds his stick.
+func test_a_pass_to_a_man_with_his_back_turned() -> void:
+	var got: int = 0
+	for seed_value: int in 20:
+		var sim: MatchSim = practice_sim(seed_value + 1)
+		sim.phase = MatchSim.Phase.PLAY
+		var from: SkaterState = sim.skaters[0]
+		var to: SkaterState = sim.skaters[1]
+		sim.skaters[2].pos = Vector2(0, 15)
+		from.pos = Vector2(5.5, 5.0)
+		to.pos = Vector2(-3.5, 5.0)
+		to.facing = from.facing + PI
+		for i: int in 360:
+			if to.facing_dir().dot(Vector2.LEFT) < 0.999:
+				to.facing += TAU / 360.0
+		sim._give_puck(from)
+		var inputs: Array[SkaterInput] = []
+		for s: SkaterState in sim.skaters:
+			inputs.append(SkaterInput.new())
+		for i: int in 90:
+			inputs[0].aim = Vector3(to.pos.x, 0.0, to.pos.y)
+			inputs[0].pass_puck = i in [1, 2, 3]
+			sim.tick(inputs)
+			for e: SimEvent in sim.events:
+				got += int(e.type in [SimEvent.PASS_DONE])
+	print("      back turned: %d of 20" % got)
+	check(got >= 13, "only %d of 20 got there" % got)

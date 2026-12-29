@@ -188,7 +188,7 @@ def many(x, count, spread):
 
 
 # Which songs, where each starts, and how many seconds of it. None is all of it.
-MENU = ["exhilarate", "neolith", "hotrock", "raving_energy_faster", "voltaic", "furious_freak", "airplane_mode", "omaha", "swansong", "nincompoop"]
+MENU = ["exhilarate", "neolith", "hotrock", "voltaic", "furious_freak", "airplane_mode", "omaha", "swansong", "nincompoop"]
 STOPPAGE = ["metalmania", "pump", "rock_hybrid", "blown_away", "cool_rock"]
 
 

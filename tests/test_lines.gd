@@ -70,6 +70,7 @@ func test_icing_and_the_ways_out_of_it() -> void:
 	for how: String in ["icing", "past centre", "race won", "short-handed", "off"]:
 		var sim: MatchSim = _five(func(c: MatchConfig) -> void: c.icing = how != "off")
 		if how == "short-handed":
+			sim.ref.penalties.append(Penalty.new(4, 0, "tripping", 60.0, false))
 			sim.skaters[4].place = SkaterState.Place.BOX
 			sim.count_players()
 		sim.skaters[6].pos = Vector2(-3, -15)
