@@ -234,7 +234,8 @@ func go_back() -> bool:
 		Page.ONLINE, Page.PLAYERS:
 			_show(Page.MAIN)
 		Page.CREATOR:
-			_open_players()
+			if not _creator.go_back():
+				_open_players()
 		Page.SEASON_RULES:
 			open_season()
 		Page.PRO_RULES:
@@ -415,6 +416,7 @@ func name_keys() -> void:
 	_season.name_keys()
 	_pro.name_keys()
 	_pro_creator.name_keys()
+	_creator.name_keys()
 	_period.name_keys()
 	_join.name_keys()
 	_lobby.name_keys()

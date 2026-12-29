@@ -60,6 +60,12 @@ func _play() -> void:
 	_check(room.at > 100, "it plays: %.0f" % room.at)
 	await _picture("1_high")
 	room.follow(1)
+	for fast: int in range(room.speed, ReplayRoom.SPEEDS.size()):
+		room.speed = fast
+		room.at = 0.0
+		room.going = true
+		room.advance(0.5)
+		_check(is_equal_approx(room.at, ReplayRoom.SPEEDS[fast] * 30.0), "at %sx it goes on by %.0f ticks in half a second" % [ReplayRoom.SPEEDS[fast], room.at])
 	room.speed = 1
 	_run(60)
 	await _picture("2_follow")
@@ -72,10 +78,14 @@ func _play() -> void:
 	_push(JOY_BUTTON_DPAD_LEFT)
 	_run(1)
 	_check(is_equal_approx(floorf(before) - 1.0, room.at), "one moment back")
+	var seen: ReplayRoom.View = room.view
 	_push(JOY_BUTTON_X)
-	_check(not room._all.visible, "words hidden")
+	_check(room.view != seen and room._all.visible, "Square is another camera")
+	_push(JOY_BUTTON_Y)
+	_check(not room._all.visible, "Triangle hides the words")
 	room.left.emit()
 	_check(not room.visible and _main.menu.visible, "back at the pause")
+	_check(not _main._crew.visible and not _main._stretcher.visible, "nobody is left on the ice")
 	_main.menu.resumed.emit()
 	var same: bool = true
 	for s: SkaterState in sim.skaters:

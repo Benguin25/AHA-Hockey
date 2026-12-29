@@ -196,3 +196,12 @@ func test_goalie_help_only_in_5_on_5() -> void:
 		and five._keepers[0].goalie_reaction < pro.goalie_reaction, "5 on 5 goalies got no help")
 	five.set_skills([[], []] as Array[Array], [PackedInt32Array([75, 75, 75]), PackedInt32Array([75, 75, 75])] as Array[PackedInt32Array])
 	check(five._keepers[1].goalie_speed > pro.goalie_speed, "the help was lost with the skills")
+
+
+func test_a_play_style_is_a_fair_start() -> void:
+	var page := CreatorPage.new()
+	for style: int in ProCreator.STYLES.size():
+		var him := CreatedPlayer.new()
+		him.skills = page.style_skills(style)
+		check(him.is_good() and him.points_left() == CreatedPlayer.new().points_left(), "%s: %d points left" % [ProCreator.STYLES[style], him.points_left()])
+	page.free()

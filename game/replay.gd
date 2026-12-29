@@ -103,6 +103,11 @@ var best: Moment
 ## Every foul since the last whistle. The last one that was called beats everything but a goal.
 var _fouls: Array[Moment] = []
 var showing: bool = false
+## Whether play was already dead a tick ago, and who was hit since. That is only shown if it
+## was called.
+var _was_dead: bool = false
+var _hit_late: Array[int] = []
+var _late_at: int = -1
 ## One replay a stop is enough.
 var _had_one: bool = false
 ## How fast it is running right now, 1 is real time.
@@ -136,6 +141,7 @@ func record(sim: MatchSim, events: Array[SimEvent]) -> void:
 			_frames.clear()
 			_clip = []
 			_fouls.clear()
+			_hit_late.clear()
 			best = null
 			_had_one = false
 	var frame := Frame.new(sim, events, tape[-1] if not tape.is_empty() else null)
@@ -149,6 +155,7 @@ func record(sim: MatchSim, events: Array[SimEvent]) -> void:
 		_frames.pop_front()
 	for e: SimEvent in events:
 		_notice(e, sim)
+	_was_dead = sim.phase == MatchSim.Phase.DEAD
 	if best != null and _clip.is_empty() and _count >= best.until:
 		_cut()
 		_keep(sim)
@@ -165,12 +172,22 @@ func _notice(e: SimEvent, sim: MatchSim) -> void:
 	elif e.type == SimEvent.PENALTY:
 		for m: Moment in _fouls:
 			m.called = m.called or m.by == e.skater
+		if _late_at == _count and e.other in _hit_late:
+			# After the whistle he is called there and then, without an arm in the air.
+			var late: Moment = _foul(e, sim)
+			late.called = true
+			_fouls.append(late)
 	var worth: bool = RANKS.has(e.type)
 	if e.type == SimEvent.HIT:
 		worth = e.detail == "smash"
 	elif e.type == SimEvent.GOAL:
 		worth = e.detail != "shootout"
-	if not worth:
+	elif e.type == SimEvent.INJURY:
+		worth = e.detail != "knockout"
+	if _was_dead and e.type == SimEvent.HIT:
+		_hit_late.append(e.other)
+		_late_at = _count
+	if not worth or _is_late(e):
 		return
 	var now := Moment.new()
 	now.kind = e.type
@@ -208,6 +225,13 @@ func _notice(e: SimEvent, sim: MatchSim) -> void:
 		now.way = best.way
 	best = now
 	_clip = []
+
+
+## Somebody was hit after the whistle, or this came of it.
+func _is_late(e: SimEvent) -> bool:
+	if not _was_dead or e.type == SimEvent.GOAL:
+		return false
+	return e.type in [SimEvent.HIT, SimEvent.GOALIE_DOWN] or e.skater in _hit_late
 
 
 ## Goals can be watched again until the next period, and the best thing of the game until the end.

@@ -39,15 +39,25 @@
 - **Ben's list after 0.30 (one replay per stoppage, sprint only while held, one team screen, button pictures, saucer by holding, faster countdown):** version 0.31.0, protocol 27. See below. Waiting for Ben to play it.
 - **Up to four people on one PC (Ben's ask):** version 0.32.0, protocol 27. See below. Waiting for Ben to play it.
 - **Controller colours in the middle of team select, hits always right stick up (Ben's asks):** version 0.32.1, protocol 27. See below. Waiting for Ben to play it.
-- **The big overnight list after 0.32 (modes, lobby, replay room, settings, Be a Pro, knockouts):** version 0.33.1, protocol 31. See below. Waiting to be played.
+- **The big overnight list after 0.32 (modes, lobby, replay room, settings, Be a Pro, knockouts):** version 0.33.2, protocol 31. See below. Waiting to be played.
 - **Steam or Epic:** Ben would probably sell it, but that is for later. The names and the numbers taken from real players would be a legal risk then. He said to leave both as they are for now. What it takes is in `STEAM.md`.
 - **Order from here:** Ben's feedback, the two-house test for 5.
 
-## Version 0.33.1: puck on the right stick, menu pictures
+## Versions 0.33.1 and 0.33.2: right stick, menu pictures, replays, skipping, your players
 
 Protocol 31, so everybody needs the new version.
 
 **Controller:** the right stick left and right carries the puck to that side, as far as it is pushed, like the mouse does (Ben's call). Before, it set off the automatic quick deke. Left and right are those of the screen, also for a man who skates down it. It is its own number in the input (`SkaterInput.hands`), so the left stick still aims passes. The quick deke is only on the keyboard now (Space). The toe drag, spin and one-hand reach keep their buttons. The deke lesson with a controller wants the puck across to both sides in front of the opponent. In a check he sprinted and swung it side to side as fast as the stick goes, and never lost it. **Not checked:** a real controller. New: `carry` 0.9 in `tuning/pad.tres`, `deke_across` 35 in `data/tutorial.tres`.
+
+**Instant replay** also plays at 1.5, 2 and 3 times real speed (Ben's call). It still opens at 1. Square (X) switches the camera and Triangle (Y) hides the words, the other way round from before (Ben's call).
+
+**Fixed:** leaving instant replay left one of the men who mend the glass standing at centre ice until the next stop.
+
+**Replays** leave out hits after the whistle, and what comes of them, unless they are called, and knockouts in fights (Ben's calls).
+
+**Your players** is rebuilt from Ben's pick of two mockups (`CreatorPage`): a list down the left, a click opens somebody to edit, and New player goes in four steps (name, face, play style, skills). A play style only sets where his skills start (75 each and the offsets in `tuning/pro.tres`). "Plays for you" is now "In your lineup".
+
+**Skipping** has one big button on the screen (`SkipCard`): intro, goal, replay, injury, new glass and three stars. Online it lists everybody and who has asked to skip.
 
 **Menu pictures:** the new ones are on the main menu. In the first ones two men held the stick with forearms twisted about 170 degrees, where a real arm stops near 90. They stand bent over with low hands now (`LOW` in `tools/cover_photos.gd`).
 
@@ -920,7 +930,7 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 ## Waiting on Ben
 
 - **Play 1 v 1, a shootout and pond hockey,** and say what is too easy or too long.
-- **Online with the new lobby** between two houses. Both need version 0.33.0.
+- **Online with the new lobby** between two houses. Both need version 0.33.1 or later.
 - **Try a controller** and say whether the right stick shoots and dekes when you mean it to. No real one was ever plugged in here.
 - **Get knocked out,** and say whether the stretcher is funny enough or comes too often.
 - **Play the Be a Pro tryout and three career games.** Say whether the shifts are too long or short, whether the grades feel fair, and which stories are not funny.

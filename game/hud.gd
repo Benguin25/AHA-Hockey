@@ -171,7 +171,6 @@ var _advantage_text: Label
 var _advantage_plates: Array[Panel] = []
 var _tries: Control
 var _replay: Control
-var _replay_text: Label
 var _fight: Control
 ## Which keys celebrate, until he has picked one.
 ## Which four are on the keys, as Celly.Kind.
@@ -368,7 +367,6 @@ func new_match(practice: bool) -> void:
 	UiKit.plate(_replay, Rect2(0, 0, 230, 64), UiKit.DARK)
 	UiKit.plate(_replay, Rect2(-8, 0, 14, 64), UiKit.GOLD)
 	UiKit.placed(_replay, "REPLAY", 46, Rect2(0, 0, 230, 64), Color.WHITE, UiKit.HEAVY)
-	_replay_text = UiKit.placed(_replay, "", 28, Rect2(6, 70, 500, 40), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
 	for part: Control in [_call, _hint, _banner, _title, _replay, _foul]:
 		part.visible = false
 	_bug.visible = not practice
@@ -409,18 +407,11 @@ func set_playing(on: bool, keep_bug: bool = false) -> void:
 	_tries.visible = on
 
 
-static func skip_words() -> String:
-	return _caps("{skip} to skip")
-
-
-## The corner sign during a replay. Under it, how to get out of it.
+## The corner sign during a replay.
 ## A foul has its name on it, and who did it.
-func show_replay(on: bool, words: String = "") -> void:
-	if words == "":
-		words = skip_words()
+func show_replay(on: bool) -> void:
 	_replay.visible = on
 	_foul.visible = on and _foul_named
-	_replay_text.text = words
 	if on:
 		_end_left = 0.0
 		_banner_left = 0.0
@@ -468,7 +459,7 @@ func show_title(on: bool, level: String = "") -> void:
 		UiKit.placed(_title, kit.nickname.to_upper(), 74, Rect2(from, y + 42, 400, 78), Color.WHITE, UiKit.HEAVY, side)
 	UiKit.placed(_title, "VS", 60, Rect2(middle - 60, y, 120, 130), UiKit.GOLD, UiKit.HEAVY)
 	UiKit.plate(_title, Rect2(middle - 650, y + 138, 1300, 44), UiKit.DARK)
-	UiKit.placed(_title, "%s   |   %s" % [level.to_upper(), skip_words()], 28, Rect2(middle - 650, y + 138, 1300, 44), UiKit.SOFT)
+	UiKit.placed(_title, level.to_upper(), 28, Rect2(middle - 650, y + 138, 1300, 44), UiKit.SOFT)
 
 
 func on_event(e: SimEvent, sim: MatchSim, stats: MatchStats) -> void:

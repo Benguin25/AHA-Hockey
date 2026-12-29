@@ -8,7 +8,7 @@ signal left
 enum View { FREE, FOLLOW, HIGH }
 
 const VIEW_NAMES: Array[String] = ["Free camera", "Follow", "High camera"]
-const SPEEDS: Array[float] = [0.1, 0.25, 0.5, 1.0]
+const SPEEDS: Array[float] = [0.1, 0.25, 0.5, 1.0, 1.5, 2.0, 3.0]
 const BAR := Rect2(70, 828, 1780, 140)
 const LINE := Rect2(34, 104, 1712, 12)
 const FOOT: float = 996.0
@@ -112,7 +112,7 @@ func open(reels: Array[Replay.Reel], half: Vector2) -> void:
 	_half = half
 	_hidden = false
 	_all.visible = true
-	speed = SPEEDS.size() - 1
+	speed = SPEEDS.find(1.0)
 	man = -1
 	view = View.HIGH
 	visible = true
@@ -300,7 +300,7 @@ func name_keys() -> void:
 		[Pad.name_of(Pad.ACCEPT), "Space", "Play"], ["\u2191 \u2193", "\u2191 \u2193", "Speed"],
 		["L", "WASD", "Fly"], ["R", "Mouse", "Look"],
 		["%s %s" % [Pad.name_of(JOY_BUTTON_LEFT_SHOULDER), Pad.name_of(JOY_BUTTON_RIGHT_SHOULDER)], "Q / E", "Player"],
-		[Pad.name_of(JOY_BUTTON_Y), "C", "Camera"], [Pad.name_of(JOY_BUTTON_X), "H", "Hide"]]
+		[Pad.name_of(JOY_BUTTON_X), "C", "Camera"], [Pad.name_of(JOY_BUTTON_Y), "H", "Hide"]]
 	if _reels.size() > 1:
 		hints.append([Pad.name_of(JOY_BUTTON_RIGHT_STICK), "Tab", "Next clip"])
 	hints.append([Pad.back_name(), Pad.back_name(), "Exit"])
@@ -347,9 +347,9 @@ func _press(button: JoyButton, key: Key) -> void:
 		follow(-1)
 	elif button == JOY_BUTTON_RIGHT_SHOULDER or key == KEY_E:
 		follow(1)
-	elif button == JOY_BUTTON_Y or key == KEY_C:
+	elif button == JOY_BUTTON_X or key == KEY_C:
 		next_view()
-	elif button == JOY_BUTTON_X or key == KEY_H:
+	elif button == JOY_BUTTON_Y or key == KEY_H:
 		hide_words()
 	elif button == JOY_BUTTON_RIGHT_STICK or key == KEY_TAB:
 		next_reel()

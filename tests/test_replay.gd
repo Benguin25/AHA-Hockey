@@ -153,3 +153,38 @@ func test_online_both_have_to_see_it_or_skip_it() -> void:
 	for i: int in 60:
 		m.wait()
 	check(not m.host.in_replay() and not m.friend.in_replay(), "both are done")
+
+
+func test_a_hit_after_the_whistle_is_only_shown_if_it_is_called() -> void:
+	for called: bool in [false, true]:
+		var sim: MatchSim = _playing()
+		var replay := Replay.new(sim)
+		_record(replay, sim, 100)
+		sim.phase = MatchSim.Phase.DEAD
+		_record(replay, sim, 10)
+		var hit: Array[SimEvent] = [_event(SimEvent.HIT, "smash"), _event(SimEvent.INJURY, "", 3), _event(SimEvent.GLASS_BREAK, "", 3)]
+		if called:
+			hit.append(_event(SimEvent.PENALTY, "roughing"))
+		_record(replay, sim, 100, hit)
+		check(_shown(replay) == (["roughing"] if called else []), "called %s" % called)
+
+
+func test_a_hit_just_before_the_whistle_is_still_shown() -> void:
+	var sim: MatchSim = _playing()
+	var replay := Replay.new(sim)
+	_record(replay, sim, 100)
+	sim.phase = MatchSim.Phase.DEAD
+	_record(replay, sim, 100, [_event(SimEvent.HIT, "smash")])
+	check(replay.ready() and replay.best.kind == SimEvent.HIT, "the whistle came in the same tick")
+
+
+func test_a_knockout_in_a_fight_is_not_shown() -> void:
+	for dead: bool in [false, true]:
+		var sim: MatchSim = _playing()
+		var replay := Replay.new(sim)
+		_record(replay, sim, 100)
+		if dead:
+			sim.phase = MatchSim.Phase.DEAD
+			_record(replay, sim, 10)
+		_record(replay, sim, 100, [_event(SimEvent.INJURY, "knockout", 3)])
+		check(not replay.ready(), "dead %s: the knockout is shown" % dead)

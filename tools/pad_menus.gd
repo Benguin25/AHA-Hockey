@@ -61,6 +61,13 @@ func _reach(steer: Callable, here: Callable, go: Callable) -> Array:
 	return found
 
 
+func _lines_of(creator: CreatorPage, title: String) -> void:
+	var found: Array = _reach(func(way: Vector2i) -> void:
+		if way.x == 0 or not creator._lines[creator.line].turn.is_valid():
+			creator.steer(way), func() -> int: return creator.line, func(to: int) -> void: creator.line = to)
+	_check(found.size() == creator._lines.size(), "%s: %d of %d" % [title, found.size(), creator._lines.size()])
+
+
 func _ring(title: String, ring: ButtonRing) -> void:
 	var found: Array = _reach(ring.steer, func() -> Button: return ring.at, ring.go_to)
 	var missed := PackedStringArray()
@@ -103,22 +110,36 @@ func _walk() -> void:
 	_ring("result", _menu._result._ring)
 	var creator: CreatorPage = _menu._creator
 	for made: int in [0, 1, GameSettings.MOST_MADE]:
-		for star: bool in [false, true]:
-			if star and made == 0:
-				continue
-			_menu.settings.made.clear()
-			for i: int in made:
-				_menu.settings.made.append(CreatedPlayer.new())
-			_menu.settings.starring = 0 if star else -1
-			_menu._show(Menu.Page.CREATOR)
-			creator.line = 0
-			creator.open()
-			# Turning the first line changes who he is, so only up and down there.
+		_menu.settings.made.clear()
+		for i: int in made:
+			_menu.settings.made.append(CreatedPlayer.new())
+		_menu.settings.starring = -1
+		_menu._show(Menu.Page.CREATOR)
+		creator.open()
+		if made > 0:
 			found = _reach(func(way: Vector2i) -> void:
-				if creator.line >= creator._values.size() or way.y != 0:
-					creator.steer(way), func() -> int: return creator.line, func(to: int) -> void: creator.line = to)
-			var want: int = (creator._values.size() + 1 if star else 1) + int(made < GameSettings.MOST_MADE) + 1
-			_check(found.size() == want, "creator, %d made, one picked %s: %d of %d" % [made, star, found.size(), want])
+				if way.x == 0:
+					creator.steer(way), func() -> int: return creator.who, func(to: int) -> void: creator.who = to)
+			_check(found.size() == made + int(made < GameSettings.MOST_MADE), "your players, %d made: %d in the list" % [made, found.size()])
+			creator._open_him()
+			_lines_of(creator, "a player")
+		else:
+			for i: int in CreatorPage.STEPS.size():
+				_lines_of(creator, "step %d" % (i + 1))
+				creator._next()
+			_check(_menu.settings.made.size() == 1 and _menu.settings.starring == 0, "he is made and in the lineup")
+			creator._begin()
+			creator._next()
+			creator._lines[4].button.pressed.emit()
+			creator._lines[0].button.mouse_entered.emit()
+			creator._lines[5].button.pressed.emit()
+			creator._next()
+			var men: Array[CreatedPlayer] = _menu.settings.made
+			_check(men.size() == 2 and men[1].face == 4 and men[1].skills[Skills.Skater.CHECKING] == 87, "clicking picks a face and a style, passing over one does not")
+			creator.who = 0
+			creator._open_him()
+			creator._delete()
+			_check(men.size() == 1 and _menu.settings.starring == 0, "the first is deleted and the other stays in the lineup")
 	_menu.settings.made.clear()
 	_menu.settings.starring = -1
 	await _season()

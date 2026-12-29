@@ -9,8 +9,10 @@ func _play() -> void:
 		for sharing: GameSettings.Sharing in [GameSettings.Sharing.OFF, GameSettings.Sharing.VERSUS]:
 			_main.start(false, true, sharing)
 			await _ticks(30)
-			_check(_main.shots.showing == CameraShots.Show.INTRO, "the intro is on")
+			_check(_main.shots.showing == CameraShots.Show.INTRO and _main._skip_card.visible, "the intro is on, with its button")
 			await _button(device, JOY_BUTTON_A)
+			await _ticks(3)
+			_check(not _main._skip_card.visible, "in play there is no button")
 			_check(_main.shots.showing == CameraShots.Show.NONE, "controller %d skips the intro, sharing %d" % [device, sharing])
 		_main.start(false)
 		await _ticks(5)
@@ -35,6 +37,7 @@ func _play() -> void:
 				break
 		_check(_main._replay.showing, "the replay is on")
 		await _ticks(60)
+		_check(_main._skip_card.visible, "with its button")
 		await _button(device, JOY_BUTTON_A)
 		_check(not _main._replay.showing, "controller %d skips the replay" % device)
 	print("%d wrong" % _failed)

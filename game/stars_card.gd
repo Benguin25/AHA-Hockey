@@ -31,13 +31,12 @@ static func told(did: Dictionary) -> String:
 	return ", ".join(words) if not words.is_empty() else "Solid all night"
 
 
-func open(stars: Array[Vector2i], stats: MatchStats, skip: String) -> void:
+func open(stars: Array[Vector2i], stats: MatchStats) -> void:
 	for child: Node in _root.get_children():
 		child.queue_free()
 	UiKit.fade(_root, Rect2(), Vector2.DOWN, Vector2(0, 0.55), Color(UiKit.NIGHT, 0.0), Color(UiKit.NIGHT, 0.95))
 	_stage = UiKit.stage(_root)
 	UiKit.placed(_stage, "Three stars", 92, Rect2(70, TOP - 118, 900, 104), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
-	UiKit.placed(_stage, skip, 34, Rect2(950, TOP - 74, 900, 48), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 	for i: int in stars.size():
 		var kit: TeamData = League.team(stars[i].x)
 		var goalie: bool = stars[i].y == MatchStats.GOALIE

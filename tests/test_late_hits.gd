@@ -19,7 +19,7 @@ func _after_whistle(rule: MatchConfig.LateHits, speed: float) -> MatchSim:
 
 
 ## What happens in the next seconds. wait is how long he waits before he goes for him.
-func _run(sim: MatchSim, wait: float) -> Array[StringName]:
+func _run(sim: MatchSim, wait: float, replay: Replay = null) -> Array[StringName]:
 	var inputs: Array[SkaterInput] = []
 	for s: SkaterState in sim.skaters:
 		inputs.append(SkaterInput.new())
@@ -29,6 +29,8 @@ func _run(sim: MatchSim, wait: float) -> Array[StringName]:
 		inputs[0].shoot = on
 		inputs[0].aim = Vector3(0, 0, -5)
 		sim.tick(inputs)
+		if replay != null and sim.phase == MatchSim.Phase.DEAD:
+			replay.record(sim, sim.events)
 		for e: SimEvent in sim.events:
 			seen.append(e.type)
 		if sim.phase == MatchSim.Phase.FACEOFF:
@@ -57,3 +59,15 @@ func test_only_for_a_few_seconds() -> void:
 	var sim: MatchSim = _after_whistle(MatchConfig.LateHits.FREE, 0.0)
 	sim.dead_timer = 6.0
 	check(SimEvent.HIT not in _run(sim, sim.tuning.late_hit_time + 0.2), "still hitting")
+
+
+func test_it_is_only_shown_again_if_it_is_a_penalty() -> void:
+	for rule: MatchConfig.LateHits in [MatchConfig.LateHits.FREE, MatchConfig.LateHits.ALL]:
+		var sim: MatchSim = _after_whistle(rule, 11.0)
+		sim.tuning.smash_force = 1.0
+		var replay := Replay.new(sim)
+		replay.record(sim, [] as Array[SimEvent])
+		check(SimEvent.HIT in _run(sim, 0.0, replay), "no hit")
+		check(replay.ready() == (rule == MatchConfig.LateHits.ALL), "rule %d: replay %s" % [rule, replay.ready()])
+		if rule == MatchConfig.LateHits.ALL:
+			check(replay.best.foul == "roughing" and replay.best.skater == 3, "it has its name and the man who was hit")

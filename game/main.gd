@@ -97,6 +97,7 @@ var _until_goal_shot: float = 0.0
 var _until_result: float = 0.0
 ## The replay room, and the frame of it that is on the stage.
 var _room: ReplayRoom
+var _skip_card: SkipCard
 var _room_at: int = 0
 var _was_winding: bool = false
 ## The three stars are on, or have been.
@@ -197,6 +198,9 @@ func _ready() -> void:
 	_stars = StarsCard.new()
 	add_child(_stars)
 	_stars.build()
+	_skip_card = SkipCard.new()
+	add_child(_skip_card)
+	_skip_card.build()
 	panel = TuningPanel.new()
 	add_child(panel)
 	var files: Dictionary[String, Resource] = {SIM_FILE: _sim_tuning, CAMERA_FILE: _camera_tuning, NET_FILE: _net_tuning}
@@ -1250,15 +1254,42 @@ func _end_carry() -> void:
 		_cut_to(_play_view())
 
 
-## Says how to get on with it. Online it takes everybody, and then the host jumps to where
-## this many seconds of the stop are left.
+## Online it takes everybody to skip a stop. Then the host jumps to where this many seconds
+## of it are left.
 func _offer_skip(rest: float) -> void:
-	if not online.connected():
-		hud.notice(Hud.skip_words(), 0.2, true)
-	elif online.link().hurried() and online.host != null:
+	if online.host != null and online.link().hurried():
 		sim.dead_timer = minf(sim.dead_timer, rest + MatchSim.DT)
-	elif online.link().myself.hurry:
-		hud.notice("WAITING FOR %s TO SKIP" % online.link().names_of(&"hurry", false).to_upper(), 0.2, true)
+
+
+## The button to skip with, while there is something to skip. Online it names who has not
+## asked for it yet, where it takes everybody.
+func _show_skip(delta: float) -> void:
+	var flag: StringName = &""
+	var ends: bool = _until_result > 0.0 or _stars_on and _replay.showing
+	if menu.visible or _room.visible or _demo or hud.asks_celly():
+		_skip_card.hide_card()
+		return
+	if not ends:
+		if _replay.showing:
+			flag = &"skip"
+		elif shots.showing == CameraShots.Show.INTRO:
+			flag = &"ready"
+		elif shots.showing in [CameraShots.Show.REPAIR, CameraShots.Show.CARRY]:
+			flag = &"hurry"
+		elif shots.showing != CameraShots.Show.GOAL:
+			_skip_card.hide_card()
+			return
+	var names: PackedStringArray = []
+	var done: Array[bool] = []
+	var mine: bool = false
+	if flag != &"" and online.connected():
+		mine = online.link().myself.get(flag)
+		for who: Person in online.link().others():
+			if not who.in_match:
+				continue
+			names.append(who.title())
+			done.append(bool(who.get(flag)))
+	_skip_card.offer(_stars_on or shots.showing == CameraShots.Show.INTRO, names, done, mine, delta)
 
 
 ## Two men mend the glass in the last part of a stop.
@@ -1427,8 +1458,9 @@ func _close_room() -> void:
 	officials.place(sim)
 	effects.set_speed(1.0)
 	effects.snow = rink_view.snow
-	_crew.visible = true
-	_stretcher.visible = true
+	# Only if they were at work: their bodies stand at centre ice until they are called.
+	_crew.visible = _crew.busy
+	_stretcher.visible = _stretcher.busy
 	pro_hud.visible = night != null
 	if shots.showing == CameraShots.Show.NONE:
 		camera.current = true
@@ -1535,7 +1567,7 @@ func _begin_stars() -> void:
 	else:
 		_until_result = STARS_WAIT
 	hud.visible = false
-	_stars.open(best, stats, Hud.skip_words())
+	_stars.open(best, stats)
 
 
 func _end_stars() -> void:
@@ -1616,8 +1648,6 @@ func _show_replay(delta: float) -> void:
 		if not going:
 			_end_stars()
 		return
-	if online.connected() and online.link().myself.skip:
-		hud.show_replay(true, "WAITING FOR %s TO SKIP" % online.link().names_of(&"skip", false).to_upper())
 	if not going or (online.connected() and online.link().skipped()):
 		_end_replay()
 
@@ -1829,6 +1859,7 @@ func _process(delta: float) -> void:
 	sounds.follow_play(sim, null if _demo or shots.showing == CameraShots.Show.INTRO else sim.skaters[seat.skater], menu.visible, delta)
 	arena.follow_play(sim, delta * (_replay.speed if _replay.showing else 1.0))
 	roof.show_score(sim, Hud.clock_text(sim), Hud.period_name(sim))
+	_show_skip(delta)
 	if _room.visible:
 		_show_room(delta)
 		return

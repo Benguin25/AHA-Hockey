@@ -178,7 +178,7 @@ func _play_game() -> void:
 		_hold(JOY_BUTTON_LEFT_SHOULDER, false)
 		await _ticks(4)
 	_main.hud.ask_celly(true)
-	_main.hud.notice(Hud.skip_words(), 0.5, true)
+	_main.hud.notice("A LINE ALONG THE BOTTOM", 0.5, true)
 	await _frames(3)
 	await _picture("celly")
 	_main.hud.ask_celly(false)

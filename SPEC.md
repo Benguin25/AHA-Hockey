@@ -208,8 +208,8 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 - **No power-up shots.** No flaming pucks or special meters. It is all exaggerated physics.
 
 **Replays**
-- Pop up on their own after goals, huge hits and every penalty, which shows its name and who did it (Ben's call), in slow motion from a dramatic angle, with a skip button. The last 30 seconds can be watched again from the pause menu and at the period end, with a free camera. Hits only when the whistle came within 15 seconds (Ben's call).
-- Online, a replay ends early only when everybody skips **[default]**. Nobody waits more than 2.5 seconds for somebody whose connection is stuck, once the host has seen it.
+- Pop up on their own after goals, huge hits and every penalty, which shows its name and who did it (Ben's call), in slow motion from a dramatic angle, with a big skip button. Never for a hit after the whistle that was not called, or for a knockout in a fight (Ben's calls). The last 30 seconds can be watched again from the pause menu and at the period end, with a free camera. Hits only when the whistle came within 15 seconds (Ben's call).
+- Online, a replay ends early only when everybody skips, and the screen says who has **[default]**. Nobody waits more than 2.5 seconds for somebody whose connection is stuck, once the host has seen it.
 
 ## 11. Teams and players
 
