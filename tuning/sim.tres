@@ -342,6 +342,7 @@ open_factor = 1.5
 fight_tired = 0.45
 fight_refill = 0.24
 fight_pause = 2.8
+knockout_count = 2.4
 fight_boost_time = 30.0
 fight_boost = 0.5
 skill_middle = 75.0

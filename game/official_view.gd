@@ -19,6 +19,8 @@ var carries: float = 0.0
 var lifts: float = 0.0
 ## 1 is down by something on the ice, with a bent back.
 var crouch: float = 0.0
+## 1 is down on his knees with a hand over the ice, to count somebody out.
+var slaps: float = 0.0
 ## 1 is on one leg with his head down, held up by others.
 var limp: float = 0.0
 ## 1 is walking in a captured way, with a limp if hobbles. Kneels: he goes down on one knee
@@ -35,6 +37,8 @@ const WALK_PACE: float = 1.15
 const HOBBLE_PACE: float = 0.75
 ## Where in the kneeling clip he stands and where he is down.
 const KNEEL := Vector2(0.95, 2.4)
+## Metres of him round some of his bones.
+const THICK: Dictionary[StringName, float] = {&"head": 0.14, &"chest": 0.21, &"hips": 0.18}
 ## The call he is showing, and for how long he has been.
 var signal_for: String = ""
 var _signal_time: float = 0.0
@@ -79,6 +83,20 @@ func build_hurt(kit: TeamData, man: int, looks: int, bare: bool) -> void:
 	hobbles = true
 
 
+## How far he has to be lifted, turned like this, so that no part of him is in the ice.
+func lift_for(turned: Basis) -> float:
+	var lift: float = 0.0
+	for bone: StringName in THICK:
+		lift = maxf(lift, THICK[bone] - (turned * _rig.place_of(bone)).y)
+	return lift
+
+
+## How far his body leans forward as he stands, from his skates to his head, in radians.
+func lean() -> float:
+	var up: Vector3 = _rig.place_of(&"head") - (_rig.place_of(&"foot_L") + _rig.place_of(&"foot_R")) * 0.5
+	return atan2(-up.z, up.y)
+
+
 func stooped() -> float:
 	return _stooped
 
@@ -100,6 +118,13 @@ func _lay_moves(now: SkaterState, t: SimTuning, dt: float) -> void:
 		_pose.pull(&"head", Vector3(-0.25, 0.0, 0.0), crouch)
 		_pose.pull(&"foot_l", Vector3(-0.24, 0.0, -0.10), crouch)
 		_pose.pull(&"foot_r", Vector3(0.24, 0.0, 0.16), crouch)
+	if slaps > 0.01:
+		_pose.pull(&"hip", Vector3(0.0, 0.50, 0.22), slaps)
+		_pose.pull(&"pelvis", Vector3(0.55, 0.0, 0.0), slaps)
+		_pose.pull(&"chest", Vector3(1.0, 0.0, 0.0), slaps)
+		_pose.pull(&"head", Vector3(-0.35, 0.0, 0.0), slaps)
+		_pose.pull(&"foot_l", Vector3(-0.22, 0.05, 0.42), slaps)
+		_pose.pull(&"foot_r", Vector3(0.22, 0.05, 0.50), slaps)
 	if limp > 0.01:
 		_pose.pull(&"hip", Vector3(0.0, 0.88, 0.06), limp)
 		_pose.pull(&"chest", Vector3(0.32, 0.0, 0.0), limp)
@@ -153,6 +178,9 @@ static func sign_of(call: String, time: float) -> Array:
 			return [Vector3(-0.30, -0.42, -0.10), Vector3(0.22, lerpf(-0.25, 0.60, beat), lerpf(-0.42, -0.24, beat)), 0.0]
 		"offside":
 			return [Vector3(-0.30, -0.42, -0.10), Vector3(0.20, 0.62, -0.06), 0.0]
+		"knockout":
+			# Both arms over his head, crossing and out again: it is over.
+			return [Vector3(lerpf(0.12, -0.46, beat), lerpf(0.60, 0.44, beat), -0.16), Vector3(lerpf(-0.12, 0.46, beat), lerpf(0.60, 0.44, beat), -0.20), 0.0]
 		"icing":
 			# Arms folded.
 			return [Vector3(0.15, -0.06, -0.26), Vector3(-0.15, -0.02, -0.29), 0.0]

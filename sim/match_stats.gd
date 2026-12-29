@@ -103,7 +103,7 @@ func add_to(team: int, man: int, what: String) -> void:
 
 ## What each man did, for the stars. The last two before the scorer get an assist.
 func _count_man(e: SimEvent, sim: MatchSim) -> void:
-	if sim.shootout != null:
+	if sim.shootout != null and sim.config.mode != MatchConfig.Mode.DUEL:
 		return
 	var man: int = sim.skaters[e.skater].man if e.skater >= 0 and e.skater < sim.skaters.size() else GOALIE
 	match e.type:
@@ -161,14 +161,14 @@ func _count(e: SimEvent, sim: MatchSim) -> void:
 		moments["empty_net"] = moments.get("empty_net", 0) + 1
 	match e.type:
 		SimEvent.SHOT:
-			if sim.shootout != null:
+			if sim.shootout != null and sim.config.mode != MatchConfig.Mode.DUEL:
 				return
 			shots[e.team] += 1
 			if e.detail == "one_timer":
 				one_timers += 1
 			_remember_shot(e, sim)
 		SimEvent.SAVE:
-			if sim.shootout != null:
+			if sim.shootout != null and sim.config.mode != MatchConfig.Mode.DUEL:
 				return
 			saves[e.team] += 1
 			on_goal[1 - e.team] += 1

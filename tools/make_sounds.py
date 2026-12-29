@@ -336,6 +336,15 @@ def main():
     # One of the last seconds of a period, and the horn when they are gone.
     save("second", arena(ring(0.22, [(880, 1, 0.050), (1760, 0.45, 0.030), (2640, 0.2, 0.015)]), 0.3), 0.6)
     save("end_horn", arena(horn(2.3, [110.0, 138.6, 164.8], 5.0), 0.5, 2.0), 0.85, 0.1)
+    # The bell at the ringside, struck three times: a knockout.
+    long = 2.6
+    bell = np.zeros(int(long * RATE))
+    for at in [0.0, 0.34, 0.68]:
+        one = ring(long - at, [(1046, 1, 0.42), (1053, 0.5, 0.36), (2110, 0.75, 0.26), (3190, 0.55, 0.16), (4420, 0.4, 0.09), (5980, 0.3, 0.05)])
+        one += thump(long - at, 900, 400, 0.006) * 0.8
+        j = int(at * RATE)
+        bell[j:j + len(one)] += one[:len(bell) - j]
+    save("bell", arena(bell, 0.3), 0.8, 0.2)
 
 
 main()

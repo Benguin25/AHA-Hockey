@@ -69,6 +69,8 @@ func follow_play(sim: MatchSim) -> void:
 			skater = _closest(sim, skater)
 		elif e.type == SimEvent.FIGHT_OFFER and e.detail == "on":
 			_take_fighter(e, sim)
+		elif e.type == SimEvent.TURN_SET or e.type == SimEvent.SOLO_SET and sim.config.mode == MatchConfig.Mode.SHOOTOUT:
+			_take_turn(e, sim)
 		elif e.type == SimEvent.SOLO_SET and e.team == team and not _is_mates(e.skater) and (is_first() or e.skater == skater):
 			skater = e.skater
 		elif e.type == SimEvent.FACEOFF_SET:
@@ -96,6 +98,28 @@ func _line_up(sim: MatchSim) -> void:
 				best = s.id
 	if best >= 0:
 		skater = best
+
+
+## With one man each on the ice, the people on a team take turns being him. The others watch.
+func _take_turn(e: SimEvent, sim: MatchSim) -> void:
+	var man: int = e.skater if e.team == team else e.other
+	if man < 0:
+		return
+	var line: Array[HumanSeat] = [self]
+	for mate: HumanSeat in mates:
+		if not mate.gone:
+			line.append(mate)
+	line.sort_custom(func(a: HumanSeat, b: HumanSeat) -> bool: return a.turn < b.turn)
+	var round_now: int = int(e.power) / 2 if e.type == SimEvent.TURN_SET else sim.shootout.tries[team].size()
+	var place: int = posmod(line.find(self) - round_now, line.size())
+	if place == 0:
+		skater = man
+		return
+	for s: SkaterState in sim.skaters:
+		if s.team == team and s.id != man and s.id not in sim.extras:
+			place -= 1
+			if place == 0:
+				skater = s.id
 
 
 ## Both said yes: you are the one from your team who fights. With several of you, whoever is

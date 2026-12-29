@@ -32,6 +32,8 @@ class Offer:
 	## What they wear, in the same order.
 	var wear: Vector2i
 	var minutes: int
+	var kind: int
+	var length: int
 	var level: int
 	## Which of the two is at home.
 	var home: int
@@ -679,6 +681,8 @@ func _read_offer(p: Packet) -> void:
 	offer.minutes = p.get_u8()
 	offer.level = p.get_u8()
 	offer.home = p.get_u8()
+	offer.kind = p.get_u8()
+	offer.length = p.get_u8()
 	for i: int in GameSettings.rule_count():
 		offer.rules.append(p.get_u8())
 	var plays: Dictionary[int, int] = {}
@@ -704,7 +708,7 @@ func _read_offer(p: Packet) -> void:
 		p.bad = true
 	for name: StringName in names:
 		offer.tuning.set(name, p.get_float())
-	if p.bad or not GameSettings.good_rules(offer.rules) or raw_mode >= Mode.size() or not LobbySetup.good_teams(team, foe, wear) or offer.level > 2 or offer.home > 1 or offer.minutes < 1 \
+	if p.bad or not GameSettings.good_rules(offer.rules) or not GameSettings.good_kind(offer.kind, offer.length) or raw_mode >= Mode.size() or not LobbySetup.good_teams(team, foe, wear) or offer.level > 2 or offer.home > 1 or offer.minutes < 1 \
 			or count_in < 2 or count_in > MOST_PEOPLE or not plays.has(myself.place) or not plays.has(0) or plays.values().max() > 1:
 		_over = true
 		failed.emit("The host's game sent something this one does not understand.")

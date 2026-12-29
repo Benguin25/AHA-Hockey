@@ -28,7 +28,7 @@ func _play() -> void:
 			_tick()
 			if sim.fight == null:
 				break
-		await _film("knockout", 16, 9)
+		await _film("knockout", 16, 20)
 	for name: String in ["stretcher", "dropped", "walk", "stumble"]:
 		if not only.is_empty() and name not in only:
 			continue

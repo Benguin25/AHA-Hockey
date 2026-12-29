@@ -131,6 +131,12 @@ func _clear_side(at: Vector2, wanted: float, others: Array[Vector2], reach: floa
 	return best
 
 
+## The side of a fight the picture is not taken from: the one with less ice.
+static func behind_fight(spot: Vector2, angle: float) -> Vector2:
+	var across: Vector2 = Vector2.from_angle(angle).orthogonal()
+	return across if across.dot(spot) > 0.0 else -across
+
+
 ## The two of them from the side, close.
 func begin_fight(spot: Vector3, angle: float, others: Array[Vector2]) -> void:
 	showing = Show.FIGHT
@@ -138,9 +144,7 @@ func begin_fight(spot: Vector3, angle: float, others: Array[Vector2]) -> void:
 	_seen = spot
 	h_offset = 0.0
 	var at := Vector2(spot.x, spot.z)
-	var across: Vector2 = Vector2.from_angle(angle).orthogonal()
-	if across.dot(at) > 0.0:
-		across = -across
+	var across: Vector2 = -behind_fight(at, angle)
 	_angle = _clear_side(at, across.angle(), others, FIGHT_REACH)
 	# Always from the side of them, so neither hides the other.
 	var beside: float = across.angle()
@@ -163,14 +167,16 @@ func begin_repair(hole: Vector3, into: Vector3) -> void:
 
 
 ## Beside the way of two men who take somebody off, a bit ahead of them.
-func begin_carry(from: Vector3, way: Vector3) -> void:
+## A longer way if they have to drag him.
+func begin_carry(from: Vector3, way: Vector3, longer: bool = false) -> void:
 	showing = Show.CARRY
 	h_offset = 0.0
 	fov = 40.0
 	var side: Vector3 = way.cross(Vector3.UP)
-	var ends: Vector3 = from + way * CARRY_AHEAD
-	var best: Vector3 = ends + side * CARRY_ASIDE
-	var other: Vector3 = ends - side * CARRY_ASIDE
+	var aside: float = CARRY_ASIDE * (1.35 if longer else 1.0)
+	var ends: Vector3 = from + way * CARRY_AHEAD * (1.25 if longer else 1.0)
+	var best: Vector3 = ends + side * aside
+	var other: Vector3 = ends - side * aside
 	if _rink.boards_distance(Vector2(other.x, other.z)) < _rink.boards_distance(Vector2(best.x, best.z)):
 		best = other
 	var out: Vector2 = _rink.boards_normal(Vector2(best.x, best.z))

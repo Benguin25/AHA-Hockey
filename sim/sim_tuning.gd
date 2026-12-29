@@ -518,6 +518,8 @@ extends Resource
 ## Seconds to answer, and what is left of the stop after that.
 @export_range(0.5, 6, 0.1) var fight_offer_time: float
 @export_range(0.1, 3, 0.1) var fight_hold: float
+## Seconds more after a knockout, while the referee goes down and counts him out.
+@export_range(0, 6, 0.1) var knockout_count: float
 ## How they come together: distance to boards and nets, speed, gap, longest time, and how fast they circle.
 @export_range(1, 8, 0.1) var fight_room: float
 @export_range(2, 12, 0.5) var fight_speed: float

@@ -4,6 +4,8 @@ extends Node3D
 ## stands, with several soft shadows under each player like real rink lighting.
 
 const ICE_LAYER: int = 1
+const DARK := Color(0.012, 0.014, 0.02)
+const DUSK := Color(0.13, 0.19, 0.33)
 
 var _lamps: Array[DirectionalLight3D] = []
 ## What each lamp has by itself, before the home team's rink leans it a little.
@@ -44,6 +46,20 @@ func wear(look: RinkLook) -> void:
 		_lamps[i].light_color = _plain[i] * look.lamps
 
 
+## A winter evening instead of a roof: the last light of the sky, and the lamps round the pond.
+func go_outside(on: bool) -> void:
+	_picture.background_color = DUSK if on else DARK
+	_picture.ambient_light_color = Color(0.62, 0.74, 1.0) if on else Color(0.82, 0.88, 1.0)
+	_picture.ambient_light_energy = 0.42 if on else 0.20
+	_picture.fog_enabled = on
+	_picture.fog_light_color = DUSK
+	_picture.fog_density = 0.0085
+	_picture.fog_sky_affect = 0.0
+	if on:
+		for i: int in _lamps.size():
+			_lamps[i].light_color = _plain[i] * (Color(1.0, 0.86, 0.68) if i == 0 else Color(0.80, 0.90, 1.0))
+
+
 func picture() -> Environment:
 	return _picture
 
@@ -64,7 +80,7 @@ func _ready() -> void:
 	var picture := Environment.new()
 	_picture = picture
 	picture.background_mode = Environment.BG_COLOR
-	picture.background_color = Color(0.012, 0.014, 0.02)
+	picture.background_color = DARK
 	picture.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	picture.ambient_light_color = Color(0.82, 0.88, 1.0)
 	picture.ambient_light_energy = 0.20

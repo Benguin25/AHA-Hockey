@@ -300,7 +300,7 @@ func _finish(sim: MatchSim) -> void:
 	if knocked_out:
 		loser.down = true
 		# He stays there until they come for him.
-		loser.stun_left = t.fight_pause + t.carry_time + t.glass_fix_time
+		loser.stun_left = t.fight_pause + t.knockout_count + t.carry_time + t.glass_fix_time
 		Carry.take(sim, loser, true)
 		_hurt(sim, loser, winner)
 	for s: SkaterState in sim.skaters:
@@ -313,7 +313,7 @@ func _finish(sim: MatchSim) -> void:
 			_sit(sim, sim.skaters[m.id])
 	sim.fight = null
 	sim.phase = MatchSim.Phase.DEAD
-	sim.dead_timer = maxf(sim.dead_timer, t.fight_pause + sim.mend_time() + Carry.time(sim))
+	sim.dead_timer = maxf(sim.dead_timer, t.fight_pause + (t.knockout_count if knocked_out else 0.0) + sim.mend_time() + Carry.time(sim))
 	sim.emit(SimEvent.FIGHT_OVER, sim.on_ice(spot), winner.id, Referee.length_of(sim, true), "knockout" if knocked_out else "decision", winner.team, loser.id)
 
 

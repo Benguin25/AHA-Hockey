@@ -10,6 +10,12 @@ const MOST_MADE: int = 8
 const MINUTES: Array[int] = [2, 3, 4, 5, 8, 10]
 const PLAYERS: Array[int] = [3, 5]
 const CONFIGS: Array[String] = ["res://tuning/match.tres", "res://tuning/match_5.tres"]
+## What there is to play. The pond comes in two sizes.
+enum Kind { MATCH, DUEL, SHOOTOUT, POND, POND_ONE }
+const KIND_NAMES: Array[String] = ["Match", "1 v 1", "Shootout", "Pond hockey"]
+const KIND_FILES: Array[String] = ["", "res://tuning/duel.tres", "res://tuning/shootout.tres", "res://tuning/pond.tres", "res://tuning/pond.tres"]
+## How long each of them can be: turns each, rounds, or goals to win. A match has periods.
+const LENGTHS: Array[Array] = [[0], [3, 5, 7, 10], [3, 5, 10], [3, 5, 7, 10], [3, 5, 7, 10]]
 ## The share of fouls the referee calls, for penalties at 0, 25, 50, 75 and 100.
 const STRICTNESS: Array[float] = [0.0, 0.4, 0.7, 0.85, 1.0]
 ## One press moves a slider this far.
@@ -52,10 +58,15 @@ var level: int = 1
 var minutes: int = 4
 ## Which of PLAYERS: 3 on 3 or 5 on 5.
 var players: int = 0
-## Several people at this PC. It goes back to off with every start of the game.
 ## What you are called online until you say so yourself, and a few ideas.
 const NO_NAME := "PLAYER"
 const NICKNAMES: PackedStringArray = ["SNIPER", "DANGLES", "MOOSE", "BISCUIT", "TOP CHEDDA", "SAUCY", "BENDER", "THE WALL", "GRINDER", "ZAMBONI", "FLOW", "TWIG"]
+var kind: Kind = Kind.MATCH
+## The one of LENGTHS for each kind.
+var lengths: Array[int] = [0, 5, 3, 5, 5]
+## In a shootout your best shooter left just goes, and nobody asks.
+var auto_shooter: bool = false
+## Several people at this PC. It goes back to off with every start of the game.
 enum Sharing { OFF, VERSUS, COOP }
 var sharing: Sharing = Sharing.OFF
 ## What each of them plays with, as LocalInput.only. Not kept either.
@@ -361,8 +372,50 @@ func is_crowded() -> bool:
 	return sharing != Sharing.OFF and maxi(sitting.count(0), sitting.count(1)) > PLAYERS[players]
 
 
+## The game that was picked to play, for this many people on the bigger side.
+func config_of(most: int = 1) -> MatchConfig:
+	return config_for(minutes, rules()) if kind == Kind.MATCH else kind_config(kind_for(most), lengths[kind])
+
+
+## Two on one side do not fit into one against one on the pond.
+func kind_for(most: int) -> Kind:
+	return Kind.POND if kind == Kind.POND_ONE and most > 1 else kind
+
+
+## Anything but a match, by its length.
+static func kind_config(which: Kind, length: int) -> MatchConfig:
+	var made: MatchConfig = (load(KIND_FILES[which]) as MatchConfig).duplicate() as MatchConfig
+	match which:
+		Kind.DUEL:
+			made.turns = length
+		Kind.SHOOTOUT:
+			made.shootout_rounds = length
+		_:
+			made.first_to = length
+	if which == Kind.POND_ONE:
+		made.skaters_team_0 = 1
+		made.skaters_team_1 = 1
+		made.dressed = 1
+	return made
+
+
+static func good_kind(which: int, length: int) -> bool:
+	return which >= 0 and which < Kind.size() and length in LENGTHS[which]
+
+
+func turn_length(way: int) -> void:
+	var all: Array = LENGTHS[kind]
+	lengths[kind] = all[posmod(all.find(lengths[kind]) + way, all.size())]
+
+
+static func length_words(which: int, length: int) -> String:
+	return ["", "%d turns each", "%d rounds", "First to %d", "First to %d"][which] % ([] if which == Kind.MATCH else [length])
+
+
 ## For a game at this PC: as many a side as it takes for everybody to play.
 func config_here() -> MatchConfig:
+	if kind != Kind.MATCH:
+		return config_of(maxi(sitting.count(0), sitting.count(1)) if sharing != Sharing.OFF else 1)
 	var all: Array[int] = rules()
 	if is_crowded():
 		all[0] = PLAYERS.size() - 1
@@ -426,6 +479,12 @@ func read() -> void:
 		wear[side] = clampi(_whole(file, "game", "jersey_%d" % side, usual), 0, League.Wear.size() - 1)
 	player_name = clean_name(str(file.get_value("game", "name", player_name)))
 	taught = _yes(file, "game", "taught", taught)
+	kind = clampi(_whole(file, "game", "kind", kind), 0, Kind.size() - 1) as Kind
+	for i: int in lengths.size():
+		var long: int = _whole(file, "game", "length_%d" % i, lengths[i])
+		if good_kind(i, long):
+			lengths[i] = long
+	auto_shooter = _yes(file, "game", "auto_shooter", auto_shooter)
 	var picked: Array[int] = []
 	for i: int in cellies.size():
 		var kept: int = _whole(file, "game", "celly_%d" % (i + 1), cellies[i])
@@ -571,6 +630,10 @@ func write() -> void:
 		file.set_value("game", "jersey_%d" % side, wear[side])
 	file.set_value("game", "name", player_name)
 	file.set_value("game", "taught", taught)
+	file.set_value("game", "kind", kind)
+	for i: int in lengths.size():
+		file.set_value("game", "length_%d" % i, lengths[i])
+	file.set_value("game", "auto_shooter", auto_shooter)
 	for i: int in cellies.size():
 		file.set_value("game", "celly_%d" % (i + 1), cellies[i])
 	file.set_value("players", "starring", starring)

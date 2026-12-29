@@ -27,6 +27,8 @@ extends Resource
 ## Which side the team benches are on: -1 is -x, 1 is +x. The penalty boxes are across the ice.
 ## Only a friend who sees the rink turned round has them on the other side: see seen_from_behind.
 @export var bench_side: float = -1.0
+## A pond in the woods: snowbanks for boards, no lines, no benches.
+@export var outdoors: bool = false
 
 
 func half_length() -> float:
@@ -44,7 +46,7 @@ func bench_half() -> float:
 
 ## Right in front of the benches.
 func at_bench(p: Vector2) -> bool:
-	return p.x * bench_side > 0.0 and absf(p.y) < bench_half() and boards_normal(p).x * bench_side > 0.9
+	return not outdoors and p.x * bench_side > 0.0 and absf(p.y) < bench_half() and boards_normal(p).x * bench_side > 0.9
 
 
 ## How high the puck can go here and still come back: the top of the glass, or of the boards at the benches.

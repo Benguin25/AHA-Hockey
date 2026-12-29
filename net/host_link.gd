@@ -290,7 +290,7 @@ func _follow_sides() -> void:
 
 ## Tells everybody what to load. The teams are as the host
 ## sees them, and the tuning is his too, because his rules are the ones that count.
-func start_match(teams: League.Matchup, minutes: int, level_here: int, rules: Array[int], config: MatchConfig, sim_tuning: SimTuning) -> void:
+func start_match(teams: League.Matchup, minutes: int, level_here: int, kind: int, length: int, rules: Array[int], config: MatchConfig, sim_tuning: SimTuning) -> void:
 	match_number = (match_number + 1) & 0xff
 	side = Side.new(false, [config.skaters_team_0, config.skaters_team_1])
 	_placed = 0
@@ -299,7 +299,7 @@ func start_match(teams: League.Matchup, minutes: int, level_here: int, rules: Ar
 		who.begin_match()
 	var p := Packet.new()
 	p.put_u8(Say.START)
-	for value: int in [match_number, mode(), teams.clubs.x, teams.clubs.y, teams.wear.x, teams.wear.y, minutes, level_here, teams.home]:
+	for value: int in [match_number, mode(), teams.clubs.x, teams.clubs.y, teams.wear.x, teams.wear.y, minutes, level_here, teams.home, kind, length]:
 		p.put_u8(value)
 	for value: int in rules:
 		p.put_u8(value)

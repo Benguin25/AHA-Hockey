@@ -16,6 +16,16 @@ const LIFT_AT: float = 0.45
 const LIFT_TIME: float = 0.60
 const PACE: float = 1.75
 const HOBBLE: float = 1.15
+## The man on their shoulders: how long he takes to land on his face, when they have seen enough of
+## it, how far they walk to get past his hands, how fast they drag him, how far that lifts his chest
+## (radians), and how high his middle lies.
+const FACE_DOWN: float = 0.42
+const LOOKS: float = 1.05
+const PAST_HANDS: float = 2.25
+const DRAG: float = 1.5
+const PULLED_UP: float = 0.30
+const THICK: float = 0.27
+const FEET_DRAG: float = 0.12
 ## The one behind loses his grip, the one in front takes this long to notice, and then
 ## they pick it up again.
 const DROP_AT: float = 2.30
@@ -56,6 +66,11 @@ var _clock: float = 0.0
 ## Metres gone by the man in front, and by the one behind.
 var _gone: float = 0.0
 var _behind: float = 0.0
+## How far ahead of his feet the helpers are, and the middle of him.
+var _lead: float = 0.0
+var _middle: float = 0.0
+## The way he stands is not quite straight.
+var _lean: float = 0.0
 var _warm: bool = true
 var _told_drop: bool = false
 var _told_claps: bool = false
@@ -98,6 +113,8 @@ func start(e: SimEvent, at: Vector2, man: int, looks: int, bare: bool, rink: Rin
 	_clock = 0.0
 	_gone = 0.0
 	_behind = 0.0
+	_lead = 0.0
+	_middle = 0.0
 	_warm = true
 	_told_drop = false
 	_told_claps = false
@@ -148,9 +165,14 @@ static func _in_net(p: Vector2, rink: RinkSpec) -> bool:
 	return absf(p.x) < rink.net_width * 0.5 + 1.4 and absf(absf(p.y) - rink.goal_line_z() - rink.net_depth * 0.5) < rink.net_depth * 0.5 + 1.4
 
 
+## Will he fall off their shoulders on the way?
+func falls_off() -> bool:
+	return _drops and not _lying
+
+
 ## The middle of the three of them now.
 func spot() -> Vector3:
-	return from + way * _gone
+	return from + way * (_gone + _middle)
 
 
 ## Is somebody in their way, or in front of the picture?
@@ -165,7 +187,7 @@ func blocks(at: Vector3) -> bool:
 func work(now: float, tuning: SimTuning, scene: SkaterView.Scene) -> void:
 	var dt: float = clampf(now - _clock, 0.0, 0.1)
 	_clock = now
-	if _drops and not _told_drop and now >= DROP_AT + (FALLS if _lying else 0.0):
+	if _drops and not _told_drop and now >= DROP_AT + (FALLS if _lying else FACE_DOWN):
 		_told_drop = true
 		dropped.emit()
 	if not _told_claps and now >= (CLAPS_LATE if _drops else CLAPS_AT):
@@ -284,39 +306,69 @@ func _lie(now: float, slip: float, fallen: float) -> void:
 
 ## An arm round each of them, on one leg.
 func _help(now: float, dt: float, tuning: SimTuning, scene: SkaterView.Scene) -> void:
+	# Off their shoulders and flat on his face. They look, go round to his hands and drag him off.
+	var gone: float = now - DROP_AT if _drops else -1.0
+	var falls: float = clampf(gone / FACE_DOWN, 0.0, 1.0)
+	falls *= falls
+	var after: float = maxf(gone - FACE_DOWN, 0.0)
+	var walks_round: float = smoothstep(LOOKS, LOOKS + 1.0, gone)
+	var grabs: float = smoothstep(LOOKS + 0.85, LOOKS + 1.25, gone)
+	var drags: float = smoothstep(LOOKS + 1.35, LOOKS + 1.8, gone)
 	var pace: float = HOBBLE * smoothstep(0.1, 0.8, now)
-	var stumble: float = 0.0
-	if _drops:
-		# His good leg gives way too.
-		stumble = smoothstep(DROP_AT, DROP_AT + 0.25, now) * (1.0 - smoothstep(DROP_AT + 0.9, DROP_AT + 1.5, now))
-		pace *= 1.0 - stumble
+	if gone > 0.0:
+		pace = HOBBLE * (1.0 - smoothstep(0.0, 0.25, gone)) + DRAG * drags
 	_gone += pace * dt
+	_lead = PAST_HANDS * walks_round
+	_middle = 0.95 * smoothstep(0.0, 1.0, falls)
 	var right: Vector3 = way.cross(Vector3.UP)
 	# He hops, they walk.
 	var hop: float = 0.0 if Mocap.take("injured_walk") != null else absf(sin(now * 5.2)) * 0.06 * minf(pace, 1.0)
-	var low: float = 0.34 * stumble
+	var feet: Vector3 = from + way * _gone
+	# Flat first, and off the ice by the shoulders once they pull.
+	var tilt: float = falls * (PI * 0.5 - _lean) - drags * PULLED_UP
+	var lying := Transform3D(Basis(way.cross(Vector3.UP).normalized(), -tilt), Vector3.ZERO)
+	var bump: float = 0.10 * absf(sin(after * 13.0)) * exp(-after * 7.0) if falls >= 1.0 else 0.0
+	var lies: float = lerpf(THICK, FEET_DRAG, drags) * falls
+	var tug: float = sin(now * 9.0) * 0.02 * drags
 	for i: int in 2:
 		var side: float = -1.0 if i == 0 else 1.0
 		var man: OfficialView = _men[i]
 		var inner: int = 1 - i
-		man.crouch = 0.45 * stumble
-		man.carries = 0.0
-		# One hand on his back, the other holds his wrist.
-		man.hands[inner] = spot() + right * side * 0.10 - way * 0.20 + Vector3.UP * (1.12 - low)
-		man.palms[inner] = way
-		man.hands[i] = spot() + right * side * (BESIDE + 0.14) + way * 0.24 + Vector3.UP * (1.28 - low)
-		man.palms[i] = Vector3(-right * side + Vector3.UP).normalized()
-		man.held[inner] = 1.0
-		man.held[i] = 1.0
-		_stand(man, spot() + right * side * BESIDE, pace, dt, tuning, scene)
-		_hurt.hands[i] = spot() + right * side * (BESIDE + 0.10) + way * 0.22 + Vector3.UP * (1.36 - low + hop)
-		_hurt.palms[i] = Vector3.DOWN
+		var wrist: Vector3 = feet + way * tug + lying * (right * side * 0.24 + Vector3.UP * 2.0 - way * 0.12) + Vector3.UP * lies
+		man.crouch = grabs * (1.0 - drags) * 0.8
+		man.carries = drags * 0.6
+		# One hand on his back, the other holds his wrist. Then both let go, and the inner one takes a wrist.
+		var lets_go: float = smoothstep(0.0, 0.2, gone)
+		var at: Vector3 = feet + way * _lead + right * side * lerpf(BESIDE, 0.40, walks_round)
+		man.hands[inner] = (feet + right * side * 0.10 - way * 0.20 + Vector3.UP * 1.12).lerp(wrist, grabs)
+		man.palms[inner] = way.lerp(Vector3.UP, grabs).normalized()
+		man.hands[i] = feet + right * side * (BESIDE + 0.14) + way * 0.24 + Vector3.UP * 1.28
+		# Oh no.
+		var oh: float = smoothstep(0.35, 0.6, gone) * (1.0 - smoothstep(LOOKS - 0.1, LOOKS + 0.2, gone))
+		if gone > 0.0:
+			man.hands[i] = at + right * side * 0.20 + Vector3.UP * 1.72 + way * 0.10
+		man.palms[i] = Vector3(-right * side + Vector3.UP).normalized() if gone < 0.0 else -right * side
+		man.held[inner] = maxf(1.0 - lets_go, grabs)
+		man.held[i] = maxf(1.0 - lets_go, oh)
+		_stand(man, at, pace + PAST_HANDS * smoothstep(0.0, 0.2, walks_round) * (1.0 - smoothstep(0.8, 1.0, walks_round)), dt, tuning, scene)
+		var shoulder: Vector3 = feet + right * side * (BESIDE + 0.10) + way * 0.22 + Vector3.UP * (1.36 + hop)
+		var over_head: Vector3 = feet + right * side * 0.24 + Vector3.UP * 2.0 - way * 0.12
+		_hurt.hands[i] = shoulder.lerp(over_head, smoothstep(0.0, 0.35, gone))
+		_hurt.palms[i] = Vector3.DOWN.lerp(way, smoothstep(0.0, 0.35, gone)).normalized()
 		_hurt.held[i] = 1.0
 	var captured: bool = Mocap.take("injured_walk") != null
-	_hurt.limp = 0.0 if captured else 1.0
-	_hurt.walks = 1.0 - stumble if captured else 0.0
-	_hurt.crouch = stumble * 0.8
-	_stand(_hurt, spot() - way * 0.05 + Vector3.UP * hop, pace, dt, tuning, scene)
+	var limps: float = 1.0 - smoothstep(0.0, 0.3, gone)
+	_hurt.limp = 0.0 if captured else limps
+	_hurt.walks = limps if captured else 0.0
+	_hurt.carries = 1.0 - limps
+	# Upright again first: posing him only turns him about his own middle.
+	_hurt.basis = Basis(Vector3.UP, atan2(-way.x, -way.z))
+	_stand(_hurt, feet - way * 0.05 + Vector3.UP * hop, pace * limps, dt, tuning, scene)
+	_lean = _hurt.lean()
+	if gone > 0.0:
+		var place: Transform3D = _hurt.transform
+		var turned: Basis = lying.basis * place.basis
+		_hurt.transform = Transform3D(turned, place.origin + Vector3.UP * (_hurt.lift_for(turned) * smoothstep(0.4, 1.0, falls) + bump) + way * tug)
 
 
 ## Puts one of them down, facing the way they go.

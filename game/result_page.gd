@@ -48,10 +48,10 @@ func open(sim: MatchSim, stats: MatchStats, again: String, line: String, online:
 	var theirs: int = sim.score[1]
 	UiKit.placed(_sheet, "You win" if ours > theirs else "You lose" if ours < theirs else "Tie game", 144,
 		Rect2(560, 40, 800, 150), Color.WHITE, UiKit.HEAVY)
-	var late: String = "After a shootout" if sim.shootout != null else "After overtime" if sim.is_overtime() else ""
+	var late: String = "" if sim.config.mode != MatchConfig.Mode.GAME else "After a shootout" if sim.shootout != null else "After overtime" if sim.is_overtime() else ""
 	UiKit.placed(_sheet, late, 40, Rect2(560, 188, 800, 48), UiKit.SOFT)
 	var left: int = League.now.home
-	_draw_stats(stats, left)
+	_draw_stats(sim, stats, left)
 	UiKit.placed(_sheet, line, 32, Rect2(560, TOP + 8 * ROW + 24, 800, 84), UiKit.SOFT)
 	_again.text = again
 	_lobby.visible = online
@@ -79,11 +79,24 @@ func close() -> void:
 	_scene.close()
 
 
-func _draw_stats(stats: MatchStats, left: int) -> void:
+static func _tries(sim: MatchSim) -> Array[int]:
+	return [sim.shootout.tries[0].size(), sim.shootout.tries[1].size()]
+
+
+func _draw_stats(sim: MatchSim, stats: MatchStats, left: int) -> void:
 	var rows: Array[Array] = [
 		["Shots on goal", stats.on_goal], ["Saves", stats.saves], ["Hits", stats.hits], ["Passes", stats.passes_done, stats.passes],
 		["Faceoffs won", stats.faceoffs], ["Steals", stats.steals], ["Penalties", stats.penalties],
 		["Power play goals", stats.power_play_goals, stats.power_plays]]
+	match sim.config.mode:
+		MatchConfig.Mode.DUEL:
+			rows = [["Goals", sim.score, _tries(sim)], ["Shots on goal", stats.on_goal], ["Saves", stats.saves], ["Hits", stats.hits], ["Steals", stats.steals]]
+		MatchConfig.Mode.SHOOTOUT:
+			rows = [["Goals", sim.score, _tries(sim)]]
+		_:
+			if sim.config.first_to > 0:
+				# No referee, no penalties.
+				rows = rows.slice(0, 6)
 	for i: int in rows.size():
 		var y: float = TOP + i * ROW
 		UiKit.placed(_sheet, rows[i][0], 36, Rect2(LEFT, y, WIDE, 50), UiKit.SOFT)

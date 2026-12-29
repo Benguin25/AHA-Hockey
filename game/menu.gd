@@ -34,7 +34,7 @@ signal online_closed
 
 ## LOBBY is where everybody in an online game meets. SHARED is the match settings of a game with a friend, and RULES is where the
 ## friend watches the host set them. TEAMS is for both.
-enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, LOBBY, JOIN, SHARED, RULES, PERIOD, PLAYERS, CREATOR, SEASON, NEW_SEASON, SEASON_RULES, PRO, NEW_PRO, PRO_RULES, CREDITS, CELLIES }
+enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, LOBBY, JOIN, SHARED, RULES, PERIOD, PLAYERS, CREATOR, SEASON, NEW_SEASON, SEASON_RULES, PRO, NEW_PRO, PRO_RULES, CREDITS, CELLIES, KINDS }
 ## Playing alone, or which end of an online game this is.
 enum Role { ALONE, HOST, FRIEND }
 
@@ -80,6 +80,7 @@ var _home: Page = Page.MAIN
 var _before_controls: Page = Page.SETTINGS
 var _boxes: MenuBoxes
 var _teams: TeamSelect
+var _kinds: KindPage
 var _match_list: SettingsPage
 var _shared_list: SettingsPage
 var _rules_list: SettingsPage
@@ -129,6 +130,7 @@ func build(p_settings: GameSettings) -> void:
 	add_child(_men)
 	_men.build()
 	_build_main()
+	_build_kinds()
 	_build_teams()
 	_build_players()
 	_build_lists()
@@ -220,7 +222,9 @@ func go_back() -> bool:
 			if _shared:
 				_leave_lobby()
 			elif not _teams.go_back():
-				_show(Page.MAIN)
+				_show(Page.KINDS)
+		Page.KINDS:
+			_show(Page.MAIN)
 		Page.SEASON:
 			if not _season.end_show():
 				_show(Page.MAIN)
@@ -513,8 +517,8 @@ func _open_box(which: MenuBoxes.Box) -> void:
 	clicked.emit()
 	match which:
 		MenuBoxes.Box.PLAY:
-			_open_teams()
-			_teams.gather()
+			_show(Page.KINDS)
+			_kinds.open(settings.kind)
 		MenuBoxes.Box.PRO:
 			open_pro()
 		MenuBoxes.Box.SEASON:
@@ -531,6 +535,26 @@ func _open_box(which: MenuBoxes.Box) -> void:
 			_open_settings()
 		MenuBoxes.Box.QUIT:
 			get_tree().quit()
+
+
+## What there is to play.
+func _build_kinds() -> void:
+	_kinds = KindPage.new()
+	_fill(Page.KINDS, _kinds)
+	_kinds.build()
+	_kinds.back_chosen.connect(_click_back)
+	_kinds.chosen.connect(func(kind: GameSettings.Kind) -> void:
+		clicked.emit()
+		_take_kind(settings, kind)
+		_changed()
+		_open_teams()
+		_teams.gather())
+
+
+## The size of the pond stays as it was.
+static func _take_kind(into: GameSettings, kind: GameSettings.Kind) -> void:
+	if kind != GameSettings.Kind.POND or into.kind != GameSettings.Kind.POND_ONE:
+		into.kind = kind
 
 
 ## Every team's men, and the ones you make yourself.
@@ -601,7 +625,7 @@ func _size() -> int:
 
 ## Everything there is to set about a game, by section. from is whose settings, and extra goes
 ## on top of the first section. In a season or a career there is no choosing how many play.
-func _game_sections(from: GameSettings, extra: Array[SettingsPage.Row], with_players: bool = true, level_counts: Callable = Callable()) -> Array[SettingsPage.Section]:
+func _game_sections(from: GameSettings, extra: Array[SettingsPage.Row], with_players: bool = true, with_kinds: bool = false) -> Array[SettingsPage.Section]:
 	var usual := GameSettings.new()
 	var on_off: Array = ["Off", "On"]
 	var kept := func(change: Callable) -> Callable:
@@ -611,18 +635,43 @@ func _game_sections(from: GameSettings, extra: Array[SettingsPage.Row], with_pla
 	var parts: Dictionary[StringName, Array] = {&"game": extra.duplicate(), &"rules": [], &"hits": [], &"skating": [], &"puck": [], &"shooting": [], &"goalies": []}
 	var level := SettingsPage.Row.choice("Level", "level", "How good the computer's players are.",
 		func() -> int: return from.level, kept.call(func(to: int) -> void: from.level = to), usual.level, GameSettings.LEVEL_NAMES)
-	level.usable = level_counts
+	var is_match := func() -> bool: return not with_kinds or from.kind == GameSettings.Kind.MATCH
+	var on_pond := func() -> bool: return with_kinds and from.kind >= GameSettings.Kind.POND
+	if with_kinds:
+		parts[&"game"].append(SettingsPage.Row.choice("Mode", "players", "A real match, one against one, only the shootout, or outdoors on the pond.",
+			func() -> int: return mini(from.kind, GameSettings.Kind.POND), kept.call(func(to: int) -> void: _take_kind(from, to as GameSettings.Kind)), GameSettings.Kind.MATCH, GameSettings.KIND_NAMES))
 	parts[&"game"].append(level)
 	var side := func() -> int: return _size() if from == settings else from.players
 	if with_players:
 		var players := SettingsPage.Row.choice("Players", "players", "Three skaters a side, or the full five.",
-			side, kept.call(func(to: int) -> void: from.players = to), usual.players,
-			GameSettings.PLAYERS.map(func(many: int) -> String: return "%d on %d" % [many, many]))
-		players.usable = func() -> bool: return _page != Page.MATCH or not settings.is_crowded()
+			func() -> int: return int(from.kind == GameSettings.Kind.POND_ONE) if on_pond.call() else side.call(), kept.call(func(to: int) -> void:
+				if on_pond.call():
+					from.kind = (GameSettings.Kind.POND + to) as GameSettings.Kind
+				else:
+					from.players = to), usual.players, GameSettings.PLAYERS)
+		players.shown = func(at: int) -> String:
+			var many: int = [3, 1][at] if on_pond.call() else GameSettings.PLAYERS[at]
+			return "%d on %d" % [many, many]
+		players.tells = func() -> String: return "Three a side, or only the two of you." if on_pond.call() else "Three skaters a side, or the full five."
+		players.usable = func() -> bool: return on_pond.call() or is_match.call() and (_page != Page.MATCH or not settings.is_crowded())
 		parts[&"game"].append(players)
 	parts[&"game"].append(SettingsPage.Row.choice("Periods", "periods", "How long each of the three periods lasts.",
 		func() -> int: return GameSettings.MINUTES.find(from.minutes), kept.call(func(to: int) -> void: from.minutes = GameSettings.MINUTES[to]),
 		GameSettings.MINUTES.find(usual.minutes), GameSettings.MINUTES.map(func(long: int) -> String: return "%d min" % long)))
+	parts[&"game"][-1].usable = is_match
+	if with_kinds:
+		var length := SettingsPage.Row.choice("Length", "periods", "", func() -> int: return GameSettings.LENGTHS[from.kind].find(from.lengths[from.kind]),
+			kept.call(func(to: int) -> void: from.lengths[from.kind] = GameSettings.LENGTHS[from.kind][to]), 0, GameSettings.LENGTHS[GameSettings.Kind.DUEL])
+		length.usual_now = func() -> int: return GameSettings.LENGTHS[from.kind].find(usual.lengths[from.kind])
+		length.turn = func(way: int) -> void:
+			from.turn_length(way)
+			_changed()
+		length.shown = func(_at: int) -> String: return GameSettings.length_words(from.kind, from.lengths[from.kind]) if from.kind != GameSettings.Kind.MATCH else "By periods"
+		length.tells = func() -> String:
+			return ["A match has periods instead.", "Turns with the puck for each side. Still level after that: sudden death.",
+				"Shots for each side. Still level after that: sudden death.", "Goals to win. There is no clock.", "Goals to win. There is no clock."][from.kind]
+		length.usable = func() -> bool: return from.kind != GameSettings.Kind.MATCH
+		parts[&"game"].append(length)
 	parts[&"rules"].append(SettingsPage.Row.slider("Penalties called", "penalties", "How much the referee calls. At 100 he sees everything.",
 		func() -> int: return from.refs, kept.call(from.set_refs), usual.refs, 0, RuleSlider.MOST, GameSettings.STEP, GameSettings.refs_shown))
 	var sits := SettingsPage.Row.slider("Penalty length", "penalties", "", func() -> int: return from.sitting_time,
@@ -646,6 +695,9 @@ func _game_sections(from: GameSettings, extra: Array[SettingsPage.Row], with_pla
 	for i: int in all.size():
 		parts[all[i].section].append(SettingsPage.Row.slider(all[i].words, all[i].picture, all[i].help, func() -> int: return from.picks[i],
 			kept.call(func(to: int) -> void: from.set_slider(i, to)), usual.picks[i], 0, RuleSlider.MOST, GameSettings.STEP, all[i].shown))
+	for row: SettingsPage.Row in parts[&"rules"]:
+		# Nobody calls anything in the other modes.
+		row.usable = is_match
 	var made: Array[SettingsPage.Section] = []
 	var names: Dictionary[StringName, String] = {&"game": "Game", &"rules": "Rules & penalties", &"hits": "Hits & injuries", &"skating": "Skating",
 		&"puck": "Puck & passing", &"shooting": "Shooting", &"goalies": "Goalies"}
@@ -658,12 +710,12 @@ func _game_sections(from: GameSettings, extra: Array[SettingsPage.Row], with_pla
 
 func _build_lists() -> void:
 	var nothing: Array[SettingsPage.Row] = []
-	_match_list = _list(Page.MATCH, "Game settings", _game_sections(settings, nothing), "Start", settings)
+	_match_list = _list(Page.MATCH, "Game settings", _game_sections(settings, nothing, true, true), "Start", settings)
 	_match_list.finished.connect(func() -> void: play_chosen.emit())
 	# The same for a game with friends, who see it change.
-	_shared_list = _list(Page.SHARED, "Game settings", _game_sections(settings, nothing), "Next", settings)
+	_shared_list = _list(Page.SHARED, "Game settings", _game_sections(settings, nothing, true, true), "Next", settings)
 	_shared_list.finished.connect(open_sides)
-	_rules_list = _list(Page.RULES, "The host is setting the rules", _game_sections(_his, nothing))
+	_rules_list = _list(Page.RULES, "The host is setting the rules", _game_sections(_his, nothing, true, true))
 	_rules_list.watching = true
 	_rules_list.name_keys()
 	_season_rules = _list(Page.SEASON_RULES, "Game settings", _game_sections(settings, nothing), "", settings)
@@ -694,7 +746,11 @@ func _build_settings() -> void:
 		SettingsPage.Row.opens("Controls", "controls", "Every key and what it does. All of them can be changed.", _open_controls),
 		SettingsPage.Row.opens("Cellies", "crowd", "The four you can pick from after you score.", func() -> void:
 			_show(Page.CELLIES)
-			_cellies.open())]
+			_cellies.open()),
+		SettingsPage.Row.choice("Shootout shooters", "goalie", "Pick who goes each time, or always send the best one you have left.",
+			func() -> int: return int(settings.auto_shooter), func(to: int) -> void:
+				settings.auto_shooter = to == 1
+				_changed(), 0, ["I pick", "Best one"])]
 	var about: Array[SettingsPage.Row] = [
 		SettingsPage.Row.opens("Credits", "versus", "Who made the songs and the sounds.", func() -> void: _show(Page.CREDITS))]
 	_cellies = CellyPage.new()
@@ -1231,6 +1287,8 @@ func _hear_rules(setup: LobbySetup) -> void:
 	mode = setup.mode
 	_his.level = setup.level
 	_his.minutes = setup.minutes
+	_his.kind = setup.kind
+	_his.lengths[setup.kind] = setup.length
 	_his.take_rules(setup.rules)
 
 

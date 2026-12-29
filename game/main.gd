@@ -7,6 +7,10 @@ const CAMERA_FILE := "camera.tres"
 const NET_FILE := "net.tres"
 ## Yours, always. Online, a friend on the other team sees the rink turned round.
 const HUMAN_TEAM: int = 0
+## Everybody is put in his place at these, and does not skate there.
+const LINED_UP: Array[StringName] = [SimEvent.FACEOFF_SET, SimEvent.SOLO_SET, SimEvent.TURN_SET]
+## Which card he takes, when the keys for the cellies pick something else.
+const FIRST_FOUR: Array[int] = [1, 2, 3, 4]
 
 var sim: MatchSim
 var panel: TuningPanel
@@ -112,6 +116,8 @@ var _replay_time: float = 0.0
 ## The last punch of a fight runs this slow, for this many real seconds.
 const KNOCKOUT_SPEED: float = 0.28
 const KNOCKOUT_SLOW: float = 2.2
+## Metres from where he stood to where his head lands.
+const FELL: float = 1.3
 ## The sim is held for the replay when this little of the stop is left.
 const REPLAY_AT: float = 0.05
 ## A click this soon after it starts was meant for something else.
@@ -403,6 +409,8 @@ func _propose() -> void:
 	next.wear = menu.lineup.wear
 	next.minutes = settings.minutes
 	next.level = settings.level
+	next.kind = settings.kind
+	next.length = settings.lengths[settings.kind]
 	next.rules = settings.rules()
 	next.step = menu.step
 	next.away = menu.lineup.away
@@ -511,7 +519,7 @@ func start(practice: bool, intro: bool = false, sharing: GameSettings.Sharing = 
 	if practice:
 		_matchup.home = HUMAN_TEAM
 	var levels: Array[AiLevel] = [_level(1), _level(1 if practice or sharing == GameSettings.Sharing.VERSUS else settings.level)]
-	var config: MatchConfig = load("res://tuning/practice.tres") as MatchConfig if practice else settings.config() if sharing == GameSettings.Sharing.OFF else settings.config_here()
+	var config: MatchConfig = load("res://tuning/practice.tres") as MatchConfig if practice else settings.config_here()
 	_use_sliders(settings.picks.duplicate())
 	_open_match(_new_sim(config, levels, _played), practice, intro)
 	if sharing != GameSettings.Sharing.OFF:
@@ -521,7 +529,7 @@ func start(practice: bool, intro: bool = false, sharing: GameSettings.Sharing = 
 		if picked:
 			teams = settings.sitting.duplicate()
 		_sit_down_together(teams)
-	hud.tutorial = not practice and _others.is_empty() and not settings.taught
+	hud.tutorial = not practice and _others.is_empty() and not settings.taught and settings.kind == GameSettings.Kind.MATCH
 
 
 ## Several people at one PC: whose team each of them is on.
@@ -601,6 +609,11 @@ func _on_pads_changed() -> void:
 		if not menu.visible and sim.phase != MatchSim.Phase.OVER:
 			menu.open_pause(_role(), sim, not online.connected() and sim.config.periods > 0 and _replay.tape.size() > 60)
 			_update_mouse()
+
+
+## Nobody blows a whistle on the pond.
+func _has_officials() -> bool:
+	return sim.config.periods > 0 and sim.config.first_to == 0
 
 
 ## The keys on the screen are the first one's while the game is on.
@@ -728,9 +741,13 @@ func _start_as_host() -> void:
 		if guest.person != null:
 			_matchup.invite(guest.person.team, guest.star)
 	var levels: Array[AiLevel] = [_level(1), _level(1 if versus else settings.level)]
-	var config: MatchConfig = settings.config()
+	var sides: Array[int] = [0, 0]
+	for who: Person in online.host.people:
+		sides[who.team] += 1
+	var most: int = maxi(sides[0], sides[1])
+	var config: MatchConfig = settings.config_of(most)
 	_use_sliders(settings.picks.duplicate())
-	online.host.start_match(_matchup, settings.minutes, settings.level, settings.rules(), config, _played)
+	online.host.start_match(_matchup, settings.minutes, settings.level, settings.kind_for(most), settings.lengths[settings.kind], settings.rules(), config, _played)
 	_open_match(_new_sim(config, levels, _played), false, true)
 	for who: Person in online.host.crew:
 		_seats.append(seat if who == online.host.myself else HumanSeat.new(who.team, sim.centre_of(who.team).id))
@@ -745,7 +762,7 @@ func _start_as_friend(offer: JoinLink.Offer) -> void:
 	var versus: bool = offer.mode == Link.Mode.VERSUS
 	_matchup = League.Matchup.new(offer.team, offer.foe, offer.home, offer.wear)
 	_matchup.guests = offer.guests
-	var theirs: MatchConfig = GameSettings.config_for(offer.minutes, offer.rules)
+	var theirs: MatchConfig = GameSettings.config_for(offer.minutes, offer.rules) if offer.kind == GameSettings.Kind.MATCH else GameSettings.kind_config(offer.kind as GameSettings.Kind, offer.length)
 	online.join.side = Side.new(offer.turned, [theirs.skaters_team_0, theirs.skaters_team_1])
 	var config: MatchConfig = online.join.side.config(theirs)
 	var levels: Array[AiLevel] = [_level(1), _level(1 if versus else offer.level)]
@@ -917,7 +934,9 @@ func _build_players() -> void:
 	officials = Officials.new()
 	_players.add_child(officials)
 	officials.build()
-	officials.visible = sim.config.periods > 0
+	officials.slapped.connect(func() -> void: sounds.play("boards", 0.55, 0.03))
+	officials.rang.connect(func() -> void: sounds.play("bell", 1.0, 0.0))
+	officials.visible = _has_officials()
 	officials.place(sim)
 	box_men = BoxMen.new()
 	_players.add_child(box_men)
@@ -1086,6 +1105,8 @@ func _stand_still() -> void:
 
 func _read_input() -> SkaterInput:
 	var input: SkaterInput = _you.read(_attack_dir())
+	if settings.auto_shooter and ShooterPick.is_open(sim) and sim.shootout.next_team() == HUMAN_TEAM:
+		input.celly = 1
 	if night != null:
 		input.change = input.call_puck
 	if sim.config.periods > 0:
@@ -1208,7 +1229,7 @@ func _help_off(delta: float) -> void:
 		_stretcher.start(_to_carry, man.pos, man.man, view.face(), view.is_bare(), sim.rink)
 		_until_goal_shot = 0.0
 		_cut_to(CameraShots.Show.CARRY)
-		shots.begin_carry(_stretcher.from, _stretcher.way)
+		shots.begin_carry(_stretcher.from, _stretcher.way, _stretcher.falls_off())
 	for s: SkaterState in sim.skaters:
 		if s.id == _stretcher.patient or _stretcher.blocks(_skater_views[s.id].global_position):
 			_skater_views[s.id].visible = false
@@ -1258,7 +1279,7 @@ func _mend(delta: float) -> void:
 	# Nobody but the crew is on the ice.
 	for view: GoalieView in _goalie_views:
 		view.visible = not _crew.busy
-	officials.visible = not _crew.busy and sim.config.periods > 0
+	officials.visible = not _crew.busy and _has_officials()
 	if _crew.busy:
 		_offer_skip(0.0)
 		_crew.work(clampf(1.0 - sim.dead_timer / sim.tuning.glass_fix_time, 0.0, 1.0), _sim_tuning, delta, _scene)
@@ -1623,13 +1644,13 @@ func _tell_everyone(events: Array[SimEvent]) -> void:
 		_show_event(e)
 		if e.type == SimEvent.PERIOD_END and not _demo and not sim.is_decided():
 			_rest_due = true
-		if e.type == SimEvent.FACEOFF_SET or e.type == SimEvent.SOLO_SET:
+		if e.type in LINED_UP:
 			_rest_due = false
 		if e.type == SimEvent.GAME_END:
 			_end_game()
-		if (e.type == SimEvent.FACEOFF_SET or e.type == SimEvent.SOLO_SET) and online.connected():
+		if e.type in LINED_UP and online.connected():
 			online.link().forget_hurry()
-		if e.type == SimEvent.FACEOFF_SET or e.type == SimEvent.SOLO_SET:
+		if e.type in LINED_UP:
 			# Players are placed, not skated, to the dot.
 			_remember()
 			officials.place(sim)
@@ -1677,6 +1698,10 @@ func _show_event(e: SimEvent) -> void:
 			benches.cheer(e.team)
 			if e.detail == "knockout":
 				_slow_down()
+				var head: Vector2 = _lands_at(e)
+				# The picture goes down to the two of them.
+				_fight_spot = Vector3(head.x, -0.35, head.y).lerp(_fight_spot, 0.3)
+				officials.count_out(head, CameraShots.behind_fight(sim.skaters[e.other].pos, (sim.skaters[e.other].pos - sim.skaters[e.skater].pos).angle()))
 			for id: int in [e.skater, e.other]:
 				if id == e.other and e.detail == "knockout":
 					# He goes to the dressing room, not to the box.
@@ -1762,6 +1787,12 @@ func _slow_down() -> void:
 		Engine.time_scale = KNOCKOUT_SPEED
 
 
+## Where the head of a man ends up who is knocked over: his own length from the other one.
+func _lands_at(e: SimEvent) -> Vector2:
+	var loser: Vector2 = sim.skaters[e.other].pos
+	return loser + (loser - sim.skaters[e.skater].pos).normalized() * FELL
+
+
 func _watch_fight(e: SimEvent) -> void:
 	var others: Array[Vector2] = []
 	for s: SkaterState in sim.active:
@@ -1813,7 +1844,10 @@ func _process(delta: float) -> void:
 		if _until_goal_shot <= 0.0:
 			_cut_to(CameraShots.Show.GOAL)
 	hud.tick(delta)
-	if hud.asks_celly():
+	_ask_shooter()
+	if hud.asks_shooter:
+		hud.count_celly(sim.shootout.wait / sim.tuning.pick_time)
+	elif hud.asks_celly():
 		hud.count_celly(1.0 - sim.celly_clock / Celly.wait(sim) if Celly.is_on(sim) else 0.0)
 	if _replay.showing:
 		_show_replay(delta)
@@ -1969,6 +2003,26 @@ func _open_result() -> void:
 	_update_mouse()
 
 
+## Four cards with the shooters to pick from, for whoever here plays for that team.
+func _ask_shooter() -> void:
+	var team: int = sim.shootout.next_team() if ShooterPick.is_open(sim) and not _demo and not menu.visible else -1
+	var who: int = _who_picks(team) if team >= 0 else 0
+	var one: LocalPlayer = _everybody()[who]
+	var ask: bool = team >= 0 and one.seat.team == team and not one.seat.gone and not (settings.auto_shooter and team == HUMAN_TEAM)
+	if ask == hud.asks_shooter:
+		return
+	for here: LocalPlayer in _everybody():
+		here.keys.cellies = FIRST_FOUR if ask else settings.cellies
+	if ask:
+		var kit: TeamData = League.team(team)
+		var names: Array[String] = []
+		for man: int in ShooterPick.cards(sim, team):
+			names.append("#%d %s" % [kit.player_numbers[man], kit.player_names[man]])
+		hud.ask_shooter(names, who)
+	else:
+		hud.ask_celly(false)
+
+
 ## Which of the others here picks the celly: the scorer, or the first of his team. 0 is you, or nobody.
 func _who_picks(team: int) -> int:
 	var best: int = 0 if team == seat.team else -1
@@ -2120,13 +2174,15 @@ func _build_world(rink: RinkSpec, players: int) -> void:
 	var home: TeamData = League.team(League.now.home)
 	light.wear(home.rink)
 	sounds.learn_horn(League.team(HUMAN_TEAM))
-	rink_view = RinkView.new()
+	sounds.outdoors = rink.outdoors
+	rink_view = PondRink.new() if rink.outdoors else RinkView.new()
 	_world.add_child(rink_view)
 	rink_view.build(rink, home)
 	rink_view.make_mirror(light)
+	light.go_outside(rink.outdoors)
 	var away: TeamData = League.team(1 - League.now.home)
 	var sides: Array[TeamData] = [League.team(0), League.team(1)]
-	arena = ArenaView.new()
+	arena = PondArena.new() if rink.outdoors else ArenaView.new()
 	_world.add_child(arena)
 	arena.build(rink, home, away)
 	arena.show_snow(rink_view.snow)
@@ -2141,6 +2197,8 @@ func _build_world(rink: RinkSpec, players: int) -> void:
 		if (node as GeometryInstance3D).layers == ArenaLight.ICE_LAYER:
 			(node as GeometryInstance3D).layers = IceMirror.FLAT_LAYER
 	roof.show_board(false)
+	for inside: Node3D in [roof, benches]:
+		inside.visible = not rink.outdoors
 
 
 func _notification(what: int) -> void:

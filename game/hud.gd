@@ -176,6 +176,9 @@ var _fight: Control
 ## Which keys celebrate, until he has picked one.
 ## Which four are on the keys, as Celly.Kind.
 var cellies: Array[int] = [1, 2, 3, 4]
+## The cards are shooters and not cellies.
+var asks_shooter: bool = false
+var _shooters: Array[String] = []
 var _celly: Control
 var _celly_left: Panel
 var _celly_wide: float = 0.0
@@ -382,7 +385,10 @@ func show_keys() -> void:
 	_fit(_hold_text, HOLD_WIDE, 36)
 	_fight_shown = ""
 	if _celly.get_child_count() > 0:
-		ask_celly(true, _celly_who)
+		if asks_shooter:
+			ask_shooter(_shooters, _celly_who)
+		else:
+			ask_celly(true, _celly_who)
 
 
 func show_names(tags: Array[NameTag]) -> void:
@@ -504,6 +510,12 @@ func on_event(e: SimEvent, sim: MatchSim, stats: MatchStats) -> void:
 		SimEvent.SOLO_DONE:
 			if e.detail == "missed":
 				_say("NO GOAL", 1.2, true)
+		SimEvent.TURN_SET:
+			_banner_left = 0.0
+			_say(League.team(e.team).short_name + " ATTACKS" if _is_versus() else "YOUR PUCK. SCORE!" if e.team == 0 else "STOP HIM!", sim.tuning.solo_wait + 0.4, true)
+		SimEvent.TURN_DONE:
+			if e.detail != "scored":
+				_say(TURN_WORDS[e.detail], sim.tuning.solo_pause, true)
 		SimEvent.FACEOFF_SET:
 			_end_left = 0.0
 			_banner_left = 0.0
@@ -530,14 +542,20 @@ func on_event(e: SimEvent, sim: MatchSim, stats: MatchStats) -> void:
 			_end_left = 0.0
 
 
+## Why a turn in a duel is over.
+const TURN_WORDS: Dictionary[String, String] = {"saved": "SAVED", "cleared": "CLEARED", "time": "TIME IS UP", "out": "OUT OF PLAY"}
+
+
 static func clock_text(sim: MatchSim) -> String:
+	if sim.config.mode == MatchConfig.Mode.SHOOTOUT:
+		return ""
 	var seconds: int = ceili(sim.clock)
 	return "%d:%02d" % [seconds / 60, seconds % 60]
 
 
 ## The last ten seconds: tenths on the clock. The last five: big numbers low in the picture as well.
 func _show_count(sim: MatchSim) -> void:
-	var close: bool = sim.clock > 0.0 and sim.clock <= MatchSim.COUNTED and sim.solo == null
+	var close: bool = sim.clock > 0.0 and sim.clock <= MatchSim.COUNTED and sim.solo == null and sim.config.first_to == 0
 	_clock.text = "%.1f" % (ceilf(sim.clock * 10.0) / 10.0) if close else clock_text(sim)
 	_clock.modulate = UiKit.RED.lightened(0.2) if close else Color.WHITE
 	if _end_left > 0.0:
@@ -554,6 +572,10 @@ func _show_count(sim: MatchSim) -> void:
 
 
 static func period_name(sim: MatchSim) -> String:
+	if sim.config.first_to > 0:
+		return "TO %d" % sim.config.first_to
+	if sim.config.mode == MatchConfig.Mode.DUEL:
+		return "1V1"
 	if sim.shootout != null:
 		return "SO"
 	return "OT" if sim.is_overtime() else ["1ST", "2ND", "3RD"][sim.period - 1] if sim.period <= 3 else "%dTH" % sim.period
@@ -844,10 +866,26 @@ func _build_fight(sim: MatchSim, f: Fight, mine: int, second_right: bool) -> voi
 
 ## Your man scored: four big cards to pick from, and how long is left.
 func ask_celly(on: bool, who: int = 0) -> void:
+	asks_shooter = false
+	var names: Array[String] = []
+	if on:
+		for kind: int in cellies:
+			names.append(Celly.NAMES[kind - 1])
+	_ask("PICK YOUR CELLY", names, who)
+
+
+## The same cards with men on them, best first.
+func ask_shooter(names: Array[String], who: int = 0) -> void:
+	_ask("PICK YOUR SHOOTER", names, who)
+	_shooters = names
+	asks_shooter = true
+
+
+func _ask(title: String, names: Array[String], who: int) -> void:
 	_celly_who = who
 	_clear(_celly)
 	_celly_left = null
-	if not on:
+	if names.is_empty():
 		return
 	const CARD := Vector2(330, 210)
 	const GAP: float = 24.0
@@ -856,13 +894,13 @@ func ask_celly(on: bool, who: int = 0) -> void:
 	var y: float = _bottom() - CARD.y - 76.0
 	UiKit.plate(_celly, Rect2(x - 26, y - 92, wide + 52, CARD.y + 146), Color(UiKit.DARK, 0.80), 0.0)
 	var pad: bool = _locals[who].keys.on_pad() if _is_shared() else Pad.on
-	UiKit.placed(_celly, ("%s, " % _locals[who].title() if _is_shared() else "") + "PICK YOUR CELLY" + (" WITH THE D-PAD" if pad else ""), 66, Rect2(x, y - 86, wide, 76), Color.WHITE, UiKit.HEAVY)
-	for i: int in cellies.size():
+	UiKit.placed(_celly, ("%s, " % _locals[who].title() if _is_shared() else "") + title + (" WITH THE D-PAD" if pad else ""), 66, Rect2(x, y - 86, wide, 76), Color.WHITE, UiKit.HEAVY)
+	for i: int in names.size():
 		var at := Vector2(x + i * (CARD.x + GAP), y)
 		UiKit.plate(_celly, Rect2(at, CARD), UiKit.RAISED, 0.0)
 		UiKit.plate(_celly, Rect2(at, Vector2(CARD.x, 8)), UiKit.GOLD, 0.0)
 		_fit(UiKit.placed(_celly, _for(who, "{celly_%d}" % (i + 1)).to_upper(), 118, Rect2(at + Vector2(0, 14), Vector2(CARD.x, 116)), UiKit.GOLD, UiKit.HEAVY), CARD.x - 30.0)
-		_fit(UiKit.placed(_celly, Celly.NAMES[cellies[i] - 1].to_upper(), 54, Rect2(at + Vector2(0, 132), Vector2(CARD.x, 62)), Color.WHITE, UiKit.HEAVY), CARD.x - 30.0)
+		_fit(UiKit.placed(_celly, names[i].to_upper(), 54, Rect2(at + Vector2(0, 132), Vector2(CARD.x, 62)), Color.WHITE, UiKit.HEAVY), CARD.x - 30.0)
 	UiKit.plate(_celly, Rect2(x, y + CARD.y + 20, wide, 14), Color(1, 1, 1, 0.15), 0.0)
 	_celly_left = UiKit.plate(_celly, Rect2(x, y + CARD.y + 20, wide, 14), UiKit.GOLD, 0.0)
 	_celly_wide = wide

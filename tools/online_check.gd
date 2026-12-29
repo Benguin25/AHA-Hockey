@@ -94,14 +94,20 @@ func _run() -> void:
 		await _shot("rules")
 		await get_tree().create_timer(1.0).timeout
 		# Two clicks on the back arrow beside Periods.
-		_main.menu._shared_list._go_to(2)
+		_main.menu._shared_list._go_to(3)
 		for i: int in 2:
-			_main.menu._shared_list._lines[2].arrow_buttons[0].pressed.emit()
+			_main.menu._shared_list._lines[3].arrow_buttons[0].pressed.emit()
 		# And from Normal to Arcade.
 		_main.menu._shared_list._go_to(SettingsPage.PRESET)
 		_main.menu._shared_list.steer(Vector2i.RIGHT)
 		await get_tree().create_timer(1.5).timeout
 		await _shot("rules_changed")
+		if OS.has_environment("KIND"):
+			# One of the other modes (GameSettings.Kind).
+			_main.settings.kind = int(OS.get_environment("KIND")) as GameSettings.Kind
+			_main.settings.lengths[_main.settings.kind] = GameSettings.LENGTHS[_main.settings.kind][0]
+			_main.menu._changed()
+			await get_tree().create_timer(0.5).timeout
 		_main.menu.open_sides()
 		# He goes to the left and changes his own team, and the friend changes his.
 		_main.menu._teams.steer(Vector2i.LEFT)

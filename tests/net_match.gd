@@ -130,7 +130,7 @@ func _init(ping: float, jitter: float, loss: float, mode: Link.Mode = Link.Mode.
 	var config: MatchConfig = GameSettings.config_for(4, rules)
 	sim = MatchSim.new(load(config.rink_file) as RinkSpec, load("res://tuning/sim.tres") as SimTuning, config,
 		seed_value, _levels(), load(config.ai_file) as AiTuning)
-	host.start_match(League.Matchup.new(), 4, 1, rules, config, sim.tuning)
+	host.start_match(League.Matchup.new(), 4, 1, 0, 0, rules, config, sim.tuning)
 	for who: Person in host.crew:
 		seats.append(HumanSeat.new(who.team, 0))
 	HumanSeat.share(seats, sim)

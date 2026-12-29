@@ -84,7 +84,7 @@ func test_duel_ends_when_it_is_cleared() -> void:
 		sim.tick(still)
 	var team: int = Duel.attackers(sim)
 	var dir: float = MatchSim.attack_dir(team)
-	var guard: int = 0 if team == 1 else 3
+	var guard: int = 0 if team == 1 else 4
 	sim.release_puck(sim.skaters[sim.puck.carrier])
 	sim.skaters[guard].pos = Vector2(4.0, dir * (sim.rink.blue_line_z() + 6.0))
 	sim._give_puck(sim.skaters[guard])

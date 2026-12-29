@@ -45,7 +45,7 @@ class Lobby:
 
 	func start() -> void:
 		var config: MatchConfig = GameSettings.config_for(4, host.setup.rules)
-		host.start_match(League.Matchup.new(), 4, 1, host.setup.rules, config, load("res://tuning/sim.tres") as SimTuning)
+		host.start_match(League.Matchup.new(), 4, 1, 0, 0, host.setup.rules, config, load("res://tuning/sim.tres") as SimTuning)
 		talk()
 
 	func names(link: Link, team: int) -> String:

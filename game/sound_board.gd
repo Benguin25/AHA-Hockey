@@ -8,7 +8,7 @@ const FOLDER := "res://assets/audio/"
 ## Sounds with three takes each.
 const TAKES: Array[String] = ["pass", "catch", "shot", "slap", "stick", "boards", "glass", "hit", "hit_big", "stop", "stride", "punch"]
 const SINGLE: Array[String] = ["post", "net", "pad", "glove", "whistle", "drop", "buzzer", "cheer", "ooh", "groan",
-	"claps", "click", "back", "move", "shatter", "clatter", "sweep", "second", "end_horn"]
+	"claps", "click", "back", "move", "shatter", "clatter", "sweep", "second", "end_horn", "bell"]
 ## These come from the stands and follow the crowd slider.
 const STANDS: Array[String] = ["cheer", "ooh", "groan", "claps"]
 const VOICES: int = 24
@@ -45,6 +45,8 @@ var _excitement: float = 0.0
 var _hold: float = 0.0
 ## 1 in the arena, 0 behind a menu.
 var _near: float = 1.0
+## Nobody watches on the pond: no crowd, no horns.
+var outdoors: bool = false
 ## How loud the player wants the crowd, 0 to 1.
 var crowd_level: float = 0.7:
 	set(value):
@@ -125,7 +127,7 @@ func follow_play(sim: MatchSim, you: SkaterState, in_menu: bool, dt: float) -> v
 	_hold = maxf(_hold - dt, 0.0)
 	if _hold == 0.0:
 		_excitement = lerpf(_excitement, target, 1.0 - exp(-(1.8 if target > _excitement else 0.7) * dt))
-	_near = move_toward(_near, 0.0 if in_menu else 1.0, dt / HUSH_TIME)
+	_near = move_toward(_near, 0.0 if in_menu or outdoors else 1.0, dt / HUSH_TIME)
 	var near: float = linear_to_db(maxf(_near, 0.001))
 	_crowd.volume_db = lerpf(CROWD_QUIET, CROWD_LOUD, clampf(_excitement, 0.0, 1.0)) + near
 	_roar.volume_db = near + linear_to_db(maxf(smoothstep(0.25, 1.0, _excitement) * db_to_linear(ROAR_LOUD), db_to_linear(SILENT)))
@@ -164,6 +166,8 @@ func learn_horn(kit: TeamData) -> void:
 
 ## A name from the lists above, or the file of a horn. Loudness is 0 to 1. With a place, it comes from there.
 func play(sound: String, loudness: float = 1.0, pitch_spread: float = 0.05, at := Vector3.INF, slower: float = 1.0) -> void:
+	if outdoors and sound in STANDS:
+		return
 	var now: float = Time.get_ticks_msec() / 1000.0
 	if loudness < 0.03 or now - _last_played.get(sound, -1.0) < REPEAT_GAP:
 		return
@@ -287,11 +291,13 @@ func on_event(e: SimEvent, our_team: int) -> void:
 			if e.team == our_team:
 				_excitement = 1.0
 				_hold = 4.0
-				play(League.team(our_team).rink.horn, 1.0, 0.0)
+				if not outdoors:
+					play(League.team(our_team).rink.horn, 1.0, 0.0)
 				play("cheer", 1.0)
 			else:
 				_excitement = 0.1
-				play("buzzer", 0.4, 0.0)
+				if not outdoors:
+					play("buzzer", 0.4, 0.0)
 				play("groan", 0.9)
 		SimEvent.PERIOD_END:
 			play("end_horn", 0.9, 0.0)

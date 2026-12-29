@@ -79,6 +79,14 @@ func _walk() -> void:
 	var boxes: MenuBoxes = _menu._boxes
 	var found: Array = _reach(boxes.steer, func() -> int: return boxes._at, func(to: int) -> void: boxes._at = to as MenuBoxes.Box)
 	_check(found.size() == MenuBoxes.Box.size(), "main menu: %d of %d" % [found.size(), MenuBoxes.Box.size()])
+	var kinds: KindPage = _menu._kinds
+	found = _reach(kinds.steer, func() -> int: return kinds._at, kinds._point_at)
+	_check(found.size() == KindPage.PICTURES.size() + 1, "modes and Back: %d of %d" % [found.size(), KindPage.PICTURES.size() + 1])
+	_menu._show(Menu.Page.KINDS)
+	kinds.open(GameSettings.Kind.POND)
+	await _press(JOY_BUTTON_A)
+	_check(_menu.settings.kind == GameSettings.Kind.POND and _menu._page == Menu.Page.TEAMS, "Cross picks the pond")
+	_menu.settings.kind = GameSettings.Kind.MATCH
 	var online: OnlineBoxes = _menu._online_boxes
 	found = _reach(online.steer, func() -> int: return online._at, func(to: int) -> void: online._at = to as OnlineBoxes.Spot)
 	_check(found.size() == OnlineBoxes.Spot.size(), "online: %d of %d" % [found.size(), OnlineBoxes.Spot.size()])
@@ -145,7 +153,9 @@ func _teams() -> void:
 func _backs() -> void:
 	_menu._open_teams()
 	_menu._teams._left.pressed.emit()
-	_check(_menu._page == Menu.Page.MAIN, "Back on the teams")
+	_check(_menu._page == Menu.Page.KINDS, "Back on the teams")
+	_menu.go_back()
+	_check(_menu._page == Menu.Page.MAIN, "back from the modes")
 	_menu._open_teams()
 	_menu._teams.finished.emit()
 	_check(_menu._page == Menu.Page.MATCH, "match settings are open")
