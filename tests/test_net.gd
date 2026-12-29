@@ -178,7 +178,7 @@ func test_lobby_names_ready_and_changes() -> void:
 	b.join.set_stage(Link.Stage.LOBBY)
 	b.join.set_stage(Link.Stage.READY)
 	var other := LobbySetup.new()
-	var plain: Array[int] = [1, 100, 1, 1]
+	var plain: Array[int] = [1, 100, 1, 1, 60, 1, 2]
 	other.rules = plain
 	for i: int in GameSettings.sliders().all.size():
 		other.rules.append(i * 5)

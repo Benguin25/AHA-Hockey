@@ -321,9 +321,8 @@ extends Resource
 @export_group("Puck out of the rink")
 ## Metres a second: the fastest a puck climbs off a goalie, a post or the boards.
 @export_range(2, 20, 0.1) var rebound_rise: float
-## The stop after it, and how strict the referee has to be to give a penalty for it.
+## The stop after it.
 @export_range(0.5, 6, 0.1) var out_pause: float
-@export_range(0, 1, 0.05) var over_glass_strict: float
 ## Metres: how high somebody in the front row catches it, and how much higher for each metre behind.
 @export_range(0, 3, 0.05) var seats_height: float
 @export_range(0, 2, 0.05) var seats_rise: float
@@ -440,6 +439,8 @@ extends Resource
 ## Degrees a second he turns to face the crowd.
 @export_range(90, 2000, 10) var celly_turn: float
 @export_range(0.5, 6, 0.1) var freeze_pause: float
+## For this long after a whistle they can still hit each other.
+@export_range(0, 6, 0.1) var late_hit_time: float
 ## Time between the end of a period and the next one.
 @export_range(0.5, 10, 0.1) var period_pause: float
 @export_range(0, 1, 0.01) var whistle_stamina: float

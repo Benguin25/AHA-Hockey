@@ -9,6 +9,8 @@ const MOST: int = 100
 @export var key: String
 @export var words: String
 @export var help: String
+## Which part of the settings screen it is on: see SettingsPage.
+@export var section: StringName
 ## The picture behind it, in assets/menu.
 @export var picture: String
 ## At 0 this never happens, so the screen says "Off".

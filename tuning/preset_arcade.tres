@@ -6,4 +6,6 @@
 script = ExtResource("1")
 words = "Arcade"
 refs = 25
+glass_penalty = false
+late_hits = 0
 picks = Array[int]([65, 65, 75, 75, 75, 50, 75, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50])

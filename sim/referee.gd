@@ -41,7 +41,7 @@ func foul(sim: MatchSim, kind: String, by: SkaterState, on: SkaterState, had_puc
 
 static func length_of(sim: MatchSim, major: bool) -> float:
 	var t: SimTuning = sim.tuning
-	var minor: float = clampf(sim.config.period_seconds * t.minor_share, t.minor_min, t.minor_max)
+	var minor: float = sim.config.penalty_seconds if sim.config.penalty_seconds > 0.0 else clampf(sim.config.period_seconds * t.minor_share, t.minor_min, t.minor_max)
 	return minor * t.major_factor if major else minor
 
 
@@ -79,6 +79,18 @@ static func check_hit(sim: MatchSim, hitter: SkaterState, victim: SkaterState, f
 		return
 	# Whether the referee saw it or not, the other man did.
 	Fight.anger(sim, hitter, victim)
+
+
+## After the whistle nobody waits for the next one: he gets it there and then.
+func late_hit(sim: MatchSim, by: SkaterState, on: SkaterState, huge: bool) -> void:
+	var rule: MatchConfig.LateHits = sim.config.late_hits
+	if rule == MatchConfig.LateHits.FREE or rule == MatchConfig.LateHits.HUGE and not huge or _owes(by.id):
+		return
+	var given := Penalty.new(by.id, by.team, "roughing", length_of(sim, false), false)
+	GoaliePull.hand_over(sim, given)
+	penalties.append(given)
+	sim.dead_timer = maxf(sim.dead_timer, sim.tuning.penalty_pause)
+	sim.emit(SimEvent.PENALTY, sim.on_ice(by.pos), by.id, given.length, given.kind, by.team, on.id)
 
 
 ## True when the puck is over the line this team attacks.
@@ -156,7 +168,7 @@ func puck_out(sim: MatchSim) -> void:
 	if sim.solo != null:
 		sim._end_solo(false)
 		return
-	if not bench and cleared_by != NOBODY and sim.config.periods > 0 and sim.config.ref_strictness >= sim.tuning.over_glass_strict:
+	if not bench and cleared_by != NOBODY and sim.config.periods > 0 and sim.config.glass_penalty:
 		var by: SkaterState = sim.skaters[cleared_by]
 		delayed.append(Penalty.new(by.id, by.team, "delay_of_game", length_of(sim, false), false))
 		spot = Vector2(signf(spot.x) * 0.1, -MatchSim.attack_dir(by.team) * sim.rink.goal_line_z())

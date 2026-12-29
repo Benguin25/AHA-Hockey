@@ -145,6 +145,9 @@ static func sign_of(call: String, time: float) -> Array:
 		"slashing":
 			# The edge of one hand on the other arm.
 			return [Vector3(-0.10, -0.02, -0.42), Vector3(0.05, lerpf(0.26, 0.04, beat), -0.44), 0.0]
+		"roughing":
+			# A fist out to the side.
+			return [Vector3(-0.30, -0.42, -0.10), Vector3(lerpf(0.30, 0.62, beat), 0.12, -0.10), 0.0]
 		"delay_of_game":
 			# An open hand that lobs something up and away.
 			return [Vector3(-0.30, -0.42, -0.10), Vector3(0.22, lerpf(-0.25, 0.60, beat), lerpf(-0.42, -0.24, beat)), 0.0]

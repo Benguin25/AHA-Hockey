@@ -60,7 +60,7 @@ func build(settings: GameSettings, men: MenuMen, changed: Callable) -> void:
 	_changed = changed
 	UiKit.cover(self, Color8(11, 15, 23))
 	_photo = UiKit.backdrop(self)
-	_photo.modulate = MenuList.DIM
+	_photo.modulate = Color(0.82, 0.82, 0.82)
 	_seat = Control.new()
 	_seat.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_seat.mouse_filter = Control.MOUSE_FILTER_IGNORE

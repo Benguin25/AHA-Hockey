@@ -97,3 +97,47 @@ func test_more_goalie_skill_makes_better_goalies() -> void:
 		var level: AiLevel = Skills.goalie_level(pro, PackedInt32Array(), made)
 		check(level.goalie_reaction < before, "no quicker at %d" % at)
 		before = level.goalie_reaction
+
+
+func test_a_named_preset_keeps_everything_and_survives_the_file() -> void:
+	var s := GameSettings.new()
+	s.players = 1
+	s.minutes = 8
+	s.icing[1] = false
+	s.sitting_time = 75
+	s.set_slider(2, 90)
+	s.set_late_hits(MatchConfig.LateHits.ALL)
+	check(s.save_style("Friday Night") and s.style_here() == "Friday Night", "it is called " + s.style_here())
+	var mine: Array[int] = s.rules()
+	s.take_style(GameSettings.NORMAL)
+	s.minutes = 4
+	s.players = 0
+	s.sitting_time = 35
+	check(s.style_here() == "Normal", "Normal is called " + s.style_here())
+	s.take_style(3)
+	check(s.rules() == mine and s.minutes == 8, "it came back changed")
+	for name: String in ["", "  ", "normal", "Custom"]:
+		check(not s.save_style(name), "'%s' was taken" % name)
+	check(s.save_style("friday night") and s.saved.size() == 1, "the same name twice")
+	for i: int in GameSettings.MOST_SAVED + 3:
+		s.set_slider(0, i * 5)
+		s.save_style("P%d" % i)
+	check(s.saved.size() == GameSettings.MOST_SAVED, "%d presets" % s.saved.size())
+	var file := ConfigFile.new()
+	s.put_presets(file)
+	file.set_value("presets", "preset_4", {"name": "Broken", "minutes": 4, "rules": {"refs": 700}})
+	file.set_value("presets", "preset_5", "nonsense")
+	var back := GameSettings.new()
+	back._read_saved(file)
+	check(back.saved.size() == GameSettings.MOST_SAVED - 2, "%d came back" % back.saved.size())
+	check(back.saved[0].rules == mine and back.saved[0].minutes == 8, "not the same after the file")
+
+
+func test_the_penalty_slider_is_real_seconds() -> void:
+	var s := GameSettings.new()
+	for seconds: int in [10, 35, 120]:
+		s.sitting_time = seconds
+		for minutes: int in [2, 10]:
+			s.minutes = minutes
+			var sim: MatchSim = match_sim(1, s.config())
+			check(Referee.length_of(sim, false) == seconds, "%.0f instead of %d" % [Referee.length_of(sim, false), seconds])

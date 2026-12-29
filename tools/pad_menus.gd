@@ -150,8 +150,33 @@ func _backs() -> void:
 	_menu._teams.finished.emit()
 	_check(_menu._page == Menu.Page.MATCH, "match settings are open")
 	await _shot("match")
-	for list: MenuList in [_menu._match_list, _menu._shared_list, _menu._new_season]:
-		_check(list._back_key != null and Pad.in_words(list._back_key.text) == "Circle", "a list that goes on has a Back button")
+	await _press(JOY_BUTTON_RIGHT_SHOULDER)
+	_check(_menu._match_list.section == 1, "R1 goes to the next section")
+	await _press(JOY_BUTTON_DPAD_DOWN)
+	await _press(JOY_BUTTON_DPAD_RIGHT)
+	_check(_menu.settings.sitting_time == 40, "the penalty slider moves: %d" % _menu.settings.sitting_time)
+	await _shot("match_rules")
+	await _press(JOY_BUTTON_X)
+	_check(_menu.settings.sitting_time == 35, "Square puts it back")
+	for page: SettingsPage in [_menu._match_list, _menu._shared_list, _menu._season_rules, _menu._pro_rules, _menu._settings_list, _menu._new_season]:
+		for i: int in page._sections.size():
+			page.go_to_section(i)
+			page.line = 0
+			var found: Array = _reach(func(way: Vector2i) -> void:
+				if way.y != 0:
+					page.steer(way), func() -> int: return page.line, func(to: int) -> void: page.line = to)
+			var want: int = page._rows().filter(func(row: SettingsPage.Row) -> bool: return row.works()).size() + int(page._next != null) + int(page._settings != null)
+			_check(found.size() == want, "%s: %d of %d" % [page._sections[i].words, found.size(), want])
+		page.section = 0
+	_menu._match_list.open(SettingsPage.PRESET)
+	await _press(JOY_BUTTON_A)
+	_check(_menu._match_list._box.visible, "Cross on the presets asks for a name")
+	await _press(JOY_BUTTON_DPAD_RIGHT)
+	await _shot("match_save")
+	await _press(JOY_BUTTON_DPAD_DOWN)
+	await _press(JOY_BUTTON_A)
+	_check(_menu.settings.saved.size() == 1, "saved without a keyboard")
+	await _shot("match_saved")
 	await _press(JOY_BUTTON_B)
 	_menu.go_back()
 	_check(_menu._page == Menu.Page.TEAMS, "back from the match settings")

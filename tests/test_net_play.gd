@@ -10,9 +10,9 @@ static var EVERY_RULE_3: Array[int] = _every_rule(0)
 static var EVERY_RULE_5: Array[int] = _every_rule(1)
 
 
-## Players, penalties, offside and icing, and then the sliders: rough, or as rough as it gets.
+## Players, penalties, offside, icing, seconds in the box, over the glass and late hits, and then the sliders: rough, or as rough as it gets.
 static func _every_rule(players: int, rough: int = 75) -> Array[int]:
-	var rules: Array[int] = [players, 100, 1, 1]
+	var rules: Array[int] = [players, 100, 1, 1, 36, 1, 2]
 	for i: int in GameSettings.sliders().all.size():
 		rules.append(rough if i < 6 else 50)
 	return rules

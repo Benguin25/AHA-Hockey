@@ -205,7 +205,7 @@ func _all_together() -> void:
 	await _button(1, JOY_BUTTON_A)
 	await _ticks(20)
 	await _picture("4_match")
-	_check(menu._page == Menu.Page.MATCH and menu._match_list._rows[0].value.call() == "5 on 5", "the match settings say 5 on 5")
+	_check(menu._page == Menu.Page.MATCH and menu._match_list._sections[0].rows[1].value() == "5 on 5", "the match settings say 5 on 5")
 	await _begin()
 	await _everybody_steers("coop")
 	await _play_on("coop", 30)

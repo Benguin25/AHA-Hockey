@@ -96,13 +96,13 @@ func _play_menu() -> void:
 	await _button(JOY_BUTTON_B)
 	_check(menu._page == Menu.Page.MAIN, "B goes back to the main menu")
 	menu._show(Menu.Page.SETTINGS)
-	var list: MenuList = menu._screens[Menu.Page.SETTINGS]
+	var list: SettingsPage = menu._screens[Menu.Page.SETTINGS]
 	list.open(0)
 	_axis(JOY_AXIS_LEFT_Y, 1.0)
 	await _frames(2)
 	_check(list.line == 1, "one push is one line")
 	await get_tree().create_timer(0.7).timeout
-	_check(list.line != 1, "held down it goes on: %d of %d" % [list.line, list._rows.size()])
+	_check(list.line != 1, "held down it goes on: %d of %d" % [list.line, list._rows().size()])
 	_axis(JOY_AXIS_LEFT_Y, 0.0)
 	Pad.make = Pad.Make.PLAYSTATION
 	menu.name_keys()

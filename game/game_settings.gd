@@ -17,9 +17,14 @@ const STEP: int = 5
 const PRESETS: Array[String] = ["res://tuning/preset_sim.tres", "res://tuning/preset_normal.tres", "res://tuning/preset_arcade.tres"]
 const NORMAL: int = 1
 ## In rules(), the sliders come after this many others.
-const PLAIN_RULES: int = 4
-## Sliders named one by one on the friend's screen.
-const MOST_SAID: int = 5
+const PLAIN_RULES: int = 7
+## Seconds a minor can last.
+const SHORTEST: int = 10
+const LONGEST: int = 120
+const LATE_NAMES: Array[String] = ["Allowed", "Big hits only", "Penalty"]
+## Presets of his own, by name.
+const MOST_SAVED: int = 10
+const PRESET_LETTERS: int = 16
 ## Where the named positions of before stand now.
 const OLD_PLACES: Dictionary[String, Array] = {
 	"refs": [0, 25, 50, 100], "hits": [35, 50, 65], "glass": [0, 25, 50, 65], "over": [0, 25, 50, 75],
@@ -32,6 +37,15 @@ const GRAPHICS: Array[String] = ["Low", "Medium", "High"]
 
 ## The check tools set this, so they never change the player's own settings.
 static var keep_file: bool = false
+
+## A mix with a name of his own: every rule and slider, the players and the periods.
+class Saved:
+	extends RefCounted
+	var name: String
+	var minutes: int
+	## As rules().
+	var rules: Array[int]
+
 
 var level: int = 1
 ## Minutes per period.
@@ -49,9 +63,17 @@ var sitting: Array[int] = []
 var colours: Array[int] = []
 ## How much the referee calls, 0 to 100.
 var refs: int = 50
+## Seconds a minor lasts.
+var sitting_time: int = 35
+## Shooting it over the glass is a penalty, and hits after the whistle, as MatchConfig.LateHits.
+var glass_penalty: bool = false
+var late_hits: int = MatchConfig.LateHits.HUGE
+var saved: Array[Saved] = []
+## The one of those he took last.
+var chosen: String = ""
 ## Where each slider of tuning/sliders.tres stands, 0 to 100.
 var picks: Array[int] = preset(NORMAL).picks.duplicate()
-## The last mix of his own, referee first, so trying a preset never loses it.
+## The last mix of his own, as _mix(), so trying a preset never loses it.
 var custom: Array[int] = []
 ## One for 3 on 3 and one for 5 on 5.
 var offside: Array[bool] = [false, true]
@@ -153,7 +175,8 @@ static func preset(which: int) -> RulePreset:
 ## Which preset these are, or -1 for a mix of his own.
 static func style_of(all: Array[int]) -> int:
 	for i: int in PRESETS.size():
-		if preset(i).refs == all[1] and preset(i).picks == all.slice(PLAIN_RULES):
+		var one: RulePreset = preset(i)
+		if one.refs == all[1] and int(one.glass_penalty) == all[5] and one.late_hits == all[6] and one.picks == all.slice(PLAIN_RULES):
 			return i
 	return -1
 
@@ -163,32 +186,108 @@ static func style_name(all: Array[int]) -> String:
 	return "Custom" if which < 0 else preset(which).words
 
 
-## Everything that is not as it is in Normal, in a few words.
-static func slider_words(all: Array[int]) -> String:
-	var said: PackedStringArray = []
-	var usual: Array[int] = preset(NORMAL).picks
-	for i: int in usual.size():
-		var slider: RuleSlider = sliders().all[i]
-		if all[PLAIN_RULES + i] != usual[i]:
-			said.append("%s %s" % [slider.words.to_lower(), slider.shown(all[PLAIN_RULES + i]).to_lower()])
-	if said.size() > MOST_SAID:
-		var more: int = said.size() - MOST_SAID
-		said.resize(MOST_SAID)
-		said.append("and %d more" % more)
-	return "" if said.is_empty() else (said[0].left(1).to_upper() + ", ".join(said).substr(1))
+## Referee, glass, after the whistle, and the sliders: what a preset sets.
+func _mix() -> Array[int]:
+	var all: Array[int] = [refs, int(glass_penalty), late_hits]
+	all.append_array(picks)
+	return all
 
 
-## The next preset, or back to his own mix.
+func _use_mix(all: Array[int]) -> void:
+	refs = all[0]
+	glass_penalty = all[1] == 1
+	late_hits = all[2]
+	picks = all.slice(3)
+
+
+## His own preset that everything is set to now, or -1.
+func saved_now() -> int:
+	var found: int = -1
+	for i: int in saved.size():
+		if saved[i].minutes == minutes and saved[i].rules == rules():
+			found = i
+			if saved[i].name == chosen:
+				return i
+	# Without taking it, the same as Normal is Normal.
+	return found if style_of(rules()) < 0 else -1
+
+
+## What the screen calls this mix.
+func style_here() -> String:
+	var mine: int = saved_now()
+	return saved[mine].name if mine >= 0 else style_name(rules())
+
+
+## The next preset, then his own, or back to the last mix without a name.
 func next_style(way: int) -> void:
-	var stops: int = PRESETS.size() + int(not custom.is_empty())
-	var now: int = style_of(rules())
-	var next: int = posmod(now + way, stops) if now >= 0 else 0 if way > 0 else PRESETS.size() - 1
-	if next == PRESETS.size():
-		refs = custom[0]
-		picks = custom.slice(1)
+	var usual: int = PRESETS.size()
+	var stops: int = usual + saved.size() + int(not custom.is_empty())
+	var mine: int = saved_now()
+	var now: int = usual + mine if mine >= 0 else style_of(rules())
+	take_style(posmod(now + way, stops) if now >= 0 else 0 if way > 0 else usual + saved.size() - 1)
+
+
+## Counted through the presets, his own, and the mix without a name.
+func take_style(which: int) -> void:
+	chosen = ""
+	if which < PRESETS.size():
+		var one: RulePreset = preset(which)
+		var all: Array[int] = [one.refs, int(one.glass_penalty), one.late_hits]
+		all.append_array(one.picks)
+		_use_mix(all)
+	elif which < PRESETS.size() + saved.size():
+		var mine: Saved = saved[which - PRESETS.size()]
+		chosen = mine.name
+		minutes = mine.minutes
+		take_rules(mine.rules)
 	else:
-		refs = preset(next).refs
-		picks = preset(next).picks.duplicate()
+		_use_mix(custom)
+
+
+## Plays by these, as rules() gives them.
+func take_rules(all: Array[int]) -> void:
+	players = all[0]
+	offside[players] = all[2] == 1
+	icing[players] = all[3] == 1
+	sitting_time = all[4]
+	var mix: Array[int] = [all[1], all[5], all[6]]
+	mix.append_array(all.slice(PLAIN_RULES))
+	_use_mix(mix)
+
+
+## Everything as it is now, under this name. The same name is written over. False if there is no room.
+func save_style(name: String) -> bool:
+	name = preset_name(name)
+	if name == "" or PRESETS.any(func(file: String) -> bool: return (load(file) as RulePreset).words.to_upper() == name.to_upper()) or name.to_upper() == "CUSTOM":
+		return false
+	var one: Saved = null
+	for other: Saved in saved:
+		if other.name.to_upper() == name.to_upper():
+			one = other
+	if one == null:
+		if saved.size() >= MOST_SAVED:
+			return false
+		one = Saved.new()
+		saved.append(one)
+	one.name = name
+	one.minutes = minutes
+	one.rules = rules()
+	chosen = name
+	return true
+
+
+func forget_style(which: int) -> void:
+	saved.remove_at(which)
+	chosen = ""
+	keep_mix()
+
+
+static func preset_name(words: String) -> String:
+	var kept: String = ""
+	for letter: String in words:
+		if letter.unicode_at(0) >= 32 and letter.unicode_at(0) != 127:
+			kept += letter
+	return kept.strip_edges().left(PRESET_LETTERS).strip_edges()
 
 
 func turn_slider(which: int, way: int) -> void:
@@ -201,6 +300,17 @@ func turn_refs(way: int) -> void:
 
 func set_slider(which: int, to: int) -> void:
 	picks[which] = clampi(to, 0, RuleSlider.MOST)
+	keep_mix()
+
+
+## Turns any of the plain rules on and keeps the mix.
+func set_late_hits(to: int) -> void:
+	late_hits = posmod(to, LATE_NAMES.size())
+	keep_mix()
+
+
+func set_glass_penalty(on: bool) -> void:
+	glass_penalty = on
 	keep_mix()
 
 
@@ -220,14 +330,13 @@ static func strictness(at: int) -> float:
 
 
 func keep_mix() -> void:
-	if style_of(rules()) < 0:
-		custom = [refs]
-		custom.append_array(picks)
+	if style_of(rules()) < 0 and saved_now() < 0:
+		custom = _mix()
 
 
 ## Everything the other end of an online game needs to play by the same rules.
 func rules() -> Array[int]:
-	var all: Array[int] = [players, refs, int(offside[players]), int(icing[players])]
+	var all: Array[int] = [players, refs, int(offside[players]), int(icing[players]), sitting_time, int(glass_penalty), late_hits]
 	all.append_array(picks)
 	return all
 
@@ -260,7 +369,8 @@ func config_here() -> MatchConfig:
 
 
 static func good_rules(all: Array[int]) -> bool:
-	return all.size() == rule_count() and sliders().good(all.slice(PLAIN_RULES)) and all[0] < PLAYERS.size() and all[1] >= 0 and all[1] <= RuleSlider.MOST and all[2] < 2 and all[3] < 2
+	return all.size() == rule_count() and sliders().good(all.slice(PLAIN_RULES)) and all[0] < PLAYERS.size() and all[1] >= 0 and all[1] <= RuleSlider.MOST and all[2] < 2 and all[3] < 2 \
+		and all[4] >= SHORTEST and all[4] <= LONGEST and all[5] < 2 and all[6] < LATE_NAMES.size() and all.min() >= 0
 
 
 static func config_for(period_minutes: int, all: Array[int]) -> MatchConfig:
@@ -269,6 +379,9 @@ static func config_for(period_minutes: int, all: Array[int]) -> MatchConfig:
 	made.ref_strictness = strictness(all[1])
 	made.offside = all[2] == 1
 	made.icing = all[3] == 1
+	made.penalty_seconds = all[4]
+	made.glass_penalty = all[5] == 1
+	made.late_hits = all[6] as MatchConfig.LateHits
 	return made
 
 
@@ -329,6 +442,7 @@ func read() -> void:
 			made.append(player)
 	players = clampi(_whole(file, "rules", "players", players), 0, PLAYERS.size() - 1)
 	_read_sliders(file)
+	_read_saved(file)
 	keep_mix()
 	for i: int in PLAYERS.size():
 		offside[i] = _yes(file, "rules", "offside_%d" % PLAYERS[i], offside[i])
@@ -355,14 +469,26 @@ func _follow_arcade() -> void:
 		picks = arcade.picks.duplicate()
 
 
-## Until version 0.27 each slider had three or four named positions.
+## Until version 0.33 a preset did not say what happens after the whistle, or over the glass.
+func _follow_presets() -> void:
+	for i: int in PRESETS.size():
+		if preset(i).refs == refs and preset(i).picks == picks:
+			glass_penalty = preset(i).glass_penalty
+			late_hits = preset(i).late_hits
+
+
 func _read_sliders(file: ConfigFile) -> void:
+	# Until version 0.27 each slider had three or four named positions.
 	var old: bool = file.has_section("sliders")
 	var from: String = "sliders" if old else "levels"
 	var mixed: String = "custom" if old else "own_levels"
 	refs = _place(file, "rules" if old else from, "refs", refs, old)
+	sitting_time = clampi(_whole(file, "rules", "sitting_time", sitting_time), SHORTEST, LONGEST)
+	glass_penalty = _yes(file, "rules", "glass_penalty", glass_penalty)
+	late_hits = clampi(_whole(file, "rules", "late_hits", late_hits), 0, LATE_NAMES.size() - 1)
 	custom.clear()
-	var mix: Array[int] = [_place(file, mixed, "refs", refs, old)]
+	var mix: Array[int] = [_place(file, mixed, "refs", refs, old), int(_yes(file, mixed, "glass_penalty", glass_penalty)),
+		clampi(_whole(file, mixed, "late_hits", late_hits), 0, LATE_NAMES.size() - 1)]
 	for i: int in picks.size():
 		var key: String = sliders().all[i].key
 		picks[i] = _place(file, from, key, picks[i], old)
@@ -371,6 +497,44 @@ func _read_sliders(file: ConfigFile) -> void:
 		custom = mix
 	if not file.has_section_key("sound", "level"):
 		_follow_arcade()
+	if not file.has_section_key("rules", "late_hits"):
+		_follow_presets()
+
+
+func _read_saved(file: ConfigFile) -> void:
+	saved.clear()
+	for i: int in MOST_SAVED:
+		var kept: Variant = file.get_value("presets", "preset_%d" % i, {})
+		if not kept is Dictionary or (kept as Dictionary).is_empty():
+			continue
+		var one := Saved.new()
+		one.name = preset_name(str((kept as Dictionary).get("name", "")))
+		var long: Variant = (kept as Dictionary).get("minutes", 4)
+		var all: Variant = (kept as Dictionary).get("rules", {})
+		if one.name == "" or not long is int or long not in MINUTES or not all is Dictionary:
+			continue
+		one.minutes = long
+		one.rules = _named_rules(all as Dictionary)
+		if good_rules(one.rules):
+			saved.append(one)
+	chosen = str(file.get_value("presets", "chosen", ""))
+
+
+## By name, so a preset outlives new sliders and rules.
+static func _rule_names() -> Array[String]:
+	var names: Array[String] = ["players", "refs", "offside", "icing", "sitting_time", "glass_penalty", "late_hits"]
+	for slider: RuleSlider in sliders().all:
+		names.append("slider_" + slider.key)
+	return names
+
+
+static func _named_rules(from: Dictionary) -> Array[int]:
+	var all: Array[int] = GameSettings.new().rules()
+	var names: Array[String] = _rule_names()
+	for i: int in names.size():
+		var value: Variant = from.get(names[i], all[i])
+		all[i] = value if value is int else -1
+	return all
 
 
 static func _place(file: ConfigFile, section: String, key: String, usual: int, old: bool) -> int:
@@ -380,6 +544,15 @@ static func _place(file: ConfigFile, section: String, key: String, usual: int, o
 	if old:
 		return OLD_PLACES[key][kept] if OLD_PLACES.has(key) and kept >= 0 and kept < OLD_PLACES[key].size() else usual
 	return kept if kept >= 0 and kept <= RuleSlider.MOST else usual
+
+
+func put_presets(file: ConfigFile) -> void:
+	for i: int in saved.size():
+		var by_name: Dictionary = {}
+		for k: int in saved[i].rules.size():
+			by_name[_rule_names()[k]] = saved[i].rules[k]
+		file.set_value("presets", "preset_%d" % i, {"name": saved[i].name, "minutes": saved[i].minutes, "rules": by_name})
+	file.set_value("presets", "chosen", chosen)
 
 
 func write() -> void:
@@ -405,9 +578,15 @@ func write() -> void:
 	for i: int in picks.size():
 		file.set_value("levels", sliders().all[i].key, picks[i])
 		if not custom.is_empty():
-			file.set_value("own_levels", sliders().all[i].key, custom[i + 1])
+			file.set_value("own_levels", sliders().all[i].key, custom[i + 3])
 	if not custom.is_empty():
 		file.set_value("own_levels", "refs", custom[0])
+		file.set_value("own_levels", "glass_penalty", custom[1] == 1)
+		file.set_value("own_levels", "late_hits", custom[2])
+	file.set_value("rules", "sitting_time", sitting_time)
+	file.set_value("rules", "glass_penalty", glass_penalty)
+	file.set_value("rules", "late_hits", late_hits)
+	put_presets(file)
 	for i: int in PLAYERS.size():
 		file.set_value("rules", "offside_%d" % PLAYERS[i], offside[i])
 		file.set_value("rules", "icing_%d" % PLAYERS[i], icing[i])

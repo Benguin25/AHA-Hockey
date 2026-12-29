@@ -6,6 +6,7 @@
 [sub_resource type="Resource" id="hits"]
 script = ExtResource("2")
 key = "hits"
+section = "hits"
 words = "Hit power"
 help = "How hard hits land, and how easily a man goes down."
 picture = "hits"
@@ -19,6 +20,7 @@ factors = Dictionary[StringName, PackedFloat32Array]({
 [sub_resource type="Resource" id="glass"]
 script = ExtResource("2")
 key = "glass"
+section = "hits"
 words = "Broken glass"
 help = "How often a man or a puck smashes the glass. At 100 nearly every time."
 picture = "glass"
@@ -31,6 +33,7 @@ factors = Dictionary[StringName, PackedFloat32Array]({
 [sub_resource type="Resource" id="over"]
 script = ExtResource("2")
 key = "over"
+section = "hits"
 words = "Over the boards"
 help = "How often a hit sends a man over the boards."
 picture = "over"
@@ -45,6 +48,7 @@ factors = Dictionary[StringName, PackedFloat32Array]({
 [sub_resource type="Resource" id="injuries"]
 script = ExtResource("2")
 key = "injuries"
+section = "hits"
 words = "Injuries"
 help = "How often a man gets hurt. Low is serious, high is slapstick."
 picture = "injuries"
@@ -57,6 +61,7 @@ factors = Dictionary[StringName, PackedFloat32Array]({
 [sub_resource type="Resource" id="goalie"]
 script = ExtResource("2")
 key = "goalie"
+section = "goalies"
 words = "Goalie falls"
 help = "How often a hard shot knocks the goalie over."
 picture = "goalie"
@@ -68,6 +73,7 @@ factors = Dictionary[StringName, PackedFloat32Array]({
 [sub_resource type="Resource" id="fights"]
 script = ExtResource("2")
 key = "fights"
+section = "rules"
 words = "Fights"
 help = "How often a dirty or huge hit starts a fight."
 picture = "style"
@@ -80,6 +86,7 @@ factors = Dictionary[StringName, PackedFloat32Array]({
 [sub_resource type="Resource" id="speed"]
 script = ExtResource("2")
 key = "speed"
+section = "game"
 words = "Game speed"
 help = "How fast everything runs, the clock too."
 picture = "versus"
@@ -90,6 +97,7 @@ factors = Dictionary[StringName, PackedFloat32Array]({
 [sub_resource type="Resource" id="skating"]
 script = ExtResource("2")
 key = "skating"
+section = "skating"
 words = "Skating speed"
 help = "How fast everybody can skate."
 picture = "play"
@@ -102,6 +110,7 @@ factors = Dictionary[StringName, PackedFloat32Array]({
 [sub_resource type="Resource" id="accel"]
 script = ExtResource("2")
 key = "accel"
+section = "skating"
 words = "Acceleration"
 help = "How quickly they get up to speed."
 picture = "players"
@@ -112,6 +121,7 @@ factors = Dictionary[StringName, PackedFloat32Array]({
 [sub_resource type="Resource" id="fatigue"]
 script = ExtResource("2")
 key = "fatigue"
+section = "skating"
 words = "Fatigue"
 help = "How quickly they run out of breath."
 picture = "periods"
@@ -124,6 +134,7 @@ factors = Dictionary[StringName, PackedFloat32Array]({
 [sub_resource type="Resource" id="control"]
 script = ExtResource("2")
 key = "control"
+section = "puck"
 words = "Puck control"
 help = "How well the puck stays on a stick."
 picture = "practice"
@@ -138,6 +149,7 @@ factors = Dictionary[StringName, PackedFloat32Array]({
 [sub_resource type="Resource" id="poke"]
 script = ExtResource("2")
 key = "poke"
+section = "puck"
 words = "Poke checks"
 help = "How often a poke or a stick lift gets the puck."
 picture = "level"
@@ -149,6 +161,7 @@ factors = Dictionary[StringName, PackedFloat32Array]({
 [sub_resource type="Resource" id="pass_speed"]
 script = ExtResource("2")
 key = "pass_speed"
+section = "puck"
 words = "Pass speed"
 help = "How hard passes go."
 picture = "online"
@@ -162,6 +175,7 @@ factors = Dictionary[StringName, PackedFloat32Array]({
 [sub_resource type="Resource" id="pass_aim"]
 script = ExtResource("2")
 key = "pass_aim"
+section = "puck"
 words = "Pass accuracy"
 help = "How well passes find their man."
 picture = "join"
@@ -173,6 +187,7 @@ factors = Dictionary[StringName, PackedFloat32Array]({
 [sub_resource type="Resource" id="shot_power"]
 script = ExtResource("2")
 key = "shot_power"
+section = "shooting"
 words = "Shot power"
 help = "How hard everybody shoots."
 picture = "sound"
@@ -187,6 +202,7 @@ factors = Dictionary[StringName, PackedFloat32Array]({
 [sub_resource type="Resource" id="shot_aim"]
 script = ExtResource("2")
 key = "shot_aim"
+section = "shooting"
 words = "Shot accuracy"
 help = "How close shots go to where they are aimed."
 picture = "offside"
@@ -202,6 +218,7 @@ factors = Dictionary[StringName, PackedFloat32Array]({
 [sub_resource type="Resource" id="saves"]
 script = ExtResource("2")
 key = "saves"
+section = "goalies"
 words = "Goalie skill"
 help = "How good both goalies are."
 picture = "goalie"

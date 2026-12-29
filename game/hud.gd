@@ -504,7 +504,7 @@ func on_event(e: SimEvent, sim: MatchSim, stats: MatchStats) -> void:
 		SimEvent.FIGHT_OVER:
 			_show_winner(e, sim)
 		SimEvent.FREEZE, SimEvent.WHISTLE:
-			_say(WHISTLES.get(e.detail, "WHISTLE"), sim.tuning.freeze_pause, e.detail != "")
+			_say(WHISTLES.get(e.detail, "WHISTLE"), minf(sim.tuning.freeze_pause, 1.6), e.detail != "")
 		SimEvent.PENALTY:
 			_show_penalty(e, sim)
 		SimEvent.SOLO_SET:

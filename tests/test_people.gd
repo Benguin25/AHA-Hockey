@@ -213,7 +213,9 @@ func test_no_two_people_get_one_skater_5_on_5() -> void:
 
 func _mix_up(five: bool) -> void:
 	var watched: int = 0
-	var config: MatchConfig = GameSettings.config_for(4, [1 if five else 0, 3, 1, 1, 2, 3, 3, 2, 3, 2] as Array[int])
+	var rules: Array[int] = GameSettings.new().rules()
+	rules[0] = 1 if five else 0
+	var config: MatchConfig = GameSettings.config_for(4, rules)
 	var sim := MatchSim.new(load(config.rink_file) as RinkSpec, load("res://tuning/sim.tres") as SimTuning, config, 9, NetMatch._levels(), load(config.ai_file) as AiTuning)
 	var seats: Array[HumanSeat] = []
 	for i: int in 4 if five else 3:

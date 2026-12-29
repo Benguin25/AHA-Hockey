@@ -50,16 +50,18 @@ func test_it_lands_in_the_seats_and_play_starts_at_a_dot() -> void:
 	check(sim.phase == MatchSim.Phase.FACEOFF and not sim.puck_is_out(), "a faceoff with the puck on the ice")
 
 
-func test_only_a_strict_referee_gives_a_penalty_and_only_from_his_own_zone() -> void:
-	for strict: float in [0.4, 0.7, 1.0]:
+func test_it_is_a_penalty_if_the_rule_is_on_and_only_from_his_own_zone() -> void:
+	for on: bool in [false, true]:
 		for clears: bool in [false, true]:
-			var sim: MatchSim = _with_puck(strict, Vector3(9.0, 2.0, -20.0), Vector3(20, 7, 0))
+			var sim: MatchSim = _with_puck(1.0, Vector3(9.0, 2.0, -20.0), Vector3(20, 7, 0))
+			sim.config = sim.config.duplicate() as MatchConfig
+			sim.config.glass_penalty = on
 			check(_stop(sim, 1 if clears else -1) == "over_glass", "out")
 			var called: Array[Penalty] = []
 			called.append_array(sim.ref.delayed)
 			called.append_array(sim.ref.penalties)
-			var wanted: bool = clears and strict >= sim.tuning.over_glass_strict
-			check((called.size() == 1) == wanted, "strict %.1f cleared %s: %d calls" % [strict, clears, called.size()])
+			var wanted: bool = clears and on
+			check((called.size() == 1) == wanted, "on %s cleared %s: %d calls" % [on, clears, called.size()])
 			if wanted and called.size() == 1:
 				check(called[0].kind == "delay_of_game" and called[0].team == sim.skaters[1].team, "the wrong call")
 
@@ -104,6 +106,7 @@ func test_whoever_played_the_old_arcade_still_plays_arcade() -> void:
 	s.picks = GameSettings.preset(2).picks.duplicate()
 	s.picks[3] = GameSettings.OLD_ARCADE_INJURIES
 	s._follow_arcade()
+	s._follow_presets()
 	check(GameSettings.style_name(s.rules()) == "Arcade", GameSettings.style_name(s.rules()))
 	s.picks[0] = 10
 	s._follow_arcade()

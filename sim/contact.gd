@@ -23,6 +23,9 @@ static func start_moves(sim: MatchSim, s: SkaterState, input: SkaterInput) -> vo
 			s.down = false
 			s.steady_left = t.steady_time
 		return
+	if sim.late_left > 0.0 and not s.stickless and sim.active.has(s) and input.shoot and not s.shoot_was_down and s.check_wait == 0.0:
+		_lunge(sim, s, input)
+		return
 	if sim.puck.carrier == s.id or sim.phase != MatchSim.Phase.PLAY:
 		return
 	if s.stickless:
@@ -94,7 +97,9 @@ static func _hit(sim: MatchSim, hitter: SkaterState, victim: SkaterState, closin
 	var had_puck: bool = sim.puck.carrier == victim.id
 	# In the back without the speed for a real hit, it is all arms and stick.
 	var cross: bool = force <= t.knock_down_force and Referee.is_from_behind(sim, hitter, victim)
-	sim.ref.check_hit(sim, hitter, victim, force, had_puck, cross)
+	var late: bool = sim.phase == MatchSim.Phase.DEAD
+	if not late:
+		sim.ref.check_hit(sim, hitter, victim, force, had_puck, cross)
 	if had_puck:
 		sim.lose_puck(victim)
 		hitter.pickup_wait = t.stripped_wait
@@ -110,6 +115,12 @@ static func _hit(sim: MatchSim, hitter: SkaterState, victim: SkaterState, closin
 	victim.poke_left = 0.0
 	sim.emit(SimEvent.HIT, sim.on_ice(victim.pos), hitter.id, force,
 		"smash" if huge else "cross" if cross else "down" if victim.down else "stagger", hitter.team, victim.id)
+	if late:
+		victim.flying = false
+		sim.ref.late_hit(sim, hitter, victim, huge)
+		if huge or victim.down:
+			Fight.anger(sim, hitter, victim)
+		return
 	if victim.down:
 		LostStick.lose(sim, victim, way, huge)
 	if huge:

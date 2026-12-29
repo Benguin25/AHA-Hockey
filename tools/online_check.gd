@@ -93,11 +93,11 @@ func _run() -> void:
 		await _shot("rules")
 		await get_tree().create_timer(1.0).timeout
 		# Two clicks on the back arrow beside Periods.
-		_main.menu._shared_list._go_to(2)
-		for i: int in 2:
-			_main.menu._shared_list._arrow_buttons[0].pressed.emit()
-		# And from Normal to Arcade.
 		_main.menu._shared_list._go_to(3)
+		for i: int in 2:
+			_main.menu._shared_list._lines[3].arrow_buttons[0].pressed.emit()
+		# And from Normal to Arcade.
+		_main.menu._shared_list._go_to(SettingsPage.PRESET)
 		_main.menu._shared_list.steer(Vector2i.RIGHT)
 		await get_tree().create_timer(1.5).timeout
 		await _shot("rules_changed")

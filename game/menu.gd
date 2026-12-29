@@ -30,7 +30,7 @@ signal online_closed
 
 ## SHARED is the match settings of a game with a friend, and RULES is where the
 ## friend watches the host set them. TEAMS is for both.
-enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, HOST, JOIN, SHARED, RULES, SLIDERS, PLAYERS, CREATOR, SEASON, NEW_SEASON, SEASON_RULES, PRO, NEW_PRO, PRO_RULES, CREDITS, CELLIES }
+enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, HOST, JOIN, SHARED, RULES, PLAYERS, CREATOR, SEASON, NEW_SEASON, SEASON_RULES, PRO, NEW_PRO, PRO_RULES, CREDITS, CELLIES }
 ## Playing alone, or which end of an online game this is.
 enum Role { ALONE, HOST, FRIEND }
 
@@ -64,6 +64,7 @@ var teams_open: bool = false
 
 const PAD_WAYS: Dictionary[int, Vector2i] = {JOY_BUTTON_DPAD_UP: Vector2i.UP, JOY_BUTTON_DPAD_DOWN: Vector2i.DOWN,
 	JOY_BUTTON_DPAD_LEFT: Vector2i.LEFT, JOY_BUTTON_DPAD_RIGHT: Vector2i.RIGHT}
+var _sim_tuning: SimTuning = load("res://tuning/sim.tres") as SimTuning
 var _pages: Array[Control] = []
 var _screens: Array[Control] = []
 var _page: Page = Page.MAIN
@@ -73,16 +74,14 @@ var _held: Dictionary[int, Held] = {}
 ## Where Back goes from settings, and from controls.
 var _home: Page = Page.MAIN
 var _before_controls: Page = Page.SETTINGS
-var _before_sliders: Page = Page.MATCH
 var _boxes: MenuBoxes
 var _teams: TeamSelect
-var _match_list: MenuList
-var _shared_list: MenuList
-var _rules_list: MenuList
-var _settings_list: MenuList
-var _slider_list: SliderPage
-## The line of the friend's list that sums up the sliders.
-var _style_row: MenuList.Row
+var _match_list: SettingsPage
+var _shared_list: SettingsPage
+var _rules_list: SettingsPage
+var _settings_list: SettingsPage
+## What the host has picked, for the screen where his friends watch him.
+var _his := GameSettings.new()
 var _controls: ControlsPage
 var _pause: PauseList
 var _result: ResultPage
@@ -96,10 +95,10 @@ var _creator: CreatorPage
 var _season: SeasonPage
 var _pro: ProPage
 var _pro_creator: ProCreator
-var _pro_rules: MenuList
-var _new_season: MenuList
-var _season_rules: MenuList
-var _season_team: MenuList.Row
+var _pro_rules: SettingsPage
+var _new_season: SettingsPage
+var _season_rules: SettingsPage
+var _season_team: SettingsPage.Row
 ## What the new season will be.
 var _new_club: int = 0
 var _new_length: int = 0
@@ -161,25 +160,23 @@ func open_result(sim: MatchSim, stats: MatchStats, role: Role = Role.ALONE, line
 
 ## True if Escape did something here, such as leaving the controls page.
 func go_back() -> bool:
+	if _screens[_page] is SettingsPage and (_screens[_page] as SettingsPage).cancel():
+		return true
 	match _page:
 		Page.CONTROLS:
 			if _controls.cancel():
 				pass
 			elif _before_controls == Page.SETTINGS:
-				_open_settings(_settings_list.line)
+				_reopen_settings()
 			else:
 				_show(_before_controls)
 		Page.SETTINGS:
 			_show(_home)
 		Page.CREDITS:
-			_open_settings(_settings_list.line)
+			_reopen_settings()
 		Page.CELLIES:
 			if not _cellies.cancel():
-				_open_settings(_settings_list.line)
-		Page.SLIDERS:
-			_show(_before_sliders)
-			var list: MenuList = _screens[_before_sliders]
-			list.open(list.line)
+				_reopen_settings()
 		Page.MATCH:
 			_open_teams(1)
 		Page.TEAMS:
@@ -227,7 +224,7 @@ func keeps_song() -> bool:
 
 
 func hides_song() -> bool:
-	return not (_page in [Page.MAIN, Page.PAUSE, Page.CONTROLS, Page.CREDITS] or _screens[_page] is MenuList)
+	return not (_page in [Page.MAIN, Page.PAUSE, Page.CONTROLS, Page.CREDITS] or _screens[_page] is SettingsPage)
 
 
 ## The game stops behind these screens. Behind the others something is showing.
@@ -277,13 +274,12 @@ func _on_shown() -> void:
 		_pro.open(career)
 	elif _page == Page.NEW_PRO:
 		_open_new_pro()
-	elif _screens[_page] is MenuList:
-		var list: MenuList = _screens[_page]
-		list.open(list.line)
+	elif _screens[_page] is SettingsPage:
+		(_screens[_page] as SettingsPage).reopen()
 
 
 func _drop_pictures() -> void:
-	if _page in [Page.TEAMS, Page.PAUSE, Page.RESULT, Page.PLAYERS, Page.CREATOR, Page.SEASON, Page.PRO, Page.NEW_PRO, Page.CELLIES] or _screens[_page] is MenuList:
+	if _page in [Page.TEAMS, Page.PAUSE, Page.RESULT, Page.PLAYERS, Page.CREATOR, Page.SEASON, Page.PRO, Page.NEW_PRO, Page.CELLIES] or _screens[_page] is SettingsPage:
 		_screens[_page].call(&"close")
 
 
@@ -330,12 +326,14 @@ func _take_pad(event: InputEvent) -> bool:
 			_screens[_page].call(&"accept")
 			return true
 		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
-			if _page == Page.TEAMS:
-				_teams.change(1 if button.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1)
+			if _page == Page.TEAMS or _screens[_page] is SettingsPage:
+				_screens[_page].call(&"change", 1 if button.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1)
 			return true
 		JOY_BUTTON_X:
 			if _page == Page.TEAMS:
 				_teams.press_square()
+			elif _screens[_page] is SettingsPage:
+				(_screens[_page] as SettingsPage).reset()
 			return true
 	return false
 
@@ -358,8 +356,8 @@ func name_keys() -> void:
 	_pro.name_keys()
 	_join.name_keys()
 	for screen: Control in _screens:
-		if screen is MenuList:
-			(screen as MenuList).name_keys()
+		if screen is SettingsPage:
+			(screen as SettingsPage).name_keys()
 
 
 ## Nothing here has focus: keys steer the screen directly, unless he is typing.
@@ -390,8 +388,13 @@ func _input(event: InputEvent) -> void:
 			_teams.press_square()
 		get_viewport().set_input_as_handled()
 		return
-	if _page == Page.TEAMS and key.physical_keycode in [KEY_Q, KEY_E]:
-		_teams.change(1 if key.physical_keycode == KEY_E else -1)
+	if _screens[_page] is SettingsPage and key.physical_keycode == KEY_R:
+		if not key.echo:
+			(_screens[_page] as SettingsPage).reset()
+		get_viewport().set_input_as_handled()
+		return
+	if (_page == Page.TEAMS or _screens[_page] is SettingsPage) and key.physical_keycode in [KEY_Q, KEY_E]:
+		_screens[_page].call(&"change", 1 if key.physical_keycode == KEY_E else -1)
 		get_viewport().set_input_as_handled()
 		return
 	var way := Vector2i.ZERO
@@ -505,7 +508,7 @@ func _build_teams() -> void:
 		clicked.emit()
 		if not _shared:
 			_show(Page.MATCH)
-			_match_list.open(0)
+			_match_list.open()
 		elif _online.host != null:
 			host_started.emit()
 		else:
@@ -525,143 +528,141 @@ func _size() -> int:
 	return GameSettings.PLAYERS.size() - 1 if _page == Page.MATCH and settings.is_crowded() else settings.players
 
 
+## Everything there is to set about a game, by section. from is whose settings, and extra goes
+## on top of the first section. In a season or a career there is no choosing how many play.
+func _game_sections(from: GameSettings, extra: Array[SettingsPage.Row], with_players: bool = true, level_counts: Callable = Callable()) -> Array[SettingsPage.Section]:
+	var usual := GameSettings.new()
+	var on_off: Array = ["Off", "On"]
+	var kept := func(change: Callable) -> Callable:
+		return func(to: int) -> void:
+			change.call(to)
+			_changed()
+	var parts: Dictionary[StringName, Array] = {&"game": extra.duplicate(), &"rules": [], &"hits": [], &"skating": [], &"puck": [], &"shooting": [], &"goalies": []}
+	var level := SettingsPage.Row.choice("Level", "level", "How good the computer's players are.",
+		func() -> int: return from.level, kept.call(func(to: int) -> void: from.level = to), usual.level, GameSettings.LEVEL_NAMES)
+	level.usable = level_counts
+	parts[&"game"].append(level)
+	var side := func() -> int: return _size() if from == settings else from.players
+	if with_players:
+		var players := SettingsPage.Row.choice("Players", "players", "Three skaters a side, or the full five.",
+			side, kept.call(func(to: int) -> void: from.players = to), usual.players,
+			GameSettings.PLAYERS.map(func(many: int) -> String: return "%d on %d" % [many, many]))
+		players.usable = func() -> bool: return _page != Page.MATCH or not settings.is_crowded()
+		parts[&"game"].append(players)
+	parts[&"game"].append(SettingsPage.Row.choice("Periods", "periods", "How long each of the three periods lasts.",
+		func() -> int: return GameSettings.MINUTES.find(from.minutes), kept.call(func(to: int) -> void: from.minutes = GameSettings.MINUTES[to]),
+		GameSettings.MINUTES.find(usual.minutes), GameSettings.MINUTES.map(func(long: int) -> String: return "%d min" % long)))
+	parts[&"rules"].append(SettingsPage.Row.slider("Penalties called", "penalties", "How much the referee calls. At 100 he sees everything.",
+		func() -> int: return from.refs, kept.call(from.set_refs), usual.refs, 0, RuleSlider.MOST, GameSettings.STEP, GameSettings.refs_shown))
+	var sits := SettingsPage.Row.slider("Penalty length", "penalties", "", func() -> int: return from.sitting_time,
+		kept.call(func(to: int) -> void: from.sitting_time = to), usual.sitting_time, GameSettings.SHORTEST, GameSettings.LONGEST, GameSettings.STEP,
+		func(at: int) -> String: return "%d:%02d" % [at / 60, at % 60])
+	sits.tells = func() -> String:
+		var major: int = roundi(from.sitting_time * _sim_tuning.major_factor)
+		return "How long a man sits, on the game clock. A major is %d:%02d." % [major / 60, major % 60]
+	parts[&"rules"].append(sits)
+	parts[&"rules"].append(SettingsPage.Row.choice("Offside", "offside", "Whistle if you cross the blue line before the puck.",
+		func() -> int: return int(from.offside[side.call()]), kept.call(func(to: int) -> void: from.offside[side.call()] = to == 1), 1, on_off))
+	parts[&"rules"][-1].usual_now = func() -> int: return int(usual.offside[side.call()])
+	parts[&"rules"].append(SettingsPage.Row.choice("Icing", "icing", "Whistle if you fire the puck the length of the ice.",
+		func() -> int: return int(from.icing[side.call()]), kept.call(func(to: int) -> void: from.icing[side.call()] = to == 1), 1, on_off))
+	parts[&"rules"][-1].usual_now = func() -> int: return int(usual.icing[side.call()])
+	parts[&"rules"].append(SettingsPage.Row.choice("Puck over the glass", "glass", "A penalty for shooting it straight out of play from your own zone.",
+		func() -> int: return int(from.glass_penalty), kept.call(func(to: int) -> void: from.set_glass_penalty(to == 1)), int(usual.glass_penalty), on_off))
+	parts[&"rules"].append(SettingsPage.Row.choice("Late hits", "hits", "You can still hit people for a few seconds after the whistle. This is what the referee thinks of it.",
+		func() -> int: return from.late_hits, kept.call(from.set_late_hits), usual.late_hits, GameSettings.LATE_NAMES))
+	var all: Array[RuleSlider] = GameSettings.sliders().all
+	for i: int in all.size():
+		parts[all[i].section].append(SettingsPage.Row.slider(all[i].words, all[i].picture, all[i].help, func() -> int: return from.picks[i],
+			kept.call(func(to: int) -> void: from.set_slider(i, to)), usual.picks[i], 0, RuleSlider.MOST, GameSettings.STEP, all[i].shown))
+	var made: Array[SettingsPage.Section] = []
+	var names: Dictionary[StringName, String] = {&"game": "Game", &"rules": "Rules & penalties", &"hits": "Hits & injuries", &"skating": "Skating",
+		&"puck": "Puck & passing", &"shooting": "Shooting", &"goalies": "Goalies"}
+	for part: StringName in names:
+		var rows: Array[SettingsPage.Row] = []
+		rows.assign(parts[part])
+		made.append(SettingsPage.Section.new(names[part], rows))
+	return made
+
+
 func _build_lists() -> void:
-	var on_off := func(on: bool) -> String: return "On" if on else "Off"
-	var loud := func(level: int) -> String: return "Off" if level == 0 else str(level)
-	var level := MenuList.Row.new("Level", "level", "How good the computer's players are.",
-		func() -> String: return GameSettings.LEVEL_NAMES[settings.level], _next_level)
-	var rows: Array[MenuList.Row] = [
-		MenuList.Row.new("Players", "players", "Three skaters a side, or the full five.",
-			func() -> String: return "%d on %d" % [GameSettings.PLAYERS[_size()], GameSettings.PLAYERS[_size()]], _next_players),
-		MenuList.Row.new("Periods", "periods", "How long each of the three periods lasts.",
-			func() -> String: return "%d min" % settings.minutes, _next_minutes),
-		_style(),
-		MenuList.Row.new("Sliders", "hits", "Hits, glass, speed, shots, goalies and more, each from 0 to 100.",
-			func() -> String: return "", func(_way: int) -> void: _open_sliders()),
-		MenuList.Row.new("Offside", "offside", "Whistle if you cross the blue line before the puck.",
-			func() -> String: return on_off.call(settings.offside[_size()]), _next_offside),
-		MenuList.Row.new("Icing", "icing", "Whistle if you fire the puck the length of the ice.",
-			func() -> String: return on_off.call(settings.icing[_size()]), _next_icing)]
-	# The same rules for a game with a friend, who sees them change.
-	var shared: Array[MenuList.Row] = [MenuList.Row.new("Mode", "versus", "Against each other, or all on one team. Everybody can switch sides later.",
-		func() -> String: return "Versus" if mode == Link.Mode.VERSUS else "Co-op", func(_way: int) -> void:
-			mode = Link.Mode.COOP if mode == Link.Mode.VERSUS else Link.Mode.VERSUS
-			_changed())]
-	shared.append_array(rows)
-	var co_op_level := MenuList.Row.new("Level", "level", "How good the other team is, in co-op.",
-		func() -> String: return GameSettings.LEVEL_NAMES[settings.level], _next_level)
-	co_op_level.usable = func() -> bool: return mode == Link.Mode.COOP
-	shared.append(co_op_level)
-	_shared_list = _list(Page.SHARED, "Match settings", shared, "Next")
-	_shared_list.finished.connect(open_lobby)
-	_build_rules()
-	_build_sliders()
-	rows.insert(1, level)
-	var here: Array[MenuList.Row] = rows.duplicate()
-	here[0] = MenuList.Row.new("Players", "players", "Three skaters a side, or the full five.", rows[0].value, _next_players)
-	here[0].usable = func() -> bool: return not settings.is_crowded()
-	_match_list = _list(Page.MATCH, "Match settings", here, "Start")
+	var nothing: Array[SettingsPage.Row] = []
+	_match_list = _list(Page.MATCH, "Game settings", _game_sections(settings, nothing), "Start", settings)
 	_match_list.finished.connect(func() -> void: play_chosen.emit())
-	_season_rules = _list(Page.SEASON_RULES, "Match settings", rows, "Back")
-	_season_rules.finished.connect(func() -> void: go_back())
+	# The same for a game with friends, who see it change.
+	var modes: Array = ["Versus", "Co-op"]
+	var mode_row := SettingsPage.Row.choice("Mode", "versus", "Against each other, or all on one team. Everybody can switch sides later.",
+		func() -> int: return mode, func(to: int) -> void:
+			mode = to as Link.Mode
+			_changed(), Link.Mode.VERSUS, modes)
+	_shared_list = _list(Page.SHARED, "Game settings", _game_sections(settings, [mode_row], true, func() -> bool: return mode == Link.Mode.COOP), "Next", settings)
+	_shared_list.finished.connect(open_lobby)
+	var his_mode := SettingsPage.Row.choice("Mode", "versus", "Against each other, or all on one team.",
+		func() -> int: return mode, func(_to: int) -> void: pass, Link.Mode.VERSUS, modes)
+	_rules_list = _list(Page.RULES, "The host is setting the rules", _game_sections(_his, [his_mode], true, func() -> bool: return mode == Link.Mode.COOP))
+	_rules_list.watching = true
+	_rules_list.name_keys()
+	_season_rules = _list(Page.SEASON_RULES, "Game settings", _game_sections(settings, nothing), "", settings)
 	# A career keeps the number of players it started with.
-	_pro_rules = _list(Page.PRO_RULES, "Match settings", rows.slice(1), "Back")
-	_pro_rules.finished.connect(func() -> void: go_back())
-	rows = [
-		MenuList.Row.new("Sound", "sound", "How loud the whole game is.",
-			func() -> String: return loud.call(settings.volume), func(way: int) -> void:
-				settings.volume = posmod(settings.volume + way, 11)
-				_changed()),
-		MenuList.Row.new("Music", "style", "Behind the menus, and in the arena when play stops.",
-			func() -> String: return loud.call(settings.music), func(way: int) -> void:
-				settings.music = posmod(settings.music + way, 11)
-				_changed()),
-		MenuList.Row.new("Crowd", "crowd", "How loud the fans are.",
-			func() -> String: return loud.call(settings.crowd), func(way: int) -> void:
-				settings.crowd = posmod(settings.crowd + way, 11)
-				_changed()),
-		MenuList.Row.new("Graphics", "graphics", "Turn it down if the game runs slowly.",
-			func() -> String: return GameSettings.GRAPHICS[settings.graphics], func(way: int) -> void:
-				settings.graphics = posmod(settings.graphics + way, GameSettings.GRAPHICS.size())
-				_changed()),
-		MenuList.Row.new("Screen", "screen", "Fill the screen, or play in a window.",
-			func() -> String: return "Fullscreen" if settings.fullscreen else "Window", func(_way: int) -> void:
-				settings.fullscreen = not settings.fullscreen
-				_changed()),
-		MenuList.Row.new("Controls", "controls", "Every key and what it does.",
-			func() -> String: return "", func(_way: int) -> void: _open_controls()),
-		MenuList.Row.new("Cellies", "crowd", "The four you can pick from after you score.",
-			func() -> String: return "", func(_way: int) -> void:
-				_show(Page.CELLIES)
-				_cellies.open()),
-		MenuList.Row.new("Credits", "versus", "Who made the songs and the sounds.",
-			func() -> String: return "", func(_way: int) -> void: _show(Page.CREDITS))]
+	_pro_rules = _list(Page.PRO_RULES, "Game settings", _game_sections(settings, nothing, false), "", settings)
+	_build_settings()
+
+
+func _build_settings() -> void:
+	var usual := GameSettings.new()
+	var loud := func(level: int) -> String: return "Off" if level == 0 else str(level)
+	var volume := func(words: String, picture: String, help: String, key: StringName) -> SettingsPage.Row:
+		return SettingsPage.Row.slider(words, picture, help, func() -> int: return settings.get(key), func(to: int) -> void:
+			settings.set(key, to)
+			_changed(), usual.get(key), 0, 10, 1, loud)
+	var sound: Array[SettingsPage.Row] = [
+		volume.call("Sound", "sound", "How loud the whole game is.", &"volume"),
+		volume.call("Music", "style", "Behind the menus, and in the arena when play stops.", &"music"),
+		volume.call("Crowd", "crowd", "How loud the fans are.", &"crowd")]
+	var picture: Array[SettingsPage.Row] = [
+		SettingsPage.Row.choice("Graphics", "graphics", "Turn it down if the game runs slowly.", func() -> int: return settings.graphics, func(to: int) -> void:
+			settings.graphics = to
+			_changed(), usual.graphics, GameSettings.GRAPHICS),
+		SettingsPage.Row.choice("Screen", "screen", "Fill the screen, or play in a window.", func() -> int: return int(settings.fullscreen), func(to: int) -> void:
+			settings.fullscreen = to == 1
+			_changed(), 1, ["Window", "Fullscreen"])]
+	var controls: Array[SettingsPage.Row] = [
+		SettingsPage.Row.opens("Controls", "controls", "Every key and what it does. All of them can be changed.", _open_controls),
+		SettingsPage.Row.opens("Cellies", "crowd", "The four you can pick from after you score.", func() -> void:
+			_show(Page.CELLIES)
+			_cellies.open())]
+	var about: Array[SettingsPage.Row] = [
+		SettingsPage.Row.opens("Credits", "versus", "Who made the songs and the sounds.", func() -> void: _show(Page.CREDITS))]
 	_cellies = CellyPage.new()
 	_fill(Page.CELLIES, _cellies)
 	_cellies.build(settings, _men, _changed)
 	_cellies.clicked.connect(func() -> void: clicked.emit())
 	_cellies.finished.connect(func() -> void: go_back())
-	_settings_list = _list(Page.SETTINGS, "Settings", rows, "Back")
-	_settings_list.finished.connect(func() -> void: go_back())
+	_settings_list = _list(Page.SETTINGS, "Settings", [SettingsPage.Section.new("Sound", sound), SettingsPage.Section.new("Picture", picture),
+		SettingsPage.Section.new("Controls", controls), SettingsPage.Section.new("About", about)])
 
 
-## Saved slider positions.
-func _style() -> MenuList.Row:
-	return MenuList.Row.new("Style", "style", "Sim is closest to real hockey. Arcade is faster and wilder.",
-		func() -> String: return GameSettings.style_name(settings.rules()), func(way: int) -> void:
-			settings.next_style(way)
-			_changed())
-
-
-func _build_sliders() -> void:
-	_slider_list = SliderPage.new()
-	_fill(Page.SLIDERS, _slider_list)
-	_slider_list.build_for(settings)
-	_slider_list.clicked.connect(func() -> void: clicked.emit())
-	_slider_list.changed.connect(_changed)
-	_slider_list.finished.connect(func() -> void: go_back())
-
-
-func _open_sliders() -> void:
-	_before_sliders = _page
-	_show(Page.SLIDERS)
-	_slider_list.open(0)
-
-
-## What the host is setting, on his friend's screen.
-func _build_rules() -> void:
-	var shows := func(words: String, picture: String, value: Callable) -> MenuList.Row:
-		return MenuList.Row.new(words, picture, "The host is setting the rules. The teams are next.", func() -> String:
-			var setup: LobbySetup = _online.setup() if _online != null else null
-			return value.call(setup) if setup != null else "", func(_way: int) -> void: pass)
-	var rows: Array[MenuList.Row] = [
-		shows.call("Mode", "versus", func(s: LobbySetup) -> String: return "Versus" if s.mode == Link.Mode.VERSUS else "Co-op"),
-		shows.call("Players", "players", func(s: LobbySetup) -> String: return "%d on %d" % [s.size(), s.size()]),
-		shows.call("Periods", "periods", func(s: LobbySetup) -> String: return "%d min" % s.minutes),
-		shows.call("Style", "style", func(s: LobbySetup) -> String: return GameSettings.style_name(s.rules)),
-		shows.call("Penalties", "penalties", func(s: LobbySetup) -> String: return GameSettings.refs_shown(s.rules[1])),
-		shows.call("Offside", "offside", func(s: LobbySetup) -> String: return "On" if s.rules[2] else "Off"),
-		shows.call("Icing", "icing", func(s: LobbySetup) -> String: return "On" if s.rules[3] else "Off"),
-		shows.call("Level", "level", func(s: LobbySetup) -> String: return GameSettings.LEVEL_NAMES[s.level])]
-	rows[-1].usable = func() -> bool: return _online == null or _online.setup() == null or _online.setup().mode == Link.Mode.COOP
-	_style_row = rows[3]
-	_rules_list = _list(Page.RULES, "Match settings", rows, "Leave")
-	_rules_list.watching = true
-	_rules_list.finished.connect(func() -> void: go_back())
-
-
-func _list(page: Page, title: String, rows: Array[MenuList.Row], last_words: String, value_wide: float = MenuList.VALUE) -> MenuList:
-	var list := MenuList.new()
+## A screen of settings. With presets it needs to know whose.
+func _list(page: Page, title: String, sections: Array[SettingsPage.Section], next_words: String = "", presets: GameSettings = null) -> SettingsPage:
+	var list := SettingsPage.new()
 	_fill(page, list)
-	list.build(title, rows, last_words, value_wide)
+	list.build(title, sections, next_words)
+	if presets != null:
+		list.add_presets(presets, _changed)
+		list.name_keys()
 	list.back_pressed.connect(_click_back)
 	list.clicked.connect(func() -> void: clicked.emit())
 	return list
 
 
-func _open_settings(line: int = 0) -> void:
+func _open_settings() -> void:
 	_show(Page.SETTINGS)
-	_settings_list.open(line)
+	_settings_list.open()
+
+
+func _reopen_settings() -> void:
+	_show(Page.SETTINGS)
+	_settings_list.reopen()
 
 
 # ---- the season ----
@@ -678,21 +679,16 @@ func _build_season() -> void:
 	_season.new_pressed.connect(_open_new_season)
 	_season.rules_pressed.connect(func() -> void:
 		_show(Page.SEASON_RULES)
-		_season_rules.open(0))
+		_season_rules.open())
 	var lengths: PackedInt32Array = (load("res://tuning/season.tres") as SeasonTuning).lengths
 	_new_club = settings.team
 	_new_length = lengths[0]
-	_season_team = MenuList.Row.new("Team", _rink_of(_new_club), "", func() -> String: return League.club(_new_club).nickname, Callable())
-	_season_team.turn = func(way: int) -> void:
-		_new_club = League.next(_new_club, way)
-		_season_team.picture = _rink_of(_new_club)
-		_tell_about(_season_team)
-		_new_season.open(0)
-	var games := MenuList.Row.new("Games", "crowd", "The top 16 teams then play for the cup, best of 3.",
-		func() -> String: return str(_new_length), func(way: int) -> void:
-			_new_length = lengths[posmod(lengths.find(_new_length) + way, lengths.size())]
-			_new_season.refresh())
-	_new_season = _list(Page.NEW_SEASON, "New season", [_season_team, games] as Array[MenuList.Row], "Start", NAME_WIDE)
+	_season_team = SettingsPage.Row.choice("Team", _rink_of(_new_club), "", func() -> int: return _new_club, func(to: int) -> void:
+		_new_club = to
+		_tell_about(_season_team), settings.team, range(League.size()).map(func(which: int) -> String: return League.club(which).nickname))
+	var games := SettingsPage.Row.choice("Games", "crowd", "The top 16 teams then play for the cup, best of 3.",
+		func() -> int: return lengths.find(_new_length), func(to: int) -> void: _new_length = lengths[to], 0, Array(lengths))
+	_new_season = _list(Page.NEW_SEASON, "New season", [SettingsPage.Section.new("Season", [_season_team, games])], "Start")
 	_new_season.finished.connect(func() -> void:
 		season = Season.begin(_new_club, _new_length, int(Time.get_unix_time_from_system()))
 		season.write()
@@ -703,8 +699,9 @@ static func _rink_of(club: int) -> String:
 	return TeamSelect.rink_picture(club).get_file().get_basename()
 
 
-func _tell_about(row: MenuList.Row) -> void:
+func _tell_about(row: SettingsPage.Row) -> void:
 	var kit: TeamData = League.club(_new_club)
+	row.picture = _rink_of(_new_club)
 	row.help = "Overall %d. Offense %d, defense %d, goalie %d." % kit.shown_ratings()
 	if season != null and not season.is_over():
 		row.help += " Starting ends the season you are in."
@@ -724,7 +721,7 @@ func open_season() -> void:
 func _open_new_season() -> void:
 	_show(Page.NEW_SEASON)
 	_tell_about(_season_team)
-	_new_season.open(0)
+	_new_season.open()
 
 
 # ---- the career ----
@@ -741,7 +738,7 @@ func _build_pro() -> void:
 	_pro.new_pressed.connect(_open_new_pro)
 	_pro.rules_pressed.connect(func() -> void:
 		_show(Page.PRO_RULES)
-		_pro_rules.open(0))
+		_pro_rules.open())
 	_pro_creator = ProCreator.new()
 	_fill(Page.NEW_PRO, _pro_creator)
 	_pro_creator.build(_men)
@@ -913,7 +910,7 @@ func open_join() -> void:
 ## The host's second step: the rules.
 func open_shared() -> void:
 	_show(Page.SHARED)
-	_shared_list.open(0)
+	_shared_list.open()
 	_let_friend_pick(false)
 
 
@@ -1047,8 +1044,8 @@ func show_online(online: Online) -> void:
 	if not visible:
 		return
 	if online.join != null and online.setup() != null:
-		_style_row.help = GameSettings.slider_words(online.setup().rules)
-	var in_lobby: bool = _page in [Page.SHARED, Page.RULES] or _page == Page.SLIDERS and _before_sliders == Page.SHARED or _page == Page.TEAMS and _shared
+		_hear_rules(online.setup())
+	var in_lobby: bool = _page in [Page.SHARED, Page.RULES] or _page == Page.TEAMS and _shared
 	if in_lobby and not together:
 		_show(Page.HOST if hosting else Page.JOIN)
 		_let_friend_pick(false)
@@ -1056,7 +1053,7 @@ func show_online(online: Online) -> void:
 		open_lobby()
 	elif online.join != null and known and online.setup() != null and not online.setup().teams_open and (_page == Page.JOIN or in_lobby and _page != Page.RULES):
 		_show(Page.RULES)
-		_rules_list.open(0)
+		_rules_list.open()
 	elif _page == Page.RULES:
 		_rules_list.refresh()
 	elif _page == Page.TEAMS and _shared:
@@ -1064,33 +1061,15 @@ func show_online(online: Online) -> void:
 		_teams.refresh()
 
 
+## So the friends' screen shows what the host has.
+func _hear_rules(setup: LobbySetup) -> void:
+	mode = setup.mode
+	_his.level = setup.level
+	_his.minutes = setup.minutes
+	_his.take_rules(setup.rules)
+
+
 # ---- pieces ----
-
-func _next_players(way: int = 1) -> void:
-	settings.players = posmod(settings.players + way, GameSettings.PLAYERS.size())
-	_changed()
-
-
-func _next_offside(_way: int = 1) -> void:
-	settings.offside[_size()] = not settings.offside[_size()]
-	_changed()
-
-
-func _next_icing(_way: int = 1) -> void:
-	settings.icing[_size()] = not settings.icing[_size()]
-	_changed()
-
-
-func _next_level(way: int = 1) -> void:
-	settings.level = posmod(settings.level + way, GameSettings.LEVELS.size())
-	_changed()
-
-
-func _next_minutes(way: int = 1) -> void:
-	var at: int = GameSettings.MINUTES.find(settings.minutes)
-	settings.minutes = GameSettings.MINUTES[posmod(at + way, GameSettings.MINUTES.size())]
-	_changed()
-
 
 ## The two teams side by side. The period break uses it too.
 static func stats_table(parent: Control, at: Vector2, sim: MatchSim, stats: MatchStats, title: String) -> void:
@@ -1134,6 +1113,6 @@ func refresh() -> void:
 
 
 func _refresh() -> void:
-	for list: MenuList in [_match_list, _season_rules, _pro_rules, _shared_list, _rules_list, _settings_list, _slider_list]:
+	for list: SettingsPage in [_match_list, _season_rules, _pro_rules, _shared_list, _rules_list, _settings_list]:
 		list.refresh()
 	_cellies.refresh()

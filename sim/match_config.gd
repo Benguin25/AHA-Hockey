@@ -2,6 +2,8 @@ class_name MatchConfig
 extends Resource
 ## Who is on the ice. Team size is data: nothing else may assume a number.
 
+enum LateHits { FREE, HUGE, ALL }
+
 @export var skaters_team_0: int
 @export var skaters_team_1: int
 ## Gap between skaters lined up on the same team at the start.
@@ -36,6 +38,12 @@ extends Resource
 @export_range(0, 1, 0.05) var ref_strictness: float
 ## A team never has fewer skaters than this. More penalties than that wait their turn.
 @export var min_skaters: int
+## Seconds a minor lasts. 0 is a share of the period instead.
+@export var penalty_seconds: float
+## Shooting it straight over the glass from your own zone is a penalty.
+@export var glass_penalty: bool
+## Hitting somebody after the whistle: never a penalty, only a really big hit, or always.
+@export var late_hits: LateHits = LateHits.HUGE
 ## Skaters each in overtime. 0 keeps everyone on.
 @export var overtime_skaters: int
 ## Shots each before sudden death. 0 leaves a tie a tie.

@@ -2,64 +2,85 @@ extends TestCase
 ## The lists of settings.
 
 
+static func _page(rows: Array[SettingsPage.Row], next: String = "") -> SettingsPage:
+	var page := SettingsPage.new()
+	page.build("Test", [SettingsPage.Section.new("One", rows), SettingsPage.Section.new("Two", [rows[0]])], next)
+	return page
+
+
 ## Each arrow beside a setting goes its own way, however often it is clicked.
 func test_list_arrows_go_both_ways() -> void:
 	var at: Array[int] = [3]
-	var words: Array[String] = ["Low", "Medium", "High", "Fullscreen"]
-	var row := MenuList.Row.new("Test", "sound", "",
-		func() -> String: return words[at[0]], func(way: int) -> void: at[0] = posmod(at[0] + way, words.size()))
-	var list := MenuList.new()
-	list.build("Test", [row, row] as Array[MenuList.Row], "Back")
-	list.line = 1
-	list.refresh()
-	var place: Vector2 = list._arrow_buttons[0].position
-	for want: int in [2, 1, 0]:
-		list._arrow_buttons[0].pressed.emit()
-		list.refresh()
+	var row: SettingsPage.Row = SettingsPage.Row.choice("Test", "sound", "", func() -> int: return at[0], func(to: int) -> void: at[0] = to, 0,
+		["Low", "Medium", "High", "Fullscreen"])
+	var page: SettingsPage = _page([row, row], "Start")
+	page.line = 1
+	page.refresh()
+	var arrows: Array[Button] = page._lines[1].arrow_buttons
+	var place: Vector2 = arrows[0].position
+	for want: int in [2, 1, 0, 3]:
+		arrows[0].pressed.emit()
 		check(at[0] == want, "back went to %d instead of %d" % [at[0], want])
-		check(list._arrow_buttons[0].position == place, "the back arrow moved")
-	list._arrow_buttons[1].pressed.emit()
-	check(at[0] == 1, "forward went to %d" % at[0])
-	list.line = 2
-	list.refresh()
-	check(not list._arrow_buttons[0].visible, "an arrow is left over on the last line")
-	list.free()
+		check(arrows[0].position == place, "the back arrow moved")
+	arrows[1].pressed.emit()
+	check(at[0] == 0, "forward went to %d" % at[0])
+	page.steer(Vector2i.DOWN)
+	check(page.line == 2, "the button that goes on is out of reach")
+	page.change(1)
+	check(page.section == 1 and page.line == 0, "the other section")
+	page.free()
 
 
 func test_a_row_that_does_not_count_is_greyed_out_and_skipped() -> void:
 	var on: Array[bool] = [false]
-	var turned: Array[int] = [0]
-	var rows: Array[MenuList.Row] = []
+	var rows: Array[SettingsPage.Row] = []
 	for i: int in 3:
-		rows.append(MenuList.Row.new("Test", "sound", "", func() -> String: return "Yes", func(way: int) -> void: turned[0] += way))
+		rows.append(SettingsPage.Row.choice("Test", "sound", "", func() -> int: return 0, func(_to: int) -> void: pass, 0, ["Yes", "No"]))
 	rows[1].usable = func() -> bool: return on[0]
-	var list := MenuList.new()
-	list.build("Test", rows, "Back")
-	list.refresh()
-	check(list._names[1].modulate == MenuList.OFF and list._names[2].modulate != MenuList.OFF, "the wrong row is grey")
-	list.steer(Vector2i.DOWN)
-	check(list.line == 2, "went to %d" % list.line)
-	list.steer(Vector2i.UP)
-	check(list.line == 0, "back at %d" % list.line)
+	var page: SettingsPage = _page(rows)
+	page.refresh()
+	check(page._lines[1].words.get_theme_color("font_color") == SettingsPage.OFF, "the wrong row is grey")
+	page.steer(Vector2i.DOWN)
+	check(page.line == 2, "went to %d" % page.line)
+	page.steer(Vector2i.UP)
+	check(page.line == 0, "back at %d" % page.line)
 	on[0] = true
-	list.steer(Vector2i.DOWN)
-	check(list.line == 1, "still skipped")
-	list.free()
+	page.steer(Vector2i.DOWN)
+	check(page.line == 1, "still skipped")
+	page.free()
 
 
-func test_a_slider_goes_from_0_to_100_and_stops_there() -> void:
+func test_a_slider_stops_at_both_ends_and_goes_back_to_normal() -> void:
 	var settings := GameSettings.new()
-	var page := SliderPage.new()
-	page.build_for(settings)
-	page.line = 1
+	var page: SettingsPage = _page([SettingsPage.Row.slider("Test", "sound", "", func() -> int: return settings.picks[0], func(to: int) -> void: settings.set_slider(0, to), 50)])
 	for i: int in 30:
 		page.steer(Vector2i.RIGHT)
 	check(settings.picks[0] == 100, "went to %d" % settings.picks[0])
 	for i: int in 30:
 		page.steer(Vector2i.LEFT)
-	page.refresh()
-	check(settings.picks[0] == 0 and page._values[1].text == "0", "went to %d" % settings.picks[0])
-	page.line = page._sliders.size()
+	check(settings.picks[0] == 0 and page._lines[0].value.text == "0", "went to %d" % settings.picks[0])
+	page.reset()
+	check(settings.picks[0] == 50, "reset to %d" % settings.picks[0])
+	page.free()
+
+
+## Up from the first line are the presets, and one can be saved with a name.
+func test_saving_a_preset_on_the_screen() -> void:
+	var settings := GameSettings.new()
+	var page: SettingsPage = _page([SettingsPage.Row.slider("Test", "sound", "", func() -> int: return settings.picks[0], func(to: int) -> void: settings.set_slider(0, to), 50)], "Start")
+	page.add_presets(settings, func() -> void: pass)
 	page.steer(Vector2i.RIGHT)
-	check(settings.refs == 55, "penalties went to %d" % settings.refs)
+	page.steer(Vector2i.UP)
+	check(page.line == SettingsPage.PRESET and page._preset.text == "Custom", "not on the presets: %d" % page.line)
+	page.accept()
+	check(page._box.visible, "nobody asked for a name")
+	page._box._field.text = "Arcade"
+	page._box._save()
+	check(page._box.visible and settings.saved.is_empty(), "Arcade was written over")
+	page._box._field.text = "Goon Hockey"
+	page._box._save()
+	check(not page._box.visible and page._preset.text == "Goon Hockey", "it is called " + page._preset.text)
+	page.accept()
+	page._box.removed.emit()
+	check(settings.saved.is_empty() and page._preset.text == "Custom", "it is still there")
 	page.free()

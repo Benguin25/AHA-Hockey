@@ -36,6 +36,8 @@ var config: MatchConfig
 var phase: Phase = Phase.PLAY
 ## Seconds until play restarts after a goal or whistle. 0 during play.
 var dead_timer: float = 0.0
+## Seconds they can still hit each other after the whistle.
+var late_left: float = 0.0
 ## 1 to config.periods. Overtime is one more than that.
 var period: int = 1
 ## Seconds left in the period.
@@ -354,7 +356,7 @@ func _separate_skaters() -> void:
 					for s: SkaterState in [a, b]:
 						if s not in moved:
 							moved.append(s)
-				if turn == 0 and closing > 0.0 and a.team != b.team and phase == Phase.PLAY:
+				if turn == 0 and closing > 0.0 and a.team != b.team and (phase == Phase.PLAY or late_left > 0.0):
 					Contact.collide(self, a, b, closing)
 		if not touching:
 			break
@@ -444,6 +446,7 @@ func _wait_for_restart(inputs: Array[SkaterInput]) -> void:
 		s.pass_charge = 0.0
 		s.saucer_charge = 0.0
 	dead_timer -= DT
+	late_left = maxf(late_left - DT, 0.0)
 	if fight != null:
 		dead_timer = maxf(dead_timer, tuning.fight_hold + mend_time() + Carry.time(self))
 		fight.wait_for_answers(self, inputs)
@@ -574,6 +577,7 @@ func _end_solo(scored: bool) -> void:
 
 func _stop_play(seconds: float, spot: Vector2) -> void:
 	phase = Phase.DEAD
+	late_left = 0.0
 	dead_timer = seconds if ref.delayed.is_empty() else maxf(seconds, tuning.penalty_pause)
 	Carry.at_stop(self)
 	# Two men put a new pane in before anyone lines up, and whoever is hurt is helped off before that.
@@ -615,7 +619,14 @@ func blow(seconds: float, spot: Vector2, why: String = "") -> void:
 		release_puck(skaters[puck.carrier])
 	emit(SimEvent.WHISTLE, puck.pos, -1, 0.0, why)
 	_stop_play(seconds, spot)
+	_allow_late_hits()
 	Fight.maybe_offer(self)
+
+
+## Not while somebody is hurt or the glass is out, and nobody ends up over the boards.
+func _allow_late_hits() -> void:
+	if config.periods > 0 and solo == null and not glass_out and Carry.time(self) == 0.0:
+		late_left = tuning.late_hit_time
 
 
 ## 10 to 1 in the last ten seconds of a period while the clock runs, or else 0.
@@ -634,6 +645,7 @@ func _run_clock() -> void:
 		if puck.carrier != PuckState.NOBODY:
 			release_puck(skaters[puck.carrier])
 		_stop_play(tuning.period_pause, Vector2.ZERO)
+		_allow_late_hits()
 		emit(SimEvent.PERIOD_END, puck.pos, -1, float(period))
 
 
@@ -1158,6 +1170,7 @@ func _catch(g: GoalieState) -> void:
 ## Down on top of it, and the whistle goes.
 func cover(g: GoalieState) -> void:
 	_stop_play(tuning.freeze_pause, rink.nearest_dot(Vector2(g.pos.x if absf(g.pos.x) > 0.05 else 0.1, g.pos.y)))
+	_allow_late_hits()
 	emit(SimEvent.FREEZE, puck.pos, -1, 0.0, "", g.team)
 	Fight.maybe_offer(self)
 
