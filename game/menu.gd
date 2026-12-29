@@ -35,6 +35,8 @@ signal online_closed
 ## LOBBY is where everybody in an online game meets. SHARED is the match settings of a game with a friend, and RULES is where the
 ## friend watches the host set them. TEAMS is for both.
 enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, LOBBY, JOIN, SHARED, RULES, PERIOD, PLAYERS, CREATOR, SEASON, NEW_SEASON, SEASON_RULES, PRO, NEW_PRO, PRO_RULES, CREDITS, CELLIES, KINDS }
+## The shoulder buttons, or Q and E, turn something here. On every SettingsPage too.
+const TURNED: Array[Page] = [Page.TEAMS, Page.NEW_PRO, Page.PRO, Page.SEASON, Page.PLAYERS]
 ## Playing alone, or which end of an online game this is.
 enum Role { ALONE, HOST, FRIEND }
 
@@ -377,15 +379,18 @@ func _take_pad(event: InputEvent) -> bool:
 			if _page == Page.LOBBY:
 				_lobby.ask_name()
 				return true
+			if _page in [Page.PLAYERS, Page.CREATOR]:
+				_screens[_page].call(&"press_triangle")
+				return true
 		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
-			if _page in [Page.TEAMS, Page.NEW_PRO, Page.PRO] or _screens[_page] is SettingsPage:
+			if _page in TURNED or _screens[_page] is SettingsPage:
 				_screens[_page].call(&"change", 1 if button.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1)
 			elif _page == Page.LOBBY and button.button_index == JOY_BUTTON_RIGHT_SHOULDER:
 				_lobby.paste_code()
 			return true
 		JOY_BUTTON_X:
-			if _page == Page.TEAMS:
-				_teams.press_square()
+			if _page in [Page.TEAMS, Page.CREATOR]:
+				_screens[_page].call(&"press_square")
 			elif _page == Page.LOBBY:
 				_lobby.copy()
 			elif _screens[_page] is SettingsPage:
@@ -417,6 +422,7 @@ func name_keys() -> void:
 	_pro.name_keys()
 	_pro_creator.name_keys()
 	_creator.name_keys()
+	_roster.name_keys()
 	_period.name_keys()
 	_join.name_keys()
 	_lobby.name_keys()
@@ -466,12 +472,17 @@ func _input(event: InputEvent) -> void:
 			_teams.press_square()
 		get_viewport().set_input_as_handled()
 		return
+	if _page in [Page.PLAYERS, Page.CREATOR] and (key.physical_keycode == KEY_N or key.physical_keycode == KEY_R and _page == Page.CREATOR):
+		if not key.echo:
+			_screens[_page].call(&"press_triangle" if key.physical_keycode == KEY_N else &"press_square")
+		get_viewport().set_input_as_handled()
+		return
 	if _screens[_page] is SettingsPage and key.physical_keycode == KEY_R:
 		if not key.echo:
 			(_screens[_page] as SettingsPage).reset()
 		get_viewport().set_input_as_handled()
 		return
-	if (_page in [Page.TEAMS, Page.NEW_PRO, Page.PRO] or _screens[_page] is SettingsPage) and key.physical_keycode in [KEY_Q, KEY_E]:
+	if (_page in TURNED or _screens[_page] is SettingsPage) and key.physical_keycode in [KEY_Q, KEY_E]:
 		_screens[_page].call(&"change", 1 if key.physical_keycode == KEY_E else -1)
 		get_viewport().set_input_as_handled()
 		return

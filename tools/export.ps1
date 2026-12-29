@@ -8,13 +8,13 @@ param([string]$Name = "AHAHockey")
 $template = Join-Path $Project ".tools\windows_release_x86_64.exe"
 if (-not (Test-Path $template)) {
     $base = "https://github.com/godotengine/godot/releases/download/4.8-stable"
-    $name = "Godot_v4.8-stable_export_templates.tpz"
-    $pack = Join-Path $Project ".tools\$name"
+    $packed = "Godot_v4.8-stable_export_templates.tpz"
+    $pack = Join-Path $Project ".tools\$packed"
     New-Item -ItemType Directory -Force (Split-Path $pack) | Out-Null
     Write-Output "Downloading Godot export templates (1.35 GB)..."
-    curl.exe -fL -o $pack "$base/$name"
+    curl.exe -fL -o $pack "$base/$packed"
     if ($LASTEXITCODE -ne 0) { throw "Download failed" }
-    $sums = (curl.exe -fsSL "$base/SHA512-SUMS.txt") -match "  $([regex]::Escape($name))$"
+    $sums = (curl.exe -fsSL "$base/SHA512-SUMS.txt") -match "  $([regex]::Escape($packed))$"
     if ((Get-FileHash $pack -Algorithm SHA512).Hash -ne ($sums[0] -split " ")[0]) {
         Remove-Item $pack
         throw "Template download does not match Godot's checksum"

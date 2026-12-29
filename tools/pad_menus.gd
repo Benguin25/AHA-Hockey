@@ -108,6 +108,25 @@ func _walk() -> void:
 	_check(found.size() == Celly.COUNT + 1, "cellies and Back: %d of %d" % [found.size(), Celly.COUNT + 1])
 	_menu._result._ring.open(_menu._result._again)
 	_ring("result", _menu._result._ring)
+	_menu._open_players()
+	var roster: RosterPage = _menu._roster
+	found = _reach(func(way: Vector2i) -> void:
+		if way.x == 0:
+			roster.steer(way), func() -> int: return roster.line, func(to: int) -> void: roster.line = to)
+	_check(found.size() == roster._cells.size() + roster._goalies.size(), "players: %d men" % found.size())
+	var club: int = roster.which
+	await _press(JOY_BUTTON_DPAD_RIGHT)
+	_check(roster.which == League.next(club, 1) and roster.line == 0, "right is the next team")
+	await _press(JOY_BUTTON_DPAD_LEFT)
+	_check(roster.which == club, "left is the one before")
+	await _press(JOY_BUTTON_RIGHT_SHOULDER)
+	_check(roster.which == League.next(club, 1), "so is the shoulder button")
+	await _press(JOY_BUTTON_DPAD_DOWN)
+	await _press(JOY_BUTTON_DPAD_DOWN)
+	_check(roster.line == 2 and roster.which == League.next(club, 1), "down is the next man")
+	await _shot("players")
+	await _press(JOY_BUTTON_Y)
+	_check(_menu._page == Menu.Page.CREATOR, "Triangle makes a player")
 	var creator: CreatorPage = _menu._creator
 	for made: int in [0, 1, GameSettings.MOST_MADE]:
 		_menu.settings.made.clear()
@@ -136,6 +155,14 @@ func _walk() -> void:
 			creator._next()
 			var men: Array[CreatedPlayer] = _menu.settings.made
 			_check(men.size() == 2 and men[1].face == 4 and men[1].skills[Skills.Skater.CHECKING] == 87, "clicking picks a face and a style, passing over one does not")
+			await _press(JOY_BUTTON_X)
+			_check(_menu.settings.starring == -1, "Square takes him out of the lineup")
+			await _press(JOY_BUTTON_X)
+			_check(_menu.settings.starring == 1, "and puts him in")
+			await _shot("your_players")
+			await _press(JOY_BUTTON_Y)
+			_check(creator.mode == CreatorPage.Mode.STEPS, "Triangle makes another")
+			creator.go_back()
 			creator.who = 0
 			creator._open_him()
 			creator._delete()
@@ -236,6 +263,9 @@ func _season() -> void:
 			if page._views[view].visible:
 				page._views[view].pressed.emit()
 				_ring("season, %d played, view %d" % [played, view], page._ring)
+	_menu._season.view = SeasonPage.View.CALENDAR
+	await _press(JOY_BUTTON_RIGHT_SHOULDER)
+	_check(_menu._season.view == SeasonPage.View.TABLE, "the shoulder buttons turn the season's pages")
 	await _shot("season")
 
 

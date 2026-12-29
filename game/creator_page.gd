@@ -468,6 +468,11 @@ func name_keys() -> void:
 	if mode != Mode.LIST:
 		x = UiKit.hint(_foot, FOOT, x, "\u2190 \u2192", "Change")
 	x = UiKit.hint(_foot, FOOT, x, Pad.name_of(Pad.ACCEPT) if Pad.on else "Enter", "Pick" if mode != Mode.LIST else "New player" if him() == null else "Edit")
+	if mode != Mode.STEPS:
+		if him() != null:
+			x = UiKit.hint(_foot, FOOT, x, Pad.name_of(JOY_BUTTON_X) if Pad.on else "R", "Out of lineup" if who == settings.starring else "Into lineup", press_square)
+		if settings.made.size() < GameSettings.MOST_MADE:
+			x = UiKit.hint(_foot, FOOT, x, Pad.name_of(JOY_BUTTON_Y) if Pad.on else "N", "New player", press_triangle)
 	UiKit.hint(_foot, FOOT, x, Pad.back_name(), "Back", func() -> void: back_pressed.emit())
 
 
@@ -477,6 +482,7 @@ func _tell() -> void:
 	if mode == Mode.EDIT:
 		changed.emit()
 		_redraw_list()
+		name_keys()
 	refresh()
 
 
@@ -493,6 +499,27 @@ func _open_him() -> void:
 		_begin()
 	else:
 		_go_mode(Mode.EDIT)
+
+
+## Somebody new, from anywhere but the middle of making one.
+func press_triangle() -> void:
+	if mode != Mode.STEPS and settings.made.size() < GameSettings.MOST_MADE:
+		_stop_typing()
+		clicked.emit()
+		_begin()
+
+
+## In or out of your lineup, without opening him.
+func press_square() -> void:
+	if mode == Mode.STEPS or him() == null:
+		return
+	_stop_typing()
+	settings.starring = -1 if who == settings.starring else who
+	clicked.emit()
+	changed.emit()
+	_redraw_list()
+	name_keys()
+	refresh()
 
 
 func _next() -> void:

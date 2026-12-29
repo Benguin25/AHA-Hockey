@@ -141,6 +141,15 @@ func _look_ahead() -> void:
 	_month = int(date["year"]) * 12 + int(date["month"]) - 1
 
 
+## The shoulder buttons, or Q and E.
+func change(way: int) -> void:
+	if _show.visible:
+		return
+	view = posmod(view + way, VIEWS.size() if season.in_playoffs() else VIEWS.size() - 1) as View
+	UiKit.tick()
+	refresh()
+
+
 func _show_view(which: View) -> void:
 	view = which
 	refresh()

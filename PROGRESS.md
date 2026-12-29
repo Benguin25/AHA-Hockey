@@ -39,9 +39,15 @@
 - **Ben's list after 0.30 (one replay per stoppage, sprint only while held, one team screen, button pictures, saucer by holding, faster countdown):** version 0.31.0, protocol 27. See below. Waiting for Ben to play it.
 - **Up to four people on one PC (Ben's ask):** version 0.32.0, protocol 27. See below. Waiting for Ben to play it.
 - **Controller colours in the middle of team select, hits always right stick up (Ben's asks):** version 0.32.1, protocol 27. See below. Waiting for Ben to play it.
-- **The big overnight list after 0.32 (modes, lobby, replay room, settings, Be a Pro, knockouts):** version 0.33.2, protocol 31. See below. Waiting to be played.
+- **The big overnight list after 0.32 (modes, lobby, replay room, settings, Be a Pro, knockouts):** version 0.33.3, protocol 31. See below. Waiting to be played.
 - **Steam or Epic:** Ben would probably sell it, but that is for later. The names and the numbers taken from real players would be a legal risk then. He said to leave both as they are for now. What it takes is in `STEAM.md`.
 - **Order from here:** Ben's feedback, the two-house test for 5.
+
+## Version 0.33.3: controller menus, build.bat
+
+**Players page (Ben's call):** left and right (or the shoulder buttons) change the team, up and down go through the men, Triangle (N) makes a player. **Your players:** Square (R) puts him in or out of the lineup, Triangle (N) makes another. **Season:** the shoulder buttons (Q and E) turn Calendar, Table and Playoffs, as in Be a Pro.
+
+**`build.bat`** gets the newest version, builds `build\AHAHockey.exe` and opens its folder. `play.bat` never touched that file. Tried here with a stand-in for Godot, **not on Windows**. Fixed on the way: right after downloading Godot's template, `tools/export.ps1` gave the file the wrong name.
 
 ## Versions 0.33.1 and 0.33.2: right stick, menu pictures, replays, skipping, your players
 
@@ -908,7 +914,7 @@ Measured, Pro vs Pro, 40 games of 3-on-3: 3.4 goals per team, 78.6% saves (near 
 | The stretcher in two real copies online | `tools/stops_check.sh online none 100 hurt` |
 | Film strips of a knockout and the stretcher, and pictures of the glass crew | `tools/draw.sh res://tools/carry_look.tscn dropped` (or `knockout`, `stretcher`, `walk`, `stumble`), `tools/crew_look.tscn` |
 | Time replays in two real copies online, no window (Linux) | `tools/stops_check.sh online none` (or `one`, `both` for who skips) |
-| Build `build\AHAHockey.exe` | `powershell -ExecutionPolicy Bypass -File tools\export.ps1` |
+| Build `build\AHAHockey.exe` from the newest version | double-click `build.bat` (without the update: `powershell -ExecutionPolicy Bypass -File tools\export.ps1`) |
 | Look screenshots with close-ups, plus drawing speed | `godot --path . --windowed --resolution 1920x1080 res://tools/look.tscn -- name 3` |
 | Turn the Mixamo files into game files (needs `assets/private/mixamo`, see `ASSETS.md`) | `bash tools/bake_mocap.sh` |
 | See any captured clip as a film strip | `godot --path . --windowed --resolution 1280x720 res://tools/mocap_sheet.tscn` |
