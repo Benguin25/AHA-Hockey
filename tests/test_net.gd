@@ -53,6 +53,9 @@ func test_invite_survives_copying_and_catches_mistakes() -> void:
 	check(b != null, "a good invite was refused")
 	if b != null:
 		check(b.addresses == a.addresses and b.port == a.port and b.code == a.code, "the invite changed on the way")
+	for message: String in ["yo here's my code: %s, hop on" % words, "\"%s\"" % words, "AHA- is mine\n%s\nsent from my phone" % words]:
+		var c: Invite = Invite.from_text(message)
+		check(c != null and c.code == a.code and c.addresses == a.addresses, "no code found in: " + message)
 	for wrong: String in ["", "hello", words.left(-3), words.left(12) + "7" + words.substr(13), words + "AAAA", "AHA-"]:
 		if wrong != words:
 			check(Invite.from_text(wrong) == null, "accepted a broken invite: " + wrong)

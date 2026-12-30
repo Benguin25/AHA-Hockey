@@ -114,9 +114,8 @@ func _build_side(stage: Control) -> void:
 	_list.build(Rect2(0, 92, SIDE.size.x, ROWS * FriendList.HIGH + 40), ROWS)
 	_list.pointed.connect(func(row: int) -> void: _go_to(row + 1))
 	_list.pressed.connect(func(who: Friend) -> void: friend_pressed.emit(who))
-	_none = UiKit.placed(_side, "Nobody here yet.\nPlay with somebody once and they stay on this list.", 32, Rect2(40, 250, 400, 200), UiKit.SOFT)
-	_none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiKit.placed(_side, "Somebody new?\nSend your code, or paste theirs.", 30, Rect2(28, 736, 424, 90), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
+	_none = UiKit.paragraph(_side, "Nobody here yet.\nPlay with a friend once, and after that you invite them from here.", 32, Rect2(40, 250, 400, 200), UiKit.SOFT)
+	UiKit.placed(_side, "First time with a friend? Send them\nyour code, or paste theirs. Same thing.", 30, Rect2(28, 736, 424, 90), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
 	_copy = UiKit.pill(_side, "Copy my code", 34, Rect2(24, 836, 210, 76), BUTTON, Color.WHITE, 8)
 	_copy.pressed.connect(copy)
 	_making = Spinner.put(_side, Vector2(56, 874), 40)

@@ -69,6 +69,15 @@ static func placed(parent: Node, words: String, size: int, box: Rect2, colour :=
 	return label
 
 
+## The same over several lines. A label that gets its words first grows to one long line.
+static func paragraph(parent: Node, words: String, size: int, box: Rect2, colour := Color.WHITE, face: String = BOLD,
+		align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER) -> Label:
+	var label: Label = placed(parent, "", size, box, colour, face, align)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.text = words
+	return label
+
+
 static func plate(parent: Node, box: Rect2, colour: Color, slant: float = SLANT) -> Panel:
 	var node := Panel.new()
 	node.position = box.position

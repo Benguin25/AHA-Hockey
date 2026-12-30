@@ -213,8 +213,7 @@ func _build_bench(night: ProNight, seat: ProSeat, sim: MatchSim, size: Vector2) 
 	UiKit.placed(_bench, "IN THE TRAINER'S ROOM" if hurt else "ON THE BENCH", 50, Rect2(36, 12, 420, 60), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
 	UiKit.placed(_bench, ProNight.letter(night.grade(), t), 88, Rect2(PANEL_WIDE - 150, 4, 130, 90), UiKit.GOLD, UiKit.HEAVY)
 	var words: String = "\"Go sit down. You're done for tonight.\"" if hurt else "\"%s\"" % night.coach_words(_visits)
-	var said: Label = UiKit.placed(_bench, words, 32, Rect2(36, 84, PANEL_WIDE - 190, 84), UiKit.SOFT, UiKit.LIGHT, HORIZONTAL_ALIGNMENT_LEFT)
-	said.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var said: Label = UiKit.paragraph(_bench, words, 32, Rect2(36, 84, PANEL_WIDE - 190, 84), UiKit.SOFT, UiKit.LIGHT, HORIZONTAL_ALIGNMENT_LEFT)
 	for i: int in ProNight.PARTS.size():
 		var y: float = 180.0 + i * 50.0
 		var value: float = night.grade_of(i as ProNight.Part)

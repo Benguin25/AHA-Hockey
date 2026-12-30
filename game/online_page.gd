@@ -59,8 +59,7 @@ func build() -> void:
 	_list.build(Rect2(1190, 270, 663, ROWS * FriendList.HIGH + 40), ROWS)
 	_list.pointed.connect(_point_at_friend)
 	_list.pressed.connect(func(who: Friend) -> void: friend_pressed.emit(who))
-	_none = UiKit.placed(stage, "Nobody here yet.\nPlay with somebody once and they stay on this list.", 34, Rect2(1230, 400, 583, 160), UiKit.SOFT)
-	_none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_none = UiKit.paragraph(stage, "Nobody here yet.\nPlay with a friend once, and after that you invite them from here.", 34, Rect2(1230, 400, 583, 160), UiKit.SOFT)
 	UiKit.placed(stage, "Whoever you play with once is saved here.", 28, Rect2(1218, 908, 607, 44), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
 	UiKit.plate(stage, Rect2(-2000, FOOT, 6000, 400), Color(0.03, 0.045, 0.08, 0.94), 0.0)
 	_foot = Control.new()
@@ -101,7 +100,7 @@ func refresh(online: Online, player_name: String, copied: bool) -> void:
 	_online = online
 	_name.text = player_name if player_name != GameSettings.NO_NAME else "Pick one"
 	var wrong: bool = online.failed and online.status != ""
-	_help.text = online.status if wrong else "Join with a friend's code"
+	_help.text = online.status if wrong else "First time with a friend? Paste their code, or send them yours."
 	_help.modulate = Color(1.0, 0.62, 0.55) if wrong else Color.WHITE
 	UiKit.shrink(_help, 1022, 34)
 	var phone: Phone = online.phone

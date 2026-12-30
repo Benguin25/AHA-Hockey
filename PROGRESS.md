@@ -40,7 +40,7 @@
 - **Up to four people on one PC (Ben's ask):** version 0.32.0, protocol 27. See below. Waiting for Ben to play it.
 - **Controller colours in the middle of team select, hits always right stick up (Ben's asks):** version 0.32.1, protocol 27. See below. Waiting for Ben to play it.
 - **The big overnight list after 0.32 (modes, lobby, replay room, settings, Be a Pro, knockouts):** version 0.35.0, protocol 33. See below. Waiting to be played.
-- **One code, friends and invites (Ben picked the mockups):** version 0.36.0, protocol 34. See below. Waiting to be played.
+- **One code, friends and invites (Ben picked the mockups):** version 0.36.1, protocol 34. See below. Waiting to be played.
 - **Steam or Epic:** Ben would probably sell it, but that is for later. The names and the numbers taken from real players would be a legal risk then. He said to leave both as they are for now. What it takes is in `STEAM.md`.
 - **Order from here:** Ben's feedback, the two-house test for 5.
 
@@ -55,6 +55,7 @@ Ben picked this from mockups. Protocol 34, so everybody needs the new file. Code
 - **Friends** are saved after one game together, in `user://friends.cfg` on that PC only. It holds home addresses, so it must never be committed. Only host and guest become friends, not two guests of the same host: that would pass on addresses without asking. Two presses of X remove one, and he stays out until you use his code again.
 - **Seen online:** with at least one friend and a name, the game keeps a port open while it runs. Without a friend it starts with the first look at the Online page, so a code that was sent keeps working on other pages. Settings, Online, "Friends see you" turns that off. Each PC has its own port (24816 to 25315, from its key), so two in one house do not fight over one.
 - **Popup** for invites and for people who want to join, over any menu and never over a game (`game/ring_card.gd`). Y or Triangle is yes, X or Square no.
+- **0.36.1:** a pasted message with a code somewhere in it works. The words on the empty friends lists ran out of their box (`UiKit.paragraph` is for text over several lines), and the pages now say what to do the first time.
 - **Loading** (Ben: it was not clear that the code was loading): `game/spinner.gd`, on the Online page, in the lobby, on everybody who is invited or being called, and big on the connecting page (`game/connect_page.gd`).
 - **A name is needed** for playing online. "Later" is gone.
 - **In the lobby** the host goes through his friends with up and down, and cellies are on left and right.

@@ -35,10 +35,24 @@ func to_text() -> String:
 
 
 ## Null if it is not a whole code.
+## Takes the code alone, or a whole message with a code somewhere in it.
 static func from_text(words: String) -> Invite:
-	var clean: String = ""
 	var whole: String = words.strip_edges().to_upper()
-	for letter: String in whole.trim_prefix(START):
+	var found: Invite = _read(whole.trim_prefix(START))
+	var at: int = whole.find(START)
+	while found == null and at >= 0:
+		var rest: String = whole.substr(at + START.length())
+		var end: int = 0
+		while end < rest.length() and rest[end] in LETTERS:
+			end += 1
+		found = _read(rest.left(end))
+		at = whole.find(START, at + 1)
+	return found
+
+
+static func _read(words: String) -> Invite:
+	var clean: String = ""
+	for letter: String in words:
 		if letter in LETTERS:
 			clean += letter
 		elif letter not in " -\n\r\t":

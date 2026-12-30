@@ -26,6 +26,14 @@ func _as_host() -> void:
 	_main.settings.player_name = "BEN"
 	_main._use_settings()
 	var online: Online = _main.online
+	_menu._open_online()
+	await _wait(0.2)
+	_menu.show_online(online)
+	await _shot("online_nobody")
+	_menu.host_now()
+	await _wait(0.4)
+	await _shot("lobby_nobody")
+	online.close()
 	var all: Array[Friend] = [_friend(0, "ZACH", 19), _friend(1, "MIKE", 26), _friend(2, "BIG TOMMY", 13), _friend(3, "DANNY", 15), _friend(4, "STEVE", 27),
 		_friend(5, "LUCAS", 2), _friend(6, "THE GOALIE", 8), _friend(7, "OWEN", 11)]
 	_menu._open_online()
