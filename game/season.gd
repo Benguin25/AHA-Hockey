@@ -4,7 +4,11 @@ extends RefCounted
 ## Everybody plays on the same days. No nodes in here, so it can be tested by itself.
 
 const FILE := "user://season.cfg"
+## The tournament you are in is kept beside the season.
+const CUP_FILE := "user://cup.cfg"
 const NOBODY: int = -1
+## Best of seven is the longest series.
+const MOST_NEEDED: int = 4
 const DAY_SECONDS: int = 86400
 const MONTHS: Array[String] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 const WEEKDAYS: Array[String] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
@@ -57,6 +61,14 @@ class Line:
 		return "%d-%d-%d" % [wins, losses, late_losses]
 
 
+## How a season is set up.
+class Plan:
+	extends RefCounted
+	var league: League.Group = League.Group.AHA
+	var teams_in: int = 16
+	var needed: int = 2
+
+
 class Series:
 	extends RefCounted
 	var round: int = 0
@@ -67,6 +79,13 @@ class Series:
 
 
 var tuning: SeasonTuning
+## Who is in it. In a cup in the order of the bracket's seeds, best first.
+var teams: Array[int] = League.teams_of(League.Group.AHA)
+## How many of them make the playoffs, and the wins that take a series.
+var teams_in: int = 0
+var needed: int = 0
+## Only the playoffs, from the first day.
+var is_cup: bool = false
 ## Your team.
 var club: int = 0
 ## Games each team plays before the playoffs.
@@ -80,28 +99,82 @@ var _rng := RandomNumberGenerator.new()
 ## What each team scores and keeps out, against the average team.
 var _attack: Array[float] = []
 var _shut: Array[float] = []
+## The same for everybody, worked out once.
+static var _known: Array[Vector2] = []
+static var _known_share: float = -1.0
 
 
 func _init(p_tuning: SeasonTuning = null) -> void:
 	tuning = p_tuning if p_tuning != null else load("res://tuning/season.tres") as SeasonTuning
+	teams_in = tuning.playoff_teams
+	needed = tuning.series_wins
+	if _known.is_empty() or _known_share != tuning.goalie_share:
+		_rate_everybody()
+	for worth: Vector2 in _known:
+		_attack.append(worth.x)
+		_shut.append(worth.y)
+
+
+## It takes a moment, and friends get a whole new season after every game.
+func _rate_everybody() -> void:
 	var sums := Vector2.ZERO
+	_known.clear()
+	_known_share = tuning.goalie_share
 	for i: int in League.size():
 		var kit: TeamData = League.club(i)
-		_attack.append(float(kit.offense()))
-		_shut.append(lerpf(kit.defense(), kit.goalie(), tuning.goalie_share))
-		sums += Vector2(_attack[i], _shut[i])
+		_known.append(Vector2(kit.offense(), lerpf(kit.defense(), kit.goalie(), tuning.goalie_share)))
+		# The average is that of the clubs, also in a cup with countries in it.
+		if League.group_of(i) == League.Group.AHA:
+			sums += _known[i]
 	for i: int in League.size():
-		_attack[i] -= sums.x / League.size()
-		_shut[i] -= sums.y / League.size()
+		_known[i] -= sums / League.SIZES[League.Group.AHA]
 
 
-static func begin(p_club: int, p_length: int, seed_value: int, p_tuning: SeasonTuning = null) -> Season:
+static func begin(p_club: int, p_length: int, seed_value: int, p_tuning: SeasonTuning = null, plan: Plan = null) -> Season:
 	var made := Season.new(p_tuning)
+	if plan != null:
+		made.teams = League.teams_of(plan.league)
+		made.teams_in = mini(plan.teams_in, made.teams.size())
+		made.needed = plan.needed
 	made.club = p_club
 	made.length = p_length
 	made._rng.seed = seed_value
 	made._draw_up()
 	return made
+
+
+## A tournament: straight into the bracket. The best teams meet last.
+static func begin_cup(p_club: int, entrants: Array[int], p_needed: int, seed_value: int) -> Season:
+	var made := Season.new()
+	made.club = p_club
+	made.is_cup = true
+	made.teams = entrants.duplicate()
+	made.teams.sort_custom(func(a: int, b: int) -> bool:
+		var by: float = made._worth(a) - made._worth(b)
+		return by > 0.0 if by != 0.0 else a < b)
+	made.teams_in = entrants.size()
+	made.needed = p_needed
+	made._rng.seed = seed_value
+	made._open_round(0, 0)
+	return made
+
+
+## Who fills a bracket of this size: the teams already sure of a place, and a draw from these.
+static func draw_field(sure: Array[int], from: Array[int], many: int, seed_value: int) -> Array[int]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var field: Array[int] = []
+	for which: int in sure:
+		if which not in field:
+			field.append(which)
+	var hat: Array[int] = from.filter(func(which: int) -> bool: return which not in field)
+	while field.size() < many and not hat.is_empty():
+		field.append(hat.pop_at(rng.randi_range(0, hat.size() - 1)))
+	return field
+
+
+func _worth(which: int) -> float:
+	return _attack[which] + _shut[which]
 
 
 # ---- the calendar ----
@@ -111,10 +184,8 @@ func _draw_up() -> void:
 	var day: int = 0
 	var at_home: Array[int] = []
 	at_home.resize(League.size())
-	var order: Array[int] = []
-	for i: int in League.size():
-		order.append(i)
-	var rounds: int = League.size() - 1
+	var order: Array[int] = teams.duplicate()
+	var rounds: int = teams.size() - 1
 	for n: int in length:
 		if n % rounds == 0:
 			_shuffle(order)
@@ -212,7 +283,7 @@ func beaten() -> int:
 
 ## Under the photo with the cup.
 func photo_words() -> PackedStringArray:
-	return ["%s %s, champions" % [League.club(champion()).city, League.club(champion()).nickname], "Season %d-%02d" % [tuning.first_year + year, (tuning.first_year + year + 1) % 100]]
+	return ["%s %s, champions" % [League.club(champion()).city, League.club(champion()).nickname], "Tournament" if is_cup else "Season %d-%02d" % [tuning.first_year + year, (tuning.first_year + year + 1) % 100]]
 
 
 # ---- playing ----
@@ -225,6 +296,18 @@ func play(score: Vector2i, late: bool) -> void:
 	game.score = score
 	game.late = late
 	_finish_day(game.day)
+
+
+## Several games of the next day were played for real, by their number in games: home, away, and
+## 1 if it was late.
+func play_day(results: Dictionary[int, Vector3i]) -> void:
+	var day: int = next_day()
+	for i: int in results:
+		if i < games.size() and games[i].day == day and not games[i].played() and results[i].x != results[i].y:
+			games[i].score = Vector2i(results[i].x, results[i].y)
+			games[i].late = results[i].z == 1
+	if day >= 0:
+		_finish_day(day)
 
 
 ## Works out the next day, your game included.
@@ -315,10 +398,10 @@ func _go_on(day: int) -> void:
 
 func _open_round(which: int, day: int) -> void:
 	var meets: Array[Vector2i] = []
-	var lines: Array[Line] = table()
+	var order: Array[int] = seeding()
 	if which == 0:
-		for seat: int in _bracket(tuning.playoff_teams):
-			meets.append(Vector2i(seat, tuning.playoff_teams - 1 - seat))
+		for seat: int in _bracket(teams_in):
+			meets.append(Vector2i(seat, teams_in - 1 - seat))
 	else:
 		var before: Array[Series] = _in_round(which - 1)
 		for i: int in range(0, before.size(), 2):
@@ -329,9 +412,19 @@ func _open_round(which: int, day: int) -> void:
 		var fight := Series.new()
 		fight.round = which
 		fight.seeds = seeds
-		fight.clubs = Vector2i(lines[seeds.x].club, lines[seeds.y].club)
+		fight.clubs = Vector2i(order[seeds.x], order[seeds.y])
 		series.append(fight)
 		_next_in(series.size() - 1, day)
+
+
+## Everybody, best first: as the bracket numbers them.
+func seeding() -> Array[int]:
+	if is_cup:
+		return teams
+	var order: Array[int] = []
+	for line: Line in table():
+		order.append(line.club)
+	return order
 
 
 ## The better seeds in an order that keeps the first two apart until the final.
@@ -360,7 +453,7 @@ func _in_round(which: int) -> Array[Series]:
 
 
 func _is_won(fight: Series) -> bool:
-	return maxi(fight.wins.x, fight.wins.y) >= tuning.series_wins
+	return maxi(fight.wins.x, fight.wins.y) >= needed
 
 
 func _seed_of_winner(fight: Series) -> int:
@@ -375,7 +468,7 @@ func _winner_of(fight: Series) -> int:
 
 
 func rounds() -> int:
-	return roundi(log(tuning.playoff_teams) / log(2.0))
+	return roundi(log(teams_in) / log(2.0))
 
 
 func round_words(which: int) -> String:
@@ -402,14 +495,16 @@ func own_series() -> Series:
 ## Best first. Playoff games do not count.
 func table() -> Array[Line]:
 	var lines: Array[Line] = []
-	for i: int in League.size():
+	var at: Dictionary[int, Line] = {}
+	for which: int in teams:
 		lines.append(Line.new())
-		lines[i].club = i
+		lines.back().club = which
+		at[which] = lines.back()
 	for game: Game in games:
 		if game.series >= 0 or not game.played():
 			continue
 		for side: int in 2:
-			var line: Line = lines[game.clubs[side]]
+			var line: Line = at[game.clubs[side]]
 			line.scored += game.score[side]
 			line.let_in += game.score[1 - side]
 			if game.score[side] > game.score[1 - side]:
@@ -447,53 +542,86 @@ static func place_of(which: int, lines: Array[Line]) -> int:
 # ---- keeping it ----
 
 func write(file: String = FILE) -> void:
-	if GameSettings.keep_file and file in [FILE, ProCareer.SEASON_FILE]:
+	if GameSettings.keep_file and file in [FILE, CUP_FILE, ProCareer.SEASON_FILE]:
 		return
 	var kept := ConfigFile.new()
-	kept.set_value("season", "clubs", League.CLUBS)
-	kept.set_value("season", "club", club)
-	kept.set_value("season", "length", length)
-	kept.set_value("season", "year", year)
-	# As text: a config file rounds nothing, but this is safe whatever its size.
-	kept.set_value("season", "state", str(_rng.state))
+	var all: Dictionary = to_save()
+	for part: String in all:
+		kept.set_value("season", part, all[part])
+	kept.save(file)
+
+
+## Everything about it in plain values, for the file and for friends.
+func to_save() -> Dictionary:
 	var flat: PackedInt32Array = []
 	for game: Game in games:
 		flat.append_array([game.day, game.clubs.x, game.clubs.y, game.score.x, game.score.y, int(game.late), game.series])
-	kept.set_value("season", "games", flat)
-	flat = []
+	var fights: PackedInt32Array = []
 	for fight: Series in series:
-		flat.append_array([fight.round, fight.seeds.x, fight.seeds.y, fight.clubs.x, fight.clubs.y, fight.wins.x, fight.wins.y])
-	kept.set_value("season", "series", flat)
-	kept.save(file)
+		fights.append_array([fight.round, fight.seeds.x, fight.seeds.y, fight.clubs.x, fight.clubs.y, fight.wins.x, fight.wins.y])
+	# The state as text: a config file rounds nothing, but this is safe whatever its size.
+	return {"clubs": League.CLUBS, "club": club, "length": length, "year": year, "state": str(_rng.state), "teams": PackedInt32Array(teams),
+		"teams_in": teams_in, "needed": needed, "cup": is_cup, "games": flat, "series": fights}
 
 
 ## The season you were in, or null. One that no longer fits the league is dropped.
 static func read(file: String = FILE) -> Season:
 	var kept := ConfigFile.new()
-	if kept.load(file) != OK:
+	if kept.load(file) != OK or not kept.has_section("season"):
 		return null
-	var clubs: Array = kept.get_value("season", "clubs", []) as Array
-	var flat: PackedInt32Array = kept.get_value("season", "games", PackedInt32Array()) as PackedInt32Array
-	var fights: PackedInt32Array = kept.get_value("season", "series", PackedInt32Array()) as PackedInt32Array
-	if clubs != Array(League.CLUBS) or flat.is_empty() or flat.size() % 7 != 0 or fights.size() % 7 != 0:
+	var all: Dictionary = {}
+	for part: String in kept.get_section_keys("season"):
+		all[part] = kept.get_value("season", part)
+	return from_save(all)
+
+
+static func _whole(all: Dictionary, part: String, usual: int) -> int:
+	return int(all[part]) if all.get(part) is int else usual
+
+
+static func _wholes(all: Dictionary, part: String) -> PackedInt32Array:
+	return all[part] as PackedInt32Array if all.get(part) is PackedInt32Array else PackedInt32Array()
+
+
+## Null if it makes no sense. A friend may have sent it, so nothing in it is trusted.
+static func from_save(all: Dictionary) -> Season:
+	var flat: PackedInt32Array = _wholes(all, "games")
+	var fights: PackedInt32Array = _wholes(all, "series")
+	if not all.get("clubs") is Array or not League.knows(all["clubs"] as Array) or flat.is_empty() or flat.size() % 7 != 0 or fights.size() % 7 != 0:
 		return null
 	var made := Season.new()
-	made.club = clampi(int(kept.get_value("season", "club", 0)), 0, League.size() - 1)
-	made.length = int(kept.get_value("season", "length", 0))
-	made.year = int(kept.get_value("season", "year", 0))
-	made._rng.state = str(kept.get_value("season", "state", "0")).to_int()
+	# Seasons from before the countries say nothing about who is in.
+	if all.has("teams"):
+		made.teams.assign(Array(_wholes(all, "teams")))
+	made.teams_in = _whole(all, "teams_in", made.teams_in)
+	made.needed = _whole(all, "needed", made.needed)
+	made.is_cup = all.get("cup") is bool and all["cup"]
+	var known: Dictionary[int, bool] = {}
+	for which: int in made.teams:
+		if which < 0 or which >= League.size() or known.has(which):
+			return null
+		known[which] = true
+	if made.teams_in < 2 or made.teams_in > made.teams.size() or not is_power_of_2(made.teams_in) or made.needed < 1 or made.needed > MOST_NEEDED:
+		return null
+	made.club = _whole(all, "club", 0)
+	if not known.has(made.club):
+		made.club = made.teams[0]
+	made.length = _whole(all, "length", 0)
+	made.year = _whole(all, "year", 0)
+	made._rng.state = str(all.get("state", "0")).to_int()
 	for i: int in range(0, fights.size(), 7):
 		var fight := Series.new()
 		fight.round = fights[i]
 		fight.seeds = Vector2i(fights[i + 1], fights[i + 2])
 		fight.clubs = Vector2i(fights[i + 3], fights[i + 4])
 		fight.wins = Vector2i(fights[i + 5], fights[i + 6])
-		if not _is_pair(fight.clubs):
+		if not made._is_pair(fight.clubs) or fight.round < 0 or fight.round >= made.rounds() or mini(fight.seeds.x, fight.seeds.y) < 0 \
+				or maxi(fight.seeds.x, fight.seeds.y) >= made.teams_in:
 			return null
 		made.series.append(fight)
 	for i: int in range(0, flat.size(), 7):
 		var clubs_of := Vector2i(flat[i + 1], flat[i + 2])
-		if not _is_pair(clubs_of) or flat[i + 6] >= made.series.size():
+		if not made._is_pair(clubs_of) or flat[i + 6] >= made.series.size():
 			return null
 		made._add_game(flat[i], clubs_of, flat[i + 6])
 		made.games.back().score = Vector2i(flat[i + 3], flat[i + 4])
@@ -501,5 +629,9 @@ static func read(file: String = FILE) -> Season:
 	return made
 
 
-static func _is_pair(clubs: Vector2i) -> bool:
-	return clubs.x != clubs.y and mini(clubs.x, clubs.y) >= 0 and maxi(clubs.x, clubs.y) < League.size()
+static func is_power_of_2(what: int) -> bool:
+	return what > 0 and what & (what - 1) == 0
+
+
+func _is_pair(clubs: Vector2i) -> bool:
+	return clubs.x != clubs.y and clubs.x in teams and clubs.y in teams

@@ -1,7 +1,7 @@
 """Draws the textures in assets/textures: ice wear and board ads. Needs numpy and Pillow.
 
 Everything is made here from maths and two open-licence fonts. No outside pictures.
-"python tools/make_textures.py ribbons" draws only the teams' ribbons.
+"python tools/make_textures.py ribbons" draws only the teams' ribbons, or those of the teams named after it.
 """
 import math
 import os
@@ -112,6 +112,14 @@ def ribbon(team, name, city, back, accent):
 
 # What each ribbon says, its background and its second colour.
 RIBBONS = {
+    "nation_canada": ("EH TEAM", "CANUCKIA", (60, 7, 12), (255, 130, 130)),
+    "nation_usa": ("CHEESEBURGERS", "UNITED SKATES", (8, 18, 52), (255, 120, 130)),
+    "nation_russia": ("BEAR HUGS", "RUSHIN'", (56, 6, 12), (255, 200, 96)),
+    "nation_finland": ("SAUNA BOYS", "FINISHLAND", (8, 28, 66), (150, 200, 255)),
+    "nation_sweden": ("MEATBALLS", "SWEETEN", (8, 32, 66), (255, 214, 60)),
+    "nation_czechia": ("BOUNCY CZECHS", "CZECH REPUBLICK", (12, 22, 56), (255, 130, 140)),
+    "nation_switzerland": ("HOLEY CHEESES", "SWISSERLAND", (62, 8, 12), (255, 216, 96)),
+    "nation_germany": ("BRATWURSTS", "GERMANNY", (16, 16, 18), (255, 210, 60)),
     "krackers": ("KRACKERS", "SEADDLE", (4, 14, 44), (70, 180, 240)),
     "hotwings": ("HOT WINGS", "DETOOT", (52, 6, 10), (255, 190, 70)),
     "fryers": ("FRYERS", "FILLYDELPHIA", (62, 20, 4), (255, 160, 60)),
@@ -149,7 +157,8 @@ RIBBONS = {
 
 def ribbons():
     for team, words in RIBBONS.items():
-        ribbon(team, *words)
+        if len(sys.argv) < 3 or team in sys.argv[2:]:
+            ribbon(team, *words)
 
 
 # The season the rosters are from: AHA Hockey 26 is 2025-26.

@@ -11,7 +11,7 @@ const FEELINGS: Array[String] = ["coach", "mates", "fans"]
 const KEPT: Array[StringName] = [&"position", &"size", &"length", &"drafted", &"pick", &"club", &"line", &"coach", &"mates", &"fans", &"points",
 	&"part_points", &"grades", &"totals", &"history", &"years_left", &"pay", &"year", &"cards", &"seen", &"tryout", &"last", &"closed"]
 ## Came later, so a career from before goes on without them.
-const NEWER: Array[StringName] = [&"wishes", &"injuries", &"trades", &"letter", &"out_games", &"sore_games", &"asked", &"asked_left", &"book"]
+const NEWER: Array[StringName] = [&"wishes", &"injuries", &"trades", &"letter", &"out_games", &"sore_games", &"asked", &"asked_left", &"book", &"country", &"called"]
 
 ## How a career begins.
 enum Way { DRAFT, WISHES, PICK }
@@ -30,6 +30,8 @@ class Plan:
 	## The teams he would like, best first. The first is his with PICK.
 	var wishes: Array[int] = []
 	var style: int = 0
+	## Where he is from, as League.CLUBS numbers them. -1 is nowhere in particular.
+	var country: int = -1
 	var injuries: bool = true
 	## Whether a team may get rid of him without being asked.
 	var trades: bool = true
@@ -89,6 +91,14 @@ var asked: Array[int] = []
 var asked_left: int = 0
 ## What happened while he was out.
 var missed_words: String = ""
+## Where he is from, or -1.
+var country: int = -1
+## The tournament between two seasons that his country called him up for. Null when there is none.
+var worlds: Season
+## What the file has of it.
+var called: Dictionary = {}
+## The season or the tournament that his team has just won, until the next thing happens.
+var won: Season
 var _rng := RandomNumberGenerator.new()
 
 
@@ -105,11 +115,12 @@ static func begin(p_player: CreatedPlayer, p_position: int, p_size: int, p_lengt
 	made.wishes = plan.wishes.duplicate()
 	made.injuries = plan.injuries
 	made.trades = plan.trades
+	made.country = plan.country
 	made.coach = t.start_trust
 	made.mates = t.start_mates
 	made.fans = t.start_fans
-	made.tryout.x = made._rng.randi_range(0, League.size() - 1)
-	made.tryout.y = League.next(made.tryout.x, made._rng.randi_range(1, League.size() - 1))
+	made.tryout.x = made._rng.randi_range(0, League.SIZES[0] - 1)
+	made.tryout.y = League.next(made.tryout.x, made._rng.randi_range(1, League.SIZES[0] - 1))
 	if plan.way == Way.PICK:
 		made._sign_with(plan.wishes[0])
 	return made
@@ -161,6 +172,53 @@ static func overall_of(all: PackedInt32Array, p_position: int) -> int:
 	return roundi(ProLines.fit_for(all, p_position) / 2.5)
 
 
+# ---- his country ----
+
+func in_worlds() -> bool:
+	return worlds != null
+
+
+## What he plays in now, and for whom.
+func now_in() -> Season:
+	return worlds if in_worlds() else season
+
+
+func team() -> int:
+	return country if in_worlds() else club
+
+
+## The season is over and nothing else is on.
+func is_resting() -> bool:
+	return closed and not in_worlds()
+
+
+## A good season is noticed at home.
+func _call_up() -> void:
+	var played: int = totals.get("games", 0)
+	if country < 0 or played < tuning.call_games or float(totals.get("grade", 0)) / played < tuning.call_grade:
+		return
+	var kit: TeamData = League.club(country)
+	_tell("Your country calls", "Somebody at home watched you play. The %s want you for the World Cup of Hockey-ish: 8 countries, one game a round, and a very shiny cup." % kit.nickname,
+		[["Pack the bags", "You pack three sticks and one sock.", {"worlds": true}], ["Stay home and rest", "You watch it on the couch with a bag of ice on everything.", {"fans": -2}]])
+
+
+## Lost, or won it all: either way it is back to the club.
+func _end_worlds() -> void:
+	var cup: Season = worlds
+	cup.sim_all()
+	var kit: TeamData = League.club(country)
+	var best: TeamData = League.club(cup.champion())
+	if cup.champion() == country:
+		won = cup
+		feel("fans", tuning.call_fans)
+		history.back()["worlds"] = "won"
+		_tell("World champions!", "The %s are the best in the world, and you were there. The anthem plays. Everybody hums, because nobody knows the words." % kit.nickname)
+	else:
+		history.back()["worlds"] = cup.round_words(cup.own_series().round)
+		_tell("Going home", "The %s are out. The %s won it. You swap jerseys with somebody and get the worse one." % [kit.nickname, best.nickname])
+	worlds = null
+
+
 # ---- the teams ----
 
 ## The weakest man who plays where he does: he gives his place to the pro.
@@ -184,7 +242,8 @@ func cast(kit: TeamData, which: int, his: bool) -> void:
 	if his:
 		var man: int = worst_of(kit)
 		kit.sign_up(man, _as_he_is())
-		kit.letters[man] = LETTERS[letter]
+		if which == club:
+			kit.letters[man] = LETTERS[letter]
 
 
 ## Playing hurt, he is not what he was.
@@ -227,29 +286,32 @@ func matchup() -> League.Matchup:
 	if not drafted:
 		made = League.Matchup.new(tryout.x, tryout.y)
 	else:
-		var game: Season.Game = season.next_game()
-		var home: bool = game.clubs.x == club
-		made = League.Matchup.new(club, game.other(club), 0 if home else 1,
+		var game: Season.Game = now_in().next_game()
+		var home: bool = game.clubs.x == team()
+		made = League.Matchup.new(team(), game.other(team()), 0 if home else 1,
 			Vector2i(League.Wear.HOME, League.Wear.AWAY) if home else Vector2i(League.Wear.AWAY, League.Wear.HOME))
 	made.casting = func(kit: TeamData, side: int) -> void: cast(kit, made.clubs[side], side == 0)
 	return made
 
 
-## The season is over and his team won it all.
+## His team has just won it all.
 func is_champion() -> bool:
-	return closed and season.champion() == club
+	return won != null
 
 
 ## The final once more, for the cup.
 func cup_matchup() -> League.Matchup:
-	var made := League.Matchup.new(club, season.beaten())
+	var made := League.Matchup.new(won.champion(), won.beaten())
 	made.casting = func(kit: TeamData, side: int) -> void: cast(kit, made.clubs[side], side == 0)
 	return made
 
 
 ## Under the photo with the cup.
 func photo_words() -> PackedStringArray:
-	var words: PackedStringArray = season.photo_words()
+	var words: PackedStringArray = won.photo_words()
+	if won.is_cup:
+		words[1] = "World champions.  %s was there" % player.name.capitalize()
+		return words
 	var done: Dictionary = history.back()
 	words[1] += ".  %s: %d goals, %d assists%s" % [player.name.capitalize(), done["goals"], done["assists"], ", MVP" if done.get("mvp", false) else ""]
 	return words
@@ -259,7 +321,7 @@ func photo_words() -> PackedStringArray:
 func lines_for(game: League.Matchup) -> Array[Array]:
 	var kit: TeamData = game.squad(0)
 	var both: Array[Array] = []
-	both.append(ProLines.draw_up(kit.all_skills(), kit.backs, size, place_on(kit), line if drafted else 1, position))
+	both.append(ProLines.draw_up(kit.all_skills(), kit.backs, size, place_on(kit), tuning.call_line if in_worlds() or not drafted else line, position))
 	both.append(ProLines.draw_up(game.squad(1).all_skills(), game.squad(1).backs, size))
 	return both
 
@@ -269,6 +331,13 @@ func lines_for(game: League.Matchup) -> Array[Array]:
 ## He played it. His team's goals first. Men is what everybody did, as MatchStats counts it.
 func finish_game(night: ProNight, score: Vector2i, late: bool, men: Dictionary[Vector2i, Dictionary] = {}) -> void:
 	var grade: float = snappedf(night.grade(), 0.1)
+	won = null
+	if in_worlds():
+		var match_up: Season.Game = worlds.next_game()
+		worlds.play(score if match_up.clubs.x == country else Vector2i(score.y, score.x), late)
+		_after_worlds(night.counts, grade, _worth(grade))
+		last = _look_back(grade, night, score, last["points"])
+		return
 	if not drafted:
 		last = _look_back(grade, night, score, 0)
 		_draft(grade)
@@ -288,6 +357,18 @@ func finish_game(night: ProNight, score: Vector2i, late: bool, men: Dictionary[V
 	if season.next_game() != null:
 		_see_trainer(night)
 	_what_now(score.x > score.y)
+
+
+## A game for his country is not in the books of the season, but he learns as much from it.
+func _after_worlds(counts: Dictionary[String, int], grade: float, gained: float) -> void:
+	part_points += gained
+	var whole: int = floori(part_points)
+	part_points -= whole
+	points += whole
+	last["points"] = whole
+	feel("fans", counts.get("goal", 0) * tuning.goal_worth + counts.get("assist", 0) * tuning.goal_worth * 0.4)
+	if worlds.next_game() == null:
+		_end_worlds()
 
 
 func _write_page(game: Season.Game, counts: Dictionary[String, int], grade: float) -> void:
@@ -507,7 +588,7 @@ func _move(cut: bool) -> void:
 		pay = roundi(tuning.least_pay)
 		years_left = 1
 	else:
-		to = League.next(club, _rng.randi_range(1, League.size() - 1))
+		to = League.next(club, _rng.randi_range(1, League.SIZES[0] - 1))
 	_join(to, tuning.new_team_trust)
 	season.club = to
 	var kit: TeamData = League.club(to)
@@ -589,7 +670,7 @@ func _draft(grade: float) -> void:
 	var good: float = clampf(inverse_lerp(tuning.letters[-1], tuning.letters[0], grade), 0.0, 1.0)
 	pick = 1 + roundi(pow(1.0 - good, 1.5) * (tuning.draft_picks - 1))
 	var order: Array[int] = []
-	for i: int in League.size():
+	for i: int in League.teams_of(League.Group.AHA):
 		order.append(i)
 	order.sort_custom(func(a: int, b: int) -> bool: return _strength(a) < _strength(b))
 	points = roundi(good * tuning.top_pick_points)
@@ -623,6 +704,8 @@ func _close_season() -> void:
 		return
 	closed = true
 	season.sim_all()
+	if season.champion() == club:
+		won = season
 	var played: int = totals.get("games", 0)
 	var race: ScoringRace = ScoringRace.of(self)
 	var mvp: bool = race.is_his()
@@ -643,6 +726,7 @@ func _close_season() -> void:
 	years_left -= 1
 	if years_left <= 0:
 		_make_offers()
+	_call_up()
 
 
 ## His own team first, if the coach still wants him, and then whoever else calls.
@@ -652,7 +736,7 @@ func _make_offers() -> void:
 	if coach >= tuning.start_trust * 0.5:
 		asked.append(club)
 	while asked.size() < tuning.offers:
-		var other: int = _rng.randi_range(0, League.size() - 1)
+		var other: int = _rng.randi_range(0, League.SIZES[0] - 1)
 		if other not in asked and other != club:
 			asked.append(other)
 	for which: int in asked:
@@ -674,7 +758,7 @@ func worth_of(luck: float = 1.0) -> int:
 
 ## True once the old one is over and there is nothing left to answer.
 func can_start_season() -> bool:
-	return closed and cards.is_empty()
+	return is_resting() and cards.is_empty()
 
 
 func start_season() -> void:
@@ -682,6 +766,7 @@ func start_season() -> void:
 		return
 	year += 1
 	closed = false
+	won = null
 	totals.clear()
 	book.clear()
 	season = Season.begin(club, length, _rng.randi())
@@ -692,6 +777,7 @@ func start_season() -> void:
 
 ## Takes the first card away. Returns what came of the answer, or "" if there was nothing to say.
 func answer(which: int) -> String:
+	won = null
 	var card: Dictionary = cards.pop_front()
 	var all: Array = card["answers"]
 	if all.is_empty():
@@ -702,6 +788,9 @@ func answer(which: int) -> String:
 		if does.has(who):
 			feel(who, does[who])
 	points += int(does.get("points", 0))
+	if does.has("worlds"):
+		worlds = Season.begin_cup(country, League.teams_of(League.Group.INTERNATIONAL), 1, _rng.randi())
+		worlds.year = year
 	if does.has("rest"):
 		_sit_out()
 		return missed_words
@@ -761,19 +850,21 @@ func pull() -> float:
 
 ## The next game, worked out. Before the draft that is the tryout.
 func sim_game() -> void:
-	if not cards.is_empty() or closed:
+	if not cards.is_empty() or is_resting():
 		return
+	won = null
 	var able: int = overall_of(_as_he_is().skills, position)
 	var grade: float = clampf(_rng.randfn(tuning.middle + (able - (tuning.prospect_skill if not drafted else 72)) * tuning.sim_grade_skill, tuning.sim_grade_spread), 5.0, 99.0)
 	if not drafted:
 		last = {}
 		_draft(grade)
 		return
-	var game: Season.Game = season.next_game()
-	season.sim_to(game.day)
+	var game: Season.Game = now_in().next_game()
+	var ours_is: int = team()
+	now_in().sim_day()
 	var better: float = tuning.line_worth[line] * exp((able - 72) * tuning.skill_worth)
 	var counts: Dictionary[String, int] = {}
-	var ours: int = game.goals_of(club)
+	var ours: int = game.goals_of(ours_is)
 	counts["goal"] = mini(_draw(tuning.sim_goals[position] * better), ours)
 	counts["assist"] = mini(_draw(tuning.sim_assists[position] * better), ours - counts["goal"])
 	counts["shot"] = counts["goal"] + _draw(2.0 * better)
@@ -783,14 +874,20 @@ func sim_game() -> void:
 	var share: float = tuning.sim_on_ice * tuning.line_worth[line]
 	var mine: int = counts["goal"] + counts["assist"]
 	counts["goal_for"] = mine + _some_of(ours - mine, share)
-	counts["goal_against"] = _some_of(game.goals_of(game.other(club)), share)
+	counts["goal_against"] = _some_of(game.goals_of(game.other(ours_is)), share)
 	grade = snappedf(clampf(grade + counts["goal"] * 9.0 + counts["assist"] * 6.0 - 5.0, 0.0, 100.0), 0.1)
-	_take_in(counts, grade, _worth(grade) * tuning.sim_share)
-	var won: bool = game.winner() == club
-	last = {"grade": grade, "points": last["points"], "goals": counts["goal"], "assists": counts["assist"], "won": won, "done": 0, "tasks": 0}
+	var on_top: bool = game.winner() == ours_is
+	var away: bool = in_worlds()
+	if away:
+		_after_worlds(counts, grade, _worth(grade) * tuning.sim_share)
+	else:
+		_take_in(counts, grade, _worth(grade) * tuning.sim_share)
+	last = {"grade": grade, "points": last["points"], "goals": counts["goal"], "assists": counts["assist"], "won": on_top, "done": 0, "tasks": 0}
+	if away:
+		return
 	_write_page(game, counts, grade)
 	book.back()["sim"] = true
-	_what_now(won)
+	_what_now(on_top)
 
 
 ## How many of these came about while something was going on this much of the time.
@@ -817,7 +914,7 @@ func tryout_game() -> Season.Game:
 ## This many, or until something needs him.
 func sim_games(count: int) -> void:
 	for i: int in count:
-		if not cards.is_empty() or closed:
+		if not cards.is_empty() or is_resting():
 			return
 		sim_game()
 
@@ -841,6 +938,7 @@ func write(file: String = FILE, season_file: String = SEASON_FILE) -> void:
 	kept.set_value("pro", "clubs", League.CLUBS)
 	kept.set_value("pro", "player", player.to_save())
 	kept.set_value("pro", "state", str(_rng.state))
+	called = worlds.to_save() if in_worlds() else {}
 	for part: StringName in KEPT + NEWER:
 		kept.set_value("pro", part, get(part))
 	kept.save(file)
@@ -854,7 +952,7 @@ static func read(file: String = FILE, season_file: String = SEASON_FILE) -> ProC
 	if kept.load(file) != OK:
 		return null
 	var clubs: Array = kept.get_value("pro", "clubs", []) as Array
-	if clubs != Array(League.CLUBS):
+	if not League.knows(clubs):
 		return null
 	var made := ProCareer.new()
 	var him: Dictionary = kept.get_value("pro", "player", {}) as Dictionary
@@ -885,10 +983,16 @@ static func read(file: String = FILE, season_file: String = SEASON_FILE) -> ProC
 		else:
 			return null
 	if made.size not in GameSettings.PLAYERS or made.position < 0 or made.position >= ProLines.WORDS.size() or made.line < 0 or made.line >= ProLines.lines_of(made.position) \
-			or mini(mini(made.club, made.tryout.x), made.tryout.y) < 0 or maxi(maxi(made.club, made.tryout.x), made.tryout.y) >= League.size():
+			or mini(mini(made.club, made.tryout.x), made.tryout.y) < 0 or maxi(maxi(made.club, made.tryout.x), made.tryout.y) >= League.SIZES[0]:
 		return null
-	if made.letter < 0 or made.letter >= LETTERS.size() or (made.wishes + made.asked).any(func(which: int) -> bool: return which < 0 or which >= League.size()):
+	if made.letter < 0 or made.letter >= LETTERS.size() or (made.wishes + made.asked).any(func(which: int) -> bool: return which < 0 or which >= League.SIZES[0]):
 		return null
+	if made.country >= 0 and (made.country >= League.size() or League.group_of(made.country) != League.Group.INTERNATIONAL):
+		made.country = -1
+	if made.country >= 0 and not made.called.is_empty():
+		made.worlds = Season.from_save(made.called)
+		if made.worlds != null and (made.worlds.club != made.country or made.worlds.next_game() == null):
+			made.worlds = null
 	if made.drafted:
 		made.season = Season.read(season_file)
 		if made.season == null:

@@ -123,6 +123,14 @@ func get_flat() -> Vector2:
 	return Vector2(x, get_pos())
 
 
+## So many bytes as they are.
+func get_rest(count: int) -> PackedByteArray:
+	if not _has(count):
+		return PackedByteArray()
+	var from_here: int = _step(count)
+	return bytes.slice(from_here, from_here + count)
+
+
 func get_text() -> String:
 	var count: int = get_u8()
 	if not _has(count * 2):

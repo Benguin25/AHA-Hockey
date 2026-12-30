@@ -361,11 +361,87 @@ jetlags += "".join(disc(x, 208, 29, WHITE, A, 8) + p(f"M{x - 31} 210A31 31 0 0 1
 jetlags += disc(256, 304, 22, A, "", 0, 30)
 jetlags += "".join(p(f"M{x} {y}h{w}v{w * .24}l{-w * .62} {w * .56}h{w * .62}v{w * .24}h{-w}v{-w * .24}l{w * .62} {-w * .56}h{-w * .62}Z", WHITE, f'stroke="{A}" stroke-width="{w * .3}" stroke-linejoin="round" paint-order="stroke"') for x, y, w in ((356, 128, 46), (420, 54, 66)))
 
+def star_points(x, y, r):
+    return "L".join("%.1f %.1f" % (x + k * math.sin(math.pi * i / 5), y - k * math.cos(math.pi * i / 5)) for i, k in ((i, r * .42 if i % 2 else r) for i in range(10)))
+
+
+# The countries. A moose with good manners.
+A = "#1a0d0a"
+ANTLER = "M196 172Q150 170 128 128Q92 140 60 116Q84 108 88 92Q56 88 40 58Q76 66 96 60Q86 36 98 16Q122 44 140 52Q150 30 172 26Q164 62 178 92Q190 124 226 140Z"
+FACE = "M172 150Q256 112 340 150Q368 210 346 280Q390 330 372 400Q340 474 256 476Q172 474 140 400Q122 330 166 280Q144 210 172 150Z"
+antlers = f'<g>{bare(ANTLER)}</g><g transform="translate(512 0) scale(-1 1)">{bare(ANTLER)}</g>'
+nation_canada = edged(antlers + bare(FACE), "#c8182c", A) + f'<g fill="#e0b070" stroke="{A}" stroke-width="10" stroke-linejoin="round">{antlers}</g>'
+nation_canada += inked(FACE, "#8a4a28", A) + inked("M160 330Q256 270 352 330Q384 400 340 436Q256 482 172 436Q128 400 160 330Z", "#c98a58", A, 9)
+nation_canada += inked("M168 152Q176 84 256 78Q336 84 344 152Q256 124 168 152Z", "#c8182c", A, 9) + disc(256, 72, 26, WHITE, A, 8) + eyes(256, 224, 48, 30, A, tilt=.1)
+nation_canada += disc(214, 350, 13, A, "", 0, 17) + disc(298, 350, 13, A, "", 0, 17) + line("M196 404Q256 444 316 404", A, 11)
+
+# A cheeseburger in sunglasses.
+A = "#0c1430"
+BUN = "M52 226Q56 76 256 70Q456 76 460 226Z"
+FOOT = "M62 366H450Q452 446 380 448H132Q60 446 62 366Z"
+nation_usa = edged(bare(BUN) + bare(FOOT) + '<rect x="40" y="220" width="432" height="160" rx="40"/>', "#d8913c", A)
+nation_usa += inked(FOOT, "#d8913c", A) + '<rect x="46" y="312" width="420" height="66" rx="33" fill="#6a3018" stroke="%s" stroke-width="10"/>' % A
+nation_usa += inked("M52 288H460L412 312L376 348L330 312H250L206 356L160 312H92Z", "#ffc93c", A, 9)
+nation_usa += inked("M40 262Q66 300 98 268Q130 304 164 268Q196 304 228 268Q260 304 292 268Q324 304 356 268Q388 304 420 268Q452 298 472 262Q474 224 440 222H72Q38 224 40 262Z", "#4fa84a", A, 9) + inked(BUN, "#e8a94a", A)
+nation_usa += "".join(disc(x, y, 9, WHITE, A, 4, 6) for x, y in ((150, 122), (206, 98), (262, 108), (318, 96), (370, 124)))
+nation_usa += inked("M104 150H244L236 206Q178 232 122 206ZM268 150H408L390 206Q334 232 276 206Z", "#1c3a9c", A, 10) + line("M96 150H416", "#c8182c", 14)
+nation_usa += line("M132 170L156 192M296 170L320 192", WHITE, 8)
+
+# A bear in a fur hat who wants a hug.
+A = "#1c0a08"
+HEAD = "M106 214Q120 130 256 126Q392 130 406 214Q444 330 380 410Q320 470 256 470Q192 470 132 410Q68 330 106 214Z"
+HAT = "M84 190Q80 60 256 52Q432 60 428 190Q440 226 420 236Q256 190 92 236Q72 226 84 190Z"
+FLAPS = "M88 210Q34 270 62 372Q104 378 118 330Q128 260 124 214ZM424 210Q478 270 450 372Q408 378 394 330Q384 260 388 214Z"
+nation_russia = edged(bare(HEAD) + bare(HAT) + bare(FLAPS), "#8f4a24", A) + inked(HEAD, "#8f4a24", A) + inked(FLAPS, "#5a5f6c", A) + inked(HAT, "#767c8a", A)
+nation_russia += inked("M116 128Q136 70 256 66Q376 70 396 128Q256 96 116 128Z", "#b81424", A, 8) + p("M" + star_points(256, 96, 26) + "Z", "#ffc93c", f'stroke="{A}" stroke-width="6"')
+nation_russia += eyes(256, 262, 62, 32, A, tilt=.25) + inked("M182 344Q256 300 330 344Q346 420 256 430Q166 420 182 344Z", "#d8a878", A, 8) + disc(256, 336, 28, A, "", 0, 19) + line("M210 378Q256 418 302 378", A, 10)
+
+# A bucket of hot water, and the steam.
+A = "#0a1c40"
+BUCKET = "M88 220H424L392 456Q256 486 120 456Z"
+STEAM = ["M160 190Q120 140 164 104Q200 68 168 26", "M256 180Q216 132 260 94Q296 60 260 18", "M352 190Q312 140 356 104Q392 68 360 26"]
+steam = "".join(line(a, "{c}", "{w}") for a in STEAM)
+nation_finland = "".join(steam.format(c=c_, w=w) for c_, w in ((A, 62), (WHITE, 44), ("#8ec4ff", 24)))
+nation_finland += edged(bare(BUCKET), "#c98a4a", A) + inked(BUCKET, "#c98a4a", A) + "".join(line(f"M{x} 226L{256 + (x - 256) * .82} 462", "#8a5626", 8) for x in (144, 200, 312, 368))
+nation_finland += inked("M96 262H416L412 294H100ZM112 398H400L396 428H116Z", "#1c5ac0", A, 8) + eyes(256, 318, 54, 31, A) + grin(256, 356, 58, 38, A, 4)
+nation_finland += line("M430 470L470 150", A, 34) + line("M430 470L470 150", "#e8b878", 18) + inked("M440 128Q478 100 498 134Q500 176 468 184Q430 172 440 128Z", "#e8b878", A, 9)
+
+# A meatball that means it.
+A = "#0a1f44"
+nation_sweden = edged(disc(256, 300, 184) + bare("M246 130V24H262V130Z") + bare("M256 28H396V122H256Z"), "#8a4a28", A) + disc(256, 300, 184, "#8a4a28", A, 11)
+nation_sweden += "".join(disc(x, y, r, "#6a3418") for x, y, r in ((140, 250, 16), (372, 268, 13), (166, 384, 14), (352, 384, 17), (256, 450, 12)))
+nation_sweden += inked("M92 214Q140 110 256 112Q372 110 420 214Q396 262 366 218Q340 180 318 234Q292 270 270 216Q244 184 222 236Q196 268 174 222Q136 190 118 236Q100 240 92 214Z", "#e8c890", A, 9)
+nation_sweden += line("M256 130V24", A, 18) + inked("M256 26H396V122H256Z", "#1c5cb0", A, 9) + p("M296 30H316V118H296ZM260 64H392V84H260Z", "#ffd23c") + eyes(256, 300, 62, 36, A) + grin(256, 358, 80, 62, A, 5)
+
+# A cheque that came back.
+A = "#14204a"
+PAPER = "M44 96H468V330H44Z"
+nation_czechia = "".join(line("M176 350L336 372L176 396L336 420L176 444L336 468", k, w) for k, w in ((A, 58), (WHITE, 40), ("#b8c0d0", 20)))
+nation_czechia += f'<g transform="rotate(-7 256 210)">{edged(bare(PAPER), "#dfe8f8", A)}{inked(PAPER, "#eef3fb", A)}{p("M54 106H458V140H54Z", "#2c4ca0")}{line("M70 300H190M330 300H440", "#8aa0d0", 8)}{eyes(256, 208, 60, 36, A)}{grin(256, 262, 66, 44, A, 4)}'
+nation_czechia += f'<text x="366" y="250" transform="rotate(-24 366 250)" font-family="Arial Black,Arial" font-weight="900" font-size="0" fill="#c8182c"></text></g>' + inked("M58 72L130 44L158 104L88 134Z", "#c8182c", A, 9)
+
+# A cheese with a few holes in its story.
+A = "#2a1408"
+WEDGE = "M36 286L300 92Q440 110 478 254V424H36Z"
+nation_switzerland = edged(bare(WEDGE), "#ffc93c", A) + inked(WEDGE, "#ffc93c", A) + inked("M36 286L300 92Q440 110 478 254V286Z", "#ffe08a", A, 9)
+nation_switzerland += "".join(disc(x, y, r, "#d8941c", A, 7, ry) for x, y, r, ry in ((84, 384, 24, 22), (424, 330, 26, 24), (438, 400, 14, 13), (290, 146, 24, 14), (392, 190, 28, 17), (170, 238, 22, 13)))
+nation_switzerland += eyes(252, 316, 56, 32, A) + grin(252, 362, 68, 46, A, 4) + inked("M330 54H372V92H410V134H372V172H330V134H292V92H330Z", "#d8242c", A, 9) + p("M343 74H359V105H390V121H359V152H343V121H312V105H343Z", WHITE)
+
+# A sausage in a bun, flexing.
+A = "#1c1008"
+ROLL = "M52 300Q40 190 150 196H362Q472 190 460 300Q462 420 350 424H162Q50 420 52 300Z"
+WURST = "M20 236Q10 150 96 158Q256 200 416 158Q502 150 492 236Q486 306 400 310Q256 340 112 310Q26 306 20 236Z"
+nation_germany = edged(bare(ROLL) + bare(WURST), "#e8b060", A) + inked(ROLL, "#e8b060", A) + inked(WURST, "#b84a24", A)
+nation_germany += "".join(line(f"M{x} 186L{x + 22} 212", "#7a2a10", 9) for x in (74, 122, 358, 406)) + eyes(256, 236, 54, 32, A) + grin(256, 284, 62, 40, A, 4)
+nation_germany += "".join(line("M84 366Q136 326 186 366T288 366T390 366L430 350", k, w) for k, w in ((A, 32), ("#ffd23c", 18)))
+nation_germany += inked("M150 150L176 66Q256 30 336 66L362 150Q256 122 150 150Z", "#2f7a48", A, 9) + inked("M162 120Q256 92 350 120L362 150Q256 122 150 150Z", "#141418", A, 6) + inked("M330 72Q372 10 392 22Q396 56 350 96Z", WHITE, A, 7)
+
 ART = dict(krackers=krackers, hotwings=wings, fryers=fryers, mild=mild, brewins=brewins, quacks=quacks, shakes=shakes, boilers=boilers,
            savers=savers, flans=flans, candycanes=candycanes, backhoes=backhoes, avalunch=avalunch, jorts=jorts, stares=stares, pancakes=pancakes,
            rings=rings, canoedians=canoedians, breadators=breadators, evileggs=evileggs, eyelanders=eyelanders, strangers=strangers,
            cinnators=cinnators, pigeons=pigeons, boos=boos, lightbulbs=lightbulbs, leaks=leaks, manmoths=manmoths, coconuts=coconuts,
-           knits=knits, bottlecaps=bottlecaps, jetlags=jetlags)
+           knits=knits, bottlecaps=bottlecaps, jetlags=jetlags,
+           nation_canada=nation_canada, nation_usa=nation_usa, nation_russia=nation_russia, nation_finland=nation_finland, nation_sweden=nation_sweden, nation_czechia=nation_czechia, nation_switzerland=nation_switzerland, nation_germany=nation_germany)
 if __name__ == "__main__":
     for name, art in ART.items():
         if sys.argv[2:] and name not in sys.argv[2:]:

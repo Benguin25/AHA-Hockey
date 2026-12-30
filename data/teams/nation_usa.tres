@@ -1,0 +1,76 @@
+[gd_resource type="Resource" script_class="TeamData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://data/team.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/crest_nation_usa.png" id="2"]
+[ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+[ext_resource type="Script" path="res://data/rink_look.gd" id="4"]
+[ext_resource type="Texture2D" path="res://assets/textures/patterns/nation_usa.png" id="5"]
+
+[sub_resource type="Resource" id="special"]
+script = ExtResource("3")
+title = "Extra Pickles"
+design = 9
+main_colour = Color(0.9412, 0.949, 0.9608, 1)
+trim_colour = Color(0.07059, 0.149, 0.3608, 1)
+accent_colour = Color(0.7216, 0.102, 0.1725, 1)
+second_colour = Color(0.851, 0.8667, 0.902, 1)
+pants_colour = Color(0.7216, 0.102, 0.1725, 1)
+helmet_colour = Color(0.07059, 0.149, 0.3608, 1)
+glove_colour = Color(0.9412, 0.949, 0.9608, 1)
+print_colour = Color(0.07059, 0.149, 0.3608, 1)
+print_edge = Color(0.9412, 0.949, 0.9608, 1)
+
+[sub_resource type="Resource" id="rink"]
+script = ExtResource("4")
+pattern = ExtResource("5")
+pattern_size = 4.2
+paint = 5
+ice_one = Color(0.6039, 0.7059, 1, 1)
+ice_two = Color(0.8471, 0.251, 0.298, 1)
+ice_strength = 0.34
+ring = Color(0.1098, 0.2275, 0.6118, 1)
+ring_pattern = Color(0.9412, 0.949, 0.9608, 1)
+boards = Color(0.94, 0.94, 0.93, 1)
+kick_plate = Color(0.8471, 0.251, 0.298, 1)
+ledge = Color(0.1098, 0.2275, 0.6118, 1)
+panel = Color(0.1098, 0.2275, 0.6118, 1)
+panel_pattern = Color(0.9412, 0.949, 0.9608, 1)
+seats = Color(0.006588, 0.01365, 0.03671, 1)
+shirt_one = Color(0.1098, 0.2275, 0.6118, 1)
+shirt_two = Color(0.9412, 0.949, 0.9608, 1)
+crowd = 4
+walls = Color(0.003294, 0.006824, 0.01835, 1)
+steps = Color(0.8471, 0.251, 0.298, 1)
+stand_light = Color(0.6039, 0.7059, 1, 1)
+stand_glow = 0.5
+lamps = Color(1, 1, 1, 1)
+banner = 0
+banner_one = Color(0.1098, 0.2275, 0.6118, 1)
+banner_two = Color(0.9412, 0.949, 0.9608, 1)
+horn = "res://assets/audio/horns/nation_usa.ogg"
+
+[resource]
+script = ExtResource("1")
+city = "United Skates"
+nickname = "Cheeseburgers"
+short_name = "USA"
+main_colour = Color(0.07059, 0.149, 0.3608, 1)
+trim_colour = Color(0.9412, 0.949, 0.9608, 1)
+accent_colour = Color(0.7216, 0.102, 0.1725, 1)
+pants_colour = Color(0.07059, 0.149, 0.3608, 1)
+helmet_colour = Color(0.07059, 0.149, 0.3608, 1)
+glove_colour = Color(0.07059, 0.149, 0.3608, 1)
+print_colour = Color(0.9412, 0.949, 0.9608, 1)
+print_edge = Color(0.07059, 0.149, 0.3608, 1)
+brand_colour = Color(0.1098, 0.2275, 0.6118, 1)
+glow_colour = Color(0.4353, 0.5765, 0.9412, 1)
+crest = ExtResource("2")
+special = SubResource("special")
+rink = SubResource("rink")
+goalie_skills = PackedInt32Array(85, 85, 85)
+player_names = PackedStringArray("HUGE", "MATTRESSES", "ICICLE", "HUGEST", "WEARINSKI", "TKACHUNK", "MOLDY", "THUMPSON", "MCAVOID", "ROBBERTSON", "PRETZEL", "COFFEEFIELD", "CORNER", "KILLJOY", "LURKIN", "SANDALSON", "SOX", "FIBBER", "HELLOBUCK", "SWAMPMAN")
+player_numbers = PackedInt32Array(86, 34, 9, 43, 8, 19, 12, 72, 73, 21, 59, 13, 81, 10, 71, 85, 23, 7, 37, 1)
+lefties = PackedInt32Array(0, 1, 3, 4, 5, 6, 9, 10, 12, 13, 14, 15)
+backs = PackedInt32Array(3, 4, 8, 15, 16, 17)
+skater_skills = PackedInt32Array(79, 89, 94, 94, 64, 93, 73, 98, 83, 90, 76, 85, 91, 86, 96, 94, 67, 83, 79, 78, 99, 94, 66, 80, 81, 85, 94, 91, 70, 84, 68, 85, 91, 90, 81, 66, 74, 88, 84, 86, 71, 85, 82, 92, 78, 84, 74, 76, 73, 74, 82, 79, 81, 81, 76, 90, 86, 89, 68, 78, 75, 91, 86, 89, 67, 75, 76, 91, 78, 84, 67, 78, 76, 92, 87, 91, 63, 71, 81, 84, 91, 89, 63, 79, 80, 87, 80, 83, 68, 70, 91, 74, 81, 79, 76, 84, 63, 77, 93, 88, 72, 93, 78, 72, 74, 73, 74, 81)
+backup_skills = PackedInt32Array(77, 77, 77)

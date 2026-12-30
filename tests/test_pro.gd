@@ -420,3 +420,63 @@ func test_a_played_game_counts_for_everybody() -> void:
 	check(found == [3, 12, 10], "points %s" % [found])
 	for file: String in [KEPT, KEPT_SEASON]:
 		DirAccess.remove_absolute(file)
+
+
+## A good season gets him called up, the cup is played out, and then the career goes on.
+func test_his_country_calls() -> void:
+	const AT: String = "user://test_worlds.cfg"
+	const SEASON_AT: String = "user://test_worlds_season.cfg"
+	var went: int = 0
+	var titles: int = 0
+	for seed_value: int in range(1, 13):
+		var plan := ProCareer.Plan.new()
+		plan.country = 32 + seed_value % 8
+		plan.injuries = false
+		plan.trades = false
+		var pro: ProCareer = ProCareer.begin(CreatedPlayer.new(), 0, 5, 10, seed_value, plan)
+		# Good enough to be noticed, except for one of them.
+		if seed_value > 1:
+			pro.player.skills.fill(92)
+		var guard: int = 0
+		while not (pro.closed and pro.cards.is_empty()) and guard < 500:
+			guard += 1
+			if not pro.cards.is_empty():
+				pro.answer(0)
+			else:
+				pro.sim_game()
+			if pro.in_worlds():
+				break
+		if not pro.in_worlds():
+			check(pro.can_start_season(), "nobody called and nothing goes on")
+			continue
+		went += 1
+		while not pro.cards.is_empty():
+			pro.answer(0)
+		check(not pro.can_start_season() and not pro.is_resting() and pro.team() == plan.country, "he is with his country")
+		var game: League.Matchup = pro.matchup()
+		check(game.clubs.x == plan.country and pro.place_on(game.squad(0)) >= 0, "he is not on his country's team")
+		check(game.squad(0).letters.get(pro.place_on(game.squad(0)), "") == "", "his letter stays with the club")
+		var games: int = pro.totals["games"]
+		pro.write(AT, SEASON_AT)
+		var again: ProCareer = ProCareer.read(AT, SEASON_AT)
+		check(again != null and again.in_worlds() and again.worlds.next_game().clubs == pro.worlds.next_game().clubs, "the tournament was not kept")
+		while pro.in_worlds():
+			pro.sim_games(1)
+		if again != null:
+			while again.in_worlds():
+				again.sim_games(1)
+			check(again.history.back().get("worlds") == pro.history.back().get("worlds"), "it went another way after loading")
+		check(pro.totals["games"] == games, "a game for his country counts for the club")
+		check(pro.is_champion() == (pro.history.back()["worlds"] == "won"), "the cup is not his")
+		if pro.is_champion():
+			titles += 1
+			check(pro.cup_matchup().clubs.x == plan.country, "the wrong team lifts it")
+		while not pro.cards.is_empty():
+			pro.answer(0)
+		check(pro.can_start_season(), "there is no next season")
+		pro.start_season()
+		check(pro.season.next_game() != null and pro.team() == pro.club, "he is not back with his club")
+	print("      called up %d times out of 12, won it %d times" % [went, titles])
+	check(went >= 6, "his country only called %d times" % went)
+	for file: String in [AT, SEASON_AT]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))

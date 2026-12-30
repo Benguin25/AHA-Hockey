@@ -32,6 +32,9 @@ const INK := UiKit.INK
 const CRESTS: float = 230.0
 const VS_TOP: float = 214.0
 const TAG_TOP: float = 48.0
+## Under the plate with who it is.
+const LEAGUE_TOP: float = 116.0
+const LEAGUE := Vector2(330, 54)
 
 
 ## One jersey to pick: a picture with its name, and a white edge if it is worn.
@@ -54,6 +57,8 @@ class Half:
 	var column: Control
 	var crests: Array[TextureRect] = []
 	var arrows: Array[Button] = []
+	## Which league he is picking from. Pressing it goes to the other one.
+	var league: Button
 	var jerseys: Array[Card] = []
 	## Which keys change the jersey, one at each end of the pictures.
 	var keys: Array[Label] = []
@@ -189,6 +194,9 @@ func _build_half(stage: Control, i: int) -> void:
 	# It has to read on a white jersey and across its stripes.
 	half.city.add_theme_constant_override("outline_size", 14)
 	half.city.add_theme_color_override("font_outline_color", Color(UiKit.NIGHT, 0.7))
+	half.league = UiKit.pill(stage, "", 32, Rect2(67.0 if i == 0 else 1853.0 - LEAGUE.x, LEAGUE_TOP, LEAGUE.x, LEAGUE.y), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
+	half.league.pressed.connect(func() -> void: _click(i, func() -> void: swap(_sider(i))))
+	half.league.mouse_entered.connect(func() -> void: _look_at(_sider(i)))
 	half.column = Control.new()
 	half.column.position = Vector2(960.0 + (-CRESTS if i == 0 else CRESTS) - 180.0, 214)
 	half.column.size = Vector2(360, 570)
@@ -481,6 +489,8 @@ func refresh() -> void:
 			card.box.visible = mine or worn
 		for key: Label in half.keys:
 			key.visible = mine and picked
+		half.league.visible = mine
+		half.league.modulate.a = 1.0 if picked else 0.45
 
 
 func _show_table() -> void:
@@ -571,6 +581,22 @@ func cycle(side: int, way: int) -> void:
 	for k: int in 3:
 		half.crests[k].position.y = home[k] + way * SLIDE
 		half.slide.tween_property(half.crests[k], "position:y", home[k], SLIDE_TIME)
+
+
+## The triggers, or L: the other league.
+func swap_league() -> void:
+	var side: int = _side_to_pick()
+	if side >= 0:
+		swap(side)
+
+
+func swap(side: int) -> void:
+	if not _may(side):
+		return
+	who = side
+	settings.cycle_league(side)
+	_men.stir(_sider(side))
+	_tell()
 
 
 ## The next jersey for the side being picked.
@@ -684,6 +710,10 @@ func name_keys() -> void:
 	_left.text = "%s  %s" % [Pad.back_name(), back] if Pad.on else back
 	_left_key.text = "" if Pad.on else "Esc"
 	_next.text = "%s  %s" % [Pad.name_of(Pad.ACCEPT), next] if Pad.on else next
+	for i: int in _halves.size():
+		var league: String = League.GROUPS[League.group_of(_team(_sider(i)))]
+		_halves[i].league.text = "%s  %s  %s" % [Pad.name_of(Pad.TRIGGER + JOY_AXIS_TRIGGER_LEFT), league, Pad.name_of(Pad.TRIGGER + JOY_AXIS_TRIGGER_RIGHT)] if Pad.on else "L  %s" % league
+		_halves[i].league.accessibility_name = "Change league, now " + league
 	for half: Half in _halves:
 		half.keys[0].text = Pad.name_of(JOY_BUTTON_LEFT_SHOULDER) if Pad.on else "Q"
 		half.keys[1].text = Pad.name_of(JOY_BUTTON_RIGHT_SHOULDER) if Pad.on else "E"

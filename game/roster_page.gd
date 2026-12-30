@@ -88,6 +88,7 @@ func name_keys() -> void:
 		child.queue_free()
 	var x: float = UiKit.hint(_foot, FOOT, LEFT, "\u2190", "Team before", cycle.bind(-1))
 	x = UiKit.hint(_foot, FOOT, x, "\u2192", "Next team", cycle.bind(1))
+	x = UiKit.hint(_foot, FOOT, x, Pad.name_of(Pad.TRIGGER + JOY_AXIS_TRIGGER_RIGHT) if Pad.on else "L", "Other league", swap_league)
 	x = UiKit.hint(_foot, FOOT, x, "\u2191 \u2193", "Player")
 	x = UiKit.hint(_foot, FOOT, x, Pad.name_of(JOY_BUTTON_Y) if Pad.on else "N", "Create a player", press_triangle)
 	UiKit.hint(_foot, FOOT, x, Pad.back_name(), "Back", func() -> void: back_pressed.emit())
@@ -189,6 +190,13 @@ func _go_to(to: int) -> void:
 
 func cycle(way: int) -> void:
 	which = League.next(which, way)
+	UiKit.tick()
+	refresh()
+
+
+## The triggers, or L: the other league.
+func swap_league() -> void:
+	which = League.teams_of((1 - League.group_of(which)) as League.Group)[0]
 	UiKit.tick()
 	refresh()
 

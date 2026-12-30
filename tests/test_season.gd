@@ -21,10 +21,10 @@ func test_everybody_plays_the_same_number_of_games() -> void:
 				check(not busy.has(key), "a team plays twice on day %d" % game.day)
 				busy[key] = true
 				played[game.clubs[side]] += 1
-		for i: int in League.size():
+		for i: int in season.teams:
 			check(played[i] == length, "%d games instead of %d" % [played[i], length])
 			check(absi(home[i] * 2 - length) <= 6, "%d of %d games at home" % [home[i], length])
-		if length < League.size():
+		if length < season.teams.size():
 			var met: Dictionary[int, bool] = {}
 			for game: Season.Game in season.own_games():
 				met[game.other(MILD)] = true
@@ -169,3 +169,68 @@ func test_best_skater() -> void:
 		var kit: TeamData = League.club(which)
 		var man: int = kit.best_skater()
 		check(man >= 0 and man < kit.skaters(), "%s has a best skater" % kit.nickname)
+
+
+## Every size of playoffs with every length of series, for the clubs and for the countries.
+func test_playoffs_as_you_like_them() -> void:
+	for league: League.Group in [League.Group.AHA, League.Group.INTERNATIONAL] as Array[League.Group]:
+		for many: int in [4, 8, 16]:
+			for needed: int in range(1, Season.MOST_NEEDED + 1):
+				var plan := Season.Plan.new()
+				plan.league = league
+				plan.teams_in = many
+				plan.needed = needed
+				var own: int = League.teams_of(league)[2]
+				var season: Season = Season.begin(own, 10, many * 10 + needed, null, plan)
+				var wanted: int = mini(many, season.teams.size())
+				check(season.own_games().size() == 10 and season.table().size() == season.teams.size(), "the season is not 10 games")
+				season.sim_all()
+				check(season.series.size() == wanted - 1, "%d series for %d teams" % [season.series.size(), wanted])
+				check(season.champion() in season.teams, "nobody won")
+				for fight: Season.Series in season.series:
+					check(maxi(fight.wins.x, fight.wins.y) == needed and mini(fight.wins.x, fight.wins.y) < needed, "a series to %d ended %s" % [needed, fight.wins])
+
+
+## Straight into the bracket, clubs and countries together, and it can be put away and opened again.
+func test_a_tournament() -> void:
+	const AT: String = "user://test_cup.cfg"
+	for seed_value: int in range(1, 9):
+		var sure: Array[int] = [MILD, 33]
+		var all: Array[int] = League.teams_of(League.Group.AHA) + League.teams_of(League.Group.INTERNATIONAL)
+		var field: Array[int] = Season.draw_field(sure, all, 8, seed_value)
+		check(field.size() == 8 and MILD in field and 33 in field, "the field is %s" % [field])
+		var cup: Season = Season.begin_cup(MILD, field, 2, seed_value)
+		check(cup.is_cup and cup.series.size() == 4 and cup.next_game() != null and cup.next_day() == 0, "it starts with the bracket")
+		check(cup.round_words(0) == "Quarterfinals", "the first round is the %s" % cup.round_words(0))
+		cup.play(Vector2i(4, 1), false)
+		cup.write(AT)
+		var again: Season = Season.read(AT)
+		check(again != null and again.is_cup and again.teams == cup.teams and again.needed == 2, "it came back another one")
+		cup.sim_all()
+		again.sim_all()
+		check(cup.series.size() == 7 and cup.champion() == again.champion(), "it went another way after loading")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(AT))
+
+
+## A season from before the countries has none of the new parts.
+func test_an_old_season_goes_on() -> void:
+	var season: Season = Season.begin(MILD, 10, 4)
+	season.sim_games(3)
+	var all: Dictionary = season.to_save()
+	all["clubs"] = Array(League.CLUBS).slice(0, 32)
+	for part: String in ["teams", "teams_in", "needed", "cup"]:
+		all.erase(part)
+	var again: Season = Season.from_save(all)
+	check(again != null and again.teams.size() == 32 and again.teams_in == 16 and again.needed == 2, "an old season was thrown away")
+
+
+## What a friend sends may be anything.
+func test_nonsense_is_not_a_season() -> void:
+	var good: Dictionary = Season.begin_cup(33, League.teams_of(League.Group.INTERNATIONAL), 1, 3).to_save()
+	check(Season.from_save(good) != null, "a good one is taken")
+	var bad: Dictionary[String, Variant] = {"teams": PackedInt32Array([1, 1, 2, 3]), "teams_in": 7, "needed": 99, "games": PackedInt32Array([1, 2]), "series": "words", "clubs": 4}
+	for part: String in bad:
+		var one: Dictionary = good.duplicate()
+		one[part] = bad[part]
+		check(Season.from_save(one) == null, "%s was believed" % part)
+	check(Season.from_save({}) == null, "nothing is a season")

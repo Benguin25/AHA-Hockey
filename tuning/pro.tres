@@ -89,3 +89,7 @@ ask_more = 0.1
 letter_grade = 71.0
 letter_mates = 58.0
 letter_loss = 6.0
+call_grade = 66.0
+call_games = 5
+call_line = 1
+call_fans = 12.0

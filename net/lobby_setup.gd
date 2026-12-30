@@ -3,7 +3,8 @@ extends RefCounted
 ## What the host has picked for the next game, so both lobbies show the same.
 
 ## Where everybody is before a game: standing around, watching the host set the rules, or picking sides.
-enum Step { LOBBY, RULES, SIDES }
+## NIGHT is a tournament or a season with everybody: see Night.
+enum Step { LOBBY, RULES, SIDES, NIGHT }
 
 var mode: Link.Mode = Link.Mode.VERSUS
 ## The host's team and the other one, as League.CLUBS numbers them.

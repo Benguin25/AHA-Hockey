@@ -116,6 +116,8 @@ var _kept_match: int = -1
 var _ice_show: IceShow
 ## Your team has just won it all, and nobody has seen the cup yet.
 var _cup_due: bool = false
+## The host of a game between two of his friends.
+var _watching: bool = false
 ## The final was simmed: from the cup it goes back to that page of the menu.
 var _cup_back: Callable
 ## The period is over, and then: everybody looks at the numbers.
@@ -242,6 +244,7 @@ func _ready() -> void:
 	menu.play_chosen.connect(func() -> void: start(false, true, settings.sharing))
 	menu.season_game_chosen.connect(start_season_game)
 	menu.pro_game_chosen.connect(start_pro_game)
+	menu.night_game_chosen.connect(start_night_game)
 	menu.cup_won.connect(_show_simmed_cup)
 	menu.pro_opened.connect(func() -> void:
 		_start_demo()
@@ -249,7 +252,7 @@ func _ready() -> void:
 		_update_mouse())
 	menu.season_opened.connect(func() -> void:
 		_start_demo()
-		menu.open_season()
+		menu.reopen_season()
 		_update_mouse())
 	menu.practice_chosen.connect(func() -> void: start(true))
 	menu.tutorial_chosen.connect(start_tutorial)
@@ -373,6 +376,11 @@ func _use_window() -> void:
 
 
 func _open_main_menu() -> void:
+	if online.is_apart():
+		# He gives up this game of the tournament, and can start it again.
+		online.line().go_away(false)
+		_open_lobby()
+		return
 	online.close()
 	_start_demo()
 	menu.open_main()
@@ -451,13 +459,17 @@ func _toggle_ready() -> void:
 
 ## After a game. A host whose friends are all gone waits for them on the same invite.
 func _open_lobby() -> void:
+	online.step_back()
 	if online.link() == null:
 		_open_main_menu()
 		return
 	_start_demo()
 	online.back_to_lobby()
 	online.link().show_looks(settings.team)
-	menu.open_lobby()
+	if menu.is_night():
+		menu.open_night()
+	else:
+		menu.open_lobby()
 	_update_mouse()
 
 
@@ -494,7 +506,7 @@ func _cut_to(show: CameraShots.Show) -> void:
 	hud.set_playing(playing, show == CameraShots.Show.BENCH)
 	hud.visible = show != CameraShots.Show.MENU and show != CameraShots.Show.FINAL
 	hud.show_title(show == CameraShots.Show.INTRO, _title())
-	_preview.visible = playing
+	_preview.visible = playing and not _watching
 	for one: LocalPlayer in _others:
 		one.preview.visible = playing
 	_puck_view.show_mark(playing)
@@ -686,23 +698,100 @@ func _forget_keys() -> void:
 ## The next game of the season, by your own match settings.
 func start_season_game() -> void:
 	online.close()
-	var game: Season.Game = menu.season.next_game()
-	var at_home: bool = game.clubs.x == menu.season.club
+	var now: Season = menu.now_in()
+	var game: Season.Game = now.next_game()
+	var at_home: bool = game.clubs.x == now.club
 	var wear := Vector2i(League.Wear.HOME, League.Wear.AWAY) if at_home else Vector2i(League.Wear.AWAY, League.Wear.HOME)
-	_matchup = League.Matchup.new(menu.season.club, game.other(menu.season.club), HUMAN_TEAM if at_home else 1 - HUMAN_TEAM, wear)
+	_matchup = League.Matchup.new(now.club, game.other(now.club), HUMAN_TEAM if at_home else 1 - HUMAN_TEAM, wear)
 	_matchup.invite(HUMAN_TEAM, settings.star())
 	_use_sliders(settings.picks.duplicate())
-	_open_match(_new_sim(settings.config(), [_level(1), _level(settings.level)], _played), false, true)
+	# Four on one team need five a side.
+	var config: MatchConfig = settings.config(GameSettings.PLAYERS[-1] if settings.together > GameSettings.PLAYERS[settings.players] else 0)
+	_open_match(_new_sim(config, [_level(1), _level(settings.level)], _played), false, true)
+	if settings.together > 1:
+		_seat_everybody_here(settings.together)
 	menu.season_game = true
-	hud.tutorial = not settings.taught
+	hud.tutorial = not settings.taught and _others.is_empty()
+
+
+## This many people on your team. Whoever pressed the button is the first, and the others have
+## the controllers that are left, or the keyboard.
+func _seat_everybody_here(many: int) -> void:
+	var devices: Array[int] = Pad.plugged()
+	devices.append(LocalInput.KEYS)
+	var first: int = menu.hand
+	devices.erase(first)
+	devices.push_front(first)
+	settings.holding = devices.slice(0, many)
+	settings.colours.clear()
+	var teams: Array[int] = []
+	teams.resize(many)
+	teams.fill(HUMAN_TEAM)
+	_sit_down_together(teams)
+
+
+## A game of the tournament or season with friends. Against the computer everybody plays his own at
+## his own PC, all at once. The others run on the host's.
+func start_night_game(game: int) -> void:
+	var night: Night = online.link().night
+	if night.is_online(game):
+		_host_night_game(game)
+		return
+	var by: GameSettings = menu.night_rules()
+	var ours: int = night.club_of(online.link().myself.place)
+	online.link().go_away(true)
+	online.step_aside()
+	_matchup = _night_teams(night.season.games[game], ours)
+	_matchup.invite(HUMAN_TEAM, settings.star())
+	_use_sliders(night.picks.duplicate())
+	_open_match(_new_sim(by.config(), [_level(1), _level(by.level)], _played), false, true)
+	menu.night_game = game
+
+
+func _night_teams(game: Season.Game, ours: int) -> League.Matchup:
+	var at_home: bool = game.clubs.x == ours
+	return League.Matchup.new(ours, game.other(ours), HUMAN_TEAM if at_home else 1 - HUMAN_TEAM,
+		Vector2i(League.Wear.HOME, League.Wear.AWAY) if at_home else Vector2i(League.Wear.AWAY, League.Wear.HOME))
+
+
+## Only those who are in this one play. The host runs it even if he is not, and watches.
+func _host_night_game(game: int) -> void:
+	var night: Night = online.host.night
+	var clubs: Vector2i = night.season.games[game].clubs
+	var host: Person = online.host.myself
+	var plays: bool = night.club_of(host.place) in [clubs.x, clubs.y]
+	var ours: int = night.club_of(host.place) if plays else clubs.x
+	var playing: Array[Person] = [host]
+	for who: Person in online.host.people:
+		who.team = 0
+		who.seated = true
+		var man: Night.Man = night.man_at(who.place)
+		if man in night.players_of(game) and who != host:
+			who.team = int(night.club_of(who.place) != ours)
+			playing.append(who)
+	_matchup = _night_teams(night.season.games[game], ours)
+	_run_as_host(playing)
+	menu.night_game = game
+	if not plays:
+		seat.gone = true
+		_watching = true
+		hud.notice("YOU ARE WATCHING THIS ONE", 5.0)
+
+
+## It counts once it is over. If the host is gone, there is nobody to tell.
+func _keep_night_game() -> void:
+	var home: int = _matchup.home
+	if online.line() != null:
+		online.line().tell_score(menu.night_game, Vector2i(sim.score[home], sim.score[1 - home]), sim.is_overtime() or sim.shootout != null)
 
 
 ## A season game counts once it is over, not before.
 func _keep_season_game() -> void:
 	var home: int = _matchup.home
-	menu.season.play(Vector2i(sim.score[home], sim.score[1 - home]), sim.is_overtime() or sim.shootout != null)
-	menu.season.write()
-	_cup_due = menu.season.champion() == menu.season.club
+	var now: Season = menu.now_in()
+	now.play(Vector2i(sim.score[home], sim.score[1 - home]), sim.is_overtime() or sim.shootout != null)
+	menu.keep_season()
+	_cup_due = now.champion() == now.club
 
 
 ## The next game of your career, or the tryout that decides the draft.
@@ -762,26 +851,31 @@ func _start_as_host() -> void:
 	_rematch = false
 	# Whoever is on the left is at home.
 	_matchup = menu.lineup.matchup()
+	_run_as_host(online.host.people.duplicate())
+	# Whoever comes in from now on, and everybody afterwards, is in the lobby.
+	menu.step = LobbySetup.Step.LOBBY
+	_propose()
+
+
+## Everybody in it, the host first, with the teams that are on the table.
+func _run_as_host(playing: Array[Person]) -> void:
 	var versus: bool = online.host.mode() == Link.Mode.VERSUS
 	_matchup.invite(HUMAN_TEAM, settings.star())
 	for guest: Guest in online.host.guests:
-		if guest.person != null:
+		if guest.person in playing:
 			_matchup.invite(guest.person.team, guest.star)
 	var levels: Array[AiLevel] = [_level(1), _level(1 if versus else settings.level)]
 	var sides: Array[int] = [0, 0]
-	for who: Person in online.host.people:
+	for who: Person in playing:
 		sides[who.team] += 1
 	var most: int = maxi(sides[0], sides[1])
 	var config: MatchConfig = settings.config_of(most)
 	_use_sliders(settings.picks.duplicate())
-	online.host.start_match(_matchup, settings.minutes, settings.level, settings.kind_for(most), settings.lengths[settings.kind], settings.rules(), config, _played)
+	online.host.start_match(_matchup, settings.minutes, settings.level, settings.kind_for(most), settings.lengths[settings.kind], settings.rules(), config, _played, playing)
 	_open_match(_new_sim(config, levels, _played), false, true)
 	for who: Person in online.host.crew:
 		_seats.append(seat if who == online.host.myself else HumanSeat.new(who.team, sim.centre_of(who.team).id))
 	HumanSeat.share(_seats, sim)
-	# Whoever comes in from now on, and everybody afterwards, is in the lobby.
-	menu.step = LobbySetup.Step.LOBBY
-	_propose()
 
 
 ## The host started a match. This side only shows it.
@@ -847,6 +941,8 @@ func _open_match(p_sim: MatchSim, practice: bool, intro: bool) -> void:
 	_demo = false
 	menu.season_game = false
 	menu.pro_game = false
+	menu.night_game = -1
+	_watching = false
 	night = null
 	camera.one_man = false
 	_skipping = false
@@ -912,9 +1008,16 @@ func _on_friend_left(who: Person, why: String) -> void:
 	if _demo:
 		return
 	if online.host != null:
-		var at: int = online.host.crew.find(who)
-		if at < 0 or at >= _seats.size():
+		var found: int = online.host.crew.find(who)
+		if found < 0 or found >= _seats.size():
 			return
+	elif online.is_apart():
+		hud.notice("%s %s." % [who.title().to_upper(), why.to_upper()], 4.0)
+		return
+	elif online.join != null and who not in online.join.crew:
+		return
+	if online.host != null:
+		var at: int = online.host.crew.find(who)
 		_seats[at].gone = true
 		if not online.connected():
 			hud.ping = -1.0
@@ -926,7 +1029,10 @@ func _on_friend_left(who: Person, why: String) -> void:
 ## The game ran on the host's PC, so without him it is over.
 func _on_host_lost(why: String) -> void:
 	# Closing from inside the link's own message would pull it away under itself.
-	if _demo:
+	if online.is_apart():
+		hud.notice("THE HOST IS GONE. THIS GAME DOES NOT COUNT ANY MORE.", 6.0)
+		online.close.call_deferred(why)
+	elif _demo:
 		online.close.call_deferred(why)
 	else:
 		_leave_lost_game.call_deferred(why)
@@ -1089,7 +1195,7 @@ func _physics_process(_delta: float) -> void:
 			inputs[i] = SkaterInput.new()
 		_step(inputs)
 		return
-	if _keys.take_switch():
+	if _keys.take_switch() and not seat.gone:
 		seat.switch_player(sim)
 	if _tell_who:
 		_say_who()
@@ -1109,11 +1215,12 @@ func _physics_process(_delta: float) -> void:
 		other.call_puck = false
 		one.seat.assist(other, sim)
 		inputs[one.seat.skater] = other
-	if seat.gone:
-		_step(inputs)
-		return
-	inputs[seat.skater] = _read_input()
-	seat.assist(inputs[seat.skater], sim)
+	if _watching and sim.puck.carrier >= 0:
+		# He sees whoever has the puck.
+		seat.skater = sim.puck.carrier
+	if not seat.gone:
+		inputs[seat.skater] = _read_input()
+		seat.assist(inputs[seat.skater], sim)
 	if night != null:
 		inputs[seat.skater].want_puck = (seat as ProSeat).take_call()
 	for i: int in orders.size():
@@ -1798,7 +1905,7 @@ func _begin_cup() -> void:
 		man = menu.career.place_on(squad)
 		words = menu.career.photo_words()
 	else:
-		words = menu.season.photo_words()
+		words = menu.now_in().photo_words()
 	show.begin(HUMAN_TEAM, man, words)
 	arena.roar(CHEERING * 2.0)
 
@@ -1806,14 +1913,14 @@ func _begin_cup() -> void:
 ## The final was simmed, so the rink is opened just for the cup.
 func _show_simmed_cup(career: bool) -> void:
 	online.close()
-	_matchup = menu.career.cup_matchup() if career else League.Matchup.new(menu.season.club, menu.season.beaten())
+	_matchup = menu.career.cup_matchup() if career else League.Matchup.new(menu.now_in().club, menu.now_in().beaten())
 	if not career:
 		_matchup.invite(HUMAN_TEAM, settings.star())
 	_use_sliders(settings.picks.duplicate())
 	_open_match(_new_sim(settings.config(), [_level(1), _level(settings.level)], _played), false, false)
 	menu.pro_game = career
 	menu.season_game = not career
-	_cup_back = menu.open_pro if career else menu.open_season
+	_cup_back = menu.open_pro if career else menu.reopen_season
 	menu.visible = false
 	_begin_cup()
 	_update_mouse()
@@ -2265,6 +2372,8 @@ func _end_game() -> void:
 		return
 	if menu.season_game:
 		_keep_season_game()
+	if menu.night_game >= 0:
+		_keep_night_game()
 	if menu.pro_game:
 		menu.career.finish_game(night, Vector2i(sim.score[0], sim.score[1]), sim.is_overtime() or sim.shootout != null, stats.men)
 		menu.career.write()

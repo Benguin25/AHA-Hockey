@@ -2,7 +2,8 @@ extends Node
 ## Photographs every team's empty rink in its own light, for behind the men on team
 ## select (game/menu_men.gd). Run it again when the arena changes, or a team is added:
 ## godot --path . --windowed --resolution 640x360 res://tools/menu_photos.tscn
-## Name teams after "--" to do only those.
+## Name teams after "--" to do only those. "quick" is for a machine without a graphics card:
+## a smaller picture, scaled up, which hardly shows since the rink is out of focus.
 
 const OUT := "res://assets/menu/"
 const SIZE := Vector2i(1920, 1080)
@@ -10,6 +11,7 @@ const COLD := Color(0.62, 0.80, 1.0)
 const WARM := Color(1.0, 0.86, 0.68)
 
 var _main: Main
+var _quick: bool = false
 var _port: SubViewport
 var _stage: Node3D
 
@@ -20,8 +22,11 @@ func _ready() -> void:
 	add_child(_main)
 	await get_tree().process_frame
 	AudioServer.set_bus_mute(0, true)
-	_build_camera()
 	var only: PackedStringArray = OS.get_cmdline_user_args()
+	_quick = "quick" in only
+	if _quick:
+		only.remove_at(only.find("quick"))
+	_build_camera()
 	for which: int in League.size():
 		var file: String = League.CLUBS[which].get_file().get_basename()
 		if only.is_empty() or file in only:
@@ -52,9 +57,9 @@ func _open_rink(which: int) -> void:
 
 func _build_camera() -> void:
 	_port = SubViewport.new()
-	_port.size = SIZE
+	_port.size = SIZE / 2 if _quick else SIZE
 	_port.world_3d = get_viewport().world_3d
-	_port.msaa_3d = Viewport.MSAA_4X
+	_port.msaa_3d = Viewport.MSAA_DISABLED if _quick else Viewport.MSAA_4X
 	_port.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_port.positional_shadow_atlas_size = 4096
 	add_child(_port)
@@ -112,10 +117,12 @@ func _photograph(which: int, file: String) -> void:
 		_spot(Vector3(side * 8, 6, 5), Vector3(side * 1.75, 1.2, 0.4), 11, League.club(which).glow_colour, 13)
 		_spot(Vector3(side * 3, 8, -7), Vector3(side * 1.75, 1.2, 0.4), 16, COLD, 12)
 	_spot(Vector3(0, 4, 9), Vector3(0, 1, 0), 4.5, WARM, 22)
-	for i: int in 40:
+	for i: int in 9 if _quick else 40:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	_port.get_texture().get_image().save_jpg(OUT + file + ".jpg", 0.9)
+	var picture: Image = _port.get_texture().get_image()
+	picture.resize(SIZE.x, SIZE.y, Image.INTERPOLATE_LANCZOS)
+	picture.save_jpg(OUT + file + ".jpg", 0.9)
 	print(file)
 
 

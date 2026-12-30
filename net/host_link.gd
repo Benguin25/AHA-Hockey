@@ -156,6 +156,88 @@ func propose(next: LobbySetup) -> void:
 	_after_setup()
 
 
+# ---- a tournament or a season ----
+
+## Everybody who is in is in it from now on.
+func open_night(made: Night) -> void:
+	night = made
+	for who: Person in people:
+		night.meet(who.place, who.title(), who.club)
+	_nobody_ready()
+	send_night()
+
+
+func _nobody_ready() -> void:
+	for who: Person in others():
+		if who.stage == Stage.READY:
+			who.stage = Stage.LOBBY
+
+
+func send_night() -> void:
+	for g: Guest in guests:
+		if g.person != null:
+			_send_night(g)
+	_changed = true
+	night_changed.emit()
+
+
+func _send_night(g: Guest) -> void:
+	if night == null:
+		return
+	var p := Packet.new()
+	p.put_u8(Say.NIGHT)
+	night.write(p)
+	g.net.send(p.bytes, true)
+
+
+func choose_club(club: int) -> void:
+	if night != null and night.choose(0, club):
+		send_night()
+
+
+func go_away(on: bool) -> void:
+	_send_away(0, on)
+
+
+func _send_away(place: int, on: bool) -> void:
+	var man: Night.Man = night.man_at(place) if night != null else null
+	if man != null and man.away != on:
+		man.away = on
+		send_night()
+
+
+func tell_score(game: int, score: Vector2i, late: bool) -> void:
+	var before: int = night.day() if night != null else 0
+	if night != null and night.record(game, score, late):
+		_after_game(before)
+
+
+## On another day, whoever was ready was ready for something else.
+func _after_game(before: int) -> void:
+	if night.day() != before:
+		_nobody_ready()
+	night.keep()
+	send_night()
+
+
+func _hear_score(who: Person, p: Packet) -> void:
+	var what: int = p.get_u8()
+	var game: int = p.get_u16()
+	var score := Vector2i(p.get_u8(), p.get_u8())
+	var late: bool = p.get_u8() == 1
+	if p.bad or night == null:
+		return
+	var before: int = night.day()
+	if what < 2:
+		_send_away(who.place, what == 1)
+	elif night.hear_score(who.place, game, score, late):
+		_after_game(before)
+	else:
+		# So he sees what counts.
+		_send_away(who.place, false)
+		send_night()
+
+
 ## READY was about something else.
 func _ask_again() -> void:
 	setup_number = (setup_number + 1) & 0xff
@@ -249,11 +331,15 @@ func _follow_sides() -> void:
 
 ## Tells everybody what to load. The teams are as the host
 ## sees them, and the tuning is his too, because his rules are the ones that count.
-func start_match(teams: League.Matchup, minutes: int, level_here: int, kind: int, length: int, rules: Array[int], config: MatchConfig, sim_tuning: SimTuning) -> void:
+func start_match(teams: League.Matchup, minutes: int, level_here: int, kind: int, length: int, rules: Array[int], config: MatchConfig, sim_tuning: SimTuning, who_plays: Array[Person] = []) -> void:
 	match_number = (match_number + 1) & 0xff
 	side = Side.new(false, [config.skaters_team_0, config.skaters_team_1])
 	_placed = 0
-	crew = people.duplicate()
+	# The others stay in the lobby.
+	crew = who_plays if not who_plays.is_empty() else people.duplicate()
+	for who: Person in people:
+		# Also whoever is still looking at the numbers of the last one.
+		who.in_match = false
 	for who: Person in crew:
 		who.begin_match()
 	var p := Packet.new()
@@ -366,6 +452,13 @@ func _hear(g: Guest, what: int, p: Packet) -> void:
 				choose_side(who, team)
 			# Always an answer, even if there was no room.
 			_changed = true
+		Say.CHOOSE:
+			var club: int = p.get_u8()
+			if not p.bad and night != null and night.choose(who.place, club):
+				who.stage = Stage.LOBBY
+				send_night()
+		Say.SCORE:
+			_hear_score(who, p)
 		Say.LOOKS:
 			who.read_looks(p)
 			_say_looks()
@@ -406,6 +499,9 @@ func _hear_stage(g: Guest, p: Packet) -> void:
 	if p.bad or stage >= Stage.size():
 		return
 	g.person.name = _own_name(name, g.person)
+	if night != null and (night.man_at(g.person.place) == null or night.man_at(g.person.place).name != g.person.title()):
+		night.meet(g.person.place, g.person.title(), g.person.club)
+		send_night()
 	# Said before he heard that a match began: he is in it by now.
 	if in_number == match_number or not g.person.in_match:
 		g.person.stage = stage as Stage
@@ -447,6 +543,10 @@ func _lose(g: Guest, why: String) -> void:
 	if g.person == null:
 		return
 	people.erase(g.person)
+	if night != null:
+		night.lose(g.person.place)
+		night.keep()
+		send_night()
 	g.person.in_match = false
 	g.person.paused = false
 	_changed = true
@@ -490,6 +590,7 @@ func _greet(g: Guest, p: Packet) -> void:
 	if not myself.in_match:
 		_follow_sides()
 	_send_setup(g)
+	_send_night(g)
 	friend_joined.emit(g.person)
 	_send_people()
 
@@ -547,6 +648,9 @@ func _take_back(g: Guest, who: Person) -> bool:
 	# Before anything else, or he would say that he is in the lobby.
 	g.net.send(_start, true)
 	_send_setup(g)
+	if night != null:
+		night.meet(who.place, who.title(), who.club)
+		send_night()
 	friend_back.emit(who)
 	_send_people()
 	return true

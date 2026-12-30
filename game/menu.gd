@@ -31,15 +31,25 @@ signal lobby_opened
 ## A friend's code, to join him with or, in your lobby, to invite him with.
 signal code_pasted(words: String)
 signal online_closed
+## A game of the tournament or season with friends, by its number.
+signal night_game_chosen(game: int)
 
 ## LOBBY is where everybody in an online game meets. SHARED is the match settings of a game with a friend, and RULES is where the
 ## friend watches the host set them. TEAMS is for both.
-enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, LOBBY, JOIN, SHARED, RULES, PERIOD, PLAYERS, CREATOR, SEASON, NEW_SEASON, SEASON_RULES, PRO, NEW_PRO, PRO_RULES, CREDITS, CELLIES, KINDS }
+enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, LOBBY, JOIN, SHARED, RULES, PERIOD, PLAYERS, CREATOR, SEASON, NEW_SEASON, SEASON_RULES, PRO, NEW_PRO, PRO_RULES, CREDITS, CELLIES, KINDS, NEW_CUP, NIGHT, PICK }
 ## The shoulder buttons, or Q and E, turn something here. On every SettingsPage too.
-const TURNED: Array[Page] = [Page.TEAMS, Page.NEW_PRO, Page.PRO, Page.SEASON, Page.PLAYERS]
+const TURNED: Array[Page] = [Page.KINDS, Page.TEAMS, Page.NEW_PRO, Page.PRO, Page.SEASON, Page.PLAYERS, Page.NIGHT, Page.PICK]
+## The triggers, or L, go to the other league here.
+const LEAGUES: Array[Page] = [Page.TEAMS, Page.PLAYERS, Page.PICK]
 ## Playing alone, or which end of an online game this is.
 enum Role { ALONE, HOST, FRIEND }
 
+## What the host plays with his friends.
+enum Shares { GAME, CUP, SEASON }
+
+const SHARE_NAMES: Array[String] = ["One game", "Tournament", "Season"]
+## How many teams a bracket can have.
+const FIELDS: Array[int] = [4, 8, 16]
 ## Room for the longest team name in a list.
 const NAME_WIDE: float = 380.0
 const BACK_LOUD: float = 0.8
@@ -51,6 +61,8 @@ class Held:
 	var way := Vector2i.ZERO
 	## Seconds until it moves on by itself.
 	var wait: float = 0.0
+	## A trigger is in, so it has to come back before it counts again.
+	var pulled: bool = false
 
 
 var settings: GameSettings
@@ -60,11 +72,18 @@ var mode: Link.Mode = Link.Mode.VERSUS
 var lineup := GameSettings.new()
 ## Null until you start one or open the page.
 var season: Season
-## The game being played counts for it.
+## The same for a tournament, and whether that is what is open.
+var cup: Season
+var at_cup: bool = false
+## The game being played counts for one of them.
 var season_game: bool = false
 ## Null until you start one or open the page.
 var career: ProCareer
 var pro_game: bool = false
+## Which game of the tournament or season with friends this is, or -1.
+var night_game: int = -1
+## What the host plays with his friends next.
+var shares: Shares = Shares.GAME
 ## How far the host has taken everybody.
 var step: LobbySetup.Step = LobbySetup.Step.LOBBY
 
@@ -74,6 +93,9 @@ var _sim_tuning: SimTuning = load("res://tuning/sim.tres") as SimTuning
 var _pages: Array[Control] = []
 var _screens: Array[Control] = []
 var _page: Page = Page.MAIN
+var _mode: PlayPage.Mode = PlayPage.Mode.GAME
+## Who pressed something last: the number of a controller, or LocalInput.KEYS.
+var hand: int = LocalInput.KEYS
 var _pad_tuning: PadTuning = load(LocalInput.PAD_FILE) as PadTuning
 ## What each controller is holding: two people can be at it at once.
 var _held: Dictionary[int, Held] = {}
@@ -82,7 +104,9 @@ var _home: Page = Page.MAIN
 var _before_controls: Page = Page.SETTINGS
 var _boxes: MenuBoxes
 var _teams: TeamSelect
-var _kinds: KindPage
+var _kinds: PlayPage
+## The screen that a mode was opened from: the main one, or the one with all of them.
+var _from: Page = Page.MAIN
 var _match_list: SettingsPage
 var _shared_list: SettingsPage
 var _rules_list: SettingsPage
@@ -112,10 +136,18 @@ var _pro_creator: ProCreator
 var _pro_rules: SettingsPage
 var _new_season: SettingsPage
 var _season_rules: SettingsPage
-var _season_team: SettingsPage.Row
+var _new_cup: SettingsPage
+var _night: NightPage
+var _pick: PickPage
+## The new tournament or season is with the friends in the lobby.
+var _with_friends: bool = false
+var _all_own: bool = true
 ## What the new season will be.
 var _new_club: int = 0
 var _new_length: int = 0
+var _new_plan := Season.Plan.new()
+var _cup_plan := Season.Plan.new()
+var _cup_field: Night.Field = Night.Field.COUNTRIES
 ## The game with a friend, if there is one, and whether TEAMS is about it.
 var _online: Online
 var _shared: bool = false
@@ -174,7 +206,7 @@ func open_main() -> void:
 
 func open_pause(role: Role = Role.ALONE, sim: MatchSim = null, replays: bool = false) -> void:
 	_home = Page.PAUSE
-	_pause.set_game(sim, role == Role.ALONE and not season_game and not pro_game, replays)
+	_pause.set_game(sim, role == Role.ALONE and not season_game and not pro_game and night_game < 0, replays)
 	if _online != null:
 		show_online(_online)
 	_show(Page.PAUSE)
@@ -207,7 +239,7 @@ func open_result(sim: MatchSim, stats: MatchStats, role: Role = Role.ALONE, line
 		line = "Your grade: %s%s" % [ProNight.letter(career.last["grade"], career.tuning), ", %d skill points" % career.last["points"] if int(career.last["points"]) > 0 else ""]
 		if int(career.last["tasks"]) > 0:
 			line += "\n%d of the coach's %d goals" % [career.last["done"], career.last["tasks"]]
-	_result.open(sim, stats, "Career" if pro_game else "Season" if season_game else "Rematch", line, role != Role.ALONE)
+	_result.open(sim, stats, "Carry on" if is_night() else "Career" if pro_game else ("Tournament" if at_cup else "Season") if season_game else "Rematch", line, role != Role.ALONE and not is_night())
 
 
 ## True if Escape did something here, such as leaving the controls page.
@@ -242,10 +274,10 @@ func go_back() -> bool:
 			_show(Page.MAIN)
 		Page.SEASON:
 			if not _season.end_show():
-				_show(Page.MAIN)
+				_show(_from)
 		Page.PRO:
 			if not _pro.end_show():
-				_show(Page.MAIN)
+				_show(_from)
 		Page.ONLINE:
 			online_closed.emit()
 			_show(Page.MAIN)
@@ -254,20 +286,40 @@ func go_back() -> bool:
 		Page.CREATOR:
 			if not _creator.go_back():
 				_open_players()
+		Page.SEASON_RULES when is_night():
+			open_night()
 		Page.SEASON_RULES:
-			open_season()
+			reopen_season()
 		Page.PRO_RULES:
 			open_pro()
 		Page.NEW_PRO:
 			if career != null:
 				open_pro()
 			else:
-				_show(Page.MAIN)
+				_show(_from)
+		Page.NIGHT, Page.PICK:
+			if _online.host != null:
+				_online.host.night = null
+				open_lobby()
+			else:
+				online_closed.emit()
+				_open_online()
+		Page.NEW_SEASON, Page.NEW_CUP when _with_friends:
+			_with_friends = false
+			if is_night():
+				open_night()
+			else:
+				open_lobby()
 		Page.NEW_SEASON:
 			if season != null:
 				open_season()
 			else:
-				_show(Page.MAIN)
+				_show(_from)
+		Page.NEW_CUP:
+			if cup != null:
+				open_cup()
+			else:
+				_show(_from)
 		Page.SHARED:
 			open_lobby()
 		Page.LOBBY, Page.JOIN, Page.RULES:
@@ -336,7 +388,10 @@ func _on_shown() -> void:
 	elif _page == Page.CREATOR:
 		_creator.open()
 	elif _page == Page.SEASON:
-		_season.open(season)
+		_season.open(now_in())
+	elif _page in [Page.NIGHT, Page.PICK]:
+		if is_night():
+			open_night()
 	elif _page == Page.PRO:
 		_pro.open(career)
 	elif _page == Page.NEW_PRO:
@@ -348,7 +403,7 @@ func _on_shown() -> void:
 
 
 func _drop_pictures() -> void:
-	if _page in [Page.TEAMS, Page.LOBBY, Page.PAUSE, Page.PERIOD, Page.RESULT, Page.PLAYERS, Page.CREATOR, Page.SEASON, Page.PRO, Page.NEW_PRO, Page.CELLIES] or _screens[_page] is SettingsPage:
+	if _page in [Page.TEAMS, Page.LOBBY, Page.PAUSE, Page.PERIOD, Page.RESULT, Page.PLAYERS, Page.CREATOR, Page.SEASON, Page.PRO, Page.NEW_PRO, Page.CELLIES, Page.NIGHT] or _screens[_page] is SettingsPage:
 		_screens[_page].call(&"close")
 
 
@@ -370,10 +425,17 @@ func _process(delta: float) -> void:
 ## True if it was for the menu.
 func _take_pad(event: InputEvent) -> bool:
 	_teams.hand = event.device
+	hand = event.device
 	if not _held.has(event.device):
 		_held[event.device] = Held.new()
 	var stick := event as InputEventJoypadMotion
 	if stick != null:
+		if stick.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT] and _page in LEAGUES:
+			var pulled: bool = stick.axis_value >= Pad.TRIGGER_AT
+			if pulled and not _held[event.device].pulled and not _asker.visible:
+				_screens[_page].call(&"swap_league")
+			_held[event.device].pulled = pulled
+			return true
 		if stick.axis > JOY_AXIS_LEFT_Y:
 			return false
 		var held: Held = _held[event.device]
@@ -412,6 +474,8 @@ func _take_pad(event: InputEvent) -> bool:
 				_screens[_page].call(&"change", 1 if button.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1)
 			elif _page == Page.LOBBY and button.button_index == JOY_BUTTON_RIGHT_SHOULDER:
 				_lobby.paste_code()
+			elif _page == Page.LOBBY:
+				_turn_shares(1)
 			return true
 		JOY_BUTTON_X:
 			if _page in [Page.TEAMS, Page.CREATOR, Page.ONLINE]:
@@ -441,9 +505,12 @@ func _pad_steer(held: Held, way: Vector2i) -> void:
 ## The controller was picked up, or put down.
 func name_keys() -> void:
 	_teams.name_keys()
+	_kinds.name_keys()
 	_controls.refresh()
 	_cellies.name_keys()
 	_season.name_keys()
+	_night.name_keys()
+	_pick.name_keys()
 	_pro.name_keys()
 	_pro_creator.name_keys()
 	_creator.name_keys()
@@ -470,6 +537,8 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	_teams.hand = LocalInput.KEYS
+	if event is InputEventKey or event is InputEventMouseButton:
+		hand = LocalInput.KEYS
 	if get_viewport().gui_get_focus_owner() is LineEdit:
 		return
 	if _asker.visible and event is InputEventMouse:
@@ -499,7 +568,7 @@ func _input(event: InputEvent) -> void:
 				_paste_code()
 		get_viewport().set_input_as_handled()
 		return
-	if _page == Page.LOBBY and not _asker.visible and key.physical_keycode in [KEY_N, KEY_C, KEY_V]:
+	if _page == Page.LOBBY and not _asker.visible and key.physical_keycode in [KEY_N, KEY_C, KEY_V, KEY_Q]:
 		if not key.echo:
 			match key.physical_keycode:
 				KEY_N:
@@ -508,11 +577,18 @@ func _input(event: InputEvent) -> void:
 					_lobby.copy()
 				KEY_V:
 					_lobby.paste_code()
+				KEY_Q:
+					_turn_shares(1)
 		get_viewport().set_input_as_handled()
 		return
 	if _page == Page.TEAMS and key.physical_keycode in [KEY_TAB, KEY_R]:
 		if not key.echo:
 			_teams.call(&"press_square" if key.physical_keycode == KEY_TAB else &"press_triangle")
+		get_viewport().set_input_as_handled()
+		return
+	if _page in LEAGUES and key.physical_keycode == KEY_L:
+		if not key.echo:
+			_screens[_page].call(&"swap_league")
 		get_viewport().set_input_as_handled()
 		return
 	if _page in [Page.PLAYERS, Page.CREATOR] and (key.physical_keycode == KEY_N or key.physical_keycode == KEY_R and _page == Page.CREATOR):
@@ -575,12 +651,16 @@ func _open_box(which: MenuBoxes.Box) -> void:
 	match which:
 		MenuBoxes.Box.PLAY:
 			_show(Page.KINDS)
-			_kinds.open(settings.kind)
+			_kinds.open(_mode)
 		MenuBoxes.Box.PRO:
+			_from = Page.MAIN
 			open_pro()
 		MenuBoxes.Box.SEASON:
+			_from = Page.MAIN
+			settings.together = 1
 			open_season()
 		MenuBoxes.Box.ONLINE:
+			shares = Shares.GAME
 			_open_online()
 		MenuBoxes.Box.PLAYERS:
 			_open_players()
@@ -596,16 +676,36 @@ func _open_box(which: MenuBoxes.Box) -> void:
 
 ## What there is to play.
 func _build_kinds() -> void:
-	_kinds = KindPage.new()
+	_kinds = PlayPage.new()
 	_fill(Page.KINDS, _kinds)
 	_kinds.build()
 	_kinds.back_chosen.connect(_click_back)
-	_kinds.chosen.connect(func(kind: GameSettings.Kind) -> void:
-		clicked.emit()
-		_take_kind(settings, kind)
+	_kinds.chosen.connect(_play_mode)
+
+
+func _play_mode(mode: PlayPage.Mode, who: PlayPage.Who) -> void:
+	clicked.emit()
+	_mode = mode
+	_from = Page.KINDS
+	settings.together = 1 if who == PlayPage.Who.SOLO else maxi(settings.together, 2)
+	if PlayPage.KINDS.has(mode):
+		_take_kind(settings, PlayPage.KINDS[mode])
 		_changed()
-		_open_teams()
-		_teams.gather())
+	_with_friends = false
+	if who == PlayPage.Who.ONLINE:
+		shares = Shares.CUP if mode == PlayPage.Mode.CUP else Shares.SEASON if mode == PlayPage.Mode.SEASON else Shares.GAME
+		_open_online()
+		return
+	match mode:
+		PlayPage.Mode.CUP:
+			open_cup()
+		PlayPage.Mode.SEASON:
+			open_season()
+		PlayPage.Mode.PRO:
+			open_pro()
+		_:
+			_open_teams()
+			_teams.gather()
 
 
 ## The size of the pond stays as it was.
@@ -775,7 +875,8 @@ func _build_lists() -> void:
 	_rules_list = _list(Page.RULES, "The host is setting the rules", _game_sections(_his, nothing, true, true))
 	_rules_list.watching = true
 	_rules_list.name_keys()
-	_season_rules = _list(Page.SEASON_RULES, "Game settings", _game_sections(settings, nothing), "", settings)
+	var here: Array[SettingsPage.Row] = [_people_here()]
+	_season_rules = _list(Page.SEASON_RULES, "Game settings", _game_sections(settings, here), "", settings)
 	# A career keeps the number of players it started with.
 	_pro_rules = _list(Page.PRO_RULES, "Game settings", _game_sections(settings, nothing, false), "", settings)
 	_build_settings()
@@ -856,42 +957,159 @@ func _build_season() -> void:
 	_season.clicked.connect(func() -> void: clicked.emit())
 	_season.heard.connect(func(sound: String, loudness: float) -> void: heard.emit(sound, loudness))
 	_season.play_pressed.connect(func() -> void: season_game_chosen.emit())
-	_season.moved_on.connect(func() -> void: season.write())
+	_season.moved_on.connect(keep_season)
 	_season.back_pressed.connect(go_back)
 	_season.cup_won.connect(func() -> void: cup_won.emit(false))
 	_season.new_pressed.connect(_open_new_season)
 	_season.rules_pressed.connect(func() -> void:
 		_show(Page.SEASON_RULES)
 		_season_rules.open())
+	_build_new_season()
+	_build_new_cup()
+	_build_night()
+
+
+## Everybody at this PC is on your team.
+func _people_here() -> SettingsPage.Row:
+	var row := SettingsPage.Row.choice("Players at this PC", "versus", "Everybody plays on your team. Whoever starts the game is first, and the others take the controllers that are left, or the keyboard.",
+		func() -> int: return settings.together - 1, func(to: int) -> void: settings.together = to + 1, 0, ["Just me", "2 players", "3 players", "4 players"])
+	row.usable = func() -> bool: return not _with_friends and not is_night()
+	return row
+
+
+## One row for how many teams are in the playoffs, and one for how long a series is.
+func _playoff_rows(plan: Season.Plan, most: Callable) -> Array[SettingsPage.Row]:
+	var usual := Season.Plan.new()
+	var words: Array = FIELDS.map(func(many: int) -> String: return "%d teams" % many)
+	var field := SettingsPage.Row.choice("Playoff teams", "crowd", "How many teams play for the cup.", func() -> int: return FIELDS.find(mini(plan.teams_in, most.call())),
+		func(to: int) -> void: plan.teams_in = mini(FIELDS[to], most.call()), 0, words)
+	field.usual_now = func() -> int: return FIELDS.find(mini(usual.teams_in, most.call()))
+	field.turn = func(way: int) -> void:
+		var sizes: Array = FIELDS.filter(func(many: int) -> bool: return many <= most.call())
+		plan.teams_in = sizes[posmod(sizes.find(mini(plan.teams_in, most.call())) + way, sizes.size())]
+	var series := SettingsPage.Row.choice("Playoff series", "periods", "How many games it takes to go through. Best of 7 means the first to win 4.",
+		func() -> int: return plan.needed - 1, func(to: int) -> void: plan.needed = to + 1, usual.needed - 1, range(1, Season.MOST_NEEDED + 1).map(SeasonPage.series_words))
+	return [field, series]
+
+
+## The line with your team. from says which teams there are to go through.
+func _own_team(from: Callable) -> SettingsPage.Row:
+	var row := SettingsPage.Row.choice("Your team", _rink_of(_new_club), "", func() -> int: return _new_club, func(to: int) -> void:
+		var all: Array[int] = from.call()
+		_new_club = to if to in all else all[0], 0, [])
+	row.most = League.size() - 1
+	row.usual_now = func() -> int: return settings.team if settings.team in from.call() else from.call()[0]
+	row.shown = func(at: int) -> String: return League.club(at).nickname
+	row.turn = func(way: int) -> void:
+		var all: Array[int] = from.call()
+		_new_club = all[posmod(all.find(_new_club) + way, all.size())]
+	row.tells = func() -> String:
+		row.picture = _rink_of(_new_club)
+		var words: String = "%s. Overall %d. Offense %d, defense %d, goalie %d." % ([League.club(_new_club).city] + (League.club(_new_club).shown_ratings() as Array))
+		var going: Season = null if _with_friends else cup if at_cup else season
+		if going != null and not going.is_over():
+			words += " Starting ends the %s you are in." % ("tournament" if at_cup else "season")
+		return words
+	return row
+
+
+func _build_new_season() -> void:
 	var lengths: PackedInt32Array = (load("res://tuning/season.tres") as SeasonTuning).lengths
 	_new_club = settings.team
 	_new_length = lengths[0]
-	_season_team = SettingsPage.Row.choice("Team", _rink_of(_new_club), "", func() -> int: return _new_club, func(to: int) -> void:
-		_new_club = to
-		_tell_about(_season_team), settings.team, range(League.size()).map(func(which: int) -> String: return League.club(which).nickname))
-	var games := SettingsPage.Row.choice("Games", "crowd", "The top 16 teams then play for the cup, best of 3.",
+	var from := func() -> Array[int]: return League.teams_of(_new_plan.league)
+	var league := SettingsPage.Row.choice("League", "season", "", func() -> int: return _new_plan.league, func(to: int) -> void:
+		_new_plan.league = to as League.Group
+		# With 8 countries it would be everybody.
+		_new_plan.teams_in = 16 if _new_plan.league == League.Group.AHA else 4
+		if _new_club not in from.call():
+			_new_club = from.call()[0], 0, League.GROUPS)
+	league.tells = func() -> String: return "The normal season with all 32 teams." if _new_plan.league == League.Group.AHA else "A season with just the 8 countries."
+	var games := SettingsPage.Row.choice("Games", "periods", "How many games each team plays before the playoffs.",
 		func() -> int: return lengths.find(_new_length), func(to: int) -> void: _new_length = lengths[to], 0, Array(lengths))
-	_new_season = _list(Page.NEW_SEASON, "New season", [SettingsPage.Section.new("Season", [_season_team, games])], "Start")
+	var rows: Array[SettingsPage.Row] = [league, _own_team(from), games]
+	rows.append_array(_playoff_rows(_new_plan, func() -> int: return from.call().size()))
+	rows.append(_people_here())
+	_new_season = _list(Page.NEW_SEASON, "New season", [SettingsPage.Section.new("Season", rows)], "Start")
 	_new_season.finished.connect(func() -> void:
-		season = Season.begin(_new_club, _new_length, int(Time.get_unix_time_from_system()))
+		if _with_friends:
+			var night: Night = _new_night(false)
+			night.season = Season.begin(_new_club, _new_length, int(Time.get_unix_time_from_system()), null, _new_plan)
+			_begin_night(night)
+			return
+		season = Season.begin(_new_club, _new_length, int(Time.get_unix_time_from_system()), null, _new_plan)
 		season.write()
 		open_season())
+
+
+## Who can be in the tournament.
+func _cup_teams() -> Array[int]:
+	return Night.teams_in(_cup_field)
+
+
+func _build_new_cup() -> void:
+	_cup_plan.teams_in = 8
+	var field := SettingsPage.Row.choice("Who plays", "season", "", func() -> int: return _cup_field, func(to: int) -> void:
+		_cup_field = to as Night.Field
+		if _new_club not in _cup_teams():
+			_new_club = _cup_teams()[0], Night.Field.COUNTRIES, ["Countries", "Clubs", "Mixed"])
+	field.tells = func() -> String:
+		return ["The countries only. All 8 fill a bracket of 8.", "Teams from the AHA. The others are drawn from a hat.", "Clubs and countries together, drawn from a hat."][_cup_field]
+	var rows: Array[SettingsPage.Row] = [field, _own_team(_cup_teams)]
+	rows.append_array(_playoff_rows(_cup_plan, func() -> int: return _cup_teams().size()))
+	rows[2].words = "Teams"
+	rows[2].help = "How many teams are in the bracket."
+	rows[2].usual_now = func() -> int: return 1
+	rows[3].words = "Each round"
+	rows.append(_people_here())
+	var teams := SettingsPage.Row.choice("Friends", "online", "", func() -> int: return int(_all_own), func(to: int) -> void: _all_own = to == 1, 1, ["All on my team", "Own teams"])
+	teams.tells = func() -> String:
+		return "Everybody picks a team, and you can meet in the bracket. Games against the computer are played at the same time, and whoever is done first waits." if _all_own else "Everybody plays on your team, against the computer."
+	teams.usable = func() -> bool: return _with_friends
+	rows.append(teams)
+	_new_cup = _list(Page.NEW_CUP, "New tournament", [SettingsPage.Section.new("Tournament", rows)], "Start")
+	_new_cup.finished.connect(func() -> void:
+		var now: int = int(Time.get_unix_time_from_system())
+		if _with_friends:
+			var night: Night = _new_night(true)
+			night.own = _all_own
+			night.field = _cup_field
+			night.many = mini(_cup_plan.teams_in, _cup_teams().size())
+			night.needed = _cup_plan.needed
+			if not _all_own:
+				night.men[0].club = _new_club
+				night.draw(now)
+			_begin_night(night)
+			return
+		var sure: Array[int] = [_new_club]
+		cup = Season.begin_cup(_new_club, Season.draw_field(sure, _cup_teams(), mini(_cup_plan.teams_in, _cup_teams().size()), now), _cup_plan.needed, now)
+		cup.write(Season.CUP_FILE)
+		open_cup())
 
 
 static func _rink_of(club: int) -> String:
 	return TeamSelect.rink_picture(club).get_file().get_basename()
 
 
-func _tell_about(row: SettingsPage.Row) -> void:
-	var kit: TeamData = League.club(_new_club)
-	row.picture = _rink_of(_new_club)
-	row.help = "Overall %d. Offense %d, defense %d, goalie %d." % kit.shown_ratings()
-	if season != null and not season.is_over():
-		row.help += " Starting ends the season you are in."
+## The season or the tournament, whichever was opened last.
+func now_in() -> Season:
+	return cup if at_cup else season
+
+
+func keep_season() -> void:
+	now_in().write(Season.CUP_FILE if at_cup else Season.FILE)
+
+
+func reopen_season() -> void:
+	if at_cup:
+		open_cup()
+	else:
+		open_season()
 
 
 ## The season you are in, or the start of a new one.
 func open_season() -> void:
+	at_cup = false
 	if season == null:
 		season = Season.read()
 	if season == null:
@@ -901,10 +1119,135 @@ func open_season() -> void:
 	_season.open(season)
 
 
+## The same for the tournament.
+func open_cup() -> void:
+	at_cup = true
+	if cup == null:
+		cup = Season.read(Season.CUP_FILE)
+	if cup == null:
+		_open_new_season()
+		return
+	_show(Page.SEASON)
+	_season.open(cup)
+
+
 func _open_new_season() -> void:
-	_show(Page.NEW_SEASON)
-	_tell_about(_season_team)
-	_new_season.open()
+	var from: Array[int] = _cup_teams() if at_cup else League.teams_of(_new_plan.league)
+	if _new_club not in from:
+		_new_club = from[0]
+	_show(Page.NEW_CUP if at_cup else Page.NEW_SEASON)
+	(_new_cup if at_cup else _new_season).open()
+
+
+# ---- a tournament or a season with friends ----
+
+func _build_night() -> void:
+	_night = NightPage.new()
+	_fill(Page.NIGHT, _night)
+	_night.build()
+	_night.clicked.connect(func() -> void: clicked.emit())
+	_night.heard.connect(func(sound: String, loudness: float) -> void: heard.emit(sound, loudness))
+	_night.back_pressed.connect(_click_back)
+	_night.game_wanted.connect(func(game: int) -> void: night_game_chosen.emit(game))
+	_night.ready_wanted.connect(func() -> void: ready_pressed.emit())
+	_night.moved_on.connect(func() -> void:
+		_online.host.night.keep()
+		_online.host.send_night())
+	_night.new_pressed.connect(func() -> void:
+		shares = Shares.CUP if _online.host.night.is_cup else Shares.SEASON
+		_open_new_night())
+	_night.rules_pressed.connect(func() -> void:
+		_show(Page.SEASON_RULES)
+		_season_rules.open())
+	_pick = PickPage.new()
+	_fill(Page.PICK, _pick)
+	_pick.build()
+	_pick.clicked.connect(func() -> void: clicked.emit())
+	_pick.back_pressed.connect(_click_back)
+	_pick.club_wanted.connect(func(club: int) -> void:
+		if _online.join != null:
+			_online.join.set_stage(Link.Stage.LOBBY)
+		_online.link().choose_club(club))
+	_pick.go_pressed.connect(func() -> void:
+		if _online.host == null:
+			ready_pressed.emit()
+			return
+		_online.host.night.draw(int(Time.get_unix_time_from_system()))
+		_online.host.night.keep()
+		_online.host.open_night(_online.host.night))
+
+
+## Everybody is in a tournament or a season together.
+func is_night() -> bool:
+	return _online != null and _online.line() != null and _online.line().night != null and _online.line().setup != null and _online.line().setup.step == LobbySetup.Step.NIGHT
+
+
+func _turn_shares(way: int) -> void:
+	if _online == null or _online.host == null:
+		return
+	UiKit.tick()
+	shares = posmod(shares + way, Shares.size()) as Shares
+	_lobby.game = SHARE_NAMES[shares]
+	_lobby.name_keys()
+
+
+## The host goes on from the lobby with a tournament or a season: the last one, if it is not over yet.
+func _host_night() -> void:
+	var old: Night = Night.read_file(Night.CUP_FILE if shares == Shares.CUP else Night.SEASON_FILE)
+	if old == null or old.season.is_over():
+		_open_new_night()
+		return
+	old.men[0].name = _online.host.myself.title()
+	old.picks = settings.picks.duplicate()
+	_begin_night(old)
+
+
+func _open_new_night() -> void:
+	at_cup = shares == Shares.CUP
+	_with_friends = true
+	_open_new_season()
+
+
+func _new_night(is_cup: bool) -> Night:
+	var night := Night.new()
+	night.is_cup = is_cup
+	night.picks = settings.picks.duplicate()
+	var host := Night.Man.new()
+	host.place = 0
+	host.name = _online.host.myself.title()
+	host.club = _new_club
+	night.men.append(host)
+	return night
+
+
+func _begin_night(night: Night) -> void:
+	_with_friends = false
+	_take_kind(settings, GameSettings.Kind.MATCH)
+	night.kept = true
+	_online.host.open_night(night)
+	night.keep()
+	step = LobbySetup.Step.NIGHT
+	settings_changed.emit()
+	open_night()
+
+
+## The bracket or the table, or before that everybody's teams.
+func open_night() -> void:
+	var link: Link = _online.link()
+	if link == null or link.night == null:
+		return
+	_shared = true
+	if link.night.season == null:
+		_show(Page.PICK)
+		_pick.open(link)
+	else:
+		_show(Page.NIGHT)
+		_night.open_night(link)
+
+
+## The rules of a game you play on your own in there: the host's.
+func night_rules() -> GameSettings:
+	return settings if _online.line() is HostLink else _his
 
 
 # ---- the career ----
@@ -1035,7 +1378,9 @@ func _build_result() -> void:
 		lobby_opened.emit())
 	_result.again_pressed.connect(func() -> void:
 		clicked.emit()
-		if _online != null and _online.connected():
+		if is_night():
+			lobby_opened.emit()
+		elif _online != null and _online.connected():
 			rematch_wanted.emit()
 		elif season_game:
 			season_opened.emit()
@@ -1094,10 +1439,13 @@ func _build_online() -> void:
 		_online.link().show_looks(settings.team, kind))
 	_lobby.go_pressed.connect(func() -> void:
 		clicked.emit()
-		if _online.host != null:
+		if _online.host == null:
+			ready_pressed.emit()
+		elif shares == Shares.GAME:
 			open_shared()
 		else:
-			ready_pressed.emit())
+			_host_night())
+	_lobby.game_turned.connect(_turn_shares)
 	_join = ConnectPage.new()
 	_fill(Page.JOIN, _join)
 	_join.build()
@@ -1208,12 +1556,15 @@ func open_host() -> void:
 
 func open_join() -> void:
 	lineup = GameSettings.new()
+	_with_friends = false
 	_show(Page.JOIN)
 
 
 ## The first step, for everybody. The host brings the others along.
 func open_lobby() -> void:
 	_shared = true
+	_with_friends = false
+	_lobby.game = SHARE_NAMES[shares]
 	_show(Page.LOBBY)
 	_lobby.refresh(_online, _copied)
 	_lobby.open()
@@ -1360,12 +1711,15 @@ func show_online(online: Online) -> void:
 	if not visible:
 		return
 	if _page == Page.RESULT:
-		_result.show_friends(online if together else null)
+		if not is_night():
+			_result.show_friends(online if together else null)
 	if online.join != null and online.setup() != null:
 		_hear_rules(online.setup())
 	if online.link() == null:
 		# He lost the host, or never got to him.
-		if _page in [Page.LOBBY, Page.RULES] or _page == Page.TEAMS and _shared:
+		if online.is_apart():
+			pass
+		elif _page in [Page.LOBBY, Page.RULES, Page.NIGHT, Page.PICK] or _page == Page.TEAMS and _shared:
 			_show(Page.JOIN)
 		elif _page == Page.ONLINE and online.way != Online.Way.NONE:
 			open_join()
@@ -1381,12 +1735,24 @@ func show_online(online: Online) -> void:
 	elif _page == Page.TEAMS and _shared:
 		_set_table()
 		_teams.refresh()
+	elif _page in [Page.NIGHT, Page.PICK] and is_night() and online.link() != null:
+		if (_page == Page.PICK) != (online.link().night.season == null):
+			open_night()
+		elif _page == Page.PICK:
+			_pick.refresh()
+		else:
+			_night.hear()
 
 
 ## Friends are always where the host is.
 func _follow_step(to: LobbySetup.Step) -> void:
+	if to == LobbySetup.Step.NIGHT:
+		if is_night() and (_page in [Page.JOIN, Page.LOBBY, Page.RULES] or _page == Page.TEAMS and _shared):
+			_asker.shut()
+			open_night()
+		return
 	var there: Page = [Page.LOBBY, Page.RULES, Page.TEAMS][to]
-	if _page == there or _page not in [Page.JOIN, Page.LOBBY, Page.RULES] and not (_page == Page.TEAMS and _shared):
+	if _page == there or _page not in [Page.JOIN, Page.LOBBY, Page.RULES, Page.NIGHT, Page.PICK] and not (_page == Page.TEAMS and _shared):
 		return
 	_asker.shut()
 	match to:

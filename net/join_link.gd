@@ -492,6 +492,16 @@ func _hear(what: int, p: Packet) -> void:
 		Say.SNAPSHOT:
 			if playback != null and myself.in_match and p.get_u8() == match_number:
 				_read_snapshot(p)
+		Say.NIGHT:
+			var heard: Night = Night.read(p)
+			if heard != null:
+				# Ready was for the day before, or for the teams.
+				if myself.stage == Stage.READY and (night == null or night.day() != heard.day()):
+					set_stage(Stage.LOBBY)
+				night = heard
+				if night.season != null and night.club_of(myself.place) != Night.NOBODY:
+					night.season.club = night.club_of(myself.place)
+				night_changed.emit()
 		Say.BYE:
 			told_bye = true
 			_lose("The host closed the game.")
@@ -596,6 +606,31 @@ func _say_looks() -> void:
 		p.put_u8(Say.LOOKS)
 		myself.write_looks(p)
 		net.send(p.bytes, true)
+
+
+func choose_club(club: int) -> void:
+	var p := Packet.new()
+	p.put_u8(Say.CHOOSE)
+	p.put_u8(club)
+	net.send(p.bytes, true)
+
+
+func go_away(on: bool) -> void:
+	_say_score(int(on), 0, Vector2i.ZERO, false)
+
+
+func tell_score(game: int, score: Vector2i, late: bool) -> void:
+	_say_score(2, game, score, late)
+
+
+func _say_score(what: int, game: int, score: Vector2i, late: bool) -> void:
+	var p := Packet.new()
+	p.put_u8(Say.SCORE)
+	p.put_u8(what)
+	p.put_u16(game)
+	for value: int in [score.x, score.y, int(late)]:
+		p.put_u8(value)
+	net.send(p.bytes, true)
 
 
 ## Asks the host for the left half (0), the right one (1) or the middle. He says whether there is room.

@@ -1,0 +1,76 @@
+[gd_resource type="Resource" script_class="TeamData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://data/team.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/crest_nation_russia.png" id="2"]
+[ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+[ext_resource type="Script" path="res://data/rink_look.gd" id="4"]
+[ext_resource type="Texture2D" path="res://assets/textures/patterns/nation_russia.png" id="5"]
+
+[sub_resource type="Resource" id="special"]
+script = ExtResource("3")
+title = "Hibernation"
+design = 7
+main_colour = Color(0.8745, 0.9098, 0.9412, 1)
+trim_colour = Color(0.5608, 0.05098, 0.09412, 1)
+accent_colour = Color(0.9412, 0.7843, 0.3765, 1)
+second_colour = Color(0.6627, 0.7373, 0.8039, 1)
+pants_colour = Color(0.5608, 0.05098, 0.09412, 1)
+helmet_colour = Color(0.5608, 0.05098, 0.09412, 1)
+glove_colour = Color(0.9412, 0.7843, 0.3765, 1)
+print_colour = Color(0.5608, 0.05098, 0.09412, 1)
+print_edge = Color(0.9412, 0.949, 0.9608, 1)
+
+[sub_resource type="Resource" id="rink"]
+script = ExtResource("4")
+pattern = ExtResource("5")
+pattern_size = 4.6
+paint = 6
+ice_one = Color(1, 0.8157, 0.5412, 1)
+ice_two = Color(0.7843, 0.1098, 0.1569, 1)
+ice_strength = 0.34
+ring = Color(0.7216, 0.07843, 0.1412, 1)
+ring_pattern = Color(0.9412, 0.949, 0.9608, 1)
+boards = Color(0.94, 0.94, 0.93, 1)
+kick_plate = Color(0.7843, 0.1098, 0.1569, 1)
+ledge = Color(0.7216, 0.07843, 0.1412, 1)
+panel = Color(0.7216, 0.07843, 0.1412, 1)
+panel_pattern = Color(0.9412, 0.949, 0.9608, 1)
+seats = Color(0.04329, 0.004706, 0.008471, 1)
+shirt_one = Color(0.7216, 0.07843, 0.1412, 1)
+shirt_two = Color(0.9412, 0.949, 0.9608, 1)
+crowd = 1
+walls = Color(0.02165, 0.002353, 0.004235, 1)
+steps = Color(0.7843, 0.1098, 0.1569, 1)
+stand_light = Color(1, 0.8157, 0.5412, 1)
+stand_glow = 0.5
+lamps = Color(1, 1, 1, 1)
+banner = 1
+banner_one = Color(0.7216, 0.07843, 0.1412, 1)
+banner_two = Color(0.9412, 0.949, 0.9608, 1)
+horn = "res://assets/audio/horns/nation_russia.ogg"
+
+[resource]
+script = ExtResource("1")
+city = "Rushin'"
+nickname = "Bear Hugs"
+short_name = "RUS"
+main_colour = Color(0.5608, 0.05098, 0.09412, 1)
+trim_colour = Color(0.9412, 0.7843, 0.3765, 1)
+accent_colour = Color(0.9412, 0.949, 0.9608, 1)
+pants_colour = Color(0.3608, 0.03137, 0.06275, 1)
+helmet_colour = Color(0.3608, 0.03137, 0.06275, 1)
+glove_colour = Color(0.3608, 0.03137, 0.06275, 1)
+print_colour = Color(0.9412, 0.7843, 0.3765, 1)
+print_edge = Color(0.3608, 0.03137, 0.06275, 1)
+brand_colour = Color(0.7216, 0.07843, 0.1412, 1)
+glow_colour = Color(1, 0.6902, 0.2902, 1)
+crest = ExtResource("2")
+special = SubResource("special")
+rink = SubResource("rink")
+goalie_skills = PackedInt32Array(86, 86, 86)
+player_names = PackedStringArray("KAPSNOOZOV", "MUNCHENKO", "COUCHEROV", "SIRGOTCHA", "DOORSTOPOV", "SVETCHUP", "NACHOSHKIN", "PANINI", "GRAVYKOV", "OVENCHICKEN", "DEMIGOD", "MUNCHKOV", "BUTTONEDVICH", "DOORFRAME", "CHINOOKOV", "PROVOLONE", "MINTYFRESH", "MUKLUK", "VASELINSKIY", "CHESTERCAN")
+player_numbers = PackedInt32Array(97, 87, 86, 98, 91, 37, 13, 10, 44, 8, 93, 39, 89, 16, 59, 9, 1, 85, 88, 31)
+lefties = PackedInt32Array(0, 2, 3, 4, 5, 6, 8, 10, 11, 12, 13, 14, 15, 16, 17)
+backs = PackedInt32Array(3, 4, 8, 15, 16, 17)
+skater_skills = PackedInt32Array(76, 99, 89, 95, 66, 74, 90, 81, 78, 80, 72, 95, 81, 99, 99, 99, 66, 84, 84, 73, 83, 79, 74, 78, 82, 62, 65, 62, 91, 81, 81, 80, 78, 80, 80, 74, 87, 81, 76, 78, 70, 77, 71, 90, 93, 94, 61, 75, 76, 68, 67, 66, 73, 68, 66, 89, 77, 83, 78, 60, 78, 73, 80, 77, 67, 73, 68, 76, 75, 76, 67, 74, 66, 75, 75, 75, 67, 73, 73, 84, 68, 75, 65, 66, 75, 75, 68, 70, 66, 74, 70, 66, 69, 67, 74, 77, 70, 66, 66, 65, 79, 75, 69, 66, 63, 63, 83, 75)
+backup_skills = PackedInt32Array(83, 83, 83)

@@ -87,11 +87,11 @@ func _walk() -> void:
 	var boxes: MenuBoxes = _menu._boxes
 	var found: Array = _reach(boxes.steer, func() -> int: return boxes._at, func(to: int) -> void: boxes._at = to as MenuBoxes.Box)
 	_check(found.size() == MenuBoxes.Box.size(), "main menu: %d of %d" % [found.size(), MenuBoxes.Box.size()])
-	var kinds: KindPage = _menu._kinds
+	var kinds: PlayPage = _menu._kinds
 	found = _reach(kinds.steer, func() -> int: return kinds._at, kinds._point_at)
-	_check(found.size() == KindPage.PICTURES.size() + 1, "modes and Back: %d of %d" % [found.size(), KindPage.PICTURES.size() + 1])
+	_check(found.size() == PlayPage.PICTURES.size() + 1, "modes and Back: %d of %d" % [found.size(), PlayPage.PICTURES.size() + 1])
 	_menu._show(Menu.Page.KINDS)
-	kinds.open(GameSettings.Kind.POND)
+	kinds.open(PlayPage.Mode.POND)
 	await _press(JOY_BUTTON_A)
 	_check(_menu.settings.kind == GameSettings.Kind.POND and _menu._page == Menu.Page.TEAMS, "Cross picks the pond")
 	_menu.settings.kind = GameSettings.Kind.MATCH

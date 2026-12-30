@@ -489,8 +489,82 @@ def strangers():
     return lay(4.2, *cars, (1.6, sax, 1)), 0.55, 0.55
 
 
+def tune(notes, make, gap=0.02):
+    """One note after the other: (seconds, pitch)."""
+    parts, at = [], 0.0
+    for s, f in notes:
+        if f:
+            parts.append((at, one(make(s - gap, f)), 1))
+        at += s
+    return parts
+
+
+def nation_canada():
+    # A moose on a tuba, and it is sorry about the noise.
+    moan = brass(1.5, np.concatenate([flat(0.4, 98), flat(0.5, 131), flat(0.6, 104)]), 0.5)
+    return lay(4.4, (0, moan, 1), (1.7, moan, 1), (3.3, brass(0.9, 98.0, 0.9), 1), (0.4, one(below(hiss(3.6, 60, 500), 400)), 0.15)), 0.5, 0.5
+
+
+def nation_usa():
+    # An eighteen wheeler with a brass band on the trailer.
+    truck = lambda s: hot(saw(flat(s, 233)) + saw(flat(s, 294)) + saw(flat(s, 349)), 3) * env(s, .03, .08)
+    band_ = tune([(.16, 466), (.16, 466), (.16, 466), (.6, 698), (.3, 587), (1.1, 698)], lambda s, f: brass(s, f, 1.4, .015, .05))
+    return lay(4.3, (0, one(truck(0.5)), 1), (0.7, one(truck(0.9)), 1), *[(1.75 + a, x, .9) for a, x, _ in band_]), 0.35, 0.4
+
+
+def nation_russia():
+    # An accordion that gets faster, and somebody stamping.
+    reed = lambda s, f: (saw(flat(s, f), 14, .8) + saw(flat(s, f * 1.007), 14, .8) + .6 * saw(flat(s, f * 1.5), 10)) * env(s, .015, .03)
+    notes, s = [], .42
+    for i in range(16):
+        notes.append((s, [220, 330, 262, 330][i % 4] * (1 if i < 12 else 1.122)))
+        s = max(s * .87, .10)
+    parts = tune(notes + [(.8, 440)], reed)
+    return lay(4.6, *parts, *[(a, struck(.2, [(70, 1, .05), (140, .5, .03)]), .9) for a, _, _ in parts[::2]]), 0.35, 0.3
+
+
+def nation_finland():
+    # Water on hot stones, then one very long, very calm note.
+    fizz = above(hiss(1.6, 2000, 12000), 2500) * die(1.6, .35)
+    calm = below(odd(flat(3.0, 146.8), 9, 1.4) + odd(flat(3.0, 220.0), 9, 1.4), 1800) * env(3.0, .4, .5)
+    return lay(4.6, (0, one(fizz), .6), (.7, one(fizz), .4), (1.2, one(calm), 1)), 0.6, 0.8
+
+
+def nation_sweden():
+    # A pop song that is over before it starts.
+    synth = lambda s, f: hot(saw(flat(s, f), 18) + saw(flat(s, f * 1.01), 18) + .5 * saw(flat(s, f / 2), 12), 1.5) * env(s, .008, .05)
+    parts = tune([(.2, 523), (.2, 659), (.2, 784), (.4, 1047), (.2, 880), (.4, 784), (.2, 659), (.2, 698), (.9, 784)], synth)
+    kick = lambda: struck(.18, [(58, 1, .05), (116, .4, .03)])
+    return lay(3.6, *parts, *[(.4 * i, kick(), 1) for i in range(7)]), 0.3, 0.3
+
+
+def nation_czechia():
+    # Boing, boing, boing. Then the polka.
+    boing = lambda s, f: tone(f * (1 + .5 * np.exp(-t(s) / .06)) * (1 + .12 * np.sin(2 * np.pi * 14 * t(s)) * die(s, .15)), [1, .6, .5, .2]) * die(s, .14)
+    polka = tune([(.18, 196), (.18, 392), (.18, 147), (.18, 392), (.18, 196), (.18, 494), (.7, 392)], lambda s, f: brass(s, f, 1.0, .01, .04))
+    return lay(4.0, *[(a, one(boing(.5, f)), 1) for a, f in ((0, 160), (.5, 200), (.9, 250), (1.2, 310), (1.42, 390))], *[(1.9 + a, x, 1) for a, x, _ in polka]), 0.3, 0.3
+
+
+def nation_switzerland():
+    # A cuckoo clock strikes, in front of cow bells.
+    cuckoo = lambda: lay(.7, (0, tone(flat(.26, 784), [1, .15]) * env(.26, .03, .06), 1), (.32, tone(flat(.34, 622), [1, .15]) * env(.34, .03, .08), 1))
+    bell = lambda f: struck(1.2, [(f, 1, .12), (f * 1.52, .8, .10), (f * 2.7, .5, .06), (f * 4.1, .3, .03)])
+    return lay(4.4, *[(i * .95, one(cuckoo()), 1) for i in range(4)], *[(a, bell(f), .4) for a, f in ((0, 520), (.4, 610), (.8, 560), (1.3, 520), (1.9, 640), (2.4, 560), (2.9, 520), (3.3, 610))]), 0.5, 0.5
+
+
+def nation_germany():
+    # Oompah, oompah, one long oom.
+    oom = lambda s, f: brass(s, f, .7, .02, .05)
+    pah = lambda s: one(brass(s, 349.0, 1, .01, .03) + brass(s, 440.0, 1, .01, .03) + brass(s, 523.0, 1, .01, .03))
+    parts = []
+    for i in range(5):
+        parts += [(.56 * i, oom(.26, 87.3 if i % 2 == 0 else 65.4), 1), (.56 * i + .28, pah(.18), .7)]
+    return lay(4.4, *parts, (2.8, oom(1.5, 87.3), 1), (2.8, pah(1.5), .8)), 0.3, 0.35
+
+
 HORNS = [avalunch, backhoes, boilers, boos, bottlecaps, breadators, brewins, candycanes, canoedians, cinnators, coconuts, evileggs, eyelanders, flans, fryers, hotwings,
-         jetlags, jorts, knits, krackers, leaks, lightbulbs, manmoths, mild, pancakes, pigeons, quacks, rings, savers, shakes, stares, strangers]
+         jetlags, jorts, knits, krackers, leaks, lightbulbs, manmoths, mild, pancakes, pigeons, quacks, rings, savers, shakes, stares, strangers,
+         nation_canada, nation_usa, nation_russia, nation_finland, nation_sweden, nation_czechia, nation_switzerland, nation_germany]
 
 
 # ---- loudness, and are they different ----

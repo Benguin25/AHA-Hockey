@@ -118,6 +118,14 @@ extends Resource
 @export var sim_grade_spread: float
 @export var sim_grade_skill: float
 
+@export_group("His country")
+## The average grade of a season that gets him called up, and the games it takes.
+@export var call_grade: float
+@export var call_games: int
+## The line he plays on there, from 0, and what winning it is worth with the fans.
+@export var call_line: int
+@export var call_fans: float
+
 @export_group("Between games")
 @export var story_chance: float
 @export var task_count: int

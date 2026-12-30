@@ -19,8 +19,10 @@ signal replay_called
 signal rest_called
 ## A name, a side, a status or what the host picked is different now.
 signal lobby_changed
+## The tournament or season you play with everybody has moved on.
+signal night_changed
 
-enum Say { HELLO, WELCOME, REFUSE, START, READY, INPUT, SNAPSHOT, PAUSE, BYE, SETUP, STAGE, REPLAY, SEEN, SKIP, PICK, GUEST, PEOPLE, SIDE, REST, LOOKS }
+enum Say { HELLO, WELCOME, REFUSE, START, READY, INPUT, SNAPSHOT, PAUSE, BYE, SETUP, STAGE, REPLAY, SEEN, SKIP, PICK, GUEST, PEOPLE, SIDE, REST, LOOKS, NIGHT, CHOOSE, SCORE }
 ## Where somebody is. Loading and paused follow from the match itself.
 enum Stage { LOBBY, READY, PLAYING, RESULTS }
 ## Whether anybody plays against the host.
@@ -35,7 +37,7 @@ const PORT: int = 24816
 const HELLO_MSEC: float = 4000.0
 ## Change this whenever messages or rules change, so two different versions
 ## never try to play each other.
-const PROTOCOL: int = 34
+const PROTOCOL: int = 35
 ## Between the two halves: he has no side yet.
 const MIDDLE: int = 2
 const NOBODY: String = "Could not reach the host's game."
@@ -57,6 +59,8 @@ var crew: Array[Person] = []
 var setup: LobbySetup
 ## Counts changes to its rules, so READY never counts for something he had not seen yet.
 var setup_number: int = 0
+## The tournament or season everybody is in, or null.
+var night: Night
 ## Somebody else is here. In a match, somebody who plays in it.
 var connected: bool:
 	get:
@@ -233,6 +237,21 @@ func set_paused(on: bool) -> void:
 	if myself.paused != on:
 		myself.paused = on
 		_tell(Say.PAUSE, on)
+
+
+## You want this team in the tournament.
+func choose_club(_club: int) -> void:
+	pass
+
+
+## You start a game of the tournament against the computer, or have given it up.
+func go_away(_on: bool) -> void:
+	pass
+
+
+## How it ended.
+func tell_score(_game: int, _score: Vector2i, _late: bool) -> void:
+	pass
 
 
 func set_seen() -> void:

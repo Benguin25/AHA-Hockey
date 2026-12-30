@@ -145,7 +145,7 @@ func open(p_career: ProCareer) -> void:
 	_outcome = ""
 	_race = null
 	count = 1
-	_photo.texture = load(TeamSelect.rink_picture(career.club if career.drafted else career.tryout.x)) as Texture2D
+	_photo.texture = load(TeamSelect.rink_picture(career.team() if career.drafted else career.tryout.x)) as Texture2D
 	refresh()
 	_ring.open(_play)
 
@@ -157,7 +157,7 @@ func close() -> void:
 
 
 func _on_play() -> void:
-	if career.closed:
+	if career.is_resting():
 		career.start_season()
 		moved_on.emit()
 		open(career)
@@ -166,7 +166,7 @@ func _on_play() -> void:
 
 
 func _left() -> int:
-	return career.season.own_games().filter(func(game: Season.Game) -> bool: return not game.played()).size() if career.drafted else 1
+	return career.now_in().own_games().filter(func(game: Season.Game) -> bool: return not game.played()).size() if career.drafted else 1
 
 
 func _turn(way: int) -> void:
@@ -176,9 +176,10 @@ func _turn(way: int) -> void:
 
 func _skip_games() -> void:
 	var tried_out: bool = not career.drafted
-	var club: int = career.tryout.x if tried_out else career.club
-	var game: Season.Game = career.tryout_game() if tried_out else career.season.next_game()
-	var before: Array[Season.Game] = _played()
+	var club: int = career.tryout.x if tried_out else career.team()
+	var now: Season = career.now_in()
+	var game: Season.Game = career.tryout_game() if tried_out else now.next_game()
+	var before: Array[Season.Game] = _played(now, club)
 	# Drawn up now: the game may get him traded.
 	var sides: League.Matchup = career.matchup()
 	var pro := SimStory.Pro.new()
@@ -189,23 +190,23 @@ func _skip_games() -> void:
 	# Kept first, so nothing is lost if he quits during the show.
 	moved_on.emit()
 	if not tried_out:
-		view = View.STATS
+		view = View.TABLE if now.is_cup else View.STATS
 	open(career)
 	var skipped: Array[Season.Game] = [game]
 	if not tried_out:
-		skipped = _played(club).filter(func(one: Season.Game) -> bool: return one not in before)
+		skipped = _played(now, club).filter(func(one: Season.Game) -> bool: return one not in before)
 		pro.goals = career.last["goals"]
 		pro.assists = career.last["assists"]
 	if skipped.is_empty():
 		return
 	var kits: Array[TeamData] = [sides.squad(pro.side), sides.squad(1 - pro.side)]
-	_show.open(career.season, skipped, club, SimStory.of(game, career.season.year, kits, pro) if skipped.size() == 1 else null)
+	_show.open(career.season if tried_out else now, skipped, club, SimStory.of(game, career.season.year, kits, pro) if skipped.size() == 1 else null)
 
 
-func _played(club: int = career.club) -> Array[Season.Game]:
-	if not career.drafted:
+func _played(of: Season, club: int) -> Array[Season.Game]:
+	if of == null:
 		return []
-	return career.season.games.filter(func(game: Season.Game) -> bool: return game.played() and game.has(club))
+	return of.games.filter(func(game: Season.Game) -> bool: return game.played() and game.has(club))
 
 
 ## The shoulder buttons, or Q and E.
@@ -240,9 +241,8 @@ func _answer(which: int) -> void:
 	if _outcome != "":
 		_outcome = ""
 	else:
-		var before: bool = career.is_champion()
 		_outcome = career.answer(which)
-		if career.is_champion() and not before:
+		if career.is_champion():
 			# They won it without him, while he was hurt. He still gets the cup.
 			moved_on.emit()
 			cup_won.emit()
@@ -328,9 +328,9 @@ func refresh() -> void:
 		child.queue_free()
 	if not career.drafted and view == View.TABLE:
 		view = View.SKILLS
-	var next: Season.Game = career.season.next_game() if career.drafted else null
-	_play.text = "Play" if not career.closed else "Next season"
-	var can_skip: bool = not career.closed
+	var next: Season.Game = career.now_in().next_game() if career.drafted else null
+	_play.text = "Play" if not career.is_resting() else "Next season"
+	var can_skip: bool = not career.is_resting()
 	_sim.visible = can_skip
 	_less.visible = can_skip and career.drafted
 	_more.visible = _less.visible
@@ -368,11 +368,11 @@ func _say(words: String, letters: int, box: Rect2, colour := Color.WHITE, face: 
 func _draw_him() -> void:
 	var him: CreatedPlayer = career.player
 	if career.drafted:
-		UiKit.picture(_sheet, League.club(career.club).crest, Rect2(LEFT, 36, 140, 140))
+		UiKit.picture(_sheet, League.club(career.team()).crest, Rect2(LEFT, 36, 140, 140))
 	else:
 		UiKit.picture(_sheet, load("res://assets/textures/league.png") as Texture2D, Rect2(LEFT, 46, 140, 110))
 	var job: String = ProLines.WORDS[career.position]
-	_say("%s%s, %s" % ["Captain, " if career.letter == ProCareer.Letter.CAPTAIN else "Assistant captain, " if career.letter == ProCareer.Letter.ASSISTANT else "", job if career.letter == 0 else job.to_lower(), League.club(career.club).nickname if career.drafted else "not drafted yet"], 40, Rect2(235, 38, 700, 46), UiKit.SOFT)
+	_say("%s%s, %s" % ["Captain, " if career.letter == ProCareer.Letter.CAPTAIN else "Assistant captain, " if career.letter == ProCareer.Letter.ASSISTANT else "", job if career.letter == 0 else job.to_lower(), League.club(career.team()).nickname if career.drafted else "not drafted yet"], 40, Rect2(235, 38, 700, 46), UiKit.SOFT)
 	_say("#%d  %s" % [him.number, him.name], 90, Rect2(235, 78, 800, 100), Color.WHITE, UiKit.HEAVY)
 	var tells: Array[Array] = [["Overall", str(career.overall())]]
 	if career.drafted:
@@ -390,7 +390,7 @@ func _draw_next(next: Season.Game) -> void:
 	var middle := HORIZONTAL_ALIGNMENT_CENTER
 	var clubs: Vector2i = career.tryout
 	var below: String = "Every team is watching"
-	if career.closed:
+	if career.is_resting():
 		var last: Dictionary = career.history.back()
 		_say("Season %d is over" % career.history.size(), 80, Rect2(LEFT, 280, CARD, 100), Color.WHITE, UiKit.HEAVY, middle)
 		_say("%s, %s in %d games" % [_count(last["goals"], "goal"), _count(last["assists"], "assist"), last["games"]], 44, Rect2(LEFT, 390, CARD, 56), UiKit.SOFT, UiKit.BOLD, middle)
@@ -398,13 +398,13 @@ func _draw_next(next: Season.Game) -> void:
 	else:
 		if next != null:
 			clubs = next.clubs
-			var season: Season = career.season
+			var season: Season = career.now_in()
 			var words: String = "Game %d of %d" % [season.own_games().find(next) + 1, season.length]
 			if next.series >= 0:
 				words = season.round_words(season.series[next.series].round)
 			_say(season.date_words(next.day), 44, Rect2(LEFT + 24, 222, 300, 54), Color.WHITE, UiKit.HEAVY)
 			_say(words, 36, Rect2(LEFT + 236, 222, CARD - 260, 54), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-			below = "%s the %s" % ["Home to" if clubs.x == career.club else "Away at", League.club(next.other(career.club)).nickname]
+			below = "%s the %s" % ["Home to" if clubs.x == career.team() else "Away at", League.club(next.other(career.team())).nickname]
 		else:
 			_say("The tryout", 44, Rect2(LEFT + 24, 222, 400, 54), Color.WHITE, UiKit.HEAVY)
 			_say("One game decides the draft", 36, Rect2(LEFT + 236, 222, CARD - 260, 54), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -551,18 +551,22 @@ func _draw_career() -> void:
 		var y: float = TOP + 292 + i * 50
 		var whole: bool = i == shown.size()
 		var row: Dictionary = all if whole else shown[i]
+		var medal: String = "" if whole else str(row.get("worlds", ""))
 		if whole and rows.is_empty():
 			return
 		if i % 2 == 0:
 			UiKit.plate(_sheet, Rect2(RIGHT, y, WIDE, 50), FAINT, 0.0)
 		var grade: String = "" if whole or int(row["games"]) == 0 else ProNight.letter(row["grade"], career.tuning)
-		var cells: Array[String] = ["All" if whole else "%d-%02d" % [row["year"], (int(row["year"]) + 1) % 100], "" if whole else League.club(row["club"]).nickname + (" (cup, MVP)" if row["cup"] and row.get("mvp", false) else " (cup)" if row["cup"] else " (MVP)" if row.get("mvp", false) else ""),
+		var cells: Array[String] = ["All" if whole else "%d-%02d" % [row["year"], (int(row["year"]) + 1) % 100], "" if whole else League.club(row["club"]).nickname + (" (cup, MVP)" if row["cup"] and row.get("mvp", false) else " (cup)" if row["cup"] else " (MVP)" if row.get("mvp", false) else "") + (" + World Cup" if medal == "won" else ""),
 			str(row["games"]), str(row["goals"]), str(row["assists"]), str(int(row["goals"]) + int(row["assists"])), grade]
 		for k: int in cells.size():
-			_say(cells[k], 34, Rect2(RIGHT + at[k], y, 290 if k == 1 else 110, 50), UiKit.GOLD if whole else Color.WHITE, UiKit.HEAVY if k != 1 else UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT if k < 2 else HORIZONTAL_ALIGNMENT_CENTER)
+			UiKit.shrink(_say(cells[k], 34, Rect2(RIGHT + at[k], y, 290 if k == 1 else 110, 50), UiKit.GOLD if whole else Color.WHITE, UiKit.HEAVY if k != 1 else UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT if k < 2 else HORIZONTAL_ALIGNMENT_CENTER), 290 if k == 1 else 110, 34)
 
 
 func _draw_table() -> void:
+	if career.in_worlds():
+		SeasonPage.draw_bracket(_sheet, career.worlds, Vector2(RIGHT, TOP))
+		return
 	SeasonPage.draw_table(_sheet, career.season, Rect2(RIGHT, TOP, WIDE, 0))
 
 

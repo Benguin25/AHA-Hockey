@@ -31,6 +31,7 @@ const DAY_TALL: float = 98.0
 const DAYS_TOP: float = TOP + 72.0
 const LINE: float = 41.0
 const SERIES_TALL: float = 78.0
+const MOST_ROWS: int = 16
 const GREY := Color(0.16, 0.19, 0.24, 0.92)
 const FAINT := Color(1, 1, 1, 0.05)
 
@@ -72,7 +73,7 @@ func build() -> void:
 	_sheet.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_stage.add_child(_sheet)
 	_ring = ButtonRing.new(_stage)
-	_play = _button("Play", 80, Rect2(LEFT, 640, CARD, 112), Color.WHITE, UiKit.INK, 0, play_pressed.emit)
+	_play = _button("Play", 80, Rect2(LEFT, 640, CARD, 112), Color.WHITE, UiKit.INK, 0, _press_play)
 	_less = _button("\u2039", 60, Rect2(LEFT, 784, 80, 76), GREY, Color.WHITE, 40, func() -> void: _turn(-1))
 	_more = _button("\u203a", 60, Rect2(LEFT + 380, 784, 80, 76), GREY, Color.WHITE, 40, func() -> void: _turn(1))
 	_less.accessibility_name = "Fewer games"
@@ -95,7 +96,7 @@ func build() -> void:
 		_days.append(day)
 	_back = _button("Back", 41, Rect2(LEFT, 975, 180, 67), GREY, Color.WHITE, 40, back_pressed.emit)
 	_rules = _button("Match settings", 41, Rect2(LEFT + 200, 975, 290, 67), GREY, Color.WHITE, 40, rules_pressed.emit)
-	_new = _button("New season", 41, Rect2(LEFT + 510, 975, 240, 67), GREY, Color.WHITE, 40, new_pressed.emit)
+	_new = _button("New season", 41, Rect2(LEFT + 510, 975, 300, 67), GREY, Color.WHITE, 40, new_pressed.emit)
 	_show = SimShow.new()
 	add_child(_show)
 	_show.build()
@@ -112,11 +113,18 @@ func _button(words: String, letters: int, box: Rect2, colour: Color, ink: Color,
 	return made
 
 
+func _press_play() -> void:
+	play_pressed.emit()
+
+
 func open(p_season: Season) -> void:
 	if p_season != season:
 		view = View.CALENDAR
 		_seen_playoffs = false
 	season = p_season
+	if season.is_cup:
+		view = View.PLAYOFFS
+	_new.text = "New tournament" if season.is_cup else "New season"
 	_photo.texture = load(TeamSelect.rink_picture(season.club)) as Texture2D
 	_look_ahead()
 	refresh()
@@ -146,7 +154,7 @@ func _look_ahead() -> void:
 
 ## The shoulder buttons, or Q and E.
 func change(way: int) -> void:
-	if _show.visible:
+	if _show.visible or season.is_cup:
 		return
 	view = posmod(view + way, VIEWS.size() if season.in_playoffs() else VIEWS.size() - 1) as View
 	UiKit.tick()
@@ -220,7 +228,7 @@ func refresh() -> void:
 	for button: Button in [_sim, _less, _more]:
 		button.visible = not over
 	for i: int in _views.size():
-		_views[i].visible = i != View.PLAYOFFS or season.in_playoffs()
+		_views[i].visible = not season.is_cup and (i != View.PLAYOFFS or season.in_playoffs())
 		UiKit.tint(_views[i], Color.WHITE if i == view else GREY, UiKit.INK if i == view else Color.WHITE, 40)
 	for i: int in 2:
 		var edge: Dictionary = season.date_of(0 if i == 0 else season.games.back().day)
@@ -261,10 +269,18 @@ func _draw_team(lines: Array[Season.Line]) -> void:
 	var place: int = Season.place_of(season.club, lines)
 	var own: Season.Line = lines[place]
 	var tells: Array[Array] = [["Record", own.record()], ["Points", str(own.points)], ["Place", _place_words(own, place)]]
+	if season.is_cup:
+		var won: int = season.own_games().filter(func(game: Season.Game) -> bool: return game.played() and game.winner() == season.club).size()
+		var played: int = season.own_games().filter(func(game: Season.Game) -> bool: return game.played()).size()
+		tells = [["Record", "%d-%d" % [won, played - won]], ["Seed", str(season.teams.find(season.club) + 1)], ["Each round", series_words(season.needed)]]
 	for i: int in tells.size():
 		var x: float = 1100.0 + i * 260
-		_say(tells[i][1], 84, Rect2(x, 34, 250, 90), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_CENTER)
+		_say(tells[i][1], 84 if tells[i][1].length() < 8 else 60, Rect2(x, 34, 250, 90), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_CENTER)
 		_say(tells[i][0], 36, Rect2(x, 126, 250, 44), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+static func series_words(needed: int) -> String:
+	return "1 game" if needed == 1 else "Best of %d" % (needed * 2 - 1)
 
 
 func _draw_next(lines: Array[Season.Line]) -> void:
@@ -297,7 +313,7 @@ func _draw_next(lines: Array[Season.Line]) -> void:
 		var kit: TeamData = League.club(other)
 		_say("%s the %s" % ["Home to" if next.clubs.x == season.club else "Away at", kit.nickname], 50, Rect2(LEFT, 496, CARD, 60), Color.WHITE, UiKit.HEAVY, middle)
 		var place: int = Season.place_of(other, lines)
-		_say(lines[place].record() + (", " + _order(place + 1) if lines[place].games() > 0 else ""), 36, Rect2(LEFT, 552, CARD, 46), UiKit.SOFT, UiKit.BOLD, middle)
+		_say("Seed %d" % (season.teams.find(other) + 1) if season.is_cup else lines[place].record() + (", " + _order(place + 1) if lines[place].games() > 0 else ""), 36, Rect2(LEFT, 552, CARD, 46), UiKit.SOFT, UiKit.BOLD, middle)
 	_say(_skip_words(), 38, Rect2(LEFT + 80, 784, 300, 76), Color.WHITE, UiKit.BOLD, middle)
 	_say(_last_words(), 36, Rect2(LEFT, 884, CARD, 50), UiKit.SOFT, UiKit.BOLD, middle)
 
@@ -380,11 +396,11 @@ func _draw_table() -> void:
 	draw_table(_sheet, season, Rect2(RIGHT, TOP, WIDE, 0))
 
 
-## All 32: the ones in the playoffs on the left, the rest on the right.
+## Everybody, in two columns if there are many. A line goes under the last one in the playoffs.
 static func draw_table(sheet: Control, of: Season, box: Rect2) -> void:
 	var lines: Array[Season.Line] = of.table()
 	var half: float = (box.size.x - 30.0) * 0.5
-	var rows: int = of.tuning.playoff_teams
+	var rows: int = lines.size() if lines.size() <= MOST_ROWS else ceili(lines.size() * 0.5)
 	for i: int in lines.size():
 		var x: float = box.position.x + (i / rows) * (half + 30.0)
 		var y: float = box.position.y + (i % rows) * LINE
@@ -394,37 +410,48 @@ static func draw_table(sheet: Control, of: Season, box: Rect2) -> void:
 		elif i % rows % 2 == 0:
 			UiKit.plate(sheet, Rect2(x, y, half, LINE), FAINT, 0.0)
 		var kit: TeamData = League.club(lines[i].club)
-		UiKit.placed(sheet, str(i + 1), 28, Rect2(x + 4, y, 40, LINE), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+		if i == of.teams_in - 1 and lines.size() > of.teams_in:
+			UiKit.plate(sheet, Rect2(x, y + LINE - 2, half, 3), UiKit.GOLD, 0.0)
+		UiKit.placed(sheet, str(i + 1), 28, Rect2(x + 4, y, 40, LINE), UiKit.GOLD if i < of.teams_in else UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 		UiKit.picture(sheet, kit.crest, Rect2(x + 54, y + 2, LINE - 4, LINE - 4))
 		UiKit.placed(sheet, kit.nickname, 32, Rect2(x + 104, y, 190, LINE), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
 		UiKit.placed(sheet, lines[i].record(), 30, Rect2(x + 290, y, 130, LINE), UiKit.SOFT)
 		UiKit.placed(sheet, str(lines[i].points), 34, Rect2(x + 425, y, 76, LINE), Color.WHITE, UiKit.HEAVY)
-	UiKit.placed(sheet, "The top %d make the playoffs. Wins, losses, overtime losses, points." % rows, 32, Rect2(box.position.x, 966, box.size.x, 60), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	UiKit.placed(sheet, ("The top %d make the playoffs" % of.teams_in if of.teams_in < lines.size() else "Everybody makes the playoffs") + ". Wins, losses, overtime losses, points.", 32, Rect2(box.position.x, 966, box.size.x, 60), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _draw_playoffs() -> void:
-	var rounds: int = season.rounds()
+	draw_bracket(_sheet, season, Vector2(RIGHT, TOP))
+
+
+## Every series there has been, round by round. The fewer teams, the bigger.
+static func draw_bracket(sheet: Control, of: Season, at: Vector2) -> void:
+	var rounds: int = of.rounds()
 	var column: float = WIDE / rounds
-	var tall: float = season.tuning.playoff_teams / 2.0 * SERIES_TALL
+	var big: float = 1.0 if of.teams_in >= 16 else 1.45 if of.teams_in == 8 else 1.75
+	var tall: float = 8.0 * SERIES_TALL
+	var each: float = SERIES_TALL * big - 6
 	var seen: Array[int] = []
 	seen.resize(rounds)
 	for i: int in rounds:
-		_say(season.round_words(i), 34, Rect2(RIGHT + i * column, TOP - 8, column - 20, 44), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	for fight: Season.Series in season.series:
+		UiKit.placed(sheet, of.round_words(i), 34, Rect2(at.x + i * column, at.y - 8, column - 20, 44), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	for fight: Season.Series in of.series:
 		# Each one stands level with the middle of the two it came from.
-		var room: float = tall / (season.tuning.playoff_teams >> (fight.round + 1))
-		var box := Rect2(RIGHT + fight.round * column, TOP + 42 + (seen[fight.round] + 0.5) * room - SERIES_TALL * 0.5 + 3, column - 20, SERIES_TALL - 6)
+		var room: float = tall / (of.teams_in >> (fight.round + 1))
+		var box := Rect2(at.x + fight.round * column, at.y + 42 + (seen[fight.round] + 0.5) * room - each * 0.5, column - 20, each)
 		seen[fight.round] += 1
-		var mine: bool = fight.clubs.x == season.club or fight.clubs.y == season.club
-		UiKit.plate(_sheet, box, Color(UiKit.ICE, 0.35) if mine else Color(1, 1, 1, 0.08), 0.0)
-		var ended: bool = maxi(fight.wins.x, fight.wins.y) >= season.tuning.series_wins
+		var mine: bool = fight.clubs.x == of.club or fight.clubs.y == of.club
+		UiKit.plate(sheet, box, Color(UiKit.ICE, 0.35) if mine else Color(1, 1, 1, 0.08), 0.0)
+		var ended: bool = maxi(fight.wins.x, fight.wins.y) >= of.needed
 		for side: int in 2:
 			var kit: TeamData = League.club(fight.clubs[side])
 			var y: float = box.position.y + side * box.size.y * 0.5
 			var ink := Color(1, 1, 1, 0.45) if ended and fight.wins[side] < fight.wins[1 - side] else Color.WHITE
-			UiKit.picture(_sheet, kit.crest, Rect2(box.position.x + 6, y + 2, 32, 32)).modulate.a = ink.a
-			_say(kit.nickname, 28, Rect2(box.position.x + 46, y, 160, 36), ink, UiKit.HEAVY)
-			_say(str(fight.wins[side]), 32, Rect2(box.end.x - 42, y, 34, 36), ink, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_CENTER)
+			var half: float = each * 0.5
+			UiKit.picture(sheet, kit.crest, Rect2(box.position.x + 6, y + 2, half - 4, half - 4)).modulate.a = ink.a
+			var name: Label = UiKit.placed(sheet, kit.nickname, roundi(28 * big), Rect2(box.position.x + half + 10, y, column - half - 80, half), ink, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
+			UiKit.shrink(name, column - half - 80, roundi(28 * big))
+			UiKit.placed(sheet, str(fight.wins[side]), roundi(32 * big), Rect2(box.end.x - 46, y, 40, half), ink, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 ## A simmed final that your team won ends with the cup.

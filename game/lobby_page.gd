@@ -12,6 +12,8 @@ signal copy_pressed
 signal code_pressed
 signal friend_pressed(who: Friend)
 signal back_pressed
+## The host turns to something else to play.
+signal game_turned(way: int)
 
 const PICTURE := "res://assets/menu/lobby.jpg"
 const FOOT: float = 996.0
@@ -72,6 +74,8 @@ var _foot: Control
 var _spots: Array[Spot] = []
 var _online: Online
 var _kind: int = 0
+## What the host is going to start.
+var game: String = ""
 var _photo: TextureRect
 ## What the bar at the bottom is about.
 var _said: Array = []
@@ -303,7 +307,7 @@ func name_keys() -> void:
 	var hosting: bool = _online != null and _online.host != null
 	var ready_now: bool = _online != null and _online.link() != null and _online.link().myself.stage == Link.Stage.READY
 	var presses: String = _choice_words() if hosting else "" if not can_go() else "Not ready" if ready_now else "Ready"
-	var now: Array = [Pad.on, presses, _side.visible, hosting, Pad.back_name()]
+	var now: Array = [Pad.on, presses, _side.visible, hosting, Pad.back_name(), game]
 	if now == _said:
 		return
 	_said = now
@@ -319,6 +323,8 @@ func name_keys() -> void:
 	if _side.visible:
 		x = UiKit.hint(_foot, FOOT, x, Pad.name_of(JOY_BUTTON_X) if pad else "C", "Copy my code", copy)
 		x = UiKit.hint(_foot, FOOT, x, Pad.name_of(JOY_BUTTON_RIGHT_SHOULDER) if pad else "V", "Paste their code", paste_code)
+	if hosting:
+		x = UiKit.hint(_foot, FOOT, x, Pad.name_of(JOY_BUTTON_LEFT_SHOULDER) if pad else "Q", "Playing: %s" % game, func() -> void: game_turned.emit(1))
 	x = UiKit.hint(_foot, FOOT, x, Pad.name_of(JOY_BUTTON_Y) if pad else "N", "Change name", ask_name)
 	x = UiKit.hint(_foot, FOOT, x, "\u2190 \u2192", "Celly", func() -> void: steer(Vector2i.RIGHT))
 	UiKit.hint(_foot, FOOT, x, Pad.back_name(), "Leave", func() -> void: back_pressed.emit())

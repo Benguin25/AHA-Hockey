@@ -69,6 +69,8 @@ var auto_shooter: bool = false
 ## Several people at this PC. It goes back to off with every start of the game.
 enum Sharing { OFF, VERSUS, COOP }
 var sharing: Sharing = Sharing.OFF
+## People at this PC in a season or a tournament, all on one team. Not kept either.
+var together: int = 1
 ## What each of them plays with, as LocalInput.only. Not kept either.
 var holding: Array[int] = []
 ## Whose team each of them is on, 0 or 1. The first is always on 0.
@@ -100,6 +102,8 @@ var graphics: int = 2
 var fullscreen: bool = true
 ## Friends see that your game is open, and can invite you, even while you are not online.
 var seen_online: bool = true
+## The team each side had in each league when it looked at the other one.
+var _left_at: Array[Array] = [[-1, -1], [-1, -1]]
 ## Your team and the other one, as League.CLUBS numbers them.
 var team: int = 0
 var foe: int = 1
@@ -136,9 +140,18 @@ func cycle_team(side: int, way: int) -> void:
 		foe = League.next(foe, way)
 
 
-## Any other team for this side, but not the one it plays against. The jersey stays.
+## The other league for this side: the team it had there last, or the first one.
+func cycle_league(side: int) -> void:
+	var now: int = team if side == 0 else foe
+	var group: League.Group = League.group_of(now)
+	_left_at[side][group] = now
+	var other: int = _left_at[side][1 - group]
+	take(side, other if other >= 0 else League.teams_of((1 - group) as League.Group)[0], wear[side])
+
+
+## Any other team of its league for this side, but not the one it plays against. The jersey stays.
 func random_team(side: int) -> void:
-	var others: Array = range(League.size()).filter(func(which: int) -> bool: return which != team and which != foe)
+	var others: Array = League.teams_of(League.group_of(team if side == 0 else foe)).filter(func(which: int) -> bool: return which != team and which != foe)
 	take(side, others.pick_random(), wear[side])
 
 

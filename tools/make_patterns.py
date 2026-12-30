@@ -345,7 +345,67 @@ def strangers(p):  # The side of a taxi.
                 p.shape([(0, 0), (.25, 0), (.25, .25), (0, .25)], (i / 4, j / 4))
 
 
-ALL = [avalunch, backhoes, boilers, boos, bottlecaps, breadators, brewins, candycanes, canoedians, cinnators, coconuts, evileggs, eyelanders, flans, fryers, hotwings,
+def nation_canada(p):  # A hockey stick and a puck, all day long.
+    for x, y in BRICK:
+        p.line([(x - .14, y - .17), (x + .04, y + .13), (x + .15, y + .13)], .035)
+        p.round((x + .10, y - .04), .05)
+
+
+def nation_usa(p):
+    for x, y in BRICK:
+        p.shape(star(5, .17, .40), (x, y))
+    for y in (.02, .52):
+        p.line([(0, y), (1, y)], .022)
+
+
+def paw(p, at, s):
+    p.round((at[0], at[1] + .05 * s), .11 * s, .09 * s)
+    for a in (-.13, -.045, .045, .13):
+        p.round((at[0] + a * s, at[1] - (.10 - abs(a) * .35) * s), .038 * s, .05 * s)
+
+
+def nation_russia(p):  # Somebody big came by.
+    for at in BRICK:
+        paw(p, at, 1.3)
+
+
+def nation_finland(p):  # Steam.
+    for k in range(4):
+        x = k / 4 + .12
+        p.line(curve(lambda y: (x + .05 * math.sin(4 * math.pi * y + k * math.pi), y), 0, 1), .035 if k % 2 else .06)
+
+
+def nation_sweden(p):  # Meatballs, and what holds the shelf together.
+    for x, y in BRICK:
+        p.round((x, y), .14)
+        p.round((x - .04, y - .04), .03, fill=120)
+    for x, y in ((.75, .25), (.25, .75)):
+        p.shape([(math.cos(a * math.pi / 3) * .10, math.sin(a * math.pi / 3) * .10) for a in range(6)], (x, y))
+        p.shape([(math.cos(a * math.pi / 3) * .05, math.sin(a * math.pi / 3) * .05) for a in range(6)], (x, y), fill=0)
+
+
+def nation_czechia(p):  # Boing.
+    for i in range(2):
+        for k in range(2):
+            p.line(curve(lambda x: (x / 2 + k / 2, i / 2 + .42 - .30 * abs(math.sin(math.pi * x))), 0, 1), .025)
+            p.round((k / 2 + .25, i / 2 + .12), .055)
+
+
+def nation_switzerland(p):  # Mostly holes.
+    for x, y, r in ((.2, .2, .13), (.62, .12, .07), (.8, .42, .14), (.42, .5, .09), (.15, .68, .08), (.55, .82, .13), (.9, .85, .06)):
+        ring(p, (x, y), r, .03)
+
+
+def nation_germany(p):  # Sausages in a row.
+    for i, (x, y) in enumerate(BRICK):
+        w = -1 if i else 1
+        p.line([(x - .13, y - .09 * w), (x, y - .02 * w), (x + .13, y + .09 * w)], .11)
+        p.line([(x - .07, y - .10 * w), (x - .03, y + .01 * w)], .014, fill=0)
+        p.line([(x + .04, y - .06 * w), (x + .08, y + .06 * w)], .014, fill=0)
+
+
+NATIONS = [nation_canada, nation_usa, nation_russia, nation_finland, nation_sweden, nation_czechia, nation_switzerland, nation_germany]
+ALL = NATIONS + [avalunch, backhoes, boilers, boos, bottlecaps, breadators, brewins, candycanes, canoedians, cinnators, coconuts, evileggs, eyelanders, flans, fryers, hotwings,
        jetlags, jorts, knits, krackers, leaks, lightbulbs, manmoths, mild, pancakes, pigeons, quacks, rings, savers, shakes, stares, strangers]
 
 if __name__ == "__main__":

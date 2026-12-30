@@ -44,6 +44,8 @@ var _lengths: PackedInt32Array
 var _way: int = ProCareer.Way.DRAFT
 ## Clubs, or -1 for nobody in particular.
 var _wishes: Array[int] = [0, -1, -1]
+## Where he is from, counted from the first country.
+var _country: int = 0
 var _level: int = 0
 var _injuries: int = 1
 var _trades: int = 1
@@ -188,6 +190,8 @@ func _rows() -> Array[SettingsPage.Row]:
 			made_rows.append(_choice("Shoots", "Which side his stick is on.", func() -> int: return int(_him.left), func(to: int) -> void: _him.left = to == 1, ["Right", "Left"]))
 			var faces: Array = range(PlayerRig.TONES.size()).map(func(i: int) -> String: return "%d of %d" % [i + 1, PlayerRig.TONES.size()])
 			made_rows.append(_choice("Face", "What he looks like without a visor full of ice.", func() -> int: return _him.face, func(to: int) -> void: _him.face = to, faces))
+			made_rows.append(_choice("Country", "Have a good season and they call you up for a World Cup before the next one.", func() -> int: return _country, func(to: int) -> void: _country = to,
+				League.teams_of(League.Group.INTERNATIONAL).map(func(which: int) -> String: return League.club(which).city)))
 		Section.STYLE:
 			made_rows.append(_choice("Position", POSITION_HELP[_position], func() -> int: return _position, func(to: int) -> void: _position = to, ProLines.WORDS))
 			made_rows.append(_choice("Play style", STYLE_HELP[_style], func() -> int: return _style, func(to: int) -> void: _style = to, STYLES))
@@ -217,10 +221,10 @@ static func _choice(words: String, help: String, now: Callable, put: Callable, n
 func _team(words: String, which: int) -> SettingsPage.Row:
 	var row: SettingsPage.Row = _choice(words, WAY_HELP[_way], func() -> int: return _wishes[which], func(to: int) -> void: _wishes[which] = to, [])
 	row.least = 0 if which == 0 else -1
-	row.most = League.size() - 1
+	row.most = League.SIZES[0] - 1
 	row.shown = func(at: int) -> String: return "Anybody" if at < 0 else League.club(at).nickname
 	row.turn = func(way: int) -> void:
-		for i: int in League.size() + 1:
+		for i: int in League.SIZES[0] + 1:
 			_wishes[which] = wrapi(_wishes[which] + way, row.least, row.most + 1)
 			if _wishes[which] < 0 or _wishes.count(_wishes[which]) == 1:
 				break
@@ -399,6 +403,7 @@ func accept() -> void:
 
 func _plan() -> ProCareer.Plan:
 	var plan := ProCareer.Plan.new()
+	plan.country = League.teams_of(League.Group.INTERNATIONAL)[_country]
 	plan.way = _way as ProCareer.Way
 	plan.style = _style
 	plan.injuries = _injuries == 1

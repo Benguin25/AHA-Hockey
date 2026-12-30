@@ -96,8 +96,8 @@ func _go_to(to: int) -> void:
 
 ## Not his own team, and no team twice. The second and the third may be nobody.
 func _turn(way: int) -> void:
-	for i: int in League.size() + 1:
-		_picks[_line] = wrapi(_picks[_line] + way, 0 if _line == 0 else -1, League.size())
+	for i: int in League.SIZES[0] + 1:
+		_picks[_line] = wrapi(_picks[_line] + way, 0 if _line == 0 else -1, League.SIZES[0])
 		if _picks[_line] < 0 or _picks[_line] != _own and _picks.count(_picks[_line]) == 1:
 			break
 	UiKit.tick()

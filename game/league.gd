@@ -11,7 +11,14 @@ const CLUBS: Array[String] = [
 	"res://data/teams/rings.tres", "res://data/teams/canoedians.tres", "res://data/teams/breadators.tres", "res://data/teams/evileggs.tres",
 	"res://data/teams/eyelanders.tres", "res://data/teams/strangers.tres", "res://data/teams/cinnators.tres", "res://data/teams/pigeons.tres",
 	"res://data/teams/boos.tres", "res://data/teams/lightbulbs.tres", "res://data/teams/leaks.tres", "res://data/teams/manmoths.tres",
-	"res://data/teams/coconuts.tres", "res://data/teams/knits.tres", "res://data/teams/bottlecaps.tres", "res://data/teams/jetlags.tres"]
+	"res://data/teams/coconuts.tres", "res://data/teams/knits.tres", "res://data/teams/bottlecaps.tres", "res://data/teams/jetlags.tres",
+	# The countries (tools/make_nations.py). Saved games number the teams, so new ones only go at the end.
+	"res://data/teams/nation_canada.tres", "res://data/teams/nation_usa.tres", "res://data/teams/nation_russia.tres", "res://data/teams/nation_finland.tres",
+	"res://data/teams/nation_sweden.tres", "res://data/teams/nation_czechia.tres", "res://data/teams/nation_switzerland.tres", "res://data/teams/nation_germany.tres"]
+## The two leagues, one after the other in CLUBS, and how many teams each has.
+enum Group { AHA, INTERNATIONAL }
+const GROUPS: Array[String] = ["AHA", "International"]
+const SIZES: Array[int] = [32, 8]
 const WHITE := Color(0.93, 0.93, 0.92)
 
 
@@ -108,6 +115,27 @@ static func dressed(which: int, wear: Wear) -> TeamData:
 	return made
 
 
-## The next team up or down the list, round and round. Both sides may be the same team.
+## The numbers of a league's teams.
+static func teams_of(group: Group) -> Array[int]:
+	var made: Array[int] = []
+	made.assign(range(_first_of(group), _first_of(group) + SIZES[group]))
+	return made
+
+
+static func group_of(which: int) -> Group:
+	return Group.INTERNATIONAL if which >= SIZES[Group.AHA] else Group.AHA
+
+
+static func _first_of(group: Group) -> int:
+	return SIZES[Group.AHA] if group == Group.INTERNATIONAL else 0
+
+
+## The next team up or down its own league, round and round. Both sides may be the same team.
 static func next(from: int, way: int) -> int:
-	return posmod(from + way, size())
+	var group: Group = group_of(from)
+	return _first_of(group) + posmod(from - _first_of(group) + way, SIZES[group])
+
+
+## If a saved game numbers its teams as we do. Teams added at the end change nothing.
+static func knows(clubs: Array) -> bool:
+	return clubs.size() >= SIZES[Group.AHA] and clubs == Array(CLUBS).slice(0, clubs.size())

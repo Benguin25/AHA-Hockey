@@ -120,7 +120,10 @@ func test_a_random_team_is_another_one_in_the_same_jersey() -> void:
 		var now := Vector2i(s.team, s.foe)
 		check(now[side] != was[side] and now[1 - side] == was[1 - side] and now.x != now.y, "a new one, and not the other side's")
 		seen[now[side]] = true
-	check(seen.size() > League.size() * 0.8, "all of them turn up: %d" % seen.size())
+	check(seen.size() == League.SIZES[League.Group.AHA], "all of the league turn up, and nobody else: %d" % seen.size())
+	s.take(0, League.teams_of(League.Group.INTERNATIONAL)[2], League.Wear.SPECIAL)
+	s.random_team(0)
+	check(League.group_of(s.team) == League.Group.INTERNATIONAL, "a country turned into a club")
 	check(s.wear == Vector2i(League.Wear.SPECIAL, League.Wear.AWAY), "the jerseys stay")
 
 

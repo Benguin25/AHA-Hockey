@@ -1,0 +1,76 @@
+[gd_resource type="Resource" script_class="TeamData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://data/team.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/crest_nation_switzerland.png" id="2"]
+[ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+[ext_resource type="Script" path="res://data/rink_look.gd" id="4"]
+[ext_resource type="Texture2D" path="res://assets/textures/patterns/nation_switzerland.png" id="5"]
+
+[sub_resource type="Resource" id="special"]
+script = ExtResource("3")
+title = "Fondue Pot"
+design = 10
+main_colour = Color(0.949, 0.7843, 0.2902, 1)
+trim_colour = Color(0.7686, 0.102, 0.1412, 1)
+accent_colour = Color(0.9412, 0.949, 0.9608, 1)
+second_colour = Color(0.7843, 0.6039, 0.1098, 1)
+pants_colour = Color(0.7686, 0.102, 0.1412, 1)
+helmet_colour = Color(0.9412, 0.949, 0.9608, 1)
+glove_colour = Color(0.7686, 0.102, 0.1412, 1)
+print_colour = Color(0.7686, 0.102, 0.1412, 1)
+print_edge = Color(0.9412, 0.949, 0.9608, 1)
+
+[sub_resource type="Resource" id="rink"]
+script = ExtResource("4")
+pattern = ExtResource("5")
+pattern_size = 3.4
+paint = 3
+ice_one = Color(1, 0.8784, 0.5412, 1)
+ice_two = Color(0.8784, 0.3137, 0.3137, 1)
+ice_strength = 0.36
+ring = Color(0.8471, 0.1412, 0.1725, 1)
+ring_pattern = Color(0.9412, 0.949, 0.9608, 1)
+boards = Color(0.94, 0.94, 0.93, 1)
+kick_plate = Color(0.8784, 0.3137, 0.3137, 1)
+ledge = Color(0.8471, 0.1412, 0.1725, 1)
+panel = Color(0.8471, 0.1412, 0.1725, 1)
+panel_pattern = Color(0.9412, 0.949, 0.9608, 1)
+seats = Color(0.05082, 0.008471, 0.01035, 1)
+shirt_one = Color(0.8471, 0.1412, 0.1725, 1)
+shirt_two = Color(0.9412, 0.949, 0.9608, 1)
+crowd = 1
+walls = Color(0.02541, 0.004235, 0.005176, 1)
+steps = Color(0.8784, 0.3137, 0.3137, 1)
+stand_light = Color(1, 0.8784, 0.5412, 1)
+stand_glow = 0.5
+lamps = Color(1, 1, 1, 1)
+banner = 4
+banner_one = Color(0.8471, 0.1412, 0.1725, 1)
+banner_two = Color(0.9412, 0.949, 0.9608, 1)
+horn = "res://assets/audio/horns/nation_switzerland.ogg"
+
+[resource]
+script = ExtResource("1")
+city = "Swisserland"
+nickname = "Holey Cheeses"
+short_name = "SUI"
+main_colour = Color(0.7686, 0.102, 0.1412, 1)
+trim_colour = Color(0.9412, 0.949, 0.9608, 1)
+accent_colour = Color(0.949, 0.7843, 0.2902, 1)
+pants_colour = Color(0.7686, 0.102, 0.1412, 1)
+helmet_colour = Color(0.7686, 0.102, 0.1412, 1)
+glove_colour = Color(0.7686, 0.102, 0.1412, 1)
+print_colour = Color(0.9412, 0.949, 0.9608, 1)
+print_edge = Color(0.7686, 0.102, 0.1412, 1)
+brand_colour = Color(0.8471, 0.1412, 0.1725, 1)
+glow_colour = Color(1, 0.8471, 0.3765, 1)
+crest = ExtResource("2")
+special = SubResource("special")
+rink = SubResource("rink")
+goalie_skills = PackedInt32Array(71, 71, 71)
+player_names = PackedStringArray("JOSTLY", "MIREMEIER", "HICCUPER", "FAILA", "LAWNMOSER", "SUITOR", "NEEDARIDER", "CRASHEV", "SEAGULLTALER", "FONDUDE", "TOBLERUNNER", "YODELMANN", "COOCOOCLOCK", "RACLETTER", "ALPENHORNER", "GRUYERELY", "ARMYKNIFE", "VAULTER", "SCHMEAR", "BANKERLI")
+player_numbers = PackedInt32Array(59, 28, 13, 22, 90, 23, 62, 96, 71, 16, 8, 19, 12, 24, 61, 4, 7, 55, 40, 1)
+lefties = PackedInt32Array(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 15, 17, 19)
+backs = PackedInt32Array(3, 4, 8, 15, 16, 17)
+skater_skills = PackedInt32Array(66, 80, 88, 85, 72, 72, 75, 79, 70, 74, 82, 74, 78, 84, 79, 82, 72, 74, 68, 82, 75, 78, 70, 74, 71, 64, 67, 65, 75, 77, 73, 72, 66, 68, 69, 76, 72, 68, 64, 65, 69, 71, 72, 68, 69, 68, 70, 73, 68, 59, 61, 59, 86, 74, 71, 72, 70, 72, 66, 69, 71, 72, 70, 72, 66, 69, 70, 71, 69, 71, 65, 68, 69, 70, 68, 70, 64, 67, 68, 69, 67, 69, 63, 66, 68, 69, 67, 69, 63, 66, 68, 63, 70, 66, 75, 72, 68, 63, 70, 66, 75, 72, 67, 62, 69, 65, 74, 71)
+backup_skills = PackedInt32Array(72, 72, 72)

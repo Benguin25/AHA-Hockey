@@ -1,0 +1,76 @@
+[gd_resource type="Resource" script_class="TeamData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://data/team.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/crest_nation_sweden.png" id="2"]
+[ext_resource type="Script" path="res://data/jersey.gd" id="3"]
+[ext_resource type="Script" path="res://data/rink_look.gd" id="4"]
+[ext_resource type="Texture2D" path="res://assets/textures/patterns/nation_sweden.png" id="5"]
+
+[sub_resource type="Resource" id="special"]
+script = ExtResource("3")
+title = "Flat Pack"
+design = 11
+main_colour = Color(0.07843, 0.3137, 0.6118, 1)
+trim_colour = Color(0.949, 0.7608, 0.1098, 1)
+accent_colour = Color(0.9412, 0.949, 0.9608, 1)
+second_colour = Color(0.04706, 0.2275, 0.4706, 1)
+pants_colour = Color(0.949, 0.7608, 0.1098, 1)
+helmet_colour = Color(0.949, 0.7608, 0.1098, 1)
+glove_colour = Color(0.07843, 0.3137, 0.6118, 1)
+print_colour = Color(0.949, 0.7608, 0.1098, 1)
+print_edge = Color(0.07843, 0.07843, 0.09412, 1)
+
+[sub_resource type="Resource" id="rink"]
+script = ExtResource("4")
+pattern = ExtResource("5")
+pattern_size = 3.8
+paint = 0
+ice_one = Color(1, 0.898, 0.5412, 1)
+ice_two = Color(0.2353, 0.4863, 0.8157, 1)
+ice_strength = 0.32
+ring = Color(0.8471, 0.6588, 0, 1)
+ring_pattern = Color(0.9412, 0.949, 0.9608, 1)
+boards = Color(0.94, 0.94, 0.93, 1)
+kick_plate = Color(0.2353, 0.4863, 0.8157, 1)
+ledge = Color(0.8471, 0.6588, 0, 1)
+panel = Color(0.8471, 0.6588, 0, 1)
+panel_pattern = Color(0.9412, 0.949, 0.9608, 1)
+seats = Color(0.05082, 0.03953, 0, 1)
+shirt_one = Color(0.8471, 0.6588, 0, 1)
+shirt_two = Color(0.9412, 0.949, 0.9608, 1)
+crowd = 5
+walls = Color(0.02541, 0.01976, 0, 1)
+steps = Color(0.2353, 0.4863, 0.8157, 1)
+stand_light = Color(1, 0.898, 0.5412, 1)
+stand_glow = 0.5
+lamps = Color(1, 1, 1, 1)
+banner = 3
+banner_one = Color(0.8471, 0.6588, 0, 1)
+banner_two = Color(0.9412, 0.949, 0.9608, 1)
+horn = "res://assets/audio/horns/nation_sweden.ogg"
+
+[resource]
+script = ExtResource("1")
+city = "Sweeten"
+nickname = "Meatballs"
+short_name = "SWE"
+main_colour = Color(0.949, 0.7608, 0.1098, 1)
+trim_colour = Color(0.07843, 0.3137, 0.6118, 1)
+accent_colour = Color(0.04706, 0.1725, 0.3608, 1)
+pants_colour = Color(0.07843, 0.3137, 0.6118, 1)
+helmet_colour = Color(0.07843, 0.3137, 0.6118, 1)
+glove_colour = Color(0.07843, 0.3137, 0.6118, 1)
+print_colour = Color(0.07843, 0.3137, 0.6118, 1)
+print_edge = Color(0.07843, 0.3137, 0.6118, 1)
+brand_colour = Color(0.8471, 0.6588, 0, 1)
+glow_colour = Color(1, 0.8784, 0.4, 1)
+crest = ExtResource("2")
+special = SubResource("special")
+rink = SubResource("rink")
+goalie_skills = PackedInt32Array(80, 80, 80)
+player_names = PackedStringArray("FORKSBERG", "KEMPTY", "NYLONDER", "DAHLING", "HEADMAN", "RAYGUN", "BRATWURST", "PETTINGSSON", "SNARLSSON", "ZIPLINEJAD", "EKSAMPLE", "CARLSPOON", "LANDESFROG", "LINDHOME", "EKLAIR", "FROSTLING", "EGGHOLM", "LINDHOMIE", "GUSTOFWIND", "SKIDMARK")
+player_numbers = PackedInt32Array(9, 10, 88, 26, 77, 23, 63, 40, 65, 93, 14, 91, 92, 28, 72, 42, 15, 27, 32, 35)
+lefties = PackedInt32Array(1, 3, 4, 6, 7, 10, 11, 12, 14, 15, 16, 17)
+backs = PackedInt32Array(3, 4, 8, 15, 16, 17)
+skater_skills = PackedInt32Array(70, 90, 81, 86, 76, 94, 89, 86, 81, 84, 78, 76, 85, 93, 88, 92, 64, 83, 74, 83, 89, 87, 73, 82, 71, 74, 88, 83, 81, 77, 78, 81, 86, 85, 67, 81, 80, 78, 90, 86, 70, 73, 76, 76, 81, 80, 81, 76, 85, 75, 85, 81, 66, 83, 76, 81, 82, 82, 75, 77, 74, 78, 76, 77, 76, 72, 80, 78, 75, 77, 64, 85, 72, 72, 71, 71, 77, 80, 62, 71, 74, 73, 73, 68, 74, 71, 77, 75, 74, 63, 79, 66, 69, 67, 73, 74, 69, 69, 75, 72, 79, 77, 73, 65, 69, 67, 73, 76)
+backup_skills = PackedInt32Array(75, 75, 75)

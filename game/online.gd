@@ -30,6 +30,10 @@ static var only_this_pc: bool = false
 
 var host: HostLink
 var join: JoinLink
+## The same two while you play a game of the tournament against the computer: you are still in
+## the lobby, but the match on the screen is yours alone and knows nothing of the others.
+var _aside_host: HostLink
+var _aside_join: JoinLink
 var phone: Phone
 var way: Way = Way.NONE
 ## Whose game we are on the way to, or in.
@@ -84,6 +88,32 @@ func _init(tuning: NetTuning, book: FriendBook = null) -> void:
 
 func link() -> Link:
 	return host if host != null else join
+
+
+## The line to the others, also while you play on your own.
+func line() -> Link:
+	if link() != null:
+		return link()
+	return _aside_host if _aside_host != null else _aside_join
+
+
+func is_apart() -> bool:
+	return link() == null and line() != null
+
+
+func step_aside() -> void:
+	_aside_host = host
+	_aside_join = join
+	host = null
+	join = null
+
+
+func step_back() -> void:
+	if is_apart():
+		host = _aside_host
+		join = _aside_join
+	_aside_host = null
+	_aside_join = null
 
 
 ## Null-safe: is anybody else there right now?
@@ -193,7 +223,7 @@ func _need_phone() -> void:
 
 ## Turns it on and off, and tells friends what we are doing.
 func _mind_phone() -> void:
-	var wanted: bool = looking or link() != null or way != Way.NONE or always_on and (phone.on or phone.book.kept_count() > 0)
+	var wanted: bool = looking or line() != null or way != Way.NONE or always_on and (phone.on or phone.book.kept_count() > 0)
 	if wanted and not phone.on:
 		_need_phone()
 		changed.emit()
@@ -204,9 +234,10 @@ func _mind_phone() -> void:
 	if not phone.on:
 		return
 	phone.show_self(player_name, club)
-	if host != null:
-		phone.show_doing(Friend.Doing.HOSTING if host.myself.in_match else Friend.Doing.LOBBY, host.people.size())
-	elif connected() or returning():
+	var hosting: HostLink = line() as HostLink
+	if hosting != null:
+		phone.show_doing(Friend.Doing.HOSTING if hosting.myself.in_match else Friend.Doing.LOBBY, hosting.people.size())
+	elif connected() or is_apart() or returning():
 		phone.show_doing(Friend.Doing.GUEST, 0)
 	else:
 		phone.show_doing(Friend.Doing.PLAYING if playing else Friend.Doing.MENU, 0)
@@ -249,7 +280,7 @@ func _enter() -> void:
 
 func _on_rang(who: Friend, asks: bool) -> void:
 	if asks:
-		if host != null:
+		if line() is HostLink:
 			phone.answer(who, true)
 			return
 		if who == target and way == Way.ASKING:
@@ -367,6 +398,7 @@ func open_host() -> void:
 		_keep_friends()
 		_say_where_we_are())
 	host.friend_back.connect(func(_who: Person) -> void: left = false)
+	host.night_changed.connect(changed.emit)
 	host.friend_left.connect(func(who: Person, why: String) -> void:
 		left = true
 		if who.name != "":
@@ -458,6 +490,7 @@ func _new_join(net: Transport) -> JoinLink:
 	made.myself.club = club
 	made.star = star
 	made.lobby_changed.connect(_say_where_we_are)
+	made.night_changed.connect(changed.emit)
 	made.friend_joined.connect(func(_who: Person) -> void:
 		if way == Way.ENTERING:
 			way = Way.NONE
@@ -471,8 +504,8 @@ func _new_join(net: Transport) -> JoinLink:
 func poll() -> void:
 	_mind_phone()
 	phone.poll(Time.get_ticks_msec())
-	if link() != null:
-		link().poll(Time.get_ticks_msec())
+	if line() != null:
+		line().poll(Time.get_ticks_msec())
 	if _gone_wrong != "":
 		var why: String = _gone_wrong
 		close()
@@ -525,6 +558,7 @@ func _try_again() -> void:
 
 ## Words are left on the screen, to say why.
 func close(words: String = "") -> void:
+	step_back()
 	if join != null and join.myself.in_match and target != null:
 		# Should he come back, he gets his place.
 		_ticket = join.myself.ticket
