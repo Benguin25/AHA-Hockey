@@ -147,6 +147,8 @@ func _run(sim: MatchSim) -> void:
 	if since < 0.0:
 		return
 	clock = since
+	if since < sim.tuning.goofy_fan_grace:
+		return
 	var at: Vector2 = fan_at(sim.rink, way, clock)
 	for s: SkaterState in sim.active:
 		if not s.down and s.pos.distance_to(at) < sim.tuning.goofy_fan_reach and s.vel.length() > sim.tuning.goofy_fan_speed:

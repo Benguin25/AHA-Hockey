@@ -393,4 +393,5 @@ goofy_ambulance_time = 9.0
 goofy_hats_time = 3.0
 goofy_fan_time = 10.0
 goofy_fan_reach = 1.1
+goofy_fan_grace = 2.0
 goofy_fan_speed = 2.5

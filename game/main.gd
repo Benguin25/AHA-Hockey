@@ -25,6 +25,7 @@ var stats: MatchStats
 var menu: Menu
 var settings := GameSettings.new()
 var sounds: SoundBoard
+var announcer: Announcer
 var music: Jukebox
 var song_card: SongCard
 var effects: Effects
@@ -229,6 +230,8 @@ func _ready() -> void:
 	var files: Dictionary[String, Resource] = {SIM_FILE: _sim_tuning, CAMERA_FILE: _camera_tuning, NET_FILE: _net_tuning}
 	panel.build(files)
 	panel.changed.connect(_use_sliders)
+	announcer = Announcer.new()
+	add_child(announcer)
 	sounds = SoundBoard.new()
 	add_child(sounds)
 	music = Jukebox.new()
@@ -371,6 +374,7 @@ func _use_settings() -> void:
 	hud.cellies = settings.cellies
 	SoundBoard.set_volume(SoundBoard.gain_of(settings.volume))
 	sounds.crowd_level = settings.crowd / 10.0
+	announcer.level = settings.announcer / 7.0
 	music.level = settings.music / 10.0
 	light.set_quality(settings.graphics)
 	# On a Mac, changing the window draws a frame at once, so wait until everything is built.
@@ -490,6 +494,7 @@ func _start_demo() -> void:
 	_use_sliders(settings.picks.duplicate())
 	_open_match(_new_sim(settings.config(), [_level(1), _level(settings.level)], _played), false, false)
 	_demo = true
+	announcer.hush()
 	_cut_to(CameraShots.Show.MENU)
 
 
@@ -1027,6 +1032,7 @@ func _role() -> Menu.Role:
 
 func _open_match(p_sim: MatchSim, practice: bool, intro: bool) -> void:
 	_demo = false
+	announcer.hush()
 	menu.season_game = false
 	menu.pro_game = false
 	menu.night_game = -1
@@ -1544,6 +1550,7 @@ func _goof_about() -> void:
 			looks = _skater_views[s.id].face()
 			bare = _skater_views[s.id].is_bare()
 		_goofy.start(_to_goof, at, man, looks, bare, officials.referee_at(1.0))
+		announcer.joke(_to_goof.detail, 1.0)
 		if _goofy.has_picture:
 			_until_goal_shot = 0.0
 			if online.connected():
@@ -1982,6 +1989,7 @@ func _skate_stars() -> void:
 	_open_ice_show(show)
 	show.turn.connect(func(which: int) -> void:
 		_stars.reveal(which)
+		announcer.star(which, _stars.stars[which])
 		sounds.react("claps" if which > 0 else "cheer", 0.7))
 	show.threw.connect(func() -> void:
 		sounds.play("sweep", 0.7)
@@ -2213,6 +2221,7 @@ func _tell_everyone(events: Array[SimEvent]) -> void:
 		hud.on_event(e, sim, stats)
 		if not _demo:
 			sounds.on_event(e, HUMAN_TEAM)
+			announcer.on_event(e, sim, stats)
 			music.on_event(e, HUMAN_TEAM)
 		_show_event(e)
 		if e.type == SimEvent.PERIOD_END and not _demo and not sim.is_decided():
@@ -2493,7 +2502,12 @@ func _process(delta: float) -> void:
 				if Geometry2D.get_closest_point_to_segment(at, eye, eye.lerp(here, 0.8)).distance_to(at) < SkaterView.TOO_CLOSE * 0.45:
 					view.visible = false
 	else:
-		camera.follow(puck_at, sim.puck.vel, _drawn_spot(me, blend), delta, spots)
+		var fan: Vector3 = _goofy.chased()
+		# While a fan is out there he is what everybody looks at.
+		if fan.is_finite():
+			camera.follow(fan, Vector3.ZERO, _drawn_spot(me, blend), delta, spots)
+		else:
+			camera.follow(puck_at, sim.puck.vel, _drawn_spot(me, blend), delta, spots)
 	var draws: bool = sim.phase == MatchSim.Phase.FACEOFF and shots.showing == CameraShots.Show.NONE and not menu.visible and not _demo \
 		and sim.centre_of(HUMAN_TEAM) == me and not _refs()
 	hud.follow_faceoff(sim, me, draws, delta)
@@ -2835,6 +2849,7 @@ func _build_world(rink: RinkSpec, players: int) -> void:
 	light.wear(home.rink)
 	sounds.learn_horn(League.team(HUMAN_TEAM))
 	sounds.outdoors = rink.outdoors
+	announcer.outdoors = rink.outdoors
 	rink_view = PondRink.new() if rink.outdoors else RinkView.new()
 	_world.add_child(rink_view)
 	rink_view.build(rink, home)

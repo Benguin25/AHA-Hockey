@@ -626,6 +626,8 @@ extends Resource
 @export_range(1, 20, 0.5) var goofy_fan_time: float
 ## How near a skater has to come to a fan on the ice, and how fast, to run him over.
 @export_range(0.3, 3, 0.05) var goofy_fan_reach: float
+## Seconds he has before anybody can knock him down, so that everybody sees him first.
+@export_range(0, 5, 0.1) var goofy_fan_grace: float
 @export_range(0, 10, 0.1) var goofy_fan_speed: float
 
 @export_group("Sliders")

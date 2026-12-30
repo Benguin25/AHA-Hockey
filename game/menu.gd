@@ -902,7 +902,8 @@ func _build_settings() -> void:
 	var sound: Array[SettingsPage.Row] = [
 		volume.call("Sound", "sound", "How loud the whole game is.", &"volume"),
 		volume.call("Music", "style", "Behind the menus, and in the arena when play stops.", &"music"),
-		volume.call("Crowd", "crowd", "How loud the fans are.", &"crowd")]
+		volume.call("Crowd", "crowd", "How loud the fans are.", &"crowd"),
+		volume.call("Announcer", "sound", "The voice of the arena.", &"announcer")]
 	var picture: Array[SettingsPage.Row] = [
 		SettingsPage.Row.choice("Graphics", "graphics", "Turn it down if the game runs slowly.", func() -> int: return settings.graphics, func(to: int) -> void:
 			settings.graphics = to

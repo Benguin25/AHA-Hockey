@@ -145,6 +145,11 @@ func fan_down(at: Vector2, push: Vector2) -> void:
 	_men[0].topple()
 
 
+## Whoever is out there to be chased, or nowhere.
+func chased() -> Vector3:
+	return _men[0].position if busy and act == Goofy.FAN and not _men.is_empty() else Vector3.INF
+
+
 ## Everything is gone, but what lies on the ice stays until the faceoff.
 func stop() -> void:
 	busy = false
@@ -709,7 +714,7 @@ func _start_fan() -> void:
 func _fan(now: float, dt: float) -> void:
 	var fan: OfficialView = _men[0]
 	if _down_at >= 0.0:
-		var s: SkaterState = _states[fan]
+		var s: SkaterState = state_of(fan)
 		s.vel = Vector2.ZERO
 		s.pos = s.pos.lerp(_fell_to, 1.0 - exp(-4.0 * dt))
 		return

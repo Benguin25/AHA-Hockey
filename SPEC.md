@@ -205,7 +205,8 @@ Sizes can be cheated for fun or readability, for example a bigger puck or a smal
 **Over-the-top shots**
 - A huge slap shot can knock the goalie back into the net or smash the glass.
 - The puck can go over the glass or into a bench, and then there is a faceoff. In Sim, straight over the glass from your own end is a delay of game penalty (Ben's call).
-- **No power-up shots.** No flaming pucks or special meters. It is all exaggerated physics.
+- **Powerups are earned** (Ben, version 0.38; before that there were none). Hits, goals, saves and dekes fill a meter. Full gives one of five by chance, and a button uses it: mega slapshot, super speed, invincible, giant, tiny enemy goalie. On in Arcade, off in Normal and Sim, with a switch in the game settings.
+- **Goofy stuff** (Ben, version 0.38). It happens at whistles, can be skipped and never decides a goal. The Chaos slider says how often: Sim 0, Normal now and then, Arcade a lot. Ambulance (rarely it runs him over and reverses), fire truck for a man on a hot streak, hats, hot dogs, trash at the referee, out of his skates, the referee beaten with a stick, Zamboni too early, a fan on the ice you can hit, T-shirt cannon, mascots fighting, a fight in the stands, giant signs, fans who jump far too high. Left out on purpose: helicopter, fighting fans in the stands.
 
 **Replays**
 - Pop up on their own after goals, huge hits and every penalty, which shows its name and who did it (Ben's call), in slow motion from a dramatic angle, with a big skip button. Never for a hit after the whistle that was not called, or for a knockout in a fight (Ben's calls). The last 30 seconds can be watched again from the pause menu and at the period end, with a free camera. Hits only when the whistle came within 15 seconds (Ben's call).
@@ -262,7 +263,7 @@ Under PLAY and online there are also:
 
 **Opening:** every start of the game plays a slow-motion hit, seen from the front row: he flies over the glass and your head, the logo lands, and the fan beside you turns round with his hands on his head. Under 6 seconds. Any key or click skips it.
 
-**Later:** franchise, ranked, unlocks, commentary.
+**Later:** franchise, ranked, unlocks, play-by-play commentary.
 
 ## 13. Online
 
@@ -282,7 +283,7 @@ Under PLAY and online there are also:
 - One consistent style beats a mix of mismatched free assets.
 - Free models, animations and sounds from anywhere, as long as the licence allows use in a game that might be sold. Track every one in `ASSETS.md`.
 - Sound: skates, sticks, puck on boards, posts, hits, glass, goal horn, whistle, a crowd that reacts.
-- No commentary in version 1.
+- An arena announcer over the loudspeakers: goals, penalties, the three stars and the goofy stuff. No play-by-play.
 
 ### Look reference (loose guide, from Ben)
 
@@ -311,7 +312,7 @@ Ben shared an NHL 25 screenshot as roughly how the camera, graphics and on-ice p
 
 ## 15. Not in the MVP
 
-5-on-5, fights, injuries, glass breaking, players over the boards, penalties, player creator, full replays, commentary, ranked, franchise, Steam or Epic release.
+5-on-5, fights, injuries, glass breaking, players over the boards, penalties, player creator, full replays, play-by-play commentary, ranked, franchise, Steam or Epic release.
 
 ## 16. Still undecided
 

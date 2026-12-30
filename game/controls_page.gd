@@ -15,7 +15,7 @@ const WITHOUT: Array[Array] = [
 	[[&"shoot"], "Body check"], [[&"pass_puck"], "Switch player"], [[&"stick_move"], "Poke check"], [[&"stick_lift"], "Stick lift"], [[&"protect"], "Accept a fight"]]
 const ALWAYS: Array[Array] = [
 	[[&"skate_up", &"skate_left", &"skate_down", &"skate_right"], "Skate"], [[&"sprint"], "Sprint"], [[&"backwards"], "Skate backwards"],
-	[[&"celly_1", &"celly_2", &"celly_3", &"celly_4"], "Chirp, or a celly after a goal"], [[&"call_puck"], "New practice puck"], [[&"pull_goalie"], "Pull the goalie"], [[&"power"], "Use a powerup"],
+	[[&"celly_1", &"celly_2", &"celly_3", &"celly_4"], "Chirp or celly"], [[&"call_puck"], "New practice puck"], [[&"pull_goalie"], "Pull the goalie"], [[&"power"], "Use a powerup"],
 	[[&"skip_lesson"], "Skip a lesson"], [[&"next_song"], "Next song in the menus"], [[&"pause"], "Pause"]]
 ## The same three lists for a controller. These stay as they are.
 const PAD_WITH: Array[Array] = [
@@ -24,7 +24,7 @@ const PAD_WITH: Array[Array] = [
 const PAD_WITHOUT: Array[Array] = [
 	["Right stick", "Body check"], ["{stick_move}", "Poke check"], ["{stick_lift}", "Stick lift"], ["{pass_puck}", "Switch player"], ["{protect}", "Accept a fight"]]
 const PAD_ALWAYS: Array[Array] = [
-	["Left stick", "Skate and aim"], ["{sprint}", "Hold it in to sprint"], ["{backwards}", "Skate backwards"], ["D-pad", "Chirp, or a celly after a goal"],
+	["Left stick", "Skate and aim"], ["{sprint}", "Hold it in to sprint"], ["{backwards}", "Skate backwards"], ["D-pad", "Chirp or celly"],
 	["{call_puck}", "New practice puck"], ["{pull_goalie}", "Pull the goalie"], ["{power}", "Use a powerup"], ["{skip_lesson}", "Skip a lesson"], ["{next_song}", "Next song in the menus"], ["{pause}", "Pause"]]
 const PAD_NOTES: String = "Pass coming to you: hold the right stick back for a one-timer, {pass_puck} for a one-touch pass.   Let go of the stick without pushing it to keep the puck.\nFaceoff: flick the right stick right after the puck drops.   Fight: right stick to punch, {pass_puck} to block, {stick_move} to grab.\nBe a Pro: {pass_puck} without the puck calls for a pass, {call_puck} sends you to the bench, {stick_move} skips to your next shift."
 const NOTES: String = "Pass coming to you: hold {shoot} for a one-timer, {pass_puck} for a one-touch pass.\nFaceoff: {shoot} right after the puck drops.   Your goalie has it: {pass_puck} to pass, or he covers it.\nBe a Pro: {pass_puck} without the puck calls for a pass, {call_puck} sends you to the bench, {stick_move} skips to your next shift."

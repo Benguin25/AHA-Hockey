@@ -103,6 +103,7 @@ var icing: Array[bool] = [false, true]
 var volume: int = 5
 var crowd: int = 7
 var music: int = 7
+var announcer: int = 7
 var graphics: int = 2
 var fullscreen: bool = true
 ## Friends see that your game is open, and can invite you, even while you are not online.
@@ -557,6 +558,7 @@ func read() -> void:
 		volume = OLD_LOUDNESS[clampi(_whole(file, "sound", "loudness", 7), 0, 10)]
 	crowd = clampi(_whole(file, "sound", "crowd", crowd), 0, 10)
 	music = clampi(_whole(file, "sound", "music", music), 0, 10)
+	announcer = clampi(_whole(file, "sound", "announcer", announcer), 0, 10)
 	graphics = clampi(_whole(file, "picture", "graphics", graphics), 0, GRAPHICS.size() - 1)
 	fullscreen = _yes(file, "picture", "fullscreen", fullscreen)
 
@@ -721,6 +723,7 @@ func write() -> void:
 	file.set_value("sound", "level", volume)
 	file.set_value("sound", "crowd", crowd)
 	file.set_value("sound", "music", music)
+	file.set_value("sound", "announcer", announcer)
 	file.set_value("picture", "graphics", graphics)
 	file.set_value("picture", "fullscreen", fullscreen)
 	Keys.write(file)

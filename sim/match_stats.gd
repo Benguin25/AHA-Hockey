@@ -57,6 +57,8 @@ var zone_time: Array[float] = [0.0, 0.0]
 var sheet: Array[Dictionary] = []
 ## What every man did, by (team, man). A goalie is GOALIE. For the three stars.
 var men: Dictionary[Vector2i, Dictionary] = {}
+## The men with an assist on the last goal, the nearest to it first.
+var helpers: Array[int] = []
 ## Who of the team with the puck had it last, by man.
 var _had_it: Array[int] = []
 var _had_it_team: int = -1
@@ -130,10 +132,12 @@ func _count_man(e: SimEvent, sim: MatchSim) -> void:
 			var scorer: int = sim.skaters[Celly.scorer_of(sim, e.skater, e.team, e.pos)].man
 			add_to(e.team, scorer, "goal")
 			add_to(1 - e.team, GOALIE, "against")
+			helpers.clear()
 			if _had_it_team == e.team:
 				_had_it.erase(scorer)
 				for helper: int in _had_it.slice(-2):
 					add_to(e.team, helper, "assist")
+					helpers.push_front(helper)
 			sheet.append({"what": "goal", "team": e.team, "man": scorer, "period": sim.period, "clock": sim.clock, "detail": ""})
 			_had_it.clear()
 

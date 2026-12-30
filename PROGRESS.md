@@ -43,8 +43,27 @@
 - **One code, friends and invites (Ben picked the mockups):** version 0.36.2, protocol 34. See below. Waiting to be played.
 - **Countries, tournament, playoff length, the Play screen, Be a Ref (answers and mockup A from the chat):** version 0.37.0, protocol 35. See below. Waiting to be played.
 - **New opening, over the glass (picked from filmed mockups):** version 0.37.1, protocol 35. See below. Waiting to be seen on a real PC.
+- **One main menu, chirps, powerups, goofy stuff, announcer (the list agreed in the chat):** version 0.38, protocol 36. See below. Waiting to be played.
 - **Steam or Epic:** Ben would probably sell it, but that is for later. The names and the numbers taken from real players would be a legal risk then. He said to leave both as they are for now. What it takes is in `STEAM.md`.
 - **Order from here:** Ben's feedback, the two-house test for 5.
+
+## Version 0.38: one main menu, chirps, powerups, goofy stuff, announcer
+
+Protocol 36, so everybody needs the new file. Everything Ben agreed to in the chat, in one go.
+
+- **Main menu:** every mode is a tile on one screen, with four places on top (you and three "+ Invite"). The Play screen is gone.
+- **Chirps:** four lines of your own in Settings > Chirps, on the D-pad or 1 to 4. Friends see them over your player.
+- **Be a Pro:** a real bracket in the playoffs. Square (R) skates him off by himself, and again calls it off.
+- **Be a Ref:** more to call, whistle on R2, body check on the right stick with nothing off the grade. The crowd throws trash after a wrong call.
+- **Powerups:** `sim/powers.gd`, `game/power_glow.gd`, values `power_*` in `tuning/sim.tres`. T or R3 uses it. Computer players earn and use them too.
+- **Goofy stuff:** `sim/goofy.gd` picks what happens and how long the stop is (with the match's own dice, so replays and friends agree). `game/goofy_show.gd` draws it. To take one out, delete it from `ANY` or its line in `choose`. Out of his skates is only for show: `game/loose_skates.gd`.
+- **Announcer:** `game/announcer.gd` puts sentences together from `assets/audio/pa/`, made by `tools/make_announcer.py` with the free Kokoro voice (see `ASSETS.md`). He says teams and jersey numbers, not names. Settings > Sound has his volume. Nobody has listened to him yet: the lines were only checked with Windows' speech recogniser, which understood them.
+- **Trap:** a typed Dictionary with a parent class as its key can refuse a child class, depending on which script loads first. The tests and the picture tool did not notice, the real game did not start. `GoofyShow.state_of` is there for that.
+- **Pictures:** `tools/power_look.tscn` and `tools/goofy_look.tscn`.
+
+Tuning, from and to: `saucer_flight` 0.75 to 0.9, `receive_easy_speed` 23.5 to 25.5, `receive_radius` 1.0 to 1.15, ref `foul_factor` 4 to 7. New: `saucer_clear` 0.12, `saucer_radius` 1.4, `receive_height` 1.2, ref `hot_heads` 0.25, all of `power_*` and `goofy_*`.
+
+Measured, 40 games each: Normal 3.77 goals per team, 78.5% saves, 78.0% passes. Arcade 4.13 goals, 77.7% saves (just under the 78 target), 78.5% passes, 2% of goals from the mega slapshot. No bad numbers. All tests pass, and versus and co-op were played between two copies on one PC.
 
 ## Version 0.37.0: countries, tournament, Play screen, Be a Ref
 
