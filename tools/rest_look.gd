@@ -148,6 +148,18 @@ func _play() -> void:
 	_check(_main._ice_show is StarsShow, "they come out one by one")
 	_run(60 * 45, func() -> bool: return _main.menu.visible)
 	_check(_main.menu._page == Menu.Page.RESULT, "and then the result")
+	# Once more, and away from it during the clip. Not every game has one.
+	if _main._replay.top != null:
+		_main.menu.visible = false
+		_main._begin_stars()
+		_run(60)
+		_check(_main._replay.showing and _main._skip_card.visible, "the clip again, with the button")
+		var press := InputEventJoypadButton.new()
+		press.button_index = JOY_BUTTON_A
+		press.pressed = true
+		_main._unhandled_input(press)
+		_run(2)
+		_check(not _main._replay.showing and _main._ice_show == null and _main.menu.visible and _main.menu._page == Menu.Page.RESULT, "one press skips the clip and the stars")
 	await _picture("7_result")
 	print("%d wrong" % _wrong)
 	get_tree().quit()

@@ -40,6 +40,15 @@ func _process(_delta: float) -> void:
 		pal.poll()
 
 
+func _press(what: JoyButton) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = what
+		event.pressed = down
+		Input.parse_input_event(event)
+		await _wait(0.1)
+
+
 func _shot(title: String) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
@@ -105,7 +114,18 @@ func _as_host() -> void:
 	await _wait(0.4)
 	_is(_menu._page == Menu.Page.TEAMS and _pals[0].link().half_of(_pals[0].link().myself) == Link.MIDDLE, "all in the middle")
 	await _shot("sides_middle")
+	var before: int = _menu.lineup.team
+	await _press(JOY_BUTTON_X)
+	_is(_menu.lineup.team == before, "no random team without a side")
 	_menu._teams.steer(Vector2i.RIGHT)
+	await _wait(0.4)
+	await _press(JOY_BUTTON_X)
+	_is(_menu.lineup.team != before and _pals[0].setup().team == _menu.lineup.team, "Square is a random team, and Ben sees it")
+	var both := Vector2i(_menu.lineup.team, _menu.lineup.foe)
+	await _press(JOY_BUTTON_Y)
+	await _press(JOY_BUTTON_X)
+	_is(_menu.lineup.team == both.x and _menu.lineup.foe != both.y, "Triangle turns to the computer's team, and Square rolls that one")
+	await _shot("sides_alone")
 	_pals[0].join.ask_side(0)
 	_pals[1].join.ask_side(1)
 	await _wait(0.4)
@@ -132,6 +152,12 @@ func _as_friend() -> void:
 	host.club = 1
 	host.open_host()
 	_pals.append(host)
+	# As the host's menu does it.
+	host.host.friend_picked.connect(func(team: int, jersey: int) -> void:
+		var next: LobbySetup = host.host.setup.copy()
+		next.foe = team
+		next.wear.y = jersey
+		host.host.propose(next))
 	var setup := LobbySetup.new()
 	setup.step = LobbySetup.Step.LOBBY
 	host.host.propose(setup)
@@ -157,6 +183,10 @@ func _as_friend() -> void:
 	_menu._teams.steer(Vector2i.RIGHT)
 	await _wait(0.4)
 	_is(host.host.half_of(host.host.people[1]) == 1, "he went to the right")
+	var before := Vector2i(host.host.setup.team, host.host.setup.foe)
+	await _press(JOY_BUTTON_X)
+	await _wait(0.3)
+	_is(_menu.lineup.team != before.y and _menu.lineup.foe == before.x, "Square is a random team for the friend alone")
 	_menu._teams.accept()
 	await _wait(0.3)
 	_is(host.host.can_start(), "he is ready")

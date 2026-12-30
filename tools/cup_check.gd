@@ -40,8 +40,7 @@ func _played_season() -> void:
 	_check(_main._cup_due, "the cup is waiting")
 	_main._go_to_result()
 	if _main._replay.showing:
-		await _ticks(40)
-		await _button(0, JOY_BUTTON_A)
+		_main._skate_stars()
 	_check(_main._ice_show is StarsShow, "the stars come first")
 	_check(not _main._players.visible and _main._stars.visible, "alone on the ice")
 	await _ticks(40)

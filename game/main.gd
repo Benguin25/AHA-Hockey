@@ -1330,12 +1330,14 @@ func _offer_skip(rest: float) -> void:
 ## asked for it yet, where it takes everybody.
 func _show_skip(delta: float) -> void:
 	var flag: StringName = &""
-	var ends: bool = _until_result > 0.0 or (_stars_on or _hit_on) and _replay.showing or _ice_show != null
+	var ends: bool = _until_result > 0.0 or _hit_on and _replay.showing or _ice_show is CupShow
 	if menu.visible or _room.visible or _demo or hud.asks_celly():
 		_skip_card.hide_card()
 		return
 	if not ends:
-		if _replay.showing:
+		if _are_stars_out():
+			flag = &"hurry"
+		elif _replay.showing:
 			flag = &"skip"
 		elif shots.showing == CameraShots.Show.INTRO:
 			flag = &"ready"
@@ -1692,9 +1694,31 @@ func _skate_stars() -> void:
 	arena.roar(CHEERING)
 
 
+## The clip before them or the three themselves.
+func _are_stars_out() -> bool:
+	return _stars_on and (_replay.showing or _ice_show is StarsShow)
+
+
+func _is_everybody_done() -> bool:
+	return _are_stars_out() and online.connected() and online.link().hurried()
+
+
+## The same as with a replay: one press for all of it, and online it takes everybody.
+func _skip_stars() -> void:
+	if _replay_time < REPLAY_GUARD:
+		return
+	if online.connected():
+		online.link().set_hurry()
+	else:
+		_end_stars()
+
+
 func _end_stars() -> void:
+	if _replay.showing:
+		_end_replay()
 	_stars.close()
 	_drop_ice_show()
+	_cut_to(CameraShots.Show.FINAL)
 	_open_result()
 
 
@@ -1729,7 +1753,7 @@ func _show_rink_only(on: bool) -> void:
 ## One drawn frame of it.
 func _show_ice(delta: float) -> void:
 	_replay_time += delta
-	if not _ice_show.advance(minf(delta, LONGEST_FRAME)):
+	if not _ice_show.advance(minf(delta, LONGEST_FRAME)) or _is_everybody_done():
 		_end_ice_show()
 
 
@@ -1861,7 +1885,9 @@ func _show_replay(delta: float) -> void:
 	_draw_play(stage, _replay.blend(), delta * _replay.speed)
 	shots.advance(delta, _replay_subject())
 	if _stars_on:
-		if not going:
+		if _is_everybody_done():
+			_end_stars()
+		elif not going:
 			_skate_stars()
 		return
 	if _hit_on:
@@ -2250,6 +2276,8 @@ func _end_game() -> void:
 	for i: int in _skater_views.size():
 		_skater_views[i].celebrate(sim.skaters[i].team == won and sim.score[0] != sim.score[1], i)
 	_cut_to(CameraShots.Show.FINAL)
+	if online.connected():
+		online.link().forget_hurry()
 	_until_result = RESULT_WAIT
 
 
@@ -2265,6 +2293,8 @@ func _open_result() -> void:
 		_begin_cup()
 		return
 	if online.connected():
+		# Nobody who still watches the stars has to wait for him.
+		online.link().set_hurry()
 		online.link().set_stage(Link.Stage.RESULTS)
 	menu.open_result(sim, stats, _role(), online.link().summary() if online.connected() else "")
 	_update_mouse()
@@ -2358,9 +2388,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_open_period()
 			get_viewport().set_input_as_handled()
 		return
-	if _stars_on and _replay.showing:
-		if any and _replay_time > REPLAY_GUARD:
-			_skate_stars()
+	if _are_stars_out():
+		if any and not menu.visible:
+			_skip_stars()
+			get_viewport().set_input_as_handled()
 		return
 	if _ice_show != null:
 		if any and not menu.visible:

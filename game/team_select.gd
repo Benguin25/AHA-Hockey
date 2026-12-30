@@ -95,7 +95,6 @@ var _table: Table
 var _rules: Label
 var _hint: Label
 var _side: Button
-var _side_key: Label
 var _random: Button
 var _left: Button
 var _left_key: Label
@@ -159,7 +158,7 @@ func build(p_settings: GameSettings, men: MenuMen) -> void:
 		label.add_theme_color_override("font_outline_color", Color(UiKit.NIGHT, 0.6))
 	for label: Label in [_rules, _hint]:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_side = UiKit.pill(stage, "", 32, Rect2(865, 706, 190, 54), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
+	_side = UiKit.pill(stage, "", 29, Rect2(858, 768, 204, 48), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
 	_side.pressed.connect(turn_to_other)
 	_random = UiKit.pill(stage, "", 32, Rect2(865, 706, 190, 54), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
 	_random.accessibility_name = "Random team"
@@ -168,7 +167,6 @@ func build(p_settings: GameSettings, men: MenuMen) -> void:
 	picker.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(picker)
 	Input.joy_connection_changed.connect(_on_pads_changed)
-	_side_key = UiKit.placed(stage, "", 30, Rect2(865, 764, 190, 40), UiKit.SOFT)
 	_left = UiKit.pill(stage, "Back", 41, Rect2(67, 955, 310, 67), Color(0.16, 0.19, 0.24, 0.92), Color.WHITE)
 	_left.pressed.connect(func() -> void: left_pressed.emit())
 	_left_key = UiKit.placed(stage, "", 38, Rect2(377, 955, 66, 67), UiKit.SOFT)
@@ -435,7 +433,7 @@ func refresh() -> void:
 	_ask.text = "Pick a side" if empty or nowhere else "Pick your teams" if _is_versus() else "Pick your team" if who == 0 else "Pick the CPU's team"
 	if _table != null:
 		picker.show_people(_table.people, _table.myself, _table.places)
-	_random.visible = _table == null
+	_random.visible = _may(who) and not nowhere
 	_random.modulate.a = 0.35 if empty else 1.0
 	_show_table()
 	for i: int in 2:
@@ -490,8 +488,6 @@ func _show_table() -> void:
 	_rules.visible = online
 	# Alone on a side the host picks the computer's team too.
 	_side.visible = online and _table.hands[0] and _table.hands[1]
-	_side.text = "CPU's team" if who == 0 else "Your team"
-	_side_key.visible = _side.visible
 	name_keys()
 	_next.disabled = not _table.can_go if online else _is_empty()
 	# Only online has something to say here: who is ready.
@@ -522,12 +518,15 @@ func _name_side(side: int) -> String:
 	return ["You", "You two", "You three", "You four"][who.size() - 1]
 
 
-## Square or Tab: online the computer's team instead of yours. Here any team at all.
+## Square or Tab.
 func press_square() -> void:
-	if _table != null:
-		turn_to_other()
-	else:
+	if _random.visible:
 		roll_dice()
+
+
+## Triangle or R: alone on a side online, the computer's team instead of yours.
+func press_triangle() -> void:
+	turn_to_other()
 
 
 ## A random team for whoever pressed it. His jersey stays the same one.
@@ -680,7 +679,7 @@ func go_back() -> bool:
 func name_keys() -> void:
 	var back: String = _table.left_words if _table != null else "Back"
 	var next: String = _table.next_words if _table != null else "Next" if who == 1 else "Lock in"
-	_side_key.text = Pad.name_of(JOY_BUTTON_X) if Pad.on else "Tab"
+	_side.text = "%s  %s" % [Pad.name_of(JOY_BUTTON_Y) if Pad.on else "R", "CPU's team" if who == 0 else "Your team"]
 	_random.text = "%s  Random" % (Pad.name_of(JOY_BUTTON_X) if Pad.on else "Tab")
 	_left.text = "%s  %s" % [Pad.back_name(), back] if Pad.on else back
 	_left_key.text = "" if Pad.on else "Esc"

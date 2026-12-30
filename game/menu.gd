@@ -315,7 +315,9 @@ func _show(page: Page) -> void:
 
 ## Nothing is drawn in the arena while a menu covers it.
 func _rest_the_game() -> void:
-	get_viewport().disable_3d = visible
+	# On the way out of the game there is no window any more.
+	if is_inside_tree():
+		get_viewport().disable_3d = visible
 
 
 ## The pictures are big, so they only stay in memory while they are looked at.
@@ -402,7 +404,7 @@ func _take_pad(event: InputEvent) -> bool:
 			if _page == Page.LOBBY:
 				_lobby.ask_name()
 				return true
-			if _page in [Page.PLAYERS, Page.CREATOR]:
+			if _page in [Page.PLAYERS, Page.CREATOR, Page.TEAMS]:
 				_screens[_page].call(&"press_triangle")
 				return true
 		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
@@ -508,9 +510,9 @@ func _input(event: InputEvent) -> void:
 					_lobby.paste_code()
 		get_viewport().set_input_as_handled()
 		return
-	if _page == Page.TEAMS and key.physical_keycode == KEY_TAB:
+	if _page == Page.TEAMS and key.physical_keycode in [KEY_TAB, KEY_R]:
 		if not key.echo:
-			_teams.press_square()
+			_teams.call(&"press_square" if key.physical_keycode == KEY_TAB else &"press_triangle")
 		get_viewport().set_input_as_handled()
 		return
 	if _page in [Page.PLAYERS, Page.CREATOR] and (key.physical_keycode == KEY_N or key.physical_keycode == KEY_R and _page == Page.CREATOR):
