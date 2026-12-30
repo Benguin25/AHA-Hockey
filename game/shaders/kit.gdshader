@@ -20,6 +20,8 @@ uniform float armband = 0.0;
 uniform float bare_head = 0.0;
 // 1 leaves out his gloves and shows the fists in them.
 uniform float bare_hands = 0.0;
+// He was hit out of his skates: only his socks are left.
+uniform float bare_feet = 0.0;
 uniform vec3 skin_colour : source_color = vec3(0.6, 0.4, 0.3);
 // Name and number for the back, and the crest for the front.
 // 1 for a man drawn as a mirror image, so his print still reads the right way.
@@ -263,6 +265,9 @@ void fragment() {
 	if (bare_head > 0.5 && (part == 6 || part == 9)) {
 		discard;
 	}
+	if (bare_feet > 0.5 && (part == 4 || part == 8)) {
+		discard;
+	}
 	if (part == (bare_hands > 0.5 ? 5 : 13)) {
 		discard;
 	}
@@ -367,6 +372,13 @@ void fragment() {
 		c = mix(c, accent_colour * 0.8, 0.8 * band(p.y - 0.25 * z, 0.110, 0.122) * step(-0.14, z) * step(z, 0.05));
 		rough = 0.38;
 		spec = 0.5;
+		if (bare_feet > 0.5) {
+			// White socks with a grey toe.
+			c = mix(vec3(0.80, 0.80, 0.78), vec3(0.32), step(p.z, -0.14));
+			rough = 0.95;
+			spec = 0.1;
+			weave = 1.0;
+		}
 	} else if (part == 4) {
 		c = vec3(0.75, 0.77, 0.80);
 		metal = 1.0;

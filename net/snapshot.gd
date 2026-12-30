@@ -6,12 +6,13 @@ const SKATER_TIMERS: Array[StringName] = [
 	&"windup", &"pickup_wait", &"pass_charge", &"saucer_charge", &"early_shot", &"early_pass", &"deke_left", &"deke_wait",
 	&"check_left", &"check_wait", &"poke_left", &"poke_wait", &"lift_wait", &"lifted_left", &"stun_left",
 	&"steady_left", &"stamina", &"fumble_left", &"away_left", &"fired_left", &"flew",
-	&"turn_speed", &"body_spin", &"push", &"swing"]
+	&"turn_speed", &"body_spin", &"push", &"swing", &"power_left"]
 const FIGHT_TIMES: Array[StringName] = [&"health", &"breath", &"clock", &"length", &"power", &"held_left", &"hurt_left"]
 const SKATER_FLAGS: Array[StringName] = [
 	&"winded", &"sprinting", &"stopping", &"shoot_was_down", &"pass_was_down", &"defending", &"backskating",
 	&"saucer_was_down", &"deke_was_down", &"protecting", &"one_timer_ready", &"poke_used", &"down",
-	&"toe_was_down", &"spin_was_down", &"flying", &"hurt", &"left", &"stickless", &"one_hand_was_down", &"pull_was_down"]
+	&"toe_was_down", &"spin_was_down", &"flying", &"hurt", &"left", &"stickless", &"one_hand_was_down", &"pull_was_down",
+	&"power_was_down"]
 
 const MOST_CALLS: int = 12
 const MOST_SEATS: int = 8
@@ -47,6 +48,8 @@ var star: int = -1
 var celly: int = 0
 var together: int = 0
 var celly_clock: float = 0.0
+## Null without powerups.
+var powers: Powers
 
 
 static func write(p: Packet, sim: MatchSim, seat_ids: Array[int], used: int, placed: int) -> void:
@@ -83,6 +86,7 @@ static func write(p: Packet, sim: MatchSim, seat_ids: Array[int], used: int, pla
 		p.put_half(g.drop)
 		p.put_half(g.cover_clock)
 		p.put_half(g.knocked_left)
+		p.put_half(g.tiny_left)
 		p.put_half(g.hold_clock)
 		p.put_half(g.pass_charge)
 		p.put_flat(g.hands[0])
@@ -105,6 +109,11 @@ static func _write_calls(p: Packet, sim: MatchSim) -> void:
 	p.put_i8(sim.star)
 	p.put_u8(sim.celly | sim.together << 4)
 	p.put_half(sim.celly_clock)
+	p.put_u8(int(sim.powers != null))
+	if sim.powers != null:
+		for team: int in 2:
+			p.put_u8(roundi(sim.powers.meter[team] * 255.0))
+			p.put_u8(sim.powers.ready[team])
 	p.put_u8(int(sim.solo != null) | int(sim.shootout != null) << 1 | int(sim.fight != null) << 2)
 	if sim.solo != null:
 		p.put_i8(sim.solo.shooter)
@@ -189,6 +198,11 @@ static func _read_calls(p: Packet, side: Side, n: Snapshot) -> void:
 	n.celly = mini(danced & 15, Celly.COUNT)
 	n.together = mini(danced >> 4, Celly.Together.BENCH)
 	n.celly_clock = p.get_half()
+	if p.get_u8() == 1:
+		n.powers = Powers.new()
+		for team: int in 2:
+			n.powers.meter[side.team(team)] = p.get_u8() / 255.0
+			n.powers.ready[side.team(team)] = mini(p.get_u8(), Powers.Kind.TINY)
 	var what: int = p.get_u8()
 	if n.shot_for < -1 or n.shot_for >= side.count() or n.star < -1 or n.star >= side.count():
 		p.bad = true
@@ -235,6 +249,7 @@ static func _write_skater(p: Packet, s: SkaterState) -> void:
 		flags |= int(bool(s.get(SKATER_FLAGS[i]))) << i
 	flags |= s.deke_kind << (SKATER_FLAGS.size() + 1)
 	flags |= int(s.place) << (SKATER_FLAGS.size() + 3)
+	flags |= s.power << (SKATER_FLAGS.size() + 6)
 	p.put_u32(flags)
 	# Most timers are at zero, so only the running ones are sent.
 	var running: int = 0
@@ -298,6 +313,7 @@ static func read(p: Packet, side: Side, tuning: SimTuning) -> Snapshot:
 		g.drop = clampf(p.get_half(), 0.0, 1.0)
 		g.cover_clock = p.get_half()
 		g.knocked_left = p.get_half()
+		g.tiny_left = p.get_half()
 		g.hold_clock = p.get_half()
 		g.pass_charge = p.get_half()
 		g.hands[0] = p.get_flat()
@@ -343,6 +359,7 @@ static func _read_skater(p: Packet, side: Side) -> SkaterState:
 	s.deke_side = 1.0 if flags >> SKATER_FLAGS.size() & 1 else -1.0
 	s.deke_kind = mini(flags >> (SKATER_FLAGS.size() + 1) & 3, Dekes.Kind.size() - 1)
 	s.place = mini(flags >> (SKATER_FLAGS.size() + 3) & 7, SkaterState.Place.size() - 1) as SkaterState.Place
+	s.power = mini(flags >> (SKATER_FLAGS.size() + 6) & 7, Powers.Kind.GIANT)
 	var running: int = p.get_u32()
 	s.stamina = 0.0
 	for i: int in SKATER_TIMERS.size():
@@ -380,6 +397,9 @@ func load_into(sim: MatchSim) -> void:
 	sim.celly = celly
 	sim.together = together
 	sim.celly_clock = celly_clock
+	sim.powers = powers.copy() if powers != null else null
+	# The host picks what is goofy, and says so.
+	sim.goofy = null
 	# Only the host's referee stops play for broken glass or an injury.
 	sim.trouble_left = 0.0
 	sim.hurt_team = -1

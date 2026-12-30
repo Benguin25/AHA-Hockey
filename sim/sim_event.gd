@@ -106,6 +106,12 @@ const REF_DOWN := &"ref_down"
 ## The referee flattened a player.
 const REF_HIT := &"ref_hit"
 
+## A team has filled its meter, and somebody used what was in it. Detail is one of Powers.NAMES.
+const POWER_READY := &"power_ready"
+const POWER := &"power"
+## Something goofy goes on in this stop. Detail says what, see Goofy. Power picks how it goes.
+const GOOFY := &"goofy"
+
 var type: StringName
 var tick: int
 var pos: Vector3

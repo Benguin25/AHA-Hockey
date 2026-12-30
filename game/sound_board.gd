@@ -6,9 +6,10 @@ extends Node
 
 const FOLDER := "res://assets/audio/"
 ## Sounds with three takes each.
-const TAKES: Array[String] = ["pass", "catch", "shot", "slap", "stick", "boards", "glass", "hit", "hit_big", "stop", "stride", "punch"]
+const TAKES: Array[String] = ["pass", "catch", "shot", "slap", "stick", "boards", "glass", "hit", "hit_big", "stop", "stride", "punch", "splat"]
 const SINGLE: Array[String] = ["post", "net", "pad", "glove", "whistle", "drop", "buzzer", "cheer", "ooh", "groan",
-	"claps", "click", "back", "move", "shatter", "clatter", "sweep", "second", "end_horn", "bell", "boo"]
+	"claps", "click", "back", "move", "shatter", "clatter", "sweep", "second", "end_horn", "bell", "boo", "power_ready", "power", "mega",
+	"siren", "reverse", "engine", "hose", "cannon"]
 ## These come from the stands and follow the crowd slider.
 const STANDS: Array[String] = ["cheer", "ooh", "groan", "claps", "boo"]
 const VOICES: int = 24
@@ -229,6 +230,14 @@ func on_event(e: SimEvent, our_team: int) -> void:
 			play("pad", 0.15 + _by_power(e.power, 5.0, 25.0) * 0.5, 0.08, e.pos)
 		SimEvent.SHOT:
 			play("shot" if e.detail == "wrist" else "slap", 0.75 if e.detail == "wrist" else 0.98, 0.04, e.pos)
+			if e.detail == "mega":
+				play("mega", 1.0, 0.03)
+				react("ooh", 0.7)
+		SimEvent.POWER_READY:
+			if e.team == our_team:
+				play("power_ready", 0.6, 0.0)
+		SimEvent.POWER:
+			play("power", 0.8, 0.02)
 		SimEvent.BOARDS:
 			play("boards", _by_power(e.power, 1.5, 20.0) * 0.85, 0.06, e.pos)
 		SimEvent.GLASS:
@@ -269,6 +278,11 @@ func on_event(e: SimEvent, our_team: int) -> void:
 			play("hit_big", 0.9, 0.05, e.pos)
 			play("net", 0.8, 0.05, e.pos)
 			react("ooh", 0.8)
+		SimEvent.GOOFY:
+			if e.detail == Goofy.FAN_DOWN:
+				play("hit_big", 1.0, 0.05, e.pos)
+				react("ooh", 0.8)
+				react("cheer", 0.8)
 		SimEvent.STICK_LOST:
 			play("clatter", 0.45, 0.08, e.pos)
 		SimEvent.STICK_FOUND:

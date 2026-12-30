@@ -8,4 +8,6 @@ words = "Sim"
 refs = 100
 glass_penalty = true
 late_hits = 2
+powerups = false
+chaos = 0
 picks = Array[int]([50, 25, 25, 25, 25, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50])

@@ -72,6 +72,10 @@ var toe_was_down: bool = false
 var spin_was_down: bool = false
 var one_hand_was_down: bool = false
 var pull_was_down: bool = false
+var power_was_down: bool = false
+## The powerup he is using, as Powers.Kind, and for how many seconds more.
+var power: int = 0
+var power_left: float = 0.0
 var protecting: bool = false
 ## Direction to the nearest opponent, for protecting the puck.
 var threat_angle: float = 0.0
@@ -202,6 +206,9 @@ func copy_from(other: SkaterState) -> void:
 	spin_was_down = other.spin_was_down
 	one_hand_was_down = other.one_hand_was_down
 	pull_was_down = other.pull_was_down
+	power_was_down = other.power_was_down
+	power = other.power
+	power_left = other.power_left
 	protecting = other.protecting
 	threat_angle = other.threat_angle
 	one_timer_ready = other.one_timer_ready

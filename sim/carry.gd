@@ -17,6 +17,8 @@ static func at_stop(sim: MatchSim) -> void:
 		return
 	for s: SkaterState in sim.skaters:
 		if s.hurt and s.place == SkaterState.Place.ICE:
+			if sim.goofy != null and sim.goofy.takes_hurt(sim, s):
+				return
 			take(sim, s, sim.rng.randf() < sim.tuning.injury_stretcher)
 			return
 

@@ -10,9 +10,9 @@ static var EVERY_RULE_3: Array[int] = _every_rule(0)
 static var EVERY_RULE_5: Array[int] = _every_rule(1)
 
 
-## Players, penalties, offside, icing, seconds in the box, over the glass and late hits, and then the sliders: rough, or as rough as it gets.
-static func _every_rule(players: int, rough: int = 75) -> Array[int]:
-	var rules: Array[int] = [players, 100, 1, 1, 36, 1, 2]
+## Players, penalties, offside, icing, seconds in the box, over the glass, late hits, powerups and chaos, and then the sliders: rough, or as rough as it gets.
+static func _every_rule(players: int, rough: int = 75, chaos: int = 0) -> Array[int]:
+	var rules: Array[int] = [players, 100, 1, 1, 36, 1, 2, 1, chaos]
 	for i: int in GameSettings.sliders().all.size():
 		rules.append(rough if i < 6 else 50)
 	return rules
@@ -150,6 +150,33 @@ func test_a_man_is_carried_off_on_both_screens() -> void:
 	check(not here.is_empty(), "nobody was hurt")
 	# The last one may still be on its way.
 	check(there.size() >= here.size() - 1 and there == here.slice(0, there.size()), "the friend saw %s" % [there])
+
+
+## Something goofy in nearly every stop: both screens show the same, and the clocks still agree.
+func test_goofy_stuff_is_the_same_on_both_screens() -> void:
+	var m := NetMatch.new(120.0, 15.0, 3.0, Link.Mode.VERSUS, 8, _every_rule(0, 50, 100))
+	var pal: NetMatch.Pal = m.pals[0]
+	m.sim.tuning = m.sim.tuning.duplicate() as SimTuning
+	m.sim.tuning.goofy_chance = 1.0
+	m.sim.tuning.goofy_rest = 0
+	var here: Array[String] = []
+	var there: Array[String] = []
+	pal.link.truth_moved.connect(func() -> void: _note_goofy(pal.link.truth, there, null))
+	for i: int in 7000:
+		if i % 900 == 0 and m.sim.phase == MatchSim.Phase.PLAY:
+			m.sim._stop_play(1.0, Vector2.ZERO)
+		m.tick()
+		_note_goofy(m.sim, here, pal.link.side)
+	print("      goofy: ", here)
+	check(here.size() >= 3, "nothing goofy happened")
+	check(there.size() >= here.size() - 1 and there == here.slice(0, there.size()), "the friend saw %s" % [there])
+	check(m.problems.is_empty(), str(m.problems))
+
+
+func _note_goofy(s: MatchSim, list: Array[String], side: Side) -> void:
+	for e: SimEvent in s.events:
+		if e.type == SimEvent.GOOFY:
+			list.append("%d %s" % [e.skater if side == null else side.skater(e.skater), e.detail])
 
 
 ## By the friend's numbers.

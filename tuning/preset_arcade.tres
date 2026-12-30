@@ -8,4 +8,6 @@ words = "Arcade"
 refs = 25
 glass_penalty = false
 late_hits = 0
+powerups = true
+chaos = 75
 picks = Array[int]([65, 65, 75, 75, 75, 50, 75, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50])

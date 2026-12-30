@@ -3,6 +3,7 @@ worry about. Needs Python with numpy. Run: python tools/make_sounds.py
 Then run tools/cut_sounds.py, which puts the real recordings in their place again.
 """
 import pathlib
+import sys
 import wave
 
 import numpy as np
@@ -354,4 +355,45 @@ def main():
     save("boo", hall(shaped(people(3.4, 260, "boo"), swell(3.4, 0.25, 2.6)), 0.5), 0.85, 0.3)
 
 
-main()
+def slide(seconds, f):
+    """A tone that follows f, one frequency a sample, with a few overtones."""
+    turn = 2 * np.pi * np.cumsum(f) / RATE
+    return np.sin(turn) + 0.4 * np.sin(2 * turn) + 0.2 * np.sin(3 * turn)
+
+
+def goofy():
+    """Powerups, and what drives onto the ice. python tools/make_sounds.py goofy makes only these."""
+    # A full meter: three quick notes up. Using it: a rush up. A mega shot: a cannon.
+    notes = np.zeros(int(0.7 * RATE))
+    for at, f in [(0.0, 660), (0.09, 880), (0.18, 1320)]:
+        one = ring(0.45, [(f, 1, 0.09), (f * 2, 0.4, 0.05), (f * 3, 0.15, 0.03)])
+        j = int(at * RATE)
+        notes[j:j + len(one)] += one
+    save("power_ready", arena(notes, 0.2), 0.6)
+    x = t(0.8)
+    rush = slide(0.8, 160 * 2 ** (x / 0.8 * 3.2)) * swell(0.8, 0.5, 0.25) + noise(0.8, 600, 7000) * swell(0.8, 0.6, 0.18) * 0.8
+    save("power", arena(rush, 0.3), 0.8)
+    save("mega", arena(thump(1.4, 160, 32, 0.22) * 2.2 + noise(1.4, 80, 2600) * decay(1.4, 0.10) * 1.6, 0.5, 1.8), 0.98, 0.2)
+    # The siren of the ambulance and the fire truck, eight seconds that can go round again.
+    x = t(8.0)
+    save("siren", slide(8.0, 820 + 340 * np.sin(2 * np.pi * x / 2.0)) * 0.6, 0.5)
+    # Backing up, a big diesel, and water out of a hose.
+    beep = np.zeros(int(3.0 * RATE))
+    for i in range(3):
+        one = ring(0.5, [(1050, 1, 9.0), (2100, 0.2, 9.0)]) * swell(0.5, 0.01, 0.01)
+        beep[i * RATE:i * RATE + len(one)] += one
+    save("reverse", beep, 0.4)
+    x = t(4.0)
+    chug = sum(np.sin(2 * np.pi * 31 * k * x + k) / k for k in range(1, 9)) * (0.75 + 0.25 * np.sin(2 * np.pi * 15.5 * x))
+    save("engine", chug + noise(4.0, 60, 500) * 0.5, 0.55)
+    save("hose", noise(4.0, 700, 7000) * swell(4.0, 0.25, 0.5) + noise(4.0, 150, 700) * swell(4.0, 0.25, 0.5) * 0.4, 0.5)
+    # A T-shirt cannon, and something soft that lands.
+    save("cannon", arena(thump(0.5, 260, 60, 0.05) * 1.6 + noise(0.5, 200, 5000) * decay(0.5, 0.05), 0.35), 0.85)
+    for take in range(3):
+        k = [1.0, 0.9, 1.12][take]
+        save(f"splat_{take + 1}", thump(0.2, 190 * k, 70, 0.02) + noise(0.2, 300, 2600 * k) * decay(0.2, 0.02) * 0.8, 0.5)
+
+
+if "goofy" not in sys.argv:
+    main()
+goofy()

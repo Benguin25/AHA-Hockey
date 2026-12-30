@@ -118,10 +118,10 @@ static func _climb_back(sim: MatchSim, s: SkaterState) -> void:
 
 
 ## The puck went into the glass this hard.
-static func shot_at_glass(sim: MatchSim, at: Vector3, speed: float) -> void:
+static func shot_at_glass(sim: MatchSim, at: Vector3, speed: float, sure: bool = false) -> void:
 	var spot := Vector2(at.x, at.z)
 	if speed > sim.tuning.glass_shot_speed and not sim.rink.at_bench(spot) and sim.solo == null and sim.rink.glass_height > 0.0 \
-			and sim.rng.randf() < sim.tuning.glass_shot_chance:
+			and (sure or sim.rng.randf() < sim.tuning.glass_shot_chance):
 		_break_glass(sim, spot, speed, PuckState.NOBODY)
 
 
@@ -173,9 +173,9 @@ static func send_in(sim: MatchSim) -> void:
 
 
 ## A shot this hard can put him on his back in the net. The puck drops dead in front.
-static func shot_at_goalie(sim: MatchSim, g: GoalieState, speed: float) -> bool:
+static func shot_at_goalie(sim: MatchSim, g: GoalieState, speed: float, sure: bool = false) -> bool:
 	var t: SimTuning = sim.tuning
-	if speed < t.goalie_knock_speed or g.knocked_left > 0.0 or sim.rng.randf() > t.goalie_knock_chance:
+	if g.knocked_left > 0.0 or not sure and (speed < t.goalie_knock_speed or sim.rng.randf() > t.goalie_knock_chance):
 		return false
 	g.knocked_left = t.goalie_knock_time
 	g.vel = Vector2(0.0, g.end * t.goalie_knock_push)

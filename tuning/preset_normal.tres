@@ -8,4 +8,6 @@ words = "Normal"
 refs = 50
 glass_penalty = false
 late_hits = 1
+powerups = false
+chaos = 25
 picks = Array[int]([50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50])

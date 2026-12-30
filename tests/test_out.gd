@@ -107,6 +107,7 @@ func test_whoever_played_the_old_arcade_still_plays_arcade() -> void:
 	s.picks[3] = GameSettings.OLD_ARCADE_INJURIES
 	s._follow_arcade()
 	s._follow_presets()
+	s._follow_goofy()
 	check(GameSettings.style_name(s.rules()) == "Arcade", GameSettings.style_name(s.rules()))
 	s.picks[0] = 10
 	s._follow_arcade()

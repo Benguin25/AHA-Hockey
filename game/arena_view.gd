@@ -91,6 +91,7 @@ const MOST_BROKEN: int = 8
 var _glass_paint: ShaderMaterial
 var _broken := PackedFloat32Array()
 var _shards: GlassShards
+var _signs: CrowdSigns
 
 
 func build(rink: RinkSpec, home: TeamData, away: TeamData) -> void:
@@ -178,6 +179,26 @@ func on_event(e: SimEvent, home_team: int) -> void:
 			_hold = 6.0
 
 
+## How silly the crowd is, 0 to 1: how high it jumps, and how many hold up a sign.
+func let_loose(chaos: float) -> void:
+	_stand_paint.set_shader_parameter("bounce", chaos)
+	if _signs == null:
+		_signs = CrowdSigns.new()
+		add_child(_signs)
+	var seats: Array[Transform3D] = []
+	for group: Array in _groups:
+		if not group[2]:
+			for spot: Array in group[3]:
+				seats.append(spot[0] as Transform3D)
+	_signs.hand_out(seats, chaos, _home, _away)
+
+
+## A sign right in front of the picture helps nobody.
+func show_signs(on: bool) -> void:
+	if _signs != null:
+		_signs.visible = on
+
+
 ## The home crowd on its feet for this long.
 func roar(seconds: float) -> void:
 	_home_noise = 1.25
@@ -193,6 +214,8 @@ func follow_play(sim: MatchSim, dt: float) -> void:
 		_home_noise = maxf(_home_noise - dt * 0.35, 0.0)
 	_away_noise = maxf(_away_noise - dt * 0.22, 0.0)
 	_shards.advance(minf(dt, 0.05))
+	if _signs != null:
+		_signs.wave(_clock, maxf(_home_noise, _tension))
 	for paint: ShaderMaterial in [_fan_paint, _stand_paint]:
 		paint.set_shader_parameter("home_noise", maxf(_home_noise, _tension))
 		paint.set_shader_parameter("away_noise", _away_noise)

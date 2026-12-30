@@ -101,6 +101,12 @@ var _physics: PuckPhysics
 var _brains: Array[SkaterBrain] = []
 ## A shot is on its way and has not been counted as a save yet.
 var _shot_live: bool = false
+## It was a mega shot, so it takes the goalie or a pane of glass with it.
+var _mega: bool = false
+## Null without powerups.
+var powers: Powers
+## Null without any chaos.
+var goofy: Goofy
 var _period_over: bool = false
 var _stuck_clock: float = 0.0
 ## A net is between the carried puck and where he wants it.
@@ -137,6 +143,10 @@ func _init(p_rink: RinkSpec, p_tuning: SimTuning, p_config: MatchConfig, seed_va
 	for g: GoalieState in goalies:
 		GoalieBrain.reset(g, self)
 	pulls = config.benches
+	if config.powerups:
+		powers = Powers.new()
+	if config.chaos > 0.0:
+		goofy = Goofy.new()
 	if config.mode != MatchConfig.Mode.GAME:
 		# Everybody skates about for a moment before the first one goes.
 		shootout = Shootout.new(config.turns if config.mode == MatchConfig.Mode.DUEL else config.shootout_rounds, rng.randi_range(0, 1))
@@ -279,6 +289,10 @@ func tick(given: Array[SkaterInput], calls: RefInput = null) -> void:
 			_hold_faceoff(inputs)
 	if whistle != null:
 		whistle.step(self, calls)
+	if powers != null:
+		powers.step(self, inputs)
+	if goofy != null:
+		goofy.step(self)
 
 	for s: SkaterState in skaters:
 		s.shoot_was_down = inputs[s.id].shoot
@@ -288,6 +302,7 @@ func tick(given: Array[SkaterInput], calls: RefInput = null) -> void:
 		s.toe_was_down = inputs[s.id].toe_drag
 		s.spin_was_down = inputs[s.id].spin
 		s.one_hand_was_down = inputs[s.id].one_hand
+		s.power_was_down = inputs[s.id].power
 
 
 ## He asked to go off, so he skates to the bench by himself. The button still works: then he stays.
@@ -311,9 +326,18 @@ func _fill_inputs(given: Array[SkaterInput]) -> Array[SkaterInput]:
 		if inputs[i] == null:
 			var out_there: bool = skaters[i].place == SkaterState.Place.ICE
 			inputs[i] = _brains[i].think(self, skaters[i]) if out_there else SkaterInput.new()
+			inputs[i].power = out_there and Powers.wants(self, skaters[i])
 			if whistle != null and out_there:
 				whistle.tempt(self, skaters[i], inputs[i])
 	return inputs
+
+
+## Somebody other than the computer plays for this team.
+func has_person(team: int) -> bool:
+	for s: SkaterState in skaters:
+		if s.team == team and s.id < played.size() and played[s.id]:
+			return true
+	return false
 
 
 func _move_skater(s: SkaterState, input: SkaterInput) -> void:
@@ -488,6 +512,8 @@ func _wait_for_restart(inputs: Array[SkaterInput]) -> void:
 		dead_timer = maxf(dead_timer, tuning.fight_hold + mend_time() + Carry.time(self))
 		fight.wait_for_answers(self, inputs)
 		return
+	if goofy != null:
+		goofy.choose(self)
 	if glass_out and not ice_clear and dead_timer <= tuning.glass_fix_time:
 		_clear_ice()
 	if dead_timer > 0.0:
@@ -567,6 +593,8 @@ func clear_ice_for(staying: Array[int]) -> void:
 	glass_out = false
 	ice_clear = false
 	carried = -1
+	if goofy != null:
+		goofy.finish()
 	Smash.send_in(self)
 	GoaliePull.forget(self)
 	GoaliePull.at_stop(self)
@@ -634,6 +662,8 @@ func _stop_play(seconds: float, spot: Vector2) -> void:
 	phase = Phase.DEAD
 	late_left = 0.0
 	dead_timer = seconds if ref.delayed.is_empty() else maxf(seconds, tuning.penalty_pause)
+	if goofy != null:
+		goofy.at_stop()
 	Carry.at_stop(self)
 	# Two men put a new pane in before anyone lines up, and whoever is hurt is helped off before that.
 	dead_timer += mend_time() + Carry.time(self)
@@ -647,9 +677,10 @@ func _stop_play(seconds: float, spot: Vector2) -> void:
 	ref.on_stop(self)
 
 
-## Seconds of the stop that belong to the men who mend the glass.
+## Seconds of the stop that belong to the men who mend the glass, and to anything goofy before that.
 func mend_time() -> float:
-	return tuning.glass_fix_time if glass_out and config.periods > 0 else 0.0
+	var goofing: float = goofy.time(tuning) if goofy != null else 0.0
+	return goofing + (tuning.glass_fix_time if glass_out and config.periods > 0 else 0.0)
 
 
 ## Everybody goes to his bench while they work, and comes back for the faceoff.
@@ -720,6 +751,8 @@ func _set_faceoff(spot: Vector2) -> void:
 	glass_out = false
 	ice_clear = false
 	carried = -1
+	if goofy != null:
+		goofy.finish()
 	Smash.send_in(self)
 	if shifts != null:
 		shifts.at_stop(self)
@@ -932,7 +965,12 @@ func _shoot(s: SkaterState, aim: Vector3, kind: String, assist: bool = false) ->
 	var gap: float = IceSense.opponent_gap(self, s.pos, s.team)
 	var pressure: float = clampf(1.0 - gap / tuning.pressure_distance, 0.0, 1.0)
 	release_puck(s)
-	puck.vel = Shooting.release(s, puck.pos, aim, kind, pressure, tuning, rng, assist)
+	_mega = Powers.has(s, Powers.Kind.SHOT)
+	puck.vel = Shooting.release(s, puck.pos, aim, kind, pressure, tuning, rng, assist, tuning.power_shot if _mega else 1.0)
+	if _mega:
+		kind = "mega"
+		s.power_left = 0.0
+		s.power = Powers.Kind.NONE
 	s.windup = 0.0
 	s.swing = 0.0
 	_shot_live = true
@@ -1002,9 +1040,9 @@ func _report_hits() -> void:
 			glass = hit
 		events.append(hit)
 	if knocked != null and _physics.goal_end == 0:
-		Smash.shot_at_goalie(self, knocked, knock)
+		Smash.shot_at_goalie(self, knocked, knock, _mega)
 	if glass != null:
-		Smash.shot_at_glass(self, glass.pos, glass.power)
+		Smash.shot_at_glass(self, glass.pos, glass.power, _mega)
 
 
 ## It hit him somewhere other than the stick. He has to find it first.
@@ -1037,7 +1075,7 @@ func _move_carried_puck() -> void:
 	# as long as he could still reach it.
 	var free: bool = spot == Skating.blade(s, tuning)
 	var far: float = puck.flat_pos().distance_to(spot if free else s.pos)
-	if far > tuning.lose_distance + (0.0 if free else tuning.stick_reach):
+	if far > tuning.lose_distance + (0.0 if free else tuning.stick_reach * Powers.size_of(s, tuning)):
 		lose_puck(s)
 
 

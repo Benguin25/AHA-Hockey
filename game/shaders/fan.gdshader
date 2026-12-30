@@ -9,6 +9,8 @@ uniform vec3 away_colour : source_color = vec3(0.6, 0.05, 0.1);
 // 0 sitting quietly, 1 going wild. Home fans and everyone else, then away fans.
 uniform float home_noise = 0.0;
 uniform float away_noise = 0.0;
+// How silly they are, 0 to 1. Some of them jump way too high.
+uniform float bounce = 0.0;
 // True for the people drawn on their feet. Each of them has a twin in a seat,
 // and only one of the two is ever shown.
 uniform bool standing = false;
@@ -69,7 +71,9 @@ void vertex() {
 		up = standing;
 	} else if (standing) {
 		VERTEX.y *= mix(0.72, 1.0, smoothstep(slow, slow + 0.05, noise));
-		VERTEX.y += jump * 0.16 * smoothstep(0.55, 1.0, noise);
+		float mad = step(1.0 - 0.45 * bounce, fract(who.y * 23.0)) * step(0.01, bounce);
+		float high = abs(sin(TIME * (2.6 + who.x) + who.y * 20.0)) * mix(1.2, 3.0, fract(who.w * 11.0));
+		VERTEX.y += mix(jump * 0.16, high, mad) * smoothstep(0.55, 1.0, noise);
 		VERTEX.x += sin(TIME * 4.0 + who.y * 30.0) * 0.09 * smoothstep(1.2, 1.9, body.y);
 		VERTEX.z -= 0.16;
 	} else {

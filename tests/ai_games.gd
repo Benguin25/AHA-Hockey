@@ -50,6 +50,8 @@ static func _play(seed_value: int, levels: Array[AiLevel]) -> Dictionary:
 	var config: MatchConfig = load("res://tuning/match_5.tres" if five else "res://tuning/match.tres") as MatchConfig
 	var style: RulePreset = _style()
 	config.ref_strictness = GameSettings.strictness(style.refs)
+	config.powerups = style.powerups
+	config.chaos = style.chaos / float(RuleSlider.MOST)
 	var tuning := SimTuning.new()
 	GameSettings.sliders().apply(load("res://tuning/sim.tres") as SimTuning, style.picks, tuning)
 	var ai: AiTuning = load(config.ai_file) as AiTuning

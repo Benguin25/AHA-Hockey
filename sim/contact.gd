@@ -66,8 +66,12 @@ static func _lunge(sim: MatchSim, s: SkaterState, input: SkaterInput) -> void:
 ## Two opponents ran into each other at this closing speed.
 static func collide(sim: MatchSim, a: SkaterState, b: SkaterState, closing: float) -> void:
 	var t: SimTuning = sim.tuning
-	var a_checks: bool = a.check_left > 0.0 and a.stun_left == 0.0
-	var b_checks: bool = b.check_left > 0.0 and b.stun_left == 0.0
+	var a_checks: bool = (a.check_left > 0.0 or Powers.is_unstoppable(a)) and a.stun_left == 0.0
+	var b_checks: bool = (b.check_left > 0.0 or Powers.is_unstoppable(b)) and b.stun_left == 0.0
+	if Powers.is_unstoppable(a) != Powers.is_unstoppable(b):
+		# Whoever ran into whom.
+		a_checks = Powers.is_unstoppable(a)
+		b_checks = not a_checks
 	if closing > t.check_min_speed and (a_checks or b_checks):
 		# If both are checking, the one bringing more speed wins.
 		var towards_b: float = a.vel.dot(b.pos - a.pos) + b.vel.dot(b.pos - a.pos)
@@ -77,28 +81,31 @@ static func collide(sim: MatchSim, a: SkaterState, b: SkaterState, closing: floa
 			_hit(sim, b, a, closing)
 	elif closing > t.contact_lose_speed:
 		for s: SkaterState in [a, b]:
-			if sim.puck.carrier == s.id:
+			if sim.puck.carrier == s.id and not Powers.is_unstoppable(s):
 				sim.lose_puck(s)
 
 
 static func _hit(sim: MatchSim, hitter: SkaterState, victim: SkaterState, closing: float) -> void:
 	var t: SimTuning = sim.tuning
 	hitter.check_left = 0.0
+	var mighty: bool = Powers.is_unstoppable(hitter)
 	if victim.steady_left > 0.0 or victim.stun_left > 0.0:
 		return
 	var way: Vector2 = (victim.pos - hitter.pos).normalized()
 	var force: float = closing * (1.0 + (Skills.edge(hitter.skills, Skills.Skater.CHECKING, t) - Skills.edge(victim.skills, Skills.Skater.CHECKING, t)) * 0.5 * t.skill_hit)
 	# He never saw it coming.
 	force *= 1.0 + t.blind_side_bonus * clampf(way.dot(victim.facing_dir()), 0.0, 1.0)
+	if mighty:
+		force *= t.power_hit_force
 	if victim.protecting:
 		force *= t.protect_hit_factor
 	elif Dekes.spinning(victim):
 		force *= t.spin_hit_factor
 	var had_puck: bool = sim.puck.carrier == victim.id
 	# In the back without the speed for a real hit, it is all arms and stick.
-	var cross: bool = force <= t.knock_down_force and Referee.is_from_behind(sim, hitter, victim)
+	var cross: bool = not mighty and force <= t.knock_down_force and Referee.is_from_behind(sim, hitter, victim)
 	var late: bool = sim.phase == MatchSim.Phase.DEAD
-	if not late:
+	if not late and not mighty:
 		sim.ref.check_hit(sim, hitter, victim, force, had_puck, cross)
 	if had_puck:
 		sim.lose_puck(victim)
@@ -110,7 +117,8 @@ static func _hit(sim: MatchSim, hitter: SkaterState, victim: SkaterState, closin
 	victim.stun_left = t.smash_time if huge else t.down_time if victim.down else t.stagger_time
 	victim.vel += way * force * (t.smash_push if huge else t.hit_push)
 	# It costs him something too. He drives through a small man, not through a wall.
-	hitter.vel -= way * minf(maxf(hitter.vel.dot(way), 0.0), closing) * t.hit_recoil
+	if not mighty:
+		hitter.vel -= way * minf(maxf(hitter.vel.dot(way), 0.0), closing) * t.hit_recoil
 	victim.check_left = 0.0
 	victim.poke_left = 0.0
 	sim.emit(SimEvent.HIT, sim.on_ice(victim.pos), hitter.id, force,
@@ -140,10 +148,10 @@ static func _try_poke(sim: MatchSim, s: SkaterState) -> void:
 		return
 	s.poke_used = true
 	var through_him: bool = _body_in_the_way(s.pos, puck, foe, t)
-	if through_him and sim.config.ref_strictness > 0.0 and sim.rng.randf() < t.trip_chance:
+	if through_him and not Powers.is_unstoppable(foe) and sim.config.ref_strictness > 0.0 and sim.rng.randf() < t.trip_chance:
 		_trip(sim, s, foe)
 		return
-	if through_him or sim.rng.randf() > t.poke_chance * _steal_factor(s, foe, t):
+	if Powers.is_unstoppable(foe) or through_him or sim.rng.randf() > t.poke_chance * _steal_factor(s, foe, t):
 		if sim.config.ref_strictness > 0.0 and sim.rng.randf() < t.slash_chance:
 			_slash(sim, s, foe)
 			return
@@ -185,6 +193,8 @@ static func _lift(sim: MatchSim, s: SkaterState) -> void:
 	var foe: SkaterState = IceSense.nearest_opponent(sim, s.pos, s.team)
 	s.lift_wait = t.lift_cooldown
 	if foe == null or foe.pos.distance_to(s.pos) > t.lift_range:
+		return
+	if Powers.is_unstoppable(foe):
 		return
 	if sim.rng.randf() > t.lift_chance * _steal_factor(s, foe, t):
 		sim.emit(SimEvent.STICK_LIFT, sim.on_ice(foe.pos), s.id, 0.0, "missed", s.team, foe.id)

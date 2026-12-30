@@ -54,6 +54,8 @@ var drift_wait: float = 0.0
 var screened: bool = false
 ## Seconds he stays on his back after a shot knocked him over.
 var knocked_left: float = 0.0
+## Seconds he stays tiny.
+var tiny_left: float = 0.0
 
 var _seen_pos: Array[Vector3] = []
 var _seen_vel: Array[Vector3] = []
@@ -111,6 +113,7 @@ func copy_from(other: GoalieState) -> void:
 	drop = other.drop
 	hands = other.hands.duplicate()
 	knocked_left = other.knocked_left
+	tiny_left = other.tiny_left
 	hold_clock = other.hold_clock
 	pass_charge = other.pass_charge
 	out = other.out

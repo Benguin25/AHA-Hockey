@@ -3,7 +3,7 @@ extends Camera3D
 ## Every view that is not the play camera: behind the menu, the walk-up to the
 ## first faceoff, the goal, and the end of the game.
 
-enum Show { NONE, MENU, INTRO, GOAL, FINAL, REPLAY, FIGHT, REPAIR, BENCH, CARRY }
+enum Show { NONE, MENU, INTRO, GOAL, FINAL, REPLAY, FIGHT, REPAIR, BENCH, CARRY, GOOFY }
 
 ## Seconds after the puck crosses the line before the picture cuts.
 const GOAL_DELAY: float = 0.45
@@ -187,6 +187,13 @@ func begin_carry(from: Vector3, way: Vector3, longer: bool = false) -> void:
 	advance(0.0, from)
 
 
+## Something goofy: whoever shows it also says where to watch it from, every frame.
+func watch_goofy(eye: Vector3, look: Vector3, lens: float) -> void:
+	h_offset = 0.0
+	fov = lens
+	look_at_from_position(eye, look)
+
+
 ## Picks where to watch a moment from. others are in the way.
 func begin_replay(m: Replay.Moment, subject: Vector3, others: Array[Vector2]) -> void:
 	showing = Show.REPLAY
@@ -243,7 +250,7 @@ func advance(dt: float, subject: Vector3) -> bool:
 	if showing == Show.NONE:
 		return false
 	_clock += dt
-	if showing == Show.REPAIR:
+	if showing == Show.REPAIR or showing == Show.GOOFY:
 		return true
 	if showing == Show.CARRY:
 		_seen = _seen.lerp(subject, 1.0 - exp(-5.0 * dt))

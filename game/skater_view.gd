@@ -170,6 +170,7 @@ var _glide := PoseGlide.new()
 var _shaft: MeshInstance3D
 var _blade: MeshInstance3D
 var _marks: MeshInstance3D
+var _glow: PowerGlow
 var _marks_paint: ShaderMaterial
 var _chest := Transform3D.IDENTITY
 var _move: SkaterMoves.Move
@@ -256,6 +257,8 @@ var _bump_goal := Vector3.ZERO
 var _bumping: float = 0.0
 var _clip_waits: bool = false
 var _helmet: LooseHelmet
+var _skates: LooseSkates
+var _skates_lay: bool = false
 ## Punches thrown in this fight, the last one's clock, and seconds since he took one.
 var _swings: int = 0
 var _swing_clock: float = 0.0
@@ -546,6 +549,26 @@ func _lose_helmet(speed: Vector3) -> void:
 	_rig.wear_helmet(false)
 
 
+## Out of his skates. They stay where he was.
+func leave_skates(at: Vector2, facing: float, push: Vector2) -> void:
+	if _left:
+		facing = PI - facing
+		push.x = -push.x
+		at.x = -at.x
+	if _skates == null:
+		_skates = LooseSkates.new()
+		(_mirror if _mirror != null else get_parent()).add_child(_skates)
+		_skates.build(_rig)
+	_skates.stand(at, facing, push)
+	_rig.paint.set_shader_parameter("bare_feet", 1.0)
+
+
+func _skates_on() -> void:
+	if _skates != null and _skates.out:
+		_skates.put_back()
+		_rig.paint.set_shader_parameter("bare_feet", 0.0)
+
+
 func _helmet_on() -> void:
 	if _helmet.out:
 		_helmet.put_back()
@@ -577,16 +600,23 @@ func calm_down() -> void:
 		# Thrown aside for a fight or a dance: he has it again, and his gloves.
 		_bare_hands(false)
 	_helmet_on()
+	_skates_on()
 
 
 ## A replay shows him before it came off, so what lies on the ice waits until that is over.
 func set_helmet_aside() -> void:
 	_helmet.remember()
+	_skates_lay = _skates != null and _skates.out
 
 
 func bring_helmet_back() -> void:
 	if _helmet.recall():
 		_rig.wear_helmet(false)
+	if _skates_lay:
+		_skates_lay = false
+		_skates.out = true
+		_skates.visible = true
+		_rig.paint.set_shader_parameter("bare_feet", 1.0)
 
 
 ## Which of the faces he has.
@@ -716,6 +746,8 @@ static func act(e: SimEvent, sim: MatchSim, views: Array[SkaterView]) -> void:
 			var victim: SkaterState = sim.skaters[e.other]
 			views[e.skater].play(&"cross" if e.detail == "cross" else &"hit", sim.skaters[e.skater].facing, victim.pos - sim.skaters[e.skater].pos)
 			views[e.other].knocked(victim.vel, victim.facing, e, maxf(victim.stun_left, 0.8))
+			if e.detail == "smash" and _roll(e) < sim.config.chaos * sim.tuning.goofy_skates * 100.0:
+				views[e.other].leave_skates(victim.pos, victim.facing, victim.vel)
 		SimEvent.REF_HIT:
 			var man: SkaterState = sim.skaters[e.skater]
 			views[e.skater].knocked(man.vel, man.facing, SimEvent.new(SimEvent.HIT, e.tick, e.pos, -1, e.power, "down", e.team, e.skater), man.stun_left)
@@ -842,6 +874,7 @@ func show_state(before: SkaterState, now: SkaterState, blend: float, t: SimTunin
 func _draw(before: SkaterState, now: SkaterState, blend: float, t: SimTuning, dt: float, scene: Scene) -> void:
 	var at: Vector2 = before.pos.lerp(now.pos, blend)
 	position = Vector3(at.x, 0, at.y)
+	_grow(now, t)
 	# Sim angle 0 is +x. A node facing -z has yaw 0.
 	_turn_round(lerp_angle(before.facing, now.facing, blend), lerpf(before.stick_angle, now.stick_angle, blend), at, 1.0 if now.deke_left > 0.0 else 0.4 if scene.carrier == now.id else 0.0, dt)
 	_clock += dt
@@ -851,6 +884,8 @@ func _draw(before: SkaterState, now: SkaterState, blend: float, t: SimTuning, dt
 	if now.man != _man and _man >= 0 and _kit != null:
 		become(now.man)
 	_helmet.step(dt, scene.rink)
+	if _skates != null:
+		_skates.step(dt)
 	var boxed: bool = now.place == SkaterState.Place.BOX
 	if boxed or _boxed:
 		_boxed = boxed
@@ -896,6 +931,17 @@ func _draw(before: SkaterState, now: SkaterState, blend: float, t: SimTuning, dt
 		var on_blade: Vector3 = transform * (_blade.transform * Vector3(0.0, 0.0, -PUCK_ON_BLADE)) - scene.puck
 		puck_sway = puck_sway.lerp(Vector3(on_blade.x, 0.0, on_blade.z).limit_length(0.8), _deked)
 	_marks.rotation.y = -rotation.y
+
+
+## A giant swells up, and everybody with a powerup glows.
+func _grow(now: SkaterState, t: SimTuning) -> void:
+	scale = Vector3.ONE * Powers.size_of(now, t)
+	if _glow == null:
+		if now.power == Powers.Kind.NONE:
+			return
+		_glow = PowerGlow.new()
+		add_child(_glow)
+	_glow.show_power(now.power if now.place == SkaterState.Place.ICE else 0, now.power_left)
 
 
 ## Stands about on a menu, with no sim behind him. He faces -z of whatever holds him.

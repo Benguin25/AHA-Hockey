@@ -52,12 +52,15 @@ static func step(s: SkaterState, input: SkaterInput, puck: PuckState, t: SimTuni
 
 ## How fast he is next to an average skater, who is 1.
 static func quickness(s: SkaterState, t: SimTuning) -> float:
-	return 1.0 + Skills.edge(s.skills, Skills.Skater.SPEED, t) * t.skill_speed
+	return (1.0 + Skills.edge(s.skills, Skills.Skater.SPEED, t) * t.skill_speed) * (t.power_speed if Powers.has(s, Powers.Kind.SPEED) else 1.0)
 
 
 static func _update_stamina(s: SkaterState, wants_sprint: bool, t: SimTuning, dt: float) -> void:
 	s.sprinting = wants_sprint and not s.winded and s.stamina > 0.0
-	if s.sprinting:
+	if s.sprinting and s.power != Powers.Kind.NONE:
+		# He never tires with a powerup.
+		pass
+	elif s.sprinting:
 		s.stamina = maxf(s.stamina - dt / t.stamina_seconds * (t.fight_boost if s.fired_left > 0.0 else 1.0), 0.0)
 		if s.stamina == 0.0:
 			s.winded = true
@@ -193,13 +196,13 @@ static func _swing_stick(s: SkaterState, input: SkaterInput, puck: PuckState, t:
 
 
 static func reach_of(s: SkaterState, t: SimTuning) -> float:
-	return t.stick_reach * Dekes.reach(s, t) + (t.poke_reach if s.poke_left > 0.0 else 0.0)
+	return (t.stick_reach * Dekes.reach(s, t) + (t.poke_reach if s.poke_left > 0.0 else 0.0)) * Powers.size_of(s, t)
 
 
 ## Where the blade sits on the ice.
 static func blade(s: SkaterState, t: SimTuning) -> Vector2:
 	var forward: Vector2 = Vector2.from_angle(s.facing + s.stick_angle)
-	return s.pos + forward * reach_of(s, t) + forward.orthogonal() * (t.stick_side if s.left else -t.stick_side)
+	return s.pos + forward * reach_of(s, t) + forward.orthogonal() * (t.stick_side if s.left else -t.stick_side) * Powers.size_of(s, t)
 
 
 ## Keeps the skater inside the boards and out of the nets.
@@ -263,7 +266,7 @@ static func collide_pair(a: SkaterState, b: SkaterState, t: SimTuning, close: bo
 	var away: Vector2 = b.pos - a.pos
 	var n: Vector2 = away.normalized() if away.length() > 0.0001 else Vector2.RIGHT
 	var room: float = 0.0 if close else _room(a, n, t) + _room(b, -n, t)
-	var overlap: float = t.skater_radius * 2.0 + room - away.length()
+	var overlap: float = t.skater_radius * (Powers.size_of(a, t) + Powers.size_of(b, t)) + room - away.length()
 	if overlap <= 0.0:
 		return 0.0
 	a.pos -= n * overlap * 0.5

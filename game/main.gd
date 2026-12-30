@@ -158,6 +158,9 @@ const RESULT_GUARD: float = 1.0
 const DROP_SPEED: float = 2.6
 var _crew: GlassCrew
 var _stretcher: Stretcher
+## The goofy things between whistles, what is due in this stop, and what the crowd is up to.
+var _goofy: GoofyShow
+var _to_goof: SimEvent
 ## Whoever cannot leave the ice by himself in this stop.
 var _to_carry: SimEvent
 var _slow_left: float = 0.0
@@ -538,7 +541,7 @@ func _skip_shot() -> void:
 		return
 	if shots.showing == CameraShots.Show.GOAL and _goal_time < GOAL_GUARD:
 		return
-	if shots.showing in [CameraShots.Show.GOAL, CameraShots.Show.REPAIR, CameraShots.Show.CARRY] or _until_goal_shot > 0.0:
+	if shots.showing in [CameraShots.Show.GOAL, CameraShots.Show.REPAIR, CameraShots.Show.CARRY, CameraShots.Show.GOOFY] or _until_goal_shot > 0.0:
 		_until_goal_shot = 0.0
 		if online.connected():
 			# Everybody sees the same pictures, so it takes everybody to go on.
@@ -547,7 +550,8 @@ func _skip_shot() -> void:
 		var none: Array[SkaterInput] = []
 		none.resize(sim.skaters.size())
 		for i: int in 600:
-			if sim.phase != MatchSim.Phase.DEAD or _is_replay_due() or _stretcher.busy and sim.dead_timer <= _glass_time():
+			if sim.phase != MatchSim.Phase.DEAD or _is_replay_due() or _stretcher.busy and sim.dead_timer <= _glass_time() + _goofy_time() \
+					or _goofy.busy and _goofy.has_picture and sim.dead_timer <= _glass_time():
 				break
 			_step(none)
 	if shots.showing != CameraShots.Show.FINAL:
@@ -837,6 +841,8 @@ func start_ref_game() -> void:
 	config.period_seconds = job.minutes * 60.0
 	config.ref_strictness = 1.0
 	config.late_hits = MatchConfig.LateHits.FREE
+	# He has enough to look at.
+	config.powerups = false
 	if job.lines:
 		config.offside = true
 		config.icing = true
@@ -1201,11 +1207,21 @@ func _build_players() -> void:
 		sounds.react("ooh", 0.9)
 		camera.shake(0.5))
 	_stretcher.cheered.connect(func() -> void: sounds.play("claps", 0.7))
+	_goofy = GoofyShow.new()
+	_players.add_child(_goofy)
+	_goofy.build(sim.rink, arena, League.team(League.now.home), League.team(1 - League.now.home))
+	_to_goof = null
+	_goofy.sounded.connect(func(sound: String, loudness: float, at: Vector3) -> void:
+		if not _demo:
+			sounds.play(sound, loudness, 0.03, at))
+	_goofy.shook.connect(func(amount: float) -> void: camera.shake(amount))
+	arena.let_loose(sim.config.chaos)
 	for g: GoalieState in sim.goalies:
 		var view := GoalieView.new()
 		_players.add_child(view)
 		view.build(g.team)
 		view.rink = sim.rink
+		view.tiny = _sim_tuning.power_tiny_size
 		_goalie_views.append(view)
 	_puck_view = PuckView.new()
 	_players.add_child(_puck_view)
@@ -1467,6 +1483,8 @@ func _end_skip() -> void:
 	_until_goal_shot = 0.0
 	arena.mend_glass()
 	_crew.stop()
+	_goofy.sweep()
+	_to_goof = null
 	benches.calm()
 	_replay = Replay.new(sim)
 	_put_on_stage(sim)
@@ -1483,7 +1501,7 @@ func _end_skip() -> void:
 ## The stop is nearly over, and something in the last stretch is worth seeing again.
 func _is_replay_due() -> bool:
 	# It comes before they take anybody off and put new glass in.
-	var last: float = maxf(_carry_time() + _glass_time(), REPLAY_AT)
+	var last: float = maxf(_carry_time() + _goofy_time() + _glass_time(), REPLAY_AT)
 	return (not _demo and sim.config.periods > 0 and sim.phase == MatchSim.Phase.DEAD and sim.fight == null
 		and sim.dead_timer <= last and _replay.ready())
 
@@ -1498,11 +1516,66 @@ func _carry_time() -> float:
 	return 0.0 if _to_carry == null else sim.tuning.carry_time
 
 
+## And to something goofy between the two.
+func _goofy_time() -> float:
+	return 0.0 if _to_goof == null else Goofy.time_of(_to_goof.detail, sim.tuning)
+
+
+## Whatever the sim says is goofy in this stop, once everybody has seen the replay.
+func _goof_about() -> void:
+	if _to_goof == null:
+		return
+	var long: float = _goofy_time()
+	var left: float = sim.dead_timer - _glass_time()
+	if sim.phase != MatchSim.Phase.DEAD or left <= 0.0:
+		_end_goofing()
+		return
+	if not _goofy.busy:
+		if sim.fight != null or left > long or _demo or _replay.ready() or hud.asks_celly():
+			return
+		var at := Vector2(_to_goof.pos.x, _to_goof.pos.z)
+		var man: int = 0
+		var looks: int = 0
+		var bare: bool = false
+		if _to_goof.skater >= 0:
+			var s: SkaterState = sim.skaters[_to_goof.skater]
+			at = s.pos
+			man = s.man
+			looks = _skater_views[s.id].face()
+			bare = _skater_views[s.id].is_bare()
+		_goofy.start(_to_goof, at, man, looks, bare, officials.referee_at(1.0))
+		if _goofy.has_picture:
+			_until_goal_shot = 0.0
+			if online.connected():
+				online.link().forget_hurry()
+			_cut_to(CameraShots.Show.GOOFY)
+	if _goofy.has_picture:
+		_offer_skip(_glass_time())
+	_goofy.work(long - left, _sim_tuning, _scene)
+	if shots.showing == CameraShots.Show.GOOFY:
+		shots.watch_goofy(_goofy.eye, _goofy.look, _goofy.lens)
+	for view: SkaterView in _skater_views:
+		var spot := Vector2(view.global_position.x, view.global_position.z)
+		if view == _skater_views[maxi(_goofy.stands_in_for, 0)] and _goofy.stands_in_for >= 0 or _goofy.has_picture and spot.distance_to(_goofy.clear_at) < _goofy.clear_room:
+			view.visible = false
+	if _goofy.hides_officials:
+		officials.visible = false
+
+
+func _end_goofing() -> void:
+	_goofy.stop()
+	_to_goof = null
+	if online.connected():
+		online.link().forget_hurry()
+	if shots.showing == CameraShots.Show.GOOFY:
+		_cut_to(_play_view())
+
+
 ## Two men take whoever cannot leave by himself off the ice.
 func _help_off(delta: float) -> void:
 	if _to_carry == null:
 		return
-	var left: float = sim.dead_timer - _glass_time()
+	var left: float = sim.dead_timer - _glass_time() - _goofy_time()
 	if _stretcher.busy and (sim.phase != MatchSim.Phase.DEAD or left <= 0.0):
 		_end_carry()
 		return
@@ -1528,7 +1601,7 @@ func _help_off(delta: float) -> void:
 		if _stretcher.blocks(view.global_position):
 			view.visible = false
 	officials.visible = false
-	_offer_skip(_glass_time())
+	_offer_skip(_glass_time() + _goofy_time())
 	_stretcher.work(sim.tuning.carry_time - left, _sim_tuning, _scene)
 
 
@@ -1563,7 +1636,7 @@ func _show_skip(delta: float) -> void:
 			flag = &"skip"
 		elif shots.showing == CameraShots.Show.INTRO:
 			flag = &"ready"
-		elif shots.showing in [CameraShots.Show.REPAIR, CameraShots.Show.CARRY]:
+		elif shots.showing in [CameraShots.Show.REPAIR, CameraShots.Show.CARRY, CameraShots.Show.GOOFY]:
 			flag = &"hurry"
 		elif shots.showing == CameraShots.Show.GOAL and _goal_time >= GOAL_GUARD:
 			flag = &"hurry"
@@ -1763,6 +1836,7 @@ func _open_room() -> void:
 	roof.show_board(false)
 	_crew.visible = false
 	_stretcher.visible = false
+	_goofy.visible = false
 	_room.open(reels, Vector2(sim.rink.half_width(), sim.rink.half_length()))
 	_seek(0)
 	_update_mouse()
@@ -1784,6 +1858,7 @@ func _close_room() -> void:
 	# Only if they were at work: their bodies stand at centre ice until they are called.
 	_crew.visible = _crew.busy
 	_stretcher.visible = _stretcher.busy
+	_goofy.visible = true
 	pro_hud.visible = night != null
 	if shots.showing == CameraShots.Show.NONE:
 		camera.current = true
@@ -2178,7 +2253,7 @@ func _show_event(e: SimEvent) -> void:
 	match e.type:
 		SimEvent.SHOT:
 			if e.detail != "wrist":
-				camera.shake(0.35)
+				camera.shake(1.0 if e.detail == "mega" else 0.35)
 		SimEvent.REF_YELL:
 			hud.chirp.say(e.skater, Chirps.to_the_ref(e.tick))
 		SimEvent.REF_HIT:
@@ -2220,6 +2295,18 @@ func _show_event(e: SimEvent) -> void:
 				box_men.sit(sim.skaters[id], _skater_views[id].face(), e.power)
 		SimEvent.CARRY:
 			_to_carry = e
+		SimEvent.REF_WRONG:
+			# Not while they play: nobody can skate through that.
+			if sim.phase == MatchSim.Phase.DEAD:
+				_goofy.pelt(officials.referee_at(1.0))
+		SimEvent.GOOFY:
+			if e.detail == Goofy.FAN_DOWN:
+				_goofy.fan_down(Vector2(e.pos.x, e.pos.z), sim.skaters[e.skater].vel)
+				_skater_views[e.skater].play(&"hit", sim.skaters[e.skater].facing, sim.skaters[e.skater].vel)
+				effects.burst(e.pos, 1.0)
+				camera.shake(0.9)
+			else:
+				_to_goof = e
 		SimEvent.GLASS_BREAK, SimEvent.OVER_BOARDS:
 			if e.type == SimEvent.OVER_BOARDS:
 				benches.make_room(e.skater, e.pos)
@@ -2231,6 +2318,8 @@ func _show_event(e: SimEvent) -> void:
 			camera.shake(1.0)
 			_freeze(1.0)
 			_goalie_views[e.team].flatten(e.power)
+		SimEvent.POWER:
+			camera.shake(0.5)
 		SimEvent.POST:
 			camera.shake(0.45)
 		SimEvent.SAVE:
@@ -2275,7 +2364,9 @@ func _show_event(e: SimEvent) -> void:
 			_until_goal_shot = 0.0
 			_stretcher.stop()
 			_to_carry = null
-			if shots.showing in [CameraShots.Show.GOAL, CameraShots.Show.FIGHT, CameraShots.Show.REPAIR, CameraShots.Show.CARRY]:
+			_goofy.sweep()
+			_to_goof = null
+			if shots.showing in [CameraShots.Show.GOAL, CameraShots.Show.FIGHT, CameraShots.Show.REPAIR, CameraShots.Show.CARRY, CameraShots.Show.GOOFY]:
 				_cut_to(_play_view())
 			for view: GoalieView in _goalie_views:
 				view.feel(0.0)
@@ -2363,7 +2454,7 @@ func _process(delta: float) -> void:
 		_goal_time += delta / Engine.time_scale
 		# The scorer picks first: his celly starts the clock of this stop again.
 		if sim.star < 0 or sim.celly != Celly.Kind.NONE:
-			_offer_skip(maxf(_carry_time() + _glass_time(), REPLAY_AT))
+			_offer_skip(maxf(_carry_time() + _goofy_time() + _glass_time(), REPLAY_AT))
 	hud.tick(delta)
 	_ask_shooter()
 	if _refs():
@@ -2384,6 +2475,8 @@ func _process(delta: float) -> void:
 	var puck_at: Vector3 = _draw_play(sim, blend, delta * (sim.tuning.game_speed if not frozen else 0.001))
 	_mend(delta)
 	_help_off(delta)
+	_goof_about()
+	_goofy.litter.move(delta)
 	box_men.show_state(delta)
 	var me: SkaterState = sim.skaters[seat.skater]
 	var spots: Array[Vector2] = []

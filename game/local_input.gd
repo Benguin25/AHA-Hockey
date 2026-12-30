@@ -11,7 +11,7 @@ signal device_changed
 const PRESSES: Array[StringName] = [&"shoot", &"pass_puck", &"stick_move", &"stick_lift", &"toe_drag", &"spin", &"one_hand"]
 ## Held whenever they are down.
 const HOLDS: Array[StringName] = [&"skate_up", &"skate_left", &"skate_down", &"skate_right", &"sprint", &"backwards", &"protect",
-	&"call_puck", &"pull_goalie", &"celly_1", &"celly_2", &"celly_3", &"celly_4"]
+	&"call_puck", &"pull_goalie", &"power", &"celly_1", &"celly_2", &"celly_3", &"celly_4"]
 const PAD_FILE: String = "res://tuning/pad.tres"
 ## What only can be, besides the number of one controller.
 const ANY: int = -2
@@ -260,6 +260,7 @@ func read(aim: Vector3, attack_dir: float) -> SkaterInput:
 	# Once a press, however long it is held.
 	input.call_puck = _tapped.has(&"call_puck")
 	input.pull_goalie = _is_on(&"pull_goalie") or on_pad() and _pulls()
+	input.power = _is_on(&"power")
 	# That was not for the puck.
 	input.toe_drag = input.toe_drag and not input.pull_goalie
 	for i: int in cellies.size():

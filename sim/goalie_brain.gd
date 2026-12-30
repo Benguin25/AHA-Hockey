@@ -128,14 +128,15 @@ static func reset(g: GoalieState, sim: MatchSim) -> void:
 static func place_parts(g: GoalieState, t: SimTuning) -> void:
 	var height: float = lerpf(t.goalie_body_height, t.goalie_body_height * 0.85, g.drop)
 	var width: float = lerpf(t.goalie_stand_width, t.goalie_drop_width, g.drop)
-	_set_part(g.parts[0], g.to_world(0.0, t.goalie_body_radius), g.to_world(0.0, height - t.goalie_body_radius),
-		t.goalie_body_radius)
-	_set_part(g.parts[1], g.to_world(-width, t.goalie_pad_radius), g.to_world(width, t.goalie_pad_radius),
-		t.goalie_pad_radius)
+	var size: float = Powers.goalie_size(g, t)
+	_set_part(g.parts[0], g.to_world(0.0, t.goalie_body_radius * size), g.to_world(0.0, (height - t.goalie_body_radius) * size),
+		t.goalie_body_radius * size)
+	_set_part(g.parts[1], g.to_world(-width * size, t.goalie_pad_radius * size), g.to_world(width * size, t.goalie_pad_radius * size),
+		t.goalie_pad_radius * size)
 	for i: int in 2:
 		var shoulder: float = t.goalie_body_radius * 0.7 * (-1.0 if i == 0 else 1.0)
-		_set_part(g.parts[2 + i], g.to_world(shoulder, height * 0.75), g.to_world(g.hands[i].x, g.hands[i].y),
-			t.goalie_hand_radius)
+		_set_part(g.parts[2 + i], g.to_world(shoulder * size, height * 0.75 * size), g.to_world(g.hands[i].x * size, g.hands[i].y * size),
+			t.goalie_hand_radius * size)
 
 
 static func _rest_hands(g: GoalieState, t: SimTuning) -> Array[Vector2]:

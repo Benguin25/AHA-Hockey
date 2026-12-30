@@ -23,7 +23,9 @@ const STEP: int = 5
 const PRESETS: Array[String] = ["res://tuning/preset_sim.tres", "res://tuning/preset_normal.tres", "res://tuning/preset_arcade.tres"]
 const NORMAL: int = 1
 ## In rules(), the sliders come after this many others.
-const PLAIN_RULES: int = 7
+const PLAIN_RULES: int = 9
+## How many of those a preset sets: referee, glass, late hits, powerups and chaos.
+const PLAIN_MIX: int = 5
 ## Seconds a minor can last.
 const SHORTEST: int = 10
 const LONGEST: int = 120
@@ -84,6 +86,9 @@ var sitting_time: int = 35
 ## Shooting it over the glass is a penalty, and hits after the whistle, as MatchConfig.LateHits.
 var glass_penalty: bool = false
 var late_hits: int = MatchConfig.LateHits.HUGE
+## Powerups are on, and how much goofy stuff goes on, 0 to 100.
+var powerups: bool = false
+var chaos: int = preset(NORMAL).chaos
 var saved: Array[Saved] = []
 ## The one of those he took last.
 var chosen: String = ""
@@ -207,7 +212,7 @@ static func preset(which: int) -> RulePreset:
 static func style_of(all: Array[int]) -> int:
 	for i: int in PRESETS.size():
 		var one: RulePreset = preset(i)
-		if one.refs == all[1] and int(one.glass_penalty) == all[5] and one.late_hits == all[6] and one.picks == all.slice(PLAIN_RULES):
+		if one.refs == all[1] and int(one.glass_penalty) == all[5] and one.late_hits == all[6] and int(one.powerups) == all[7] and one.chaos == all[8] and one.picks == all.slice(PLAIN_RULES):
 			return i
 	return -1
 
@@ -217,9 +222,9 @@ static func style_name(all: Array[int]) -> String:
 	return "Custom" if which < 0 else preset(which).words
 
 
-## Referee, glass, after the whistle, and the sliders: what a preset sets.
+## Referee, glass, after the whistle, powerups, chaos, and the sliders: what a preset sets.
 func _mix() -> Array[int]:
-	var all: Array[int] = [refs, int(glass_penalty), late_hits]
+	var all: Array[int] = [refs, int(glass_penalty), late_hits, int(powerups), chaos]
 	all.append_array(picks)
 	return all
 
@@ -228,7 +233,9 @@ func _use_mix(all: Array[int]) -> void:
 	refs = all[0]
 	glass_penalty = all[1] == 1
 	late_hits = all[2]
-	picks = all.slice(3)
+	powerups = all[3] == 1
+	chaos = all[4]
+	picks = all.slice(PLAIN_MIX)
 
 
 ## His own preset that everything is set to now, or -1.
@@ -263,7 +270,7 @@ func take_style(which: int) -> void:
 	chosen = ""
 	if which < PRESETS.size():
 		var one: RulePreset = preset(which)
-		var all: Array[int] = [one.refs, int(one.glass_penalty), one.late_hits]
+		var all: Array[int] = [one.refs, int(one.glass_penalty), one.late_hits, int(one.powerups), one.chaos]
 		all.append_array(one.picks)
 		_use_mix(all)
 	elif which < PRESETS.size() + saved.size():
@@ -281,7 +288,7 @@ func take_rules(all: Array[int]) -> void:
 	offside[players] = all[2] == 1
 	icing[players] = all[3] == 1
 	sitting_time = all[4]
-	var mix: Array[int] = [all[1], all[5], all[6]]
+	var mix: Array[int] = [all[1], all[5], all[6], all[7], all[8]]
 	mix.append_array(all.slice(PLAIN_RULES))
 	_use_mix(mix)
 
@@ -340,6 +347,16 @@ func set_late_hits(to: int) -> void:
 	keep_mix()
 
 
+func set_powerups(on: bool) -> void:
+	powerups = on
+	keep_mix()
+
+
+func set_chaos(to: int) -> void:
+	chaos = clampi(to, 0, RuleSlider.MOST)
+	keep_mix()
+
+
 func set_glass_penalty(on: bool) -> void:
 	glass_penalty = on
 	keep_mix()
@@ -367,7 +384,7 @@ func keep_mix() -> void:
 
 ## Everything the other end of an online game needs to play by the same rules.
 func rules() -> Array[int]:
-	var all: Array[int] = [players, refs, int(offside[players]), int(icing[players]), sitting_time, int(glass_penalty), late_hits]
+	var all: Array[int] = [players, refs, int(offside[players]), int(icing[players]), sitting_time, int(glass_penalty), late_hits, int(powerups), chaos]
 	all.append_array(picks)
 	return all
 
@@ -443,7 +460,7 @@ func config_here() -> MatchConfig:
 
 static func good_rules(all: Array[int]) -> bool:
 	return all.size() == rule_count() and sliders().good(all.slice(PLAIN_RULES)) and all[0] < PLAYERS.size() and all[1] >= 0 and all[1] <= RuleSlider.MOST and all[2] < 2 and all[3] < 2 \
-		and all[4] >= SHORTEST and all[4] <= LONGEST and all[5] < 2 and all[6] < LATE_NAMES.size() and all.min() >= 0
+		and all[4] >= SHORTEST and all[4] <= LONGEST and all[5] < 2 and all[6] < LATE_NAMES.size() and all[7] < 2 and all[8] <= RuleSlider.MOST and all.min() >= 0
 
 
 static func config_for(period_minutes: int, all: Array[int]) -> MatchConfig:
@@ -455,6 +472,8 @@ static func config_for(period_minutes: int, all: Array[int]) -> MatchConfig:
 	made.penalty_seconds = all[4]
 	made.glass_penalty = all[5] == 1
 	made.late_hits = all[6] as MatchConfig.LateHits
+	made.powerups = all[7] == 1
+	made.chaos = all[8] / float(RuleSlider.MOST)
 	return made
 
 
@@ -561,6 +580,15 @@ func _follow_presets() -> void:
 			late_hits = preset(i).late_hits
 
 
+## Until version 0.38 there were no powerups and nothing goofy. A mix of his own gets what Normal has.
+func _follow_goofy() -> void:
+	for i: int in PRESETS.size():
+		var one: RulePreset = preset(i)
+		if one.refs == refs and one.picks == picks and one.glass_penalty == glass_penalty and one.late_hits == late_hits:
+			powerups = one.powerups
+			chaos = one.chaos
+
+
 func _read_sliders(file: ConfigFile) -> void:
 	# Until version 0.27 each slider had three or four named positions.
 	var old: bool = file.has_section("sliders")
@@ -570,9 +598,12 @@ func _read_sliders(file: ConfigFile) -> void:
 	sitting_time = clampi(_whole(file, "rules", "sitting_time", sitting_time), SHORTEST, LONGEST)
 	glass_penalty = _yes(file, "rules", "glass_penalty", glass_penalty)
 	late_hits = clampi(_whole(file, "rules", "late_hits", late_hits), 0, LATE_NAMES.size() - 1)
+	powerups = _yes(file, "rules", "powerups", powerups)
+	chaos = clampi(_whole(file, "rules", "chaos", chaos), 0, RuleSlider.MOST)
 	custom.clear()
 	var mix: Array[int] = [_place(file, mixed, "refs", refs, old), int(_yes(file, mixed, "glass_penalty", glass_penalty)),
-		clampi(_whole(file, mixed, "late_hits", late_hits), 0, LATE_NAMES.size() - 1)]
+		clampi(_whole(file, mixed, "late_hits", late_hits), 0, LATE_NAMES.size() - 1),
+		int(_yes(file, mixed, "powerups", powerups)), clampi(_whole(file, mixed, "chaos", chaos), 0, RuleSlider.MOST)]
 	for i: int in picks.size():
 		var key: String = sliders().all[i].key
 		picks[i] = _place(file, from, key, picks[i], old)
@@ -583,6 +614,8 @@ func _read_sliders(file: ConfigFile) -> void:
 		_follow_arcade()
 	if not file.has_section_key("rules", "late_hits"):
 		_follow_presets()
+	if not file.has_section_key("rules", "chaos"):
+		_follow_goofy()
 
 
 func _read_saved(file: ConfigFile) -> void:
@@ -606,7 +639,7 @@ func _read_saved(file: ConfigFile) -> void:
 
 ## By name, so a preset outlives new sliders and rules.
 static func _rule_names() -> Array[String]:
-	var names: Array[String] = ["players", "refs", "offside", "icing", "sitting_time", "glass_penalty", "late_hits"]
+	var names: Array[String] = ["players", "refs", "offside", "icing", "sitting_time", "glass_penalty", "late_hits", "powerups", "chaos"]
 	for slider: RuleSlider in sliders().all:
 		names.append("slider_" + slider.key)
 	return names
@@ -669,14 +702,18 @@ func write() -> void:
 	for i: int in picks.size():
 		file.set_value("levels", sliders().all[i].key, picks[i])
 		if not custom.is_empty():
-			file.set_value("own_levels", sliders().all[i].key, custom[i + 3])
+			file.set_value("own_levels", sliders().all[i].key, custom[i + PLAIN_MIX])
 	if not custom.is_empty():
 		file.set_value("own_levels", "refs", custom[0])
 		file.set_value("own_levels", "glass_penalty", custom[1] == 1)
 		file.set_value("own_levels", "late_hits", custom[2])
+		file.set_value("own_levels", "powerups", custom[3] == 1)
+		file.set_value("own_levels", "chaos", custom[4])
 	file.set_value("rules", "sitting_time", sitting_time)
 	file.set_value("rules", "glass_penalty", glass_penalty)
 	file.set_value("rules", "late_hits", late_hits)
+	file.set_value("rules", "powerups", powerups)
+	file.set_value("rules", "chaos", chaos)
 	put_presets(file)
 	for i: int in PLAYERS.size():
 		file.set_value("rules", "offside_%d" % PLAYERS[i], offside[i])

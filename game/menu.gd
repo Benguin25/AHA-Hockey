@@ -851,6 +851,13 @@ func _game_sections(from: GameSettings, extra: Array[SettingsPage.Row], with_pla
 		func() -> int: return int(from.glass_penalty), kept.call(func(to: int) -> void: from.set_glass_penalty(to == 1)), int(usual.glass_penalty), on_off))
 	parts[&"rules"].append(SettingsPage.Row.choice("Late hits", "hits", "You can still hit people for a few seconds after the whistle. This is what the referee thinks of it.",
 		func() -> int: return from.late_hits, kept.call(from.set_late_hits), usual.late_hits, GameSettings.LATE_NAMES))
+	parts[&"goofy"] = [
+		SettingsPage.Row.choice("Powerups", "hits", "Hits, goals, saves and dekes earn one. A button uses it.",
+			func() -> int: return int(from.powerups), kept.call(func(to: int) -> void: from.set_powerups(to == 1)), int(usual.powerups), on_off),
+		SettingsPage.Row.slider("Chaos", "crowd", "How much goofy stuff goes on between the whistles.",
+			func() -> int: return from.chaos, kept.call(from.set_chaos), usual.chaos, 0, RuleSlider.MOST, GameSettings.STEP, GameSettings.refs_shown)]
+	for row: SettingsPage.Row in parts[&"goofy"]:
+		row.usable = is_match
 	var all: Array[RuleSlider] = GameSettings.sliders().all
 	for i: int in all.size():
 		parts[all[i].section].append(SettingsPage.Row.slider(all[i].words, all[i].picture, all[i].help, func() -> int: return from.picks[i],
@@ -860,7 +867,7 @@ func _game_sections(from: GameSettings, extra: Array[SettingsPage.Row], with_pla
 		row.usable = is_match
 	var made: Array[SettingsPage.Section] = []
 	var names: Dictionary[StringName, String] = {&"game": "Game", &"rules": "Rules & penalties", &"hits": "Hits & injuries", &"skating": "Skating",
-		&"puck": "Puck & passing", &"shooting": "Shooting", &"goalies": "Goalies"}
+		&"puck": "Puck & passing", &"shooting": "Shooting", &"goalies": "Goalies", &"goofy": "Goofy stuff"}
 	for part: StringName in names:
 		var rows: Array[SettingsPage.Row] = []
 		rows.assign(parts[part])

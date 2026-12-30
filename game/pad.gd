@@ -27,6 +27,7 @@ const BUTTONS: Dictionary[StringName, int] = {
 	&"one_hand": JOY_BUTTON_B,
 	&"call_puck": JOY_BUTTON_X,
 	&"protect": JOY_BUTTON_Y,
+	&"power": JOY_BUTTON_RIGHT_STICK,
 	&"celly_1": JOY_BUTTON_DPAD_LEFT,
 	&"celly_2": JOY_BUTTON_DPAD_UP,
 	&"celly_3": JOY_BUTTON_DPAD_DOWN,

@@ -243,3 +243,7 @@ func _let_it_snow() -> void:
 	snow.position.y = 12.0
 	snow.visibility_aabb = AABB(Vector3(-40, -14, -60), Vector3(80, 16, 120))
 	add_child(snow)
+
+
+func let_loose(_chaos: float) -> void:
+	pass

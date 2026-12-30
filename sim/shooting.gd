@@ -17,7 +17,7 @@ static func kind_of(s: SkaterState, t: SimTuning) -> String:
 
 
 static func release(s: SkaterState, from: Vector3, aim: Vector3, kind: String, pressure: float, t: SimTuning,
-		rng: RandomNumberGenerator, assist: bool = false) -> Vector3:
+		rng: RandomNumberGenerator, assist: bool = false, boost: float = 1.0) -> Vector3:
 	var flat := Vector2(aim.x - from.x, aim.z - from.z)
 	if flat.length() < 0.5:
 		flat = s.facing_dir()
@@ -38,6 +38,9 @@ static func release(s: SkaterState, from: Vector3, aim: Vector3, kind: String, p
 		var drive: float = clampf(s.vel.dot(flat.normalized()) / t.cruise_speed, 0.0, 1.0)
 		speed = lerpf(t.wrist_speed_min, t.wrist_speed_max, drive)
 		error = t.wrist_error
+	if boost > 1.0:
+		# However he shot it.
+		speed = maxf(speed, t.slap_speed_max) * boost
 	error += t.moving_error * pace + t.twisted_error * twist + t.pressure_error * pressure
 	speed *= 1.0 - t.twisted_power_loss * twist
 	var edge: float = Skills.edge(s.skills, Skills.Skater.SHOOTING, t)

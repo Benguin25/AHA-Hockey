@@ -575,6 +575,59 @@ extends Resource
 @export_range(0, 0.9, 0.01) var skill_steal: float
 @export_range(0, 0.6, 0.01) var skill_goalie: float
 
+@export_group("Powerups")
+## What fills a team's meter. 1 is a full one.
+@export_range(0, 1, 0.01) var power_hit: float
+@export_range(0, 1, 0.01) var power_knock_down: float
+@export_range(0, 1, 0.01) var power_big_hit: float
+@export_range(0, 1, 0.01) var power_goal: float
+@export_range(0, 1, 0.01) var power_save: float
+@export_range(0, 1, 0.01) var power_deke: float
+## Seconds each one lasts. The shot waits this long to be taken.
+@export_range(1, 60, 0.5) var power_shot_time: float
+@export_range(1, 60, 0.5) var power_speed_time: float
+@export_range(1, 60, 0.5) var power_invincible_time: float
+@export_range(1, 60, 0.5) var power_giant_time: float
+@export_range(1, 60, 0.5) var power_tiny_time: float
+## Times the hardest slap shot, and times his usual speed.
+@export_range(1, 2, 0.05) var power_shot: float
+@export_range(1, 2, 0.05) var power_speed: float
+## Times his own size, how hard he hits, and times the goalie's own size.
+@export_range(1, 2.5, 0.05) var power_giant_size: float
+@export_range(1, 3, 0.05) var power_hit_force: float
+## Seconds it takes him to grow, and to shrink again.
+@export_range(0.1, 2, 0.05) var power_grow_time: float
+@export_range(0.2, 1, 0.05) var power_tiny_size: float
+## How near an opponent has to be for a deke to count, and for the computer to use one
+## against him. How near the net it saves the others for.
+@export_range(1, 10, 0.5) var power_foe_distance: float
+@export_range(3, 30, 0.5) var power_net_distance: float
+
+@export_group("Goofy stuff")
+## How likely each one is with the Chaos slider all the way up: one that needs no reason, at a
+## stop, and so many stops of rest after it.
+@export_range(0, 1, 0.01) var goofy_chance: float
+@export_range(0, 10, 1) var goofy_rest: int
+## An ambulance for a man who is hurt, and it drives over him first.
+@export_range(0, 1, 0.01) var goofy_ambulance: float
+@export_range(0, 1, 0.01) var goofy_run_over: float
+## A fire truck for a man with this many goals.
+@export_range(0, 1, 0.01) var goofy_fire_truck: float
+@export_range(1, 5, 1) var goofy_hot_goals: int
+## He takes his stick to the referee, or the stands throw their trash at him.
+@export_range(0, 1, 0.01) var goofy_beating: float
+@export_range(0, 1, 0.01) var goofy_trash: float
+## The biggest hits knock a man right out of his skates.
+@export_range(0, 1, 0.01) var goofy_skates: float
+## Seconds of the stop they take.
+@export_range(1, 15, 0.5) var goofy_time: float
+@export_range(1, 15, 0.5) var goofy_ambulance_time: float
+@export_range(1, 15, 0.5) var goofy_hats_time: float
+@export_range(1, 20, 0.5) var goofy_fan_time: float
+## How near a skater has to come to a fan on the ice, and how fast, to run him over.
+@export_range(0.3, 3, 0.05) var goofy_fan_reach: float
+@export_range(0, 10, 0.1) var goofy_fan_speed: float
+
 @export_group("Sliders")
 ## Only there for the sliders: how good every goalie is, 1 as his level says, and how
 ## far the computer's shooters miss.

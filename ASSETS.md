@@ -21,12 +21,13 @@ Every outside asset goes here before it is used: source link, licence, date.
 | Menu tick (`move.wav`) | Kenney Interface Sounds, https://kenney.nl/assets/interface-sounds, taken from https://github.com/Calinou/kenney-interface-sounds | CC0 1.0 | 2026-12-27 | Yes, `assets/audio/move.wav` |
 | Songs Exhilarate, Neolith, Hot Rock, Voltaic, Furious Freak, Metalmania, Pump, Rock Hybrid, Blown Away, Cool Rock, Kick Shock, by Kevin MacLeod | https://incompetech.com | CC BY 4.0, http://creativecommons.org/licenses/by/4.0/. Commercial use is fine. **He must be credited:** Settings > Credits in the game does it, so keep that page | 2026-12-27 | Yes, `assets/music/`, made equally loud by `tools/cut_sounds.py` |
 | Songs Airplane Mode, Omaha, Swansong, Nincompoop, by Josh Woodward (https://www.joshwoodward.com/) | https://freemusicarchive.org/music/Josh_Woodward/The_Beautiful_Machine/JoshWoodward-TBM-11-AirplaneMode/, https://freemusicarchive.org/music/Josh_Woodward/Dirty_Wings/JoshWoodward-DW-09-Omaha/, https://freemusicarchive.org/music/Josh_Woodward/Breadcrumbs/JoshWoodward-Breadcrumbs-01-Swansong/, https://freemusicarchive.org/music/Josh_Woodward/Dirty_Wings/JoshWoodward-DW-12-Nincompoop/ | In that order: CC BY 4.0, CC BY 3.0 US, CC BY 3.0, CC BY 3.0 US. Commercial use is fine. **He must be credited**, on the same Credits page | 2026-12-27 | Yes, `assets/music/`, made equally loud |
+| The arena announcer's voice (`assets/audio/pa/`): Kokoro-82M v1.0, voices am_michael, am_fenrir and bm_george | https://huggingface.co/hexgrad/Kokoro-82M, taken as ONNX from https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX | Apache 2.0 for the model and its voices, stated on both pages. Commercial use is fine. Trained only on permissive or public domain audio | 2026-12-30 | Only the lines we made with it, `tools/make_announcer.py`. The model stays in `.tools/voice/` |
 
 ## Made for this game
 
 | Asset | Made by |
 |---|---|
-| Glass, net, pads, glove, puck drop, buzzer, countdown beep, end horn, the bell after a knockout, clapping, falling gear and replay sweep in `assets/audio/`, and the low thump under hits and shots | `tools/make_sounds.py` (pure maths, no samples) |
+| Glass, net, pads, glove, puck drop, buzzer, countdown beep, end horn, the bell after a knockout, clapping, falling gear, replay sweep, powerup sounds, siren, reversing beep, engine, hose, shirt cannon and splats in `assets/audio/`, and the low thump under hits and shots | `tools/make_sounds.py` (pure maths, no samples) |
 | Hockey gear, sticks and goalie gear in `assets/models/` | `tools/models/skater.py`, `goalie.py`, `stick.py` |
 | Player faces in `assets/textures/faces/` (made-up men) and the shapes of their heads | `tools/models/faces.py`, on the MakeHuman base above |
 | Jersey creases and weave (`cloth.png`, `knit.png`) | `tools/models/cloth.py` |
@@ -34,6 +35,7 @@ Every outside asset goes here before it is used: source link, licence, date.
 | Ice wear, board and ice ads, ribbon messages and the AHA logo in `assets/textures/` | `tools/make_textures.py` |
 | Country crests, rinks, patterns, jerseys and horns (`nation_*`) | Drawn and made in code: `tools/make_nations.py`, `tools/make_crests.py`, `tools/make_horns.py`. Jokes of our own, no federation logos |
 | The crowd booing (`assets/audio/boo.wav`) | `tools/make_sounds.py` (pure maths, no samples) |
+| Ambulance, fire truck, Zamboni, mascot heads, hats, hot dogs, trash, fan signs and loose skates | Built in code: `game/truck.gd`, `mascot.gd`, `litter.gd`, `crowd_signs.gd`, `loose_skates.gd` |
 | Team crests | Drawn in code (`tools/make_crests.py`). The team and player names are jokes on real ones, the logos are our own cartoons and copy nothing from a real team. The sponsors are made up |
 | Special jerseys | Drawn in code by `game/shaders/kit.gdshader` |
 | Skills in `data/teams/` | Our own sums (`tools/rate_league.py`) on statistics from the NHL's public web pages (api-web.nhle.com), read 2026-12-27, for skating speed, checking and stealing (`tools/measured.json`), and by `tools/rate_careers.py` on the career numbers (games, goals, assists, save percentage) in English Wikipedia's articles, found through Wikidata, read 2026-12-27. Only the numbers were used, which are facts; the articles' text is CC BY-SA 4.0 and none of it is in the game. No names, pictures or tables from either are in the game. The lower half of each roster comes from `tools/fill_rosters.py` and the Wikipedia row above |

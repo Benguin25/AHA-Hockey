@@ -63,6 +63,14 @@ func build(team: int) -> void:
 	_stick.material_override = Materials.painted(0.45)
 
 
+## How quickly he shrinks and grows, in times his own size a second.
+const GROWS: float = 2.5
+## How small a tiny goalie is.
+var tiny: float = 1.0
+var _size: float = 1.0
+var _size_goal: float = 1.0
+
+
 ## Call once per tick, so drawing can blend between ticks.
 func remember(g: GoalieState) -> void:
 	_before = _now
@@ -77,6 +85,7 @@ func remember(g: GoalieState) -> void:
 	_spot = g.pos
 	_end = g.end
 	_knocked = g.knocked_left
+	_size_goal = tiny if g.tiny_left > 0.0 else 1.0
 	_skates = g.out != GoalieState.Out.IN
 	visible = g.out != GoalieState.Out.OUT
 	_wind = clampf(g.pass_charge * 3.0, 0.0, 1.0)
@@ -143,7 +152,8 @@ func show_state(blend: float, puck: Vector3, dt: float) -> void:
 	var drop: float = maxf(lerpf(_drops.x, _drops.y, blend), _cover)
 	# Everything below is in his own space: -z towards the puck.
 	var middle: Vector3 = (at[2] + at[3]) * 0.5
-	transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(middle.x, 0, middle.z))
+	_size = move_toward(_size, _size_goal, dt * GROWS)
+	transform = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * _size), Vector3(middle.x, 0, middle.z))
 	var here: Transform3D = transform.affine_inverse()
 	var moved: Vector3 = basis.inverse() * (position - _last) / maxf(dt, 0.001)
 	if moved.length() > 15.0:

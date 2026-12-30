@@ -91,6 +91,34 @@ func build_bare(kit: TeamData, man: int, looks: int) -> void:
 	wear_helmet(false)
 
 
+## Any captured movement, over and over or once, if it is on this PC.
+func enact(title: String, loop: bool = true, speed: float = 1.0) -> void:
+	var cut: ClipPlayer.Cut = ClipPlayer.take(title, 0.0, 0.0, speed, ClipPlayer.Stick.POSE, loop)
+	if cut != null:
+		_run([cut])
+
+
+## Flat on his back from a blow in the face, and he stays there.
+func topple() -> void:
+	var falls: ClipPlayer.Cut = ClipPlayer.take("flying_back_death", 0.05, 1.20, 1.1, ClipPlayer.Stick.POSE)
+	var hurts: ClipPlayer.Cut = ClipPlayer.take("writhing_in_pain", 0.0, 0.0, 0.8, ClipPlayer.Stick.POSE, true)
+	if falls == null or hurts == null:
+		flatten(Vector2.from_angle(PI * 0.5), -PI * 0.5, 2.0, 1)
+		return
+	hurts.turn = ClipPlayer.lies(hurts.move, 0.0) - ClipPlayer.lies(falls.move, falls.to)
+	_run([falls, hurts])
+	_soften(0.10)
+
+
+func rest_clips() -> void:
+	_clips.stop()
+
+
+## Where his head is, in the world.
+func head_place() -> Transform3D:
+	return global_transform * Transform3D(_rig.pose_of(&"head"), _rig.place_of(&"head"))
+
+
 func wear_helmet(on: bool) -> void:
 	_rig.wear_helmet(on)
 

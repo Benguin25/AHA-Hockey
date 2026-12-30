@@ -15,6 +15,9 @@ const WHISTLES: Dictionary[String, String] = {"offside": "OFFSIDE", "icing": "IC
 	"over_glass": "OVER THE GLASS", "over_bench": "INTO THE BENCH"}
 ## From one plate to the one above it.
 const PLATE_STEP: float = 92.0
+const POWER_WIDE: float = 320.0
+## In the order of Powers.Kind.
+const POWER_WORDS: Array[String] = ["", "MEGA SLAP SHOT", "SUPER SPEED", "INVINCIBLE", "GIANT", "TINY GOALIE"]
 ## How big the plates are with three or four people here.
 const CROWD_PLATE: float = 0.75
 const DRAW_WIDE: float = 760.0
@@ -53,6 +56,15 @@ class Marker:
 		if charge > 0.02:
 			draw_rect(Rect2(-42, -46, 84, 12), Color(0.01, 0.02, 0.05, 0.85))
 			draw_rect(Rect2(-39, -43, 78 * charge, 6), UiKit.GOLD.lerp(Color(1.0, 0.25, 0.12), charge))
+
+
+## A team's powerup: how full it is, or what it is.
+class PowerBar:
+	extends RefCounted
+	var box: Control
+	var fill: Panel
+	var full: Panel
+	var name: Label
 
 
 ## The name and stamina of somebody else at this PC, in a corner, and the mark over his head.
@@ -198,6 +210,7 @@ var _fight_bars: Array[Panel] = []
 var _fight_text: Label
 var _fight_time: Panel
 var _fight_shown: String = ""
+var _powers: Array[PowerBar] = []
 var _tries_shown: int = -1
 
 
@@ -631,6 +644,7 @@ func show_state(s: SkaterState, sim: MatchSim, stats: MatchStats, over_head: Vec
 	_marker.queue_redraw()
 	if not refs:
 		_show_hold(sim, s)
+		_show_power(sim)
 	if refs:
 		show_ref(sim.whistle, dt)
 		return
@@ -1143,6 +1157,41 @@ func _build_plate() -> void:
 	_plate_name = UiKit.placed(_plate, "", 40, Rect2(94, 0, 220, 56), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
 	UiKit.plate(_plate, Rect2(-12, 60, 300, 16), UiKit.DARK)
 	_stamina = UiKit.plate(_plate, Rect2(-7, 64, 290, 8), UiKit.ICE)
+	_powers = [_build_power(), _build_power()]
+
+
+## How far a team's powerup is, and which one it is once it is there.
+func _build_power() -> PowerBar:
+	var bar := PowerBar.new()
+	bar.box = _group(Vector2.ZERO)
+	UiKit.plate(bar.box, Rect2(0, 0, POWER_WIDE, 18), UiKit.DARK)
+	bar.fill = UiKit.plate(bar.box, Rect2(4, 4, POWER_WIDE - 8, 10), UiKit.GOLD)
+	bar.full = UiKit.plate(bar.box, Rect2(0, -40, POWER_WIDE, 58), UiKit.GOLD)
+	bar.name = UiKit.placed(bar.box, "", 38, Rect2(10, -40, POWER_WIDE - 20, 58), UiKit.INK, UiKit.HEAVY)
+	bar.box.visible = false
+	return bar
+
+
+## Yours above your name. Against somebody on this screen, his in the other corner.
+func _show_power(sim: MatchSim) -> void:
+	for team: int in 2:
+		var bar: PowerBar = _powers[team]
+		bar.box.visible = sim.powers != null and (team == 0 or _is_versus()) and _plate.visible and not _banner.visible
+		if not bar.box.visible:
+			continue
+		var above: float = 26.0 + (_all_of(team).size() - 1) / (1 if _is_versus() else 2) * PLATE_STEP * (CROWD_PLATE if _locals.size() > 2 else 1.0) if _is_shared() else 26.0
+		bar.box.position = Vector2(40.0 if team == 0 else _middle() * 2.0 - 40.0 - POWER_WIDE, _plate.position.y - above)
+		var kind: int = sim.powers.ready[team]
+		bar.full.visible = kind != Powers.Kind.NONE
+		bar.name.visible = bar.full.visible
+		bar.fill.size.x = maxf((POWER_WIDE - 8.0) * sim.powers.meter[team], 1.0)
+		if kind == Powers.Kind.NONE:
+			continue
+		(bar.full.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = PowerGlow.COLOURS[kind].lerp(Color.WHITE, 0.25 + 0.2 * sin(Time.get_ticks_msec() * 0.008))
+		var words: String = _for(maxi(_first_of(team), 0), "{power}  " + POWER_WORDS[kind])
+		if words != bar.name.text:
+			bar.name.text = words
+			_fit(bar.name, POWER_WIDE - 20.0, 38)
 
 
 ## A small number in his colour at the inner end of a plate, so everybody finds his own.

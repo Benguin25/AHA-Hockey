@@ -55,6 +55,10 @@ enum Mode { GAME, DUEL, SHOOTOUT }
 @export var glass_penalty: bool
 ## Hitting somebody after the whistle: never a penalty, only a really big hit, or always.
 @export var late_hits: LateHits = LateHits.HUGE
+## Hits, goals, saves and dekes earn powerups: see Powers.
+@export var powerups: bool
+## How much goofy stuff goes on, 0 to 1: see Goofy.
+@export_range(0, 1, 0.05) var chaos: float
 ## Skaters each in overtime. 0 keeps everyone on.
 @export var overtime_skaters: int
 ## Shots each before sudden death. 0 leaves a tie a tie.

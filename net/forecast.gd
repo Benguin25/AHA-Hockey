@@ -75,6 +75,7 @@ func _carry_on(s: SkaterState) -> SkaterInput:
 	i.spin = s.spin_was_down
 	i.one_hand = s.one_hand_was_down
 	i.pull_goalie = s.pull_was_down
+	i.power = s.power_was_down
 	i.backward = s.backskating and not s.defending
 	i.protect = s.protecting
 	return i

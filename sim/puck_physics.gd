@@ -41,7 +41,7 @@ func move(p: PuckState, dt: float, tick: int, blockers: Array[SkaterState] = [],
 	var near_net: bool = absf(p.pos.z) + reach > _rink.goal_line_z() - SLACK
 	var bodies: Array[SkaterState] = []
 	for s: SkaterState in blockers:
-		if s.pos.distance_to(p.flat_pos()) < reach + _t.skater_radius + SLACK:
+		if s.pos.distance_to(p.flat_pos()) < reach + _t.skater_radius * Powers.size_of(s, _t) + SLACK:
 			bodies.append(s)
 	var close_goalies: Array[GoalieState] = []
 	for g: GoalieState in goalies:
@@ -140,7 +140,7 @@ func _hit_bodies(p: PuckState, blockers: Array[SkaterState], tick: int) -> void:
 		return
 	for s: SkaterState in blockers:
 		var away: Vector2 = p.flat_pos() - s.pos
-		var reach: float = _t.skater_radius + _t.puck_radius
+		var reach: float = _t.skater_radius * Powers.size_of(s, _t) + _t.puck_radius
 		var gap: float = away.length()
 		if gap >= reach or gap < 0.0001:
 			continue
