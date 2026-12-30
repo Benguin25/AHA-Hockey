@@ -260,7 +260,7 @@ Under PLAY and online there are also:
 
 **Three stars (Ben's ask):** after the best moment of the game the three skate out one by one, third first. The first star throws his stick into the crowd.
 
-**Opening:** every start of the game plays a slow-motion hit that ends in the logo, under 5 seconds. Any key or click skips it.
+**Opening:** every start of the game plays a slow-motion hit, seen from the front row: he flies over the glass and your head, the logo lands, and the fan beside you turns round with his hands on his head. Under 6 seconds. Any key or click skips it.
 
 **Later:** franchise, ranked, unlocks, commentary.
 

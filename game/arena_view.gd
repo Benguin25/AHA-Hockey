@@ -26,6 +26,8 @@ const STAIR := Color(0.33, 0.33, 0.34)
 const BENCH_ROWS: int = 3
 ## Share of the fans who get out of their seats when it gets loud.
 const STANDERS: float = 0.5
+## The body of each kind of fan, for the ones with joints.
+const BODIES: Array[String] = ["Man", "Man", "Big", "Woman", "Woman", "Man"]
 ## How much of the walls' colour the bare concrete takes on.
 const TINT: float = 0.45
 
@@ -69,6 +71,12 @@ var _fan_paint: ShaderMaterial
 var _stand_paint: ShaderMaterial
 ## People on their feet with their arms up, a man and a woman.
 var _standers: Array[Mesh] = []
+## Every group of fans: the MultiMesh, which body they have, if it is the ones on their feet,
+## and where each one sits and what dresses him.
+var _groups: Array = []
+## The frozen ones whose seats were taken by fans with joints: MultiMesh, number, place.
+var _moved: Array = []
+var _alive: Array[MovingFan] = []
 ## 0 quiet, 1 the roof comes off.
 var _home_noise: float = 0.0
 var _away_noise: float = 0.0
@@ -476,12 +484,12 @@ func _fill(block: Block, kinds: Array[Mesh], shares: PackedFloat32Array, chair: 
 					standing[1 if kind == 3 or kind == 4 else 0].append([spot3, dress])
 		_place(chair, chairs, cloth, false)
 		for i: int in kinds.size():
-			_place(kinds[i], fans[i], _fan_paint, true)
+			_place(kinds[i], fans[i], _fan_paint, true, BODIES[i])
 		for i: int in 2:
-			_place(_standers[i], standing[i], _stand_paint, true)
+			_place(_standers[i], standing[i], _stand_paint, true, ["Man", "Woman"][i], true)
 
 
-func _place(mesh: Mesh, spots: Array, paint: Material, dressed: bool) -> void:
+func _place(mesh: Mesh, spots: Array, paint: Material, dressed: bool, body: String = "", on_feet: bool = false) -> void:
 	if spots.is_empty():
 		return
 	var many := MultiMesh.new()
@@ -493,11 +501,45 @@ func _place(mesh: Mesh, spots: Array, paint: Material, dressed: bool) -> void:
 		many.set_instance_transform(i, (spots[i][0] if dressed else spots[i]) as Transform3D)
 		if dressed:
 			many.set_instance_custom_data(i, spots[i][1] as Color)
+	if dressed:
+		_groups.append([many, body, on_feet, spots])
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = many
 	node.material_override = paint
 	add_child(node)
 	_in_stands(node)
+
+
+## The fans this near to a spot get joints, so they can do things.
+func bring_to_life(at: Vector3, within: float) -> Array[MovingFan]:
+	var made: Array[MovingFan] = []
+	for group: Array in _groups:
+		var many: MultiMesh = group[0]
+		var spots: Array = group[3]
+		for i: int in spots.size():
+			var where: Transform3D = spots[i][0]
+			if where.origin.distance_to(at) > within:
+				continue
+			_moved.append([many, i, where])
+			many.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), where.origin))
+			if group[2]:
+				continue
+			var fan := MovingFan.new()
+			add_child(fan)
+			fan.build(group[1], spots[i][1] as Color, _fan_paint, where)
+			made.append(fan)
+	_alive.append_array(made)
+	return made
+
+
+## The frozen fans are back in their seats.
+func settle() -> void:
+	for one: Array in _moved:
+		(one[0] as MultiMesh).set_instance_transform(one[1], one[2])
+	_moved.clear()
+	for fan: MovingFan in _alive:
+		fan.queue_free()
+	_alive.clear()
 
 
 static func _seat_mesh(colour: Color) -> Mesh:

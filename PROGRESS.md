@@ -42,6 +42,7 @@
 - **The big overnight list after 0.32 (modes, lobby, replay room, settings, Be a Pro, knockouts):** version 0.35.0, protocol 33. See below. Waiting to be played.
 - **One code, friends and invites (Ben picked the mockups):** version 0.36.2, protocol 34. See below. Waiting to be played.
 - **Countries, tournament, playoff length, the Play screen, Be a Ref (answers and mockup A from the chat):** version 0.37.0, protocol 35. See below. Waiting to be played.
+- **New opening, over the glass (picked from filmed mockups):** version 0.37.1, protocol 35. See below. Waiting to be seen on a real PC.
 - **Steam or Epic:** Ben would probably sell it, but that is for later. The names and the numbers taken from real players would be a legal risk then. He said to leave both as they are for now. What it takes is in `STEAM.md`.
 - **Order from here:** Ben's feedback, the two-house test for 5.
 
@@ -61,9 +62,15 @@ Protocol 35, so everybody needs the new file.
 - **Checked:** all tests, 40 computer games (3.86 goals a team, 79.2% saves, 77.9% passes, puck never still over 1.6 s), a whole 4-person online tournament on one PC, a ref game with real key presses (`tools/ref_keys.tscn`), every menu with a controller. Nobody here can hear the boo.
 - **Known:** online the cup is won without the ceremony on the ice. Somebody who joins in the middle of a tournament with own teams only watches. Not tested between two houses.
 
-## New opening: three mockups, waiting for a pick
+## Version 0.37.1: new opening
 
-Asked for: about the same length, but different. `tools/opening_mocks.gd` has all three, none is in the game yet: 1 over the glass (seen from the front row), 2 into the bench (the camera skates along), 3 three hits in quick cuts. Film one with sound: `godot --path . --fixed-fps 30 --write-movie out.avi --windowed --resolution 960x540 res://tools/opening_film.tscn -- 1`. Once one is picked it goes into `game/opening.gd` and the mockup files go.
+Protocol 35, as before. Three ideas were filmed (over the glass, into the bench, three hits), then two versions of the first. Picked: over the glass, with fans who react.
+
+- **What happens:** you sit in the front row. A man is hit so hard that he clears the glass and flies over your head, the logo lands, and the fan in the toque beside you turns round with his hands on his head. Then it fades out. 5.4 seconds, it was 4.7. Any key skips it, as before.
+- **Boards:** they only had an inside, so from the stands you looked through them. `RinkView.outside` is the other side. It is only shown in the opening: in play it would hide the puck along the near boards.
+- **Fans with joints:** `game/moving_fan.gd`, model from `tools/models/fan_rig.py`. `ArenaView.bring_to_life` swaps the frozen fans near a spot for them, in the same clothes, and `settle` puts the frozen ones back. `tools/fan_look.tscn` shows every pose.
+- The seats right in front of the camera are empty, because a head covered the hit.
+- `tools/opening_film.tscn` films it with sound or makes a sheet of 16 pictures.
 
 ## Version 0.36.0: one code, friends and invites
 

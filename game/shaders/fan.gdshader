@@ -12,6 +12,10 @@ uniform float away_noise = 0.0;
 // True for the people drawn on their feet. Each of them has a twin in a seat,
 // and only one of the two is ever shown.
 uniform bool standing = false;
+// For somebody with joints of his own (MovingFan): the four numbers that dress him, and how
+// surprised he looks.
+uniform vec4 own = vec4(-1.0);
+uniform float shock = 0.0;
 
 // Whether the crowd wears the team's T-shirts, and in what order (RinkLook.Crowd).
 uniform int dressed = 0;
@@ -30,7 +34,7 @@ vec3 pick(float t, vec3 a, vec3 b, vec3 c, vec3 d) {
 }
 
 void vertex() {
-	who = INSTANCE_CUSTOM;
+	who = own.x >= 0.0 ? own : INSTANCE_CUSTOM;
 	vec3 seat = MODEL_MATRIX[3].xyz;
 	float along = abs(seat.x) / half_size.x > abs(seat.z) / half_size.y ? seat.z : seat.x;
 	float row = floor((seat.y + 0.1) / 0.4);
@@ -51,15 +55,19 @@ void vertex() {
 	float rate = 0.7 + who.x * 0.9;
 	float beat = TIME * rate + who.y * 40.0;
 	float sway = sin(beat) * 0.018 + sin(beat * 2.3 + who.z * 9.0) * 0.008;
-	VERTEX.x += sway * COLOR.g;
-	VERTEX.z += sin(beat * 0.6 + who.w * 20.0) * 0.022 * COLOR.g;
+	if (own.x < 0.0) {
+		VERTEX.x += sway * COLOR.g;
+		VERTEX.z += sin(beat * 0.6 + who.w * 20.0) * 0.022 * COLOR.g;
+	}
 	bool away = who.x >= 0.40 && who.x < 0.44;
 	float noise = min(away ? away_noise : home_noise, 1.0);
 	// The quick ones are up for a good save, the slow ones only for a goal.
 	float slow = mix(0.40, 0.95, fract(who.y * 7.0));
 	bool up = who.z >= 0.5 && noise > slow;
 	float jump = abs(sin(TIME * (5.5 + who.x * 3.0) + who.y * 20.0));
-	if (standing) {
+	if (own.x >= 0.0) {
+		up = standing;
+	} else if (standing) {
 		VERTEX.y *= mix(0.72, 1.0, smoothstep(slow, slow + 0.05, noise));
 		VERTEX.y += jump * 0.16 * smoothstep(0.55, 1.0, noise);
 		VERTEX.x += sin(TIME * 4.0 + who.y * 30.0) * 0.09 * smoothstep(1.2, 1.9, body.y);
@@ -90,9 +98,9 @@ vec3 face(vec3 skin, vec3 hair, vec2 p, float back, float woman) {
 	vec2 side = vec2(abs(p.x), p.y);
 	vec3 c = skin;
 	c *= 1.0 - 0.35 * blob(side, vec2(0.032, 0.004), vec2(0.021, 0.013)) * front;
-	c = mix(c, vec3(0.62, 0.60, 0.57), blob(side, vec2(0.032, 0.0), vec2(0.0125, 0.0052)) * front);
+	c = mix(c, vec3(0.62, 0.60, 0.57), blob(side, vec2(0.032, 0.0), vec2(0.0125, 0.0052 + 0.0075 * shock)) * front);
 	c = mix(c, vec3(0.03, 0.022, 0.018), blob(side, vec2(0.032, 0.0), vec2(0.0058, 0.0060)) * front);
-	c = mix(c, hair * 0.6, 0.8 * blob(side, vec2(0.033, 0.0205 - 0.10 * abs(side.x - 0.033)), vec2(0.019, 0.0042 - 0.0012 * woman)) * front);
+	c = mix(c, hair * 0.6, 0.8 * blob(side, vec2(0.033, 0.0205 + 0.013 * shock - 0.10 * abs(side.x - 0.033)), vec2(0.019, 0.0042 - 0.0012 * woman)) * front);
 	c *= 1.0 - 0.28 * blob(side, vec2(0.009, -0.046), vec2(0.010, 0.006)) * front;
 	c *= 1.0 + 0.10 * blob(p, vec2(0.0, -0.022), vec2(0.007, 0.024)) * front;
 	c = mix(c, c * vec3(1.18, 0.86, 0.84), 0.6 * blob(side, vec2(0.043, -0.040), vec2(0.020, 0.016)) * front);
@@ -102,8 +110,9 @@ vec3 face(vec3 skin, vec3 hair, vec2 p, float back, float woman) {
 		c = mix(c, hair * 0.8, beard * (fract(who.w * 53.0) > 0.5 ? 0.80 : 0.35));
 	}
 	vec3 lips = skin * mix(vec3(0.80, 0.52, 0.50), vec3(0.95, 0.36, 0.36), woman);
-	c = mix(c, lips, blob(p, vec2(0.0, -0.0715), vec2(0.024, 0.0075)) * front);
-	c *= 1.0 - 0.55 * blob(p, vec2(0.0, -0.0705), vec2(0.022, 0.0016)) * front;
+	c = mix(c, lips, blob(p, vec2(0.0, -0.0715 - 0.006 * shock), vec2(0.024 - 0.003 * shock, 0.0075 + 0.019 * shock)) * front);
+	c = mix(c, vec3(0.035, 0.008, 0.01), blob(p, vec2(0.0, -0.0775), vec2(0.0165, 0.0185)) * front * smoothstep(0.1, 0.5, shock));
+	c *= 1.0 - 0.55 * (1.0 - shock) * blob(p, vec2(0.0, -0.0705), vec2(0.022, 0.0016)) * front;
 	return c;
 }
 

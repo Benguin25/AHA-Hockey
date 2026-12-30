@@ -9,6 +9,9 @@ const BOARD_THICKNESS: float = 0.2
 var marks: IceMarks
 var snow: BoardSnow
 var _ice_paint: ShaderMaterial
+## The side of the boards that faces the stands. Only shown when somebody looks from there:
+## in play it would hide the puck along the near boards.
+var outside: MeshInstance3D
 
 
 func build(rink: RinkSpec, home: TeamData) -> void:
@@ -95,6 +98,16 @@ func _build_boards(rink: RinkSpec, home: TeamData) -> void:
 	paint.set_shader_parameter("crest", home.crest)
 	# The lamps stand outside the boards, so these would only throw a stray line.
 	Materials.add(self, tool.commit(), paint).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var back := SurfaceTool.new()
+	back.begin(Mesh.PRIMITIVE_TRIANGLES)
+	strip(back, loop, BOARD_THICKNESS, rink, 0.0, top + 0.02, 0.0, top)
+	back.generate_normals()
+	var plain: StandardMaterial3D = Materials.flat(Color(look.boards * 0.55, 1.0), 0.7)
+	plain.cull_mode = BaseMaterial3D.CULL_DISABLED
+	outside = Materials.add(self, back.commit(), plain)
+	outside.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	outside.visible = false
 
 	# The ledge on top, rounded over on the ice side.
 	var ledge := SurfaceTool.new()

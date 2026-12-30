@@ -397,7 +397,7 @@ func play_opening() -> void:
 	menu.visible = false
 	opening = Opening.new()
 	add_child(opening)
-	opening.build(sim)
+	opening.build(self)
 	opening.finished.connect(_end_opening)
 	# He would stand right in the picture.
 	officials.visible = false
@@ -406,6 +406,7 @@ func play_opening() -> void:
 
 
 func _end_opening() -> void:
+	opening.clear_up()
 	opening.queue_free()
 	opening = null
 	effects.set_speed(1.0)
