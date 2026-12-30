@@ -61,6 +61,10 @@ Protocol 35, so everybody needs the new file.
 - **Checked:** all tests, 40 computer games (3.86 goals a team, 79.2% saves, 77.9% passes, puck never still over 1.6 s), a whole 4-person online tournament on one PC, a ref game with real key presses (`tools/ref_keys.tscn`), every menu with a controller. Nobody here can hear the boo.
 - **Known:** online the cup is won without the ceremony on the ice. Somebody who joins in the middle of a tournament with own teams only watches. Not tested between two houses.
 
+## New opening: three mockups, waiting for a pick
+
+Asked for: about the same length, but different. `tools/opening_mocks.gd` has all three, none is in the game yet: 1 over the glass (seen from the front row), 2 into the bench (the camera skates along), 3 three hits in quick cuts. Film one with sound: `godot --path . --fixed-fps 30 --write-movie out.avi --windowed --resolution 960x540 res://tools/opening_film.tscn -- 1`. Once one is picked it goes into `game/opening.gd` and the mockup files go.
+
 ## Version 0.36.0: one code, friends and invites
 
 Ben picked this from mockups. Protocol 34, so everybody needs the new file. Codes from before do not work any more.
