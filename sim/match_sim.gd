@@ -49,6 +49,8 @@ var faceoff_timer: float = 0.0
 ## Team whose goalie is holding the puck, or -1. During play he can still pass it.
 var held_by: int = -1
 var ref := Referee.new()
+## A person who makes the calls instead. Null nearly always.
+var whistle: Whistle = null
 ## Someone is alone against the goalie. Null the rest of the time.
 var solo: Solo = null
 var shootout: Shootout = null
@@ -207,13 +209,18 @@ static func attack_dir(team: int) -> float:
 
 
 ## One input per skater. An empty slot is played by the AI, and so are the extra men if they are left out.
-func tick(given: Array[SkaterInput]) -> void:
+func tick(given: Array[SkaterInput], calls: RefInput = null) -> void:
 	if given.size() == skaters.size() - extras.size():
 		given = given.duplicate()
 		given.resize(skaters.size())
 	assert(given.size() == skaters.size())
 	events.clear()
 	tick_count += 1
+	if whistle != null:
+		if calls == null:
+			calls = RefInput.new()
+		if whistle.begin(self, calls):
+			return
 	played.clear()
 	for input: SkaterInput in given:
 		played.append(input != null)
@@ -229,6 +236,8 @@ func tick(given: Array[SkaterInput]) -> void:
 				inputs[s.id] = SkaterInput.new()
 	GoaliePull.listen(self, inputs)
 	GoaliePull.steer(self, inputs)
+	if whistle != null:
+		whistle.steer(self, inputs)
 	var cheering: bool = Celly.is_on(self)
 	if cheering:
 		Celly.steer(self, inputs)
@@ -268,6 +277,8 @@ func tick(given: Array[SkaterInput]) -> void:
 			fight.step(self, inputs)
 		Phase.FACEOFF:
 			_hold_faceoff(inputs)
+	if whistle != null:
+		whistle.step(self, calls)
 
 	for s: SkaterState in skaters:
 		s.shoot_was_down = inputs[s.id].shoot

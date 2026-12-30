@@ -91,6 +91,19 @@ const CELLY := &"celly"
 ## Now the whole team, round the scorer. Power is Celly.Together.
 const TOGETHER := &"together"
 
+## A person is the referee. He has to say what it was: detail is "penalty", "offside" or "icing"
+## when he is asked about one play, and empty when he blew it himself.
+const REF_ASK := &"ref_ask"
+## Whether he was right, and what it was. Skater did it to other, if there was anybody.
+const REF_RIGHT := &"ref_right"
+const REF_WRONG := &"ref_wrong"
+const REF_MISSED := &"ref_missed"
+## He called offside or icing. A penalty is PENALTY as always.
+const REF_CALL := &"ref_call"
+## Somebody yells at him, and somebody knocked him over: "hit" or "shove".
+const REF_YELL := &"ref_yell"
+const REF_DOWN := &"ref_down"
+
 var type: StringName
 var tick: int
 var pos: Vector3

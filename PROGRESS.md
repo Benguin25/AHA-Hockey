@@ -41,8 +41,25 @@
 - **Controller colours in the middle of team select, hits always right stick up (Ben's asks):** version 0.32.1, protocol 27. See below. Waiting for Ben to play it.
 - **The big overnight list after 0.32 (modes, lobby, replay room, settings, Be a Pro, knockouts):** version 0.35.0, protocol 33. See below. Waiting to be played.
 - **One code, friends and invites (Ben picked the mockups):** version 0.36.2, protocol 34. See below. Waiting to be played.
+- **Countries, tournament, playoff length, the Play screen, Be a Ref (answers and mockup A from the chat):** version 0.37.0, protocol 35. See below. Waiting to be played.
 - **Steam or Epic:** Ben would probably sell it, but that is for later. The names and the numbers taken from real players would be a legal risk then. He said to leave both as they are for now. What it takes is in `STEAM.md`.
 - **Order from here:** Ben's feedback, the two-house test for 5.
+
+## Version 0.37.0: countries, tournament, Play screen, Be a Ref
+
+Protocol 35, so everybody needs the new file.
+
+- **8 countries** with joke names, crests, rinks and horns: `data/teams/nation_*.tres`, written by `tools/make_nations.py`. The men are the league's joke players by the real player's country. Gaps are made-up men. Strong and weak like real life. L2/R2 (L on the keyboard) switches between AHA and International on the team screen, and the two can meet.
+- **Playoff length:** best of 1, 3, 5 or 7, with 4, 8 or 16 teams, in seasons and tournaments. A season can also be just the 8 countries.
+- **Tournament** (`Season` with no league games): clubs, countries or mixed. Alone, on one PC, or online.
+- **Online** (`net/night.gd`): a tournament on one team or everybody with his own, and a season on one team. With own teams, separate games run at the same time and whoever is done waits. Only the host's PC keeps it (`user://cup_online.cfg`, `season_online.cfg`).
+- **Be a Pro:** he has a country. With a good enough grade and enough games it calls him up between seasons (`call_*` in `tuning/pro.tres`).
+- **Play screen** (`game/play_page.gd`): picture tiles, with Solo, Same PC and Online on the one you are on. It took the place of the mode list.
+- **Be a Ref:** `sim/whistle.gd` (the calls and the grade), `game/ref_career.gd`, `game/ref_page.gd`, values in `tuning/ref.tres`. On the ice (skate, blow, say what it was) or judge plays (the game stops and asks). Penalties only, or offside and icing too. Players shout, the crowd boos, and you can be flattened. Career: beer league, house league, the minors, the AHA, playoffs, Cup Final. 70% or better is a good game, under 45% a bad one, 2 bad ones drop you, 4 strikes and you are fired. There are 4 times as many fouls as normal (`foul_factor`), or there would be nothing to call.
+- **Fixed on the way:** a friend still looking at the result could be sent the start of a game he is not in.
+- **Tools:** `tools/night_check.sh own|shared|season [people] [ping]` plays a whole online tournament or season with real copies of the game. `tools/ref_games.gd` counts calls in ref games. `tools/ref_look.tscn` and `tools/cups_look.tscn` make pictures.
+- **Checked:** all tests, 40 computer games (3.86 goals a team, 79.2% saves, 77.9% passes, puck never still over 1.6 s), a whole 4-person online tournament on one PC, a ref game with real key presses (`tools/ref_keys.tscn`), every menu with a controller. Nobody here can hear the boo.
+- **Known:** online the cup is won without the ceremony on the ice. Somebody who joins in the middle of a tournament with own teams only watches. Not tested between two houses.
 
 ## Version 0.36.0: one code, friends and invites
 
@@ -1219,8 +1236,10 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 
 ## Later (ideas, not built)
 
-- **International teams and minor league teams** (asked for, as a later feature).
-- **Be a Ref** (asked for, as a later feature): you are the referee, make the calls and drop the puck.
+- Be a Ref online, with a friend as the ref (it was not easy: the ref has no seat in the online game yet).
+- Be a Ref: calling goals, dropping the puck, a replay before you decide.
+
+- **Minor league teams** (asked for, as a later feature).
 - Be a Pro awards besides the MVP, and records (offered, kept for later).
 - The computer pulls its goalie when it is a goal down in the last minute. Now it only does so on delayed penalties and injuries.
 - The backup goalie starts some games, or comes in when the starter lets in too many.

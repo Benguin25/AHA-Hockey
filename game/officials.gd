@@ -65,7 +65,14 @@ func place(sim: MatchSim) -> void:
 			_now[i].pos += Vector2(COMES_FROM * _inside(sim), 0.0)
 		_now[i].vel = Vector2.ZERO
 		_now[i].facing = (_watched(i, sim) - _now[i].pos).angle()
+		if i == 0 and sim.whistle != null and sim.whistle.body != null:
+			_be(sim.whistle.body)
 		_before[i].copy_from(_now[i])
+
+
+## The one who is a person is run over.
+func flatten(whistle: Whistle, tick: int) -> void:
+	_views[0].flatten(whistle.body.vel, whistle.body.facing, whistle.tuning.down_time, tick)
 
 
 ## The referee turns to everybody and shows what it was for.
@@ -79,6 +86,11 @@ func count_out(head: Vector2, side: Vector2) -> void:
 	_count = 0.0
 	_head = head
 	_side = side.normalized()
+
+
+## Where the referee is drawn, for the camera behind him.
+func referee_at(blend: float) -> Vector2:
+	return _before[0].pos.lerp(_now[0].pos, blend)
 
 
 ## How far down his hand is, 0 to 1: up slowly, down fast.
@@ -104,6 +116,18 @@ func _step_count() -> void:
 
 ## Once per tick.
 func step(sim: MatchSim) -> void:
+	_step_all(sim)
+	if sim.whistle != null and sim.whistle.body != null:
+		_be(sim.whistle.body)
+
+
+## The referee is a person: he is wherever that one skates.
+func _be(body: SkaterState) -> void:
+	_now[0].copy_from(body)
+	_now[0].team = 0
+
+
+func _step_all(sim: MatchSim) -> void:
 	_call_left = maxf(_call_left - MatchSim.DT, 0.0) if sim.phase == MatchSim.Phase.DEAD else 0.0
 	if sim.phase != MatchSim.Phase.DEAD:
 		_count = -1.0
@@ -149,7 +173,7 @@ func step(sim: MatchSim) -> void:
 			man.backskating = false
 		_views[i].signal_for = _call if shows else ""
 		_views[i].stoop = 1.0 if dropping and man.pos.distance_to(post) < 0.6 and sim.faceoff_timer > -0.25 else 0.0
-		_views[i].arm_up = i == 0 and not sim.ref.delayed.is_empty()
+		_views[i].arm_up = i == 0 and (not sim.ref.delayed.is_empty() or sim.whistle != null and sim.whistle.asking)
 
 
 ## The puck in the linesman's hand: by his side on the way in, then over the dot.

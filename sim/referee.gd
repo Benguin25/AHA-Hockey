@@ -18,6 +18,8 @@ var offside: Array[bool] = [false, false]
 var icing: int = NOBODY
 ## Who sent the puck out of his own zone, and nothing has touched it since, or -1.
 var cleared_by: int = NOBODY
+## Who dumped it in from the other side of the middle, or -1. Down there it looks like icing.
+var _dumped: int = NOBODY
 var _was_in: Array[bool] = [false, false]
 ## Play just started. A puck that is already in the zone was not brought in.
 var _fresh: bool = true
@@ -26,7 +28,12 @@ var _fresh: bool = true
 ## Someone did something he should not. It hurts either way, but the ref has to
 ## see it. had_puck is whether the victim was carrying.
 func foul(sim: MatchSim, kind: String, by: SkaterState, on: SkaterState, had_puck: bool, major: bool = false) -> void:
-	if sim.solo != null or sim.phase != MatchSim.Phase.PLAY or sim.rng.randf() > sim.config.ref_strictness:
+	if sim.solo != null or sim.phase != MatchSim.Phase.PLAY:
+		return
+	if sim.whistle != null:
+		sim.whistle.saw_foul(sim, kind, by, on, major, had_puck and _was_clear(sim, by, on))
+		return
+	if sim.rng.randf() > sim.config.ref_strictness:
 		return
 	for p: Penalty in delayed:
 		if p.skater == by.id:
@@ -76,6 +83,8 @@ static func check_hit(sim: MatchSim, hitter: SkaterState, victim: SkaterState, f
 	elif from_behind or hitter.run_up > t.charge_time:
 		sim.ref.foul(sim, "charging", hitter, victim, had_puck)
 	else:
+		if sim.whistle != null:
+			sim.whistle.saw_clean(sim, hitter, victim)
 		return
 	# Whether the referee saw it or not, the other man did.
 	Fight.anger(sim, hitter, victim)
@@ -117,15 +126,33 @@ func _watch_lines(sim: MatchSim) -> void:
 		var brought: bool = sim.puck.last_touch >= 0 and sim.skaters[sim.puck.last_touch].team == team
 		if inside and not _was_in[team] and not _fresh and brought and ahead:
 			offside[team] = true
+		elif inside and not _was_in[team] and not _fresh and brought and sim.whistle != null and sim.whistle.lines and _is_close(sim, team):
+			sim.whistle.saw_line(sim, "offside", team, _line_spot(sim, team), false)
 		elif not inside or not ahead:
 			offside[team] = false
 		_was_in[team] = inside
 		if offside[team] and sim.puck.carrier >= 0 and sim.skaters[sim.puck.carrier].team == team:
-			var dir: float = MatchSim.attack_dir(team)
-			var side: float = 1.0 if sim.puck.pos.x >= 0.0 else -1.0
-			sim.blow(sim.tuning.freeze_pause, sim.rink.nearest_dot(Vector2(side * sim.rink.dot_from_centre, (sim.rink.blue_line_z() - 1.0) * dir)), "offside")
+			if sim.whistle != null and sim.whistle.lines:
+				# It is up to him. If he says nothing, they play on.
+				offside[team] = false
+				sim.whistle.saw_line(sim, "offside", team, _line_spot(sim, team))
+				continue
+			sim.blow(sim.tuning.freeze_pause, _line_spot(sim, team), "offside")
 			return
 	_fresh = false
+
+
+static func _line_spot(sim: MatchSim, team: int) -> Vector2:
+	var side: float = 1.0 if sim.puck.pos.x >= 0.0 else -1.0
+	return sim.rink.nearest_dot(Vector2(side * sim.rink.dot_from_centre, (sim.rink.blue_line_z() - 1.0) * MatchSim.attack_dir(team)))
+
+
+## A teammate without the puck is nearly over the line, but not quite.
+static func _is_close(sim: MatchSim, team: int) -> bool:
+	for s: SkaterState in sim.active:
+		if s.team == team and s.id != sim.puck.carrier and absf(s.pos.y * MatchSim.attack_dir(team) - sim.rink.blue_line_z()) < sim.whistle.tuning.close_line:
+			return true
+	return false
 
 
 ## Sent from his own half, untouched over the far goal line, with one of theirs
@@ -135,8 +162,14 @@ func _watch_icing(sim: MatchSim) -> void:
 		if e.type in [SimEvent.SHOT, SimEvent.PASS]:
 			var own_half: bool = e.pos.z * MatchSim.attack_dir(e.team) < 0.0
 			icing = e.team if own_half and sim.count_of(e.team) >= sim.count_of(1 - e.team) else NOBODY
+			_dumped = e.team if icing == NOBODY and not puck_is_in(sim, e.team) else NOBODY
 		elif e.type in [SimEvent.PICKUP, SimEvent.TOUCH, SimEvent.BODY, SimEvent.SAVE, SimEvent.GOALIE_TOUCH, SimEvent.POST, SimEvent.NET]:
 			icing = NOBODY
+			_dumped = NOBODY
+	if sim.whistle != null and _dumped != NOBODY and sim.puck.pos.z * MatchSim.attack_dir(_dumped) > sim.rink.goal_line_z() + sim.tuning.puck_radius:
+		if sim.whistle.lines:
+			sim.whistle.saw_line(sim, "icing", _dumped, _icing_spot(sim, _dumped), false)
+		_dumped = NOBODY
 	if icing == NOBODY or sim.puck.pos.z * MatchSim.attack_dir(icing) < sim.rink.goal_line_z() + sim.tuning.puck_radius:
 		return
 	var team: int = icing
@@ -146,8 +179,16 @@ func _watch_icing(sim: MatchSim) -> void:
 		if closest == null or s.pos.distance_to(sim.puck.flat_pos()) < closest.pos.distance_to(sim.puck.flat_pos()):
 			closest = s
 	if closest.team != team:
-		var side: float = 1.0 if sim.puck.pos.x >= 0.0 else -1.0
-		sim.blow(sim.tuning.freeze_pause, sim.rink.nearest_dot(Vector2(side * 0.1, -MatchSim.attack_dir(team) * sim.rink.goal_line_z())), "icing")
+		var spot: Vector2 = _icing_spot(sim, team)
+		if sim.whistle != null and sim.whistle.lines:
+			sim.whistle.saw_line(sim, "icing", team, spot)
+			return
+		sim.blow(sim.tuning.freeze_pause, spot, "icing")
+
+
+static func _icing_spot(sim: MatchSim, team: int) -> Vector2:
+	var side: float = 1.0 if sim.puck.pos.x >= 0.0 else -1.0
+	return sim.rink.nearest_dot(Vector2(side * 0.1, -MatchSim.attack_dir(team) * sim.rink.goal_line_z()))
 
 
 func _watch_clears(sim: MatchSim) -> void:
@@ -248,6 +289,7 @@ func _owes(id: int) -> bool:
 ## Every stop: what was seen is now given.
 func on_stop(sim: MatchSim) -> void:
 	icing = NOBODY
+	_dumped = NOBODY
 	cleared_by = NOBODY
 	offside = [false, false]
 	_fresh = true

@@ -232,7 +232,7 @@ Under PLAY and online there are also:
 - Shootout: 3, 5 or 10 rounds. Pick each shooter, or always the best one left.
 - Pond hockey: outdoors, 3 on 3 or 1 on 1, no rules, first to 5.
 
-4. Season (Ben's call): 10, 20, 41 or 82 games with one team, then playoffs for the top 16, best of 3. Play each game or let the computer work it out, one at a time, several, or up to a date.
+4. Season (Ben's call): 10, 20, 41 or 82 games with one team, then playoffs. The 32 teams, or a short season with just the 8 countries. Alone or online on one team. Play each game or let the computer work it out, one at a time, several, or up to a date.
 
 5. Be a Pro (Ben's calls):
    - Make one player and play only him, 3-on-3 or 5-on-5, picked at the start. No switching. Right click without the puck calls for a pass.
@@ -245,6 +245,18 @@ Under PLAY and online there are also:
    - Injuries cost real games and have silly names. You can ask for a trade, and good players get the A and then the C.
 
 **The cup (Ben's ask):** winning the final, played or simmed, in Be a Pro or a season, ends with the team lifting our own trophy, a lap round the ice with it, and a team photo.
+
+6. Tournament: just the playoffs. Pick clubs, countries or a mix. Alone, on one PC, or online on one team or with a team each.
+
+7. Be a Ref: two computer teams, and you make the calls.
+   - Skate behind the play and blow the whistle, or watch and judge each close play.
+   - Penalties only, or offside and icing too.
+   - A grade for right, wrong and missed calls. The crowd boos, players shout, and you can get flattened.
+   - One game, or a career from the beer league to the Cup Final. Bad grades drop you, too many get you fired.
+
+**Playoffs** are best of 1, 3, 5 or 7 with 4, 8 or 16 teams, in seasons and tournaments.
+
+**Countries:** Canada, USA, Russia, Finland, Sweden, Czech Republic, Switzerland and Germany, with joke names, made of the joke players by the real player's country. Strong and weak like real life. In Be a Pro your country can call you up between seasons.
 
 **Three stars (Ben's ask):** after the best moment of the game the three skate out one by one, third first. The first star throws his stick into the crowd.
 

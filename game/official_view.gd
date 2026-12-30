@@ -109,6 +109,14 @@ func lean() -> float:
 	return atan2(-up.z, up.y)
 
 
+## A player ran him over: down he goes, and up again after this long.
+func flatten(push: Vector2, facing: float, down_time: float, roll: int) -> void:
+	if _left:
+		facing = PI - facing
+		push.x = -push.x
+	_drop(angle_difference(facing, push.angle()), down_time, roll, push.length())
+
+
 func stooped() -> float:
 	return _stooped
 

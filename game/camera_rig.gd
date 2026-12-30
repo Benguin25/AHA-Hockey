@@ -7,6 +7,8 @@ const SHAKE_FADE: float = 2.6
 const SHAKE_RATE: float = 34.0
 ## Metres from centre ice, about.
 const BLUE_LINE: float = 8.0
+## Metres it stays off the boards.
+const INSIDE: float = 0.5
 
 var tuning: CameraTuning
 ## True in Be a Pro.
@@ -18,6 +20,8 @@ var versus: bool = false
 ## +1 when attacking -z. The other team sees the same view from its own end.
 var _behind: float = 1.0
 var _focus := Vector2.ZERO
+## Which way it looks behind the referee.
+var _yaw: float = PI
 ## 0 still, 1 the strongest shake.
 var _shake: float = 0.0
 var _shake_clock: float = 0.0
@@ -68,6 +72,34 @@ func follow(puck: Vector3, puck_vel: Vector3, skater: Vector2, dt: float, others
 	# Slower than it follows, so the picture breathes instead of pumping.
 	_back = lerpf(_back, back, 1.0 - exp(-tuning.follow_speed * 0.3 * dt))
 	hold(dt)
+
+
+## Behind the referee, with the puck beyond him. Never outside the rink, where it would see nothing.
+func behind(man: Vector2, puck: Vector2, rink: RinkSpec, dt: float) -> void:
+	var way: Vector2 = puck - man
+	if way.length() > 0.5:
+		# Close to him the puck changes sides quickly, and the picture should not.
+		_yaw = lerp_angle(_yaw, way.angle(), 1.0 - exp(-tuning.ref_turn * smoothstep(0.5, 6.0, way.length()) * dt))
+	var look := Vector2.from_angle(_yaw)
+	var at: Vector2 = man - look * tuning.ref_distance
+	var over: float = rink.boards_distance(at) + INSIDE
+	if over > 0.0:
+		at -= rink.boards_normal(at) * over
+	var close: float = 1.0 - clampf(at.distance_to(man) / tuning.ref_distance, 0.0, 1.0)
+	_shake = maxf(_shake - SHAKE_FADE * dt, 0.0)
+	_shake_clock += dt * SHAKE_RATE
+	fov = tuning.ref_view
+	position = Vector3(at.x, tuning.ref_height + close * 1.2, at.y)
+	var target: Vector2 = man + look * 7.0
+	look_at(Vector3(target.x, 0.6, target.y))
+	var size: float = _shake * _shake * tuning.shake_size
+	h_offset = size * (sin(_shake_clock) + sin(_shake_clock * 1.7 + 1.0)) * 0.5
+	v_offset = size * (sin(_shake_clock * 1.3 + 2.0) + sin(_shake_clock * 2.1)) * 0.5
+
+
+## Which way is up on the screen, on the ice.
+func ahead() -> float:
+	return _yaw
 
 
 ## Stays where it is, but still shakes.

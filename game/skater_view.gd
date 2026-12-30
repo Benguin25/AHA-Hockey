@@ -621,10 +621,14 @@ func knocked(push: Vector2, facing: float, hit: SimEvent, down_time: float = 1.5
 		_jolt = JOLTS[0 if absf(from) < PI * 0.3 else 1 if absf(from) > PI * 0.7 else 2]
 		_jolt_time = 0.0
 		return
-	var way: float = angle_difference(facing, push.angle())
-	var forwards: bool = absf(way) < PI * 0.5
-	if _go_down(way, down_time, _roll(hit), hit.power):
+	_drop(angle_difference(facing, push.angle()), down_time, _roll(hit), hit.power)
+
+
+## Down on the ice: a captured fall, or our own if there are none on this PC.
+func _drop(way: float, down_time: float, roll: int, power: float) -> void:
+	if _go_down(way, down_time, roll, power):
 		return
+	var forwards: bool = absf(way) < PI * 0.5
 	_fall = SkaterMoves.get_move(&"fall_front" if forwards else &"fall_back")
 	_fall_time = 0.0
 	_move = null

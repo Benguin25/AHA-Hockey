@@ -119,13 +119,18 @@ def people(seconds, count, kind):
             x = t(long)
             pitch = base * 1.35 * (1.12 - 0.30 * x / long)
             sound = voice(long, pitch, rng.choice(["oh", "oo", "oo"]))
+        elif kind == "boo":
+            long = rng.uniform(1.8, 3.0)
+            x = t(long)
+            pitch = base * (0.92 - 0.10 * (x / long) ** 2)
+            sound = voice(long, pitch, "oo", 0.012)
         else:
             long = rng.uniform(1.2, 2.2)
             x = t(long)
             pitch = base * (1.08 - 0.30 * x / long)
             sound = voice(long, pitch, rng.choice(["oh", "ah", "oh"]))
         sound = sound / np.sqrt((sound ** 2).mean()) * np.sin(np.pi * x / long) ** 0.6 * far
-        spread = 0.25 if kind in ("ooh", "groan") else 1.0
+        spread = 0.25 if kind in ("ooh", "groan", "boo") else 1.0
         start = int(rng.uniform(0, seconds if kind in ("talk", "roar") else spread) * RATE)
         at = (start + np.arange(len(sound))) % n
         out[at, 0] += sound * side
@@ -345,6 +350,8 @@ def main():
         j = int(at * RATE)
         bell[j:j + len(one)] += one[:len(bell) - j]
     save("bell", arena(bell, 0.3), 0.8, 0.2)
+    # A whole rink that does not like the referee: a long, low "boo" that sinks at the end.
+    save("boo", hall(shaped(people(3.4, 260, "boo"), swell(3.4, 0.25, 2.6)), 0.5), 0.85, 0.3)
 
 
 main()

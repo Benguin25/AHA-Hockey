@@ -8,9 +8,9 @@ const FOLDER := "res://assets/audio/"
 ## Sounds with three takes each.
 const TAKES: Array[String] = ["pass", "catch", "shot", "slap", "stick", "boards", "glass", "hit", "hit_big", "stop", "stride", "punch"]
 const SINGLE: Array[String] = ["post", "net", "pad", "glove", "whistle", "drop", "buzzer", "cheer", "ooh", "groan",
-	"claps", "click", "back", "move", "shatter", "clatter", "sweep", "second", "end_horn", "bell"]
+	"claps", "click", "back", "move", "shatter", "clatter", "sweep", "second", "end_horn", "bell", "boo"]
 ## These come from the stands and follow the crowd slider.
-const STANDS: Array[String] = ["cheer", "ooh", "groan", "claps"]
+const STANDS: Array[String] = ["cheer", "ooh", "groan", "claps", "boo"]
 const VOICES: int = 24
 ## Milliseconds in which the end of a period and of the game share one horn.
 const HORN_AGAIN: int = 15000
@@ -283,6 +283,15 @@ func on_event(e: SimEvent, our_team: int) -> void:
 			play("stop", _by_power(e.power, 2.0, 10.0) * 0.45, 0.06, e.pos)
 		SimEvent.FREEZE, SimEvent.WHISTLE:
 			play("whistle", 0.6, 0.01)
+		SimEvent.REF_WRONG:
+			# Loudest when it is their own team that pays for it.
+			react("boo", 1.0 if e.team != 1 - our_team else 0.55)
+		SimEvent.REF_MISSED:
+			react("boo", 0.7 if e.team != our_team else 0.35)
+		SimEvent.REF_DOWN:
+			play("hit_big", 1.0, 0.05, e.pos)
+			react("ooh", 0.9)
+			react("cheer", 0.6)
 		SimEvent.FACEOFF_DROP:
 			play("drop", 0.8, 0.05, e.pos)
 		SimEvent.FACEOFF_WON:

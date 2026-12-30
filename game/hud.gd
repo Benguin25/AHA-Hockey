@@ -178,6 +178,17 @@ var _fight: Control
 var cellies: Array[int] = [1, 2, 3, 4]
 ## The cards are shooters and not cellies.
 var asks_shooter: bool = false
+## A person is the referee: no player is yours, and your grade is where his plate would be.
+var refs: bool = false
+var asks_call: bool = false
+var _call_title: String = ""
+var _call_names: Array[String] = []
+var _ref_box: Control
+var _ref_letter: Label
+var _ref_counts: Label
+var _ref_note: Label
+var _ref_note_left: float = 0.0
+var _ref_note_plate: Panel
 var _shooters: Array[String] = []
 var _celly: Control
 var _celly_left: Panel
@@ -369,6 +380,7 @@ func new_match(practice: bool) -> void:
 	UiKit.plate(_replay, Rect2(0, 0, 230, 64), UiKit.DARK)
 	UiKit.plate(_replay, Rect2(-8, 0, 14, 64), UiKit.GOLD)
 	UiKit.placed(_replay, "REPLAY", 46, Rect2(0, 0, 230, 64), Color.WHITE, UiKit.HEAVY)
+	_build_ref_box()
 	for part: Control in [_call, _hint, _banner, _title, _replay, _foul]:
 		part.visible = false
 	_bug.visible = not practice
@@ -378,6 +390,9 @@ func new_match(practice: bool) -> void:
 ## The names of the keys, for whatever is not written anew every time. Call when they change.
 func show_keys() -> void:
 	if _hold == null:
+		return
+	if asks_call:
+		ask_call(_call_title, _call_names)
 		return
 	var whose: Array[int] = _all_of(_hold_team if _is_versus() else 0)
 	_hold_text.text = (("Your" if not _is_versus() else "P%d's" % (whose[0] + 1) if whose.size() == 1 else League.team(_hold_team).nickname) + " goalie has it.  " \
@@ -400,8 +415,9 @@ func show_names(tags: Array[NameTag]) -> void:
 
 ## Only the score bug and banners stay up while another camera is showing.
 func set_playing(on: bool, keep_bug: bool = false) -> void:
-	_plate.visible = on
-	_marker.visible = on
+	_plate.visible = on and not refs
+	_marker.visible = on and not refs
+	_ref_box.visible = on and refs
 	for plate: Plate in _plates:
 		plate.marker.visible = on
 		plate.box.visible = on
@@ -470,6 +486,10 @@ func show_title(on: bool, level: String = "") -> void:
 
 
 func on_event(e: SimEvent, sim: MatchSim, stats: MatchStats) -> void:
+	if refs:
+		_on_ref_event(e)
+		if e.type == SimEvent.FACEOFF_WON:
+			return
 	match e.type:
 		SimEvent.GOAL:
 			if _practice or e.detail == "shootout":
@@ -530,7 +550,7 @@ func on_event(e: SimEvent, sim: MatchSim, stats: MatchStats) -> void:
 			else:
 				_say("DRAW WON" if e.team == 0 else "DRAW LOST", CALL_TIME, true)
 		SimEvent.GOALIE_CALL:
-			var whose: String = "GOALIE" if e.team == 0 and not _is_versus() else League.team(e.team).short_name + " GOALIE"
+			var whose: String = "GOALIE" if e.team == 0 and not _is_versus() and not refs else League.team(e.team).short_name + " GOALIE"
 			_say(whose + (" PULLED" if e.power > 0.0 else " BACK IN"), CALL_TIME, true)
 		SimEvent.PERIOD_END:
 			_count_text.text = "END OF " + period_name(sim)
@@ -609,7 +629,11 @@ func show_state(s: SkaterState, sim: MatchSim, stats: MatchStats, over_head: Vec
 	_marker.charge = Shooting.slap_charge(s, sim.tuning)
 	_marker.tint = _first_colour() if s.stamina > 0.0 else UiKit.SOFT
 	_marker.queue_redraw()
-	_show_hold(sim, s)
+	if not refs:
+		_show_hold(sim, s)
+	if refs:
+		show_ref(sim.whistle, dt)
+		return
 	_teach(sim, s, dt)
 
 
@@ -620,7 +644,7 @@ func tick(dt: float) -> void:
 	_ping_text.modulate = [UiKit.GREEN, UiKit.GOLD, UiKit.RED][line]
 	_ping_box.position.x = _middle() * 2.0 - 310.0
 	_notice_left -= dt
-	_wait.visible = waiting_for != "" or _notice_left > 0.0 and not (_notice_low and asks_celly())
+	_wait.visible = waiting_for != "" or _notice_left > 0.0 and not (_notice_low and (asks_celly() or refs and _banner.visible))
 	var words: String = waiting_for if waiting_for != "" else _notice
 	if words != _wait_text.text:
 		_wait_text.text = words
@@ -865,6 +889,7 @@ func _build_fight(sim: MatchSim, f: Fight, mine: int, second_right: bool) -> voi
 ## Your man scored: four big cards to pick from, and how long is left.
 func ask_celly(on: bool, who: int = 0) -> void:
 	asks_shooter = false
+	asks_call = false
 	var names: Array[String] = []
 	if on:
 		for kind: int in cellies:
@@ -877,6 +902,14 @@ func ask_shooter(names: Array[String], who: int = 0) -> void:
 	_ask("PICK YOUR SHOOTER", names, who)
 	_shooters = names
 	asks_shooter = true
+
+
+## And with what the referee can say it was. Without names the cards go away.
+func ask_call(title: String, names: Array[String]) -> void:
+	_ask(title, names, 0)
+	_call_title = title
+	_call_names = names
+	asks_call = not names.is_empty()
 
 
 func _ask(title: String, names: Array[String], who: int) -> void:
@@ -892,9 +925,9 @@ func _ask(title: String, names: Array[String], who: int) -> void:
 	var y: float = _bottom() - CARD.y - 76.0
 	UiKit.plate(_celly, Rect2(x - 26, y - 92, wide + 52, CARD.y + 146), Color(UiKit.DARK, 0.80), 0.0)
 	var pad: bool = _locals[who].keys.on_pad() if _is_shared() else Pad.on
-	UiKit.placed(_celly, ("%s, " % _locals[who].title() if _is_shared() else "") + title + (" WITH THE D-PAD" if pad else ""), 66, Rect2(x, y - 86, wide, 76), Color.WHITE, UiKit.HEAVY)
+	UiKit.shrink(UiKit.placed(_celly, ("%s, " % _locals[who].title() if _is_shared() else "") + title + (" WITH THE D-PAD" if pad and title.begins_with("PICK") else ""), 66, Rect2(x, y - 86, wide, 76), Color.WHITE, UiKit.HEAVY), wide, 66)
 	for i: int in names.size():
-		var at := Vector2(x + i * (CARD.x + GAP), y)
+		var at := Vector2(x + (i + (4 - names.size()) * 0.5) * (CARD.x + GAP), y)
 		UiKit.plate(_celly, Rect2(at, CARD), UiKit.RAISED, 0.0)
 		UiKit.plate(_celly, Rect2(at, Vector2(CARD.x, 8)), UiKit.GOLD, 0.0)
 		_fit(UiKit.placed(_celly, _for(who, "{celly_%d}" % (i + 1)).to_upper(), 118, Rect2(at + Vector2(0, 14), Vector2(CARD.x, 116)), UiKit.GOLD, UiKit.HEAVY), CARD.x - 30.0)
@@ -1054,6 +1087,53 @@ func _build_bug() -> void:
 
 
 ## Bottom left: who you are and how much sprint he has left.
+func _build_ref_box() -> void:
+	_ref_box = _group(Vector2.ZERO)
+	UiKit.plate(_ref_box, Rect2(0, 0, 420, 120), UiKit.DARK)
+	UiKit.plate(_ref_box, Rect2(-8, 0, 14, 120), UiKit.GOLD)
+	_ref_letter = UiKit.placed(_ref_box, "", 96, Rect2(14, 2, 110, 116), Color.WHITE, UiKit.HEAVY)
+	UiKit.placed(_ref_box, "YOUR GRADE", 28, Rect2(136, 12, 270, 40), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
+	_ref_counts = UiKit.placed(_ref_box, "", 32, Rect2(136, 54, 276, 48), Color.WHITE, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
+	_ref_note_plate = UiKit.plate(_ref_box, Rect2(0, -92, 700, 76), UiKit.DARK)
+	_ref_note = UiKit.placed(_ref_box, "", 48, Rect2(20, -92, 660, 76), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
+	_ref_note_left = 0.0
+
+
+## His grade so far, and what he hears about the last call.
+func show_ref(whistle: Whistle, dt: float) -> void:
+	_ref_box.position = Vector2(60.0, _bottom() - 180.0)
+	_ref_box.modulate.a = 0.0 if asks_celly() or _banner.visible else 1.0
+	_ref_letter.text = whistle.letter()
+	_ref_counts.text = "%d right   %d wrong   %d missed" % [whistle.right, whistle.wrong, whistle.missed]
+	UiKit.shrink(_ref_counts, 276.0, 32)
+	if _ref_box.modulate.a > 0.0:
+		_ref_note_left -= dt
+	_ref_note.visible = _ref_note_left > 0.0
+	_ref_note_plate.visible = _ref_note.visible
+
+
+func _tell_ref(words: String, colour: Color) -> void:
+	_ref_note.text = words
+	_ref_note.modulate = colour
+	UiKit.shrink(_ref_note, 660.0, 48)
+	_ref_note_left = 3.5
+
+
+func _on_ref_event(e: SimEvent) -> void:
+	var what: String = e.detail.replace("_", " ").to_upper()
+	match e.type:
+		SimEvent.REF_RIGHT:
+			_tell_ref("GOOD CALL", UiKit.GREEN)
+		SimEvent.REF_WRONG:
+			_tell_ref("WRONG. IT WAS NOTHING", UiKit.RED)
+		SimEvent.REF_MISSED:
+			_tell_ref("YOU MISSED %s" % what, UiKit.GOLD)
+		SimEvent.REF_DOWN:
+			_say("FLATTENED", CALL_TIME, true)
+		SimEvent.REF_CALL:
+			_say(what, 1.6, true)
+
+
 func _build_plate() -> void:
 	var kit: TeamData = League.team(0)
 	_plate = _group(Vector2(40, 0))

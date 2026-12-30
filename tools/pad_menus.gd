@@ -95,6 +95,7 @@ func _walk() -> void:
 	await _press(JOY_BUTTON_A)
 	_check(_menu.settings.kind == GameSettings.Kind.POND and _menu._page == Menu.Page.TEAMS, "Cross picks the pond")
 	_menu.settings.kind = GameSettings.Kind.MATCH
+	_ref()
 	await _online()
 	var cellies: CellyPage = _menu._cellies
 	found = _reach(cellies.steer, func() -> int: return cellies.at, func(to: int) -> void: cellies.at = to)
@@ -209,7 +210,7 @@ func _backs() -> void:
 	await _shot("match_rules")
 	await _press(JOY_BUTTON_X)
 	_check(_menu.settings.sitting_time == 35, "Square puts it back")
-	for page: SettingsPage in [_menu._match_list, _menu._shared_list, _menu._season_rules, _menu._pro_rules, _menu._settings_list, _menu._new_season]:
+	for page: SettingsPage in [_menu._match_list, _menu._shared_list, _menu._season_rules, _menu._pro_rules, _menu._settings_list, _menu._new_season, _menu._new_ref]:
 		for i: int in page._sections.size():
 			page.go_to_section(i)
 			page.line = 0
@@ -292,6 +293,21 @@ func _season() -> void:
 	await _press(JOY_BUTTON_RIGHT_SHOULDER)
 	_check(_menu._season.view == SeasonPage.View.TABLE, "the shoulder buttons turn the season's pages")
 	await _shot("season")
+
+
+func _ref() -> void:
+	_menu.ref_career = null
+	_menu._show(Menu.Page.REF)
+	_menu._ref_page.open(null)
+	_ring("Be a Ref, no career", _menu._ref_page._ring)
+	_menu.ref_career = RefCareer.begin(Whistle.Style.SKATE, true, 4)
+	_menu.open_ref()
+	_ring("Be a Ref", _menu._ref_page._ring)
+	_menu._open_new_ref(false)
+	_menu.go_back()
+	_check(_menu._page == Menu.Page.REF, "back from a new ref game")
+	_menu.go_back()
+	_check(_menu._page == Menu.Page.KINDS, "and to the Play screen")
 
 
 func _pro() -> void:

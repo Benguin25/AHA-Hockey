@@ -31,3 +31,7 @@ shot_inset = 0.3
 shot_reach = 1.6
 shot_corners = 0.7
 shot_headroom = 0.08
+ref_distance = 5.0
+ref_height = 3.0
+ref_view = 68.0
+ref_turn = 3.5

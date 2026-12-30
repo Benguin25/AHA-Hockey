@@ -32,6 +32,8 @@ Every outside asset goes here before it is used: source link, licence, date.
 | Jersey creases and weave (`cloth.png`, `knit.png`) | `tools/models/cloth.py` |
 | Crowd poses and clothes | `tools/models/fans.py` |
 | Ice wear, board and ice ads, ribbon messages and the AHA logo in `assets/textures/` | `tools/make_textures.py` |
+| Country crests, rinks, patterns, jerseys and horns (`nation_*`) | Drawn and made in code: `tools/make_nations.py`, `tools/make_crests.py`, `tools/make_horns.py`. Jokes of our own, no federation logos |
+| The crowd booing (`assets/audio/boo.wav`) | `tools/make_sounds.py` (pure maths, no samples) |
 | Team crests | Drawn in code (`tools/make_crests.py`). The team and player names are jokes on real ones, the logos are our own cartoons and copy nothing from a real team. The sponsors are made up |
 | Special jerseys | Drawn in code by `game/shaders/kit.gdshader` |
 | Skills in `data/teams/` | Our own sums (`tools/rate_league.py`) on statistics from the NHL's public web pages (api-web.nhle.com), read 2026-12-27, for skating speed, checking and stealing (`tools/measured.json`), and by `tools/rate_careers.py` on the career numbers (games, goals, assists, save percentage) in English Wikipedia's articles, found through Wikidata, read 2026-12-27. Only the numbers were used, which are facts; the articles' text is CC BY-SA 4.0 and none of it is in the game. No names, pictures or tables from either are in the game. The lower half of each roster comes from `tools/fill_rosters.py` and the Wikipedia row above |

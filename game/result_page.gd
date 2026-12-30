@@ -41,12 +41,12 @@ func build(men: MenuMen) -> void:
 	_ring.add(_again)
 
 
-func open(sim: MatchSim, stats: MatchStats, again: String, line: String, online: bool = false) -> void:
+func open(sim: MatchSim, stats: MatchStats, again: String, line: String, online: bool = false, title: String = "") -> void:
 	for child: Node in _sheet.get_children():
 		child.queue_free()
 	var ours: int = sim.score[0]
 	var theirs: int = sim.score[1]
-	UiKit.placed(_sheet, "You win" if ours > theirs else "You lose" if ours < theirs else "Tie game", 144,
+	UiKit.placed(_sheet, title if title != "" else "You win" if ours > theirs else "You lose" if ours < theirs else "Tie game", 144,
 		Rect2(560, 40, 800, 150), Color.WHITE, UiKit.HEAVY)
 	var late: String = "" if sim.config.mode != MatchConfig.Mode.GAME else "After a shootout" if sim.shootout != null else "After overtime" if sim.is_overtime() else ""
 	UiKit.placed(_sheet, late, 40, Rect2(560, 188, 800, 48), UiKit.SOFT)

@@ -10,6 +10,9 @@ signal season_game_chosen
 signal season_opened
 ## The same for the career.
 signal pro_game_chosen
+## A game to referee, and back to the page about it.
+signal ref_game_chosen
+signal ref_opened
 signal pro_opened
 ## A simmed final went your way: in a career, or in a season.
 signal cup_won(career: bool)
@@ -36,7 +39,7 @@ signal night_game_chosen(game: int)
 
 ## LOBBY is where everybody in an online game meets. SHARED is the match settings of a game with a friend, and RULES is where the
 ## friend watches the host set them. TEAMS is for both.
-enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, LOBBY, JOIN, SHARED, RULES, PERIOD, PLAYERS, CREATOR, SEASON, NEW_SEASON, SEASON_RULES, PRO, NEW_PRO, PRO_RULES, CREDITS, CELLIES, KINDS, NEW_CUP, NIGHT, PICK }
+enum Page { MAIN, TEAMS, MATCH, SETTINGS, CONTROLS, PAUSE, RESULT, ONLINE, LOBBY, JOIN, SHARED, RULES, PERIOD, PLAYERS, CREATOR, SEASON, NEW_SEASON, SEASON_RULES, PRO, NEW_PRO, PRO_RULES, CREDITS, CELLIES, KINDS, NEW_CUP, NIGHT, PICK, REF, NEW_REF }
 ## The shoulder buttons, or Q and E, turn something here. On every SettingsPage too.
 const TURNED: Array[Page] = [Page.KINDS, Page.TEAMS, Page.NEW_PRO, Page.PRO, Page.SEASON, Page.PLAYERS, Page.NIGHT, Page.PICK]
 ## The triggers, or L, go to the other league here.
@@ -82,6 +85,13 @@ var career: ProCareer
 var pro_game: bool = false
 ## Which game of the tournament or season with friends this is, or -1.
 var night_game: int = -1
+## You as a referee, the game you are asked to do, and whether that is what is being played.
+var ref_career: RefCareer
+var ref_job := RefCareer.Job.new()
+var ref_game: bool = false
+var _ref_page: RefPage
+var _new_ref: SettingsPage
+var _news: RefCareer.News = RefCareer.News.NOTHING
 ## What the host plays with his friends next.
 var shares: Shares = Shares.GAME
 ## How far the host has taken everybody.
@@ -235,11 +245,15 @@ func say_period(words: String, ready: bool) -> void:
 ## The final score, with everything that was counted.
 func open_result(sim: MatchSim, stats: MatchStats, role: Role = Role.ALONE, line: String = "") -> void:
 	_show(Page.RESULT)
+	var title: String = ""
+	if ref_game:
+		title = "Grade %s" % sim.whistle.letter()
+		line = "%d right, %d wrong, %d missed.%s" % [sim.whistle.right, sim.whistle.wrong, sim.whistle.missed, " " + ref_career.tell(_news) if ref_job.for_career else ""]
 	if pro_game:
 		line = "Your grade: %s%s" % [ProNight.letter(career.last["grade"], career.tuning), ", %d skill points" % career.last["points"] if int(career.last["points"]) > 0 else ""]
 		if int(career.last["tasks"]) > 0:
 			line += "\n%d of the coach's %d goals" % [career.last["done"], career.last["tasks"]]
-	_result.open(sim, stats, "Carry on" if is_night() else "Career" if pro_game else ("Tournament" if at_cup else "Season") if season_game else "Rematch", line, role != Role.ALONE and not is_night())
+	_result.open(sim, stats, "Carry on" if is_night() or ref_game else "Career" if pro_game else ("Tournament" if at_cup else "Season") if season_game else "Rematch", line, role != Role.ALONE and not is_night(), title)
 
 
 ## True if Escape did something here, such as leaving the controls page.
@@ -283,6 +297,11 @@ func go_back() -> bool:
 			_show(Page.MAIN)
 		Page.PLAYERS:
 			_show(Page.MAIN)
+		Page.REF:
+			_show(Page.KINDS)
+			_kinds.open(_mode)
+		Page.NEW_REF:
+			open_ref()
 		Page.CREATOR:
 			if not _creator.go_back():
 				_open_players()
@@ -394,6 +413,8 @@ func _on_shown() -> void:
 			open_night()
 	elif _page == Page.PRO:
 		_pro.open(career)
+	elif _page == Page.REF:
+		_ref_page.open(ref_career)
 	elif _page == Page.NEW_PRO:
 		_open_new_pro()
 	elif _page == Page.LOBBY:
@@ -403,7 +424,7 @@ func _on_shown() -> void:
 
 
 func _drop_pictures() -> void:
-	if _page in [Page.TEAMS, Page.LOBBY, Page.PAUSE, Page.PERIOD, Page.RESULT, Page.PLAYERS, Page.CREATOR, Page.SEASON, Page.PRO, Page.NEW_PRO, Page.CELLIES, Page.NIGHT] or _screens[_page] is SettingsPage:
+	if _page in [Page.TEAMS, Page.LOBBY, Page.PAUSE, Page.PERIOD, Page.RESULT, Page.PLAYERS, Page.CREATOR, Page.SEASON, Page.PRO, Page.NEW_PRO, Page.CELLIES, Page.NIGHT, Page.REF] or _screens[_page] is SettingsPage:
 		_screens[_page].call(&"close")
 
 
@@ -703,6 +724,8 @@ func _play_mode(mode: PlayPage.Mode, who: PlayPage.Who) -> void:
 			open_season()
 		PlayPage.Mode.PRO:
 			open_pro()
+		PlayPage.Mode.REF:
+			open_ref()
 		_:
 			_open_teams()
 			_teams.gather()
@@ -967,6 +990,7 @@ func _build_season() -> void:
 	_build_new_season()
 	_build_new_cup()
 	_build_night()
+	_build_ref()
 
 
 ## Everybody at this PC is on your team.
@@ -1296,6 +1320,91 @@ func _open_new_pro() -> void:
 	_pro_creator.open(settings.team, settings.star(), career != null, settings.level)
 
 
+# ---- the referee ----
+
+func _build_ref() -> void:
+	_ref_page = RefPage.new()
+	_fill(Page.REF, _ref_page)
+	_ref_page.build()
+	_ref_page.clicked.connect(func() -> void: clicked.emit())
+	_ref_page.back_pressed.connect(go_back)
+	_ref_page.play_pressed.connect(func() -> void:
+		ref_job = ref_career.job()
+		ref_game_chosen.emit())
+	_ref_page.new_pressed.connect(_open_new_ref.bind(true))
+	_ref_page.one_pressed.connect(_open_new_ref.bind(false))
+	var one := func() -> bool: return not ref_job.for_career
+	var how := SettingsPage.Row.choice("Your job", "referee", "", func() -> int: return ref_job.style, func(to: int) -> void: ref_job.style = to as Whistle.Style, 0, ["On the ice", "Judge plays"])
+	how.tells = func() -> String:
+		return "You are on the ice. See something, blow the whistle, say what it was." if ref_job.style == Whistle.Style.SKATE else "You watch the game. After a close play it stops, and you decide."
+	var calls := SettingsPage.Row.choice("What you call", "penalties", "", func() -> int: return int(ref_job.lines), func(to: int) -> void: ref_job.lines = to == 1, 1, ["Penalties", "Lines too"])
+	calls.tells = func() -> String:
+		return "Penalties, offside and icing." if ref_job.lines else "Only penalties. The linesman has the rest."
+	var rows: Array[SettingsPage.Row] = [how, calls]
+	for i: int in 2:
+		var club := SettingsPage.Row.choice(["Home team", "Away team"][i], _rink_of(0), "", func() -> int: return ref_job.clubs[i], func(to: int) -> void: ref_job.clubs[i] = to, i, [])
+		club.most = League.size() - 1
+		club.shown = func(at: int) -> String: return League.club(at).nickname
+		club.turn = func(way: int) -> void:
+			ref_job.clubs[i] = posmod(ref_job.clubs[i] + way, League.size())
+			if ref_job.clubs.x == ref_job.clubs.y:
+				ref_job.clubs[i] = posmod(ref_job.clubs[i] + way, League.size())
+		club.tells = func() -> String:
+			club.picture = _rink_of(ref_job.clubs[i])
+			return "%s. Overall %d." % [League.club(ref_job.clubs[i]).city, League.club(ref_job.clubs[i]).shown_ratings()[0]]
+		rows.append(club)
+	rows.append(SettingsPage.Row.choice("Players", "roster", "Skaters on each side.", func() -> int: return GameSettings.PLAYERS.find(ref_job.skaters),
+		func(to: int) -> void: ref_job.skaters = GameSettings.PLAYERS[to], GameSettings.PLAYERS.find(3), GameSettings.PLAYERS.map(func(many: int) -> String: return "%d on %d" % [many, many])))
+	rows.append(SettingsPage.Row.choice("Periods", "periods", "How long each of the three periods is.", func() -> int: return ref_job.minutes - 1,
+		func(to: int) -> void: ref_job.minutes = to + 1, 2, range(1, 11).map(func(long: int) -> String: return "%d min" % long)))
+	for i: int in range(2, rows.size()):
+		rows[i].usable = one
+	_new_ref = _list(Page.NEW_REF, "Be a Ref", [SettingsPage.Section.new("Your game", rows)], "Start")
+	_new_ref.finished.connect(func() -> void:
+		if not ref_job.for_career:
+			ref_game_chosen.emit()
+			return
+		ref_career = RefCareer.begin(ref_job.style, ref_job.lines, int(Time.get_unix_time_from_system()))
+		ref_career.write()
+		open_ref())
+
+
+func open_ref() -> void:
+	if ref_career == null:
+		ref_career = RefCareer.read()
+	_show(Page.REF)
+	_ref_page.open(ref_career)
+
+
+func _open_new_ref(for_career: bool) -> void:
+	var before: RefCareer.Job = ref_job
+	ref_job = RefCareer.Job.new()
+	ref_job.style = before.style
+	ref_job.lines = before.lines
+	ref_job.level = settings.level
+	ref_job.for_career = for_career
+	if not for_career and not before.for_career:
+		ref_job.clubs = before.clubs
+		ref_job.skaters = before.skaters
+		ref_job.minutes = before.minutes
+	_show(Page.NEW_REF)
+	_new_ref.open()
+
+
+## The game is over. In a career it counts.
+func ref_done(sim: MatchSim) -> void:
+	_news = RefCareer.News.NOTHING
+	if not ref_job.for_career:
+		return
+	var done := RefCareer.Done.new()
+	done.clubs = ref_job.clubs
+	done.score = Vector2i(sim.score[0], sim.score[1])
+	done.percent = sim.whistle.percent()
+	done.calls = Vector3i(sim.whistle.right, sim.whistle.wrong, sim.whistle.missed)
+	_news = ref_career.finish(done)
+	ref_career.write()
+
+
 func _build_controls() -> void:
 	_controls = ControlsPage.new()
 	_fill(Page.CONTROLS, _controls)
@@ -1386,6 +1495,8 @@ func _build_result() -> void:
 			season_opened.emit()
 		elif pro_game:
 			pro_opened.emit()
+		elif ref_game:
+			ref_opened.emit()
 		else:
 			play_chosen.emit())
 

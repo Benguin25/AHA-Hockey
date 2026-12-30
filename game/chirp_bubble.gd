@@ -32,6 +32,13 @@ func on_event(e: SimEvent) -> void:
 	_age = 0.0
 
 
+## Anybody, anything. The last one to speak is the one you hear.
+func say(who: int, words: String) -> void:
+	skater = who
+	_words = words
+	_age = WAIT
+
+
 func hush() -> void:
 	skater = -1
 	visible = false

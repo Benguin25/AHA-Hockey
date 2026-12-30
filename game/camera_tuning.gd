@@ -44,6 +44,14 @@ extends Resource
 @export_range(0, 1, 0.01) var back_per_height: float
 ## Never closer to the other team's net than this. 0 is centre ice.
 @export_range(-20, 20, 0.5) var furthest_forward: float
+@export_group("Be a Ref")
+## The camera behind the referee: metres behind him and up, degrees wide, and how quickly it turns
+## to the puck.
+@export_range(2, 12, 0.1) var ref_distance: float
+@export_range(1, 8, 0.1) var ref_height: float
+@export_range(30, 100, 1) var ref_view: float
+@export_range(0.5, 12, 0.1) var ref_turn: float
+@export_group("")
 ## Metres the view jumps on the biggest hits. 0 turns shaking off.
 @export_range(0, 1, 0.01) var shake_size: float
 ## Seconds everything stands still when a huge hit lands, half of it for any other

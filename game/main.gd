@@ -245,6 +245,11 @@ func _ready() -> void:
 	menu.season_game_chosen.connect(start_season_game)
 	menu.pro_game_chosen.connect(start_pro_game)
 	menu.night_game_chosen.connect(start_night_game)
+	menu.ref_game_chosen.connect(start_ref_game)
+	menu.ref_opened.connect(func() -> void:
+		_start_demo()
+		menu.open_ref()
+		_update_mouse())
 	menu.cup_won.connect(_show_simmed_cup)
 	menu.pro_opened.connect(func() -> void:
 		_start_demo()
@@ -506,7 +511,7 @@ func _cut_to(show: CameraShots.Show) -> void:
 	hud.set_playing(playing, show == CameraShots.Show.BENCH)
 	hud.visible = show != CameraShots.Show.MENU and show != CameraShots.Show.FINAL
 	hud.show_title(show == CameraShots.Show.INTRO, _title())
-	_preview.visible = playing and not _watching
+	_preview.visible = playing and not _watching and not _refs()
 	for one: LocalPlayer in _others:
 		one.preview.visible = playing
 	_puck_view.show_mark(playing)
@@ -817,6 +822,80 @@ func start_pro_game() -> void:
 	menu.pro_game = true
 
 
+## Two teams of computers, and you make the calls.
+func start_ref_game() -> void:
+	online.close()
+	var job: RefCareer.Job = menu.ref_job
+	_matchup = League.Matchup.new(job.clubs.x, job.clubs.y, HUMAN_TEAM)
+	_use_sliders(settings.picks.duplicate())
+	var rules: RefTuning = load("res://tuning/ref.tres") as RefTuning
+	Whistle.loosen(_played, rules)
+	var config: MatchConfig = settings.config(job.skaters)
+	config.period_seconds = job.minutes * 60.0
+	config.ref_strictness = 1.0
+	config.late_hits = MatchConfig.LateHits.FREE
+	if job.lines:
+		config.offside = true
+		config.icing = true
+	var made: MatchSim = _new_sim(config, [_level(job.level), _level(job.level)], _played)
+	made.whistle = Whistle.new(job.style, job.lines, rules)
+	_open_match(made, false, true)
+	seat.gone = true
+	hud.refs = true
+	hud.set_playing(false)
+	menu.ref_game = true
+	_keys.cellies = FIRST_FOUR
+	hud.notice(Keys.fill("SEE A FOUL?  {shoot} BLOWS THE WHISTLE" if job.style == Whistle.Style.SKATE else "WATCH CLOSELY. YOU WILL BE ASKED"), 8.0, true)
+
+
+func _refs() -> bool:
+	return sim.whistle != null and not _demo
+
+
+## Up is always up on the screen, wherever he looks.
+func _read_calls() -> RefInput:
+	var calls := RefInput.new()
+	_keys.play = SkillStick.Play.LOOSE
+	calls.skate = _keys.read(Vector3.ZERO, -1.0)
+	calls.skate.move = calls.skate.move.rotated(camera.ahead() + PI * 0.5)
+	calls.whistle = calls.skate.shoot or calls.skate.pass_puck
+	calls.choice = calls.skate.celly
+	return calls
+
+
+## What it could have been, on four cards.
+func _ask_call() -> void:
+	var on: bool = sim.whistle.asking and not menu.visible and not _replay.showing
+	if on == hud.asks_call:
+		return
+	if not on:
+		hud.ask_celly(false)
+		return
+	var names: Array[String] = []
+	var play: Whistle.Play = sim.whistle.about
+	var title: String = "WHAT WAS IT?"
+	for say: Whistle.Say in sim.whistle.choices():
+		match say:
+			Whistle.Say.TEAM_0, Whistle.Say.TEAM_1:
+				names.append(League.team(int(say)).short_name + " penalty")
+			Whistle.Say.OFFSIDE:
+				names.append("Offside")
+			Whistle.Say.ICING:
+				names.append("Icing")
+			Whistle.Say.YES:
+				names.append(play.kind if play.kind in Whistle.LINES else "Penalty")
+			Whistle.Say.NO:
+				names.append("Play on")
+	if play != null:
+		title = "%s: %s OR NOT?" % [League.team(play.team).nickname.to_upper(), play.kind.to_upper()] if play.by < 0 else "%s ON %s. PENALTY OR NOT?" % [_shirt(play.by), _shirt(play.on)]
+	hud.ask_call(title, names)
+
+
+func _shirt(id: int) -> String:
+	var kit: TeamData = League.team(sim.skaters[id].team)
+	return "%s #%d" % [kit.short_name, kit.player_numbers[sim.roster_spot(id)]]
+
+
 ## Playable lessons, one move at a time.
 func start_tutorial() -> void:
 	online.close()
@@ -942,6 +1021,9 @@ func _open_match(p_sim: MatchSim, practice: bool, intro: bool) -> void:
 	menu.season_game = false
 	menu.pro_game = false
 	menu.night_game = -1
+	menu.ref_game = false
+	hud.refs = false
+	_keys.cellies = settings.cellies
 	_watching = false
 	night = null
 	camera.one_man = false
@@ -1195,6 +1277,11 @@ func _physics_process(_delta: float) -> void:
 			inputs[i] = SkaterInput.new()
 		_step(inputs)
 		return
+	if _refs():
+		if sim.puck.carrier >= 0:
+			seat.skater = sim.puck.carrier
+		_step(inputs, _read_calls())
+		return
 	if _keys.take_switch() and not seat.gone:
 		seat.switch_player(sim)
 	if _tell_who:
@@ -1297,8 +1384,8 @@ func _follow_host() -> void:
 
 
 ## One tick of the sim and everything that listens to it.
-func _step(inputs: Array[SkaterInput]) -> void:
-	sim.tick(inputs)
+func _step(inputs: Array[SkaterInput], calls: RefInput = null) -> void:
+	sim.tick(inputs, calls)
 	if _seats.is_empty():
 		seat.follow_play(sim)
 	else:
@@ -2058,12 +2145,18 @@ func _show_event(e: SimEvent) -> void:
 	if night != null:
 		pro_hud.on_event(e, seat as ProSeat, sim)
 	arena.on_event(e, League.now.home)
-	if not _demo:
+	if not _demo and (sim.whistle == null or hud.chirp.skater < 0):
 		hud.chirp.on_event(e)
 	match e.type:
 		SimEvent.SHOT:
 			if e.detail != "wrist":
 				camera.shake(0.35)
+		SimEvent.REF_YELL:
+			hud.chirp.say(e.skater, Chirps.to_the_ref(e.tick))
+		SimEvent.REF_DOWN:
+			officials.flatten(sim.whistle, e.tick)
+			effects.burst(e.pos, 1.0)
+			camera.shake(1.0)
 		SimEvent.HIT:
 			var big: bool = e.flattened()
 			effects.burst(e.pos, 1.0 if big else 0.45)
@@ -2119,7 +2212,7 @@ func _show_event(e: SimEvent) -> void:
 			var picks: int = _who_picks(e.team)
 			if picks > 0:
 				hud.ask_celly(true, picks)
-			elif not _demo and sim.star >= 0 and e.team == HUMAN_TEAM and (night == null or sim.star == seat.skater and (seat as ProSeat).out):
+			elif not _demo and not _refs() and sim.star >= 0 and e.team == HUMAN_TEAM and (night == null or sim.star == seat.skater and (seat as ProSeat).out):
 				hud.ask_celly(true)
 			for i: int in _goalie_views.size():
 				_goalie_views[i].feel(1.0 if sim.goalies[i].team == e.team else -1.0)
@@ -2240,7 +2333,11 @@ func _process(delta: float) -> void:
 			_offer_skip(maxf(_carry_time() + _glass_time(), REPLAY_AT))
 	hud.tick(delta)
 	_ask_shooter()
-	if hud.asks_shooter:
+	if _refs():
+		_ask_call()
+	if hud.asks_call:
+		hud.count_celly(sim.whistle.answer_left / sim.whistle.tuning.answer_time)
+	elif hud.asks_shooter:
 		hud.count_celly(sim.shootout.wait / sim.tuning.pick_time)
 	elif hud.asks_celly():
 		hud.count_celly(1.0 - sim.celly_clock / Celly.wait(sim) if Celly.is_on(sim) else 0.0)
@@ -2249,7 +2346,9 @@ func _process(delta: float) -> void:
 		return
 	var blend: float = Engine.get_physics_interpolation_fraction()
 	# Legs and arms keep up with the game speed.
-	var puck_at: Vector3 = _draw_play(sim, blend, delta * sim.tuning.game_speed)
+	# Everything stands still while he is asked.
+	var frozen: bool = _refs() and sim.whistle.asking and sim.whistle.body == null
+	var puck_at: Vector3 = _draw_play(sim, blend, delta * (sim.tuning.game_speed if not frozen else 0.001))
 	_mend(delta)
 	_help_off(delta)
 	box_men.show_state(delta)
@@ -2257,15 +2356,26 @@ func _process(delta: float) -> void:
 	var spots: Array[Vector2] = []
 	for one: LocalPlayer in _others:
 		spots.append(_drawn_spot(one.me(), blend))
-	camera.follow(puck_at, sim.puck.vel, _drawn_spot(me, blend), delta, spots)
+	if _refs() and sim.whistle.body != null:
+		var here: Vector2 = officials.referee_at(blend)
+		camera.behind(here, Vector2(puck_at.x, puck_at.z), sim.rink, delta)
+		if shots.showing == CameraShots.Show.NONE:
+			# Whoever skates between him and the camera is not in the picture.
+			var eye := Vector2(camera.position.x, camera.position.z)
+			for view: SkaterView in _skater_views:
+				var at := Vector2(view.global_position.x, view.global_position.z)
+				if Geometry2D.get_closest_point_to_segment(at, eye, eye.lerp(here, 0.8)).distance_to(at) < SkaterView.TOO_CLOSE * 0.45:
+					view.visible = false
+	else:
+		camera.follow(puck_at, sim.puck.vel, _drawn_spot(me, blend), delta, spots)
 	var draws: bool = sim.phase == MatchSim.Phase.FACEOFF and shots.showing == CameraShots.Show.NONE and not menu.visible and not _demo \
-		and sim.centre_of(HUMAN_TEAM) == me
+		and sim.centre_of(HUMAN_TEAM) == me and not _refs()
 	hud.follow_faceoff(sim, me, draws, delta)
 	_draw_ring.show_state(sim, draws, hud.drew_early())
 	for one: LocalPlayer in _others:
 		one.ring.show_stick(one.me(), sim.phase == MatchSim.Phase.PLAY and shots.showing == CameraShots.Show.NONE and not menu.visible, Time.get_ticks_msec() * 0.001)
-	_stick_ring.show_stick(me, sim.phase == MatchSim.Phase.PLAY and shots.showing == CameraShots.Show.NONE and not menu.visible and not _demo, Time.get_ticks_msec() * 0.001)
-	camera.frame_faceoff(sim.phase == MatchSim.Phase.FACEOFF and sim.faceoff_timer > 0.0, delta)
+	_stick_ring.show_stick(me, sim.phase == MatchSim.Phase.PLAY and shots.showing == CameraShots.Show.NONE and not menu.visible and not _demo and not _refs(), Time.get_ticks_msec() * 0.001)
+	camera.frame_faceoff(not _refs() and sim.phase == MatchSim.Phase.FACEOFF and sim.faceoff_timer > 0.0, delta)
 	if shots.showing == CameraShots.Show.FIGHT and sim.fight != null:
 		shots.turn_with(sim.fight.angle)
 	if shots.showing != CameraShots.Show.NONE:
@@ -2290,7 +2400,7 @@ func _process(delta: float) -> void:
 	for one: LocalPlayer in _others:
 		if sim.fight != null and sim.fight.side_of(fighter) < 0:
 			fighter = one.seat.skater
-	hud.show_fight(fighter if night == null or (seat as ProSeat).out else -1, sim, shots.second_on_right())
+	hud.show_fight(-1 if _refs() else fighter if night == null or (seat as ProSeat).out else -1, sim, shots.second_on_right())
 	if night != null:
 		var gate := Vector3(sim.rink.bench_x(0.0), 1.0, sim.bench_spot(me).y)
 		pro_hud.show_state(night, seat as ProSeat, sim, shots.showing, camera.unproject_position(gate), _skipping, delta)
@@ -2302,10 +2412,11 @@ func _process(delta: float) -> void:
 		var eye: Camera3D = get_viewport().get_camera_3d()
 		hud.chirp.follow(eye.unproject_position(over), not eye.is_position_behind(over) and sim.skaters[hud.chirp.skater].place == SkaterState.Place.ICE and not _room.visible, delta)
 	hud.show_state(me, sim, stats, camera.unproject_position(_skater_views[seat.skater].global_position + Vector3(0, 2.15, 0)), delta)
-	if hud.taught() and not settings.taught:
+	if hud.taught() and not settings.taught and not _refs():
 		settings.taught = true
 		settings.write()
-	_you.show_aim(_attack_dir(), puck_at)
+	if not _refs():
+		_you.show_aim(_attack_dir(), puck_at)
 	for one: LocalPlayer in _others:
 		var him: SkaterState = one.me()
 		hud.show_other(one.number, him, sim, camera.unproject_position(_skater_views[him.id].global_position + Vector3(0, 2.15, 0)))
@@ -2374,6 +2485,8 @@ func _end_game() -> void:
 		_keep_season_game()
 	if menu.night_game >= 0:
 		_keep_night_game()
+	if menu.ref_game:
+		menu.ref_done(sim)
 	if menu.pro_game:
 		menu.career.finish_game(night, Vector2i(sim.score[0], sim.score[1]), sim.is_overtime() or sim.shootout != null, stats.men)
 		menu.career.write()
@@ -2450,7 +2563,7 @@ func _mark_skaters() -> void:
 	# Everybody else in the game has a ring in his own colour, and his name over his head.
 	var rings: Dictionary[int, Color] = {}
 	var names: Array[Hud.NameTag] = []
-	var playing_now: bool = shots.showing == CameraShots.Show.NONE and not _room.visible
+	var playing_now: bool = shots.showing == CameraShots.Show.NONE and not _room.visible and not _refs()
 	if online.connected() and not _demo:
 		var link: Link = online.link()
 		var everybody: Array[HumanSeat] = _seats if online.host != null else online.join.forecast.seats
@@ -2469,6 +2582,10 @@ func _mark_skaters() -> void:
 		for one: LocalPlayer in _everybody():
 			if one.me().place == SkaterState.Place.ICE:
 				rings[one.seat.skater] = LocalPlayer.RINGS[one.colour]
+	if _refs() and sim.whistle.about != null and sim.whistle.asking and not menu.visible:
+		for id: int in [sim.whistle.about.by, sim.whistle.about.on]:
+			if id >= 0 and _skater_views[id].visible:
+				names.append(Hud.NameTag.new(_shirt(id), UiKit.GOLD if id == sim.whistle.about.by else UiKit.SOFT, camera.unproject_position(_skater_views[id].global_position + Vector3.UP * 2.15)))
 	hud.show_names(names)
 	for i: int in _skater_views.size():
 		var playing: bool = playing_now and sim.skaters[i].place == SkaterState.Place.ICE

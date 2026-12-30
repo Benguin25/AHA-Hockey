@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="RefTuning" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sim/ref_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+call_window = 5.0
+answer_time = 6.0
+whistle_wait = 1.5
+knock_speed = 8.0
+down_time = 1.8
+safe_time = 30.0
+angry_men = 2
+angry_gap = 1.3
+angry_time = 3.5
+shove_after = 3
+knock_push = 0.7
+foul_factor = 4.0
+ask_delay = 0.9
+ask_gap = 7.0
+ask_clean = 0.35
+ask_close = 0.3
+close_line = 1.6
+start_good = 1.5
+start_bad = 0.5
+wrong_weight = 1.0
+missed_weight = 0.7
+letters = PackedInt32Array(85, 70, 55, 40)
+good_game = 70
+bad_game = 45
+games_to_move = PackedInt32Array(1, 2, 2, 3, 2, 1)
+bad_to_drop = 2
+bad_to_fire = 4
+step_sizes = PackedInt32Array(3, 3, 5, 5, 5, 5)
+step_minutes = PackedInt32Array(2, 3, 3, 4, 4, 4)
+step_levels = PackedInt32Array(0, 0, 1, 1, 2, 2)
