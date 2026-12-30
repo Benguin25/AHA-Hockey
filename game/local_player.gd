@@ -19,6 +19,8 @@ var number: int = 0
 var colour: int = 0
 ## Only their own skater, and never the goalie: Be a Pro.
 var one_man: bool = false
+## He has just chirped, and says nothing more until then (ms).
+var quiet_until: int = 0
 var _sim: MatchSim
 var _camera: Camera3D
 var _view: CameraTuning

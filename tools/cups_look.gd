@@ -16,10 +16,8 @@ func _ready() -> void:
 	_menu = Menu.new()
 	add_child(_menu)
 	_menu.build(GameSettings.new())
-	_menu._show(Menu.Page.KINDS)
-	for mode: PlayPage.Mode in [PlayPage.Mode.CUP, PlayPage.Mode.REF, PlayPage.Mode.SHOOTOUT] as Array[PlayPage.Mode]:
-		_menu._kinds.open(mode)
-		await _shot("a_play_%d" % mode)
+	_menu.open_main()
+	await _shot("a_main")
 	_menu.at_cup = true
 	_menu._new_club = 33
 	_menu._open_new_season()

@@ -107,6 +107,27 @@ func test_he_goes_off_when_he_wants_to() -> void:
 	check(me.man == now or sim.phase != MatchSim.Phase.PLAY, "his man was called straight back")
 
 
+## One press and he skates there without any help. Another press and he stays.
+func test_he_skates_off_by_himself() -> void:
+	for again: bool in [false, true]:
+		var sim: MatchSim = lines_sim(3)
+		var inputs: Array[SkaterInput] = nobody(sim)
+		while sim.phase != MatchSim.Phase.PLAY:
+			sim.tick(inputs)
+		var me: SkaterState = sim.skaters[1]
+		var was: int = me.man
+		var off: bool = false
+		for i: int in 900:
+			var input := SkaterInput.new()
+			input.change = i < 5 or again and i in [20, 21]
+			inputs[1] = input
+			sim.tick(inputs)
+			off = off or me.man != was
+			if off or again and i > 200:
+				break
+		check(off != again, "pressed again %s: off %s" % [again, off])
+
+
 func test_staying_out_makes_you_slow() -> void:
 	var sim: MatchSim = lines_sim(3)
 	var me: SkaterState = sim.skaters[0]

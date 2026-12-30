@@ -85,15 +85,17 @@ func _walk() -> void:
 	await _teams()
 	await _backs()
 	var boxes: MenuBoxes = _menu._boxes
-	var found: Array = _reach(boxes.steer, func() -> int: return boxes._at, func(to: int) -> void: boxes._at = to as MenuBoxes.Box)
-	_check(found.size() == MenuBoxes.Box.size(), "main menu: %d of %d" % [found.size(), MenuBoxes.Box.size()])
-	var kinds: PlayPage = _menu._kinds
-	found = _reach(kinds.steer, func() -> int: return kinds._at, kinds._point_at)
-	_check(found.size() == PlayPage.PICTURES.size() + 1, "modes and Back: %d of %d" % [found.size(), PlayPage.PICTURES.size() + 1])
-	_menu._show(Menu.Page.KINDS)
-	kinds.open(PlayPage.Mode.POND)
+	var found: Array = _reach(boxes.steer, func() -> Vector2i: return Vector2i(boxes._at, boxes._spot if boxes._at == MenuBoxes.Box.SPOT else 0), func(to: Vector2i) -> void:
+		boxes._at = to.x as MenuBoxes.Box
+		boxes._spot = to.y)
+	var all: int = MenuBoxes.Box.size() - 1 + MenuBoxes.SPOTS
+	_check(found.size() == all, "main menu: %d of %d" % [found.size(), all])
+	_menu.open_main()
+	boxes._point_at(MenuBoxes.Box.POND)
 	await _press(JOY_BUTTON_A)
 	_check(_menu.settings.kind == GameSettings.Kind.POND and _menu._page == Menu.Page.TEAMS, "Cross picks the pond")
+	_menu.go_back()
+	_check(_menu._page == Menu.Page.MAIN, "and back to the main menu")
 	_menu.settings.kind = GameSettings.Kind.MATCH
 	_ref()
 	await _online()
@@ -195,9 +197,7 @@ func _teams() -> void:
 func _backs() -> void:
 	_menu._open_teams()
 	_menu._teams._left.pressed.emit()
-	_check(_menu._page == Menu.Page.KINDS, "Back on the teams")
-	_menu.go_back()
-	_check(_menu._page == Menu.Page.MAIN, "back from the modes")
+	_check(_menu._page == Menu.Page.MAIN, "Back on the teams")
 	_menu._open_teams()
 	_menu._teams.finished.emit()
 	_check(_menu._page == Menu.Page.MATCH, "match settings are open")
@@ -234,7 +234,7 @@ func _backs() -> void:
 	_check(_menu._page == Menu.Page.TEAMS, "back from the match settings")
 
 
-## Host, paste, copy, the name and three friends, and then the lobby and the way in.
+## Three friends to invite, the codes, and the way in.
 func _online() -> void:
 	_menu.settings.player_name = "ZACH"
 	var online := Online.new(load("res://tuning/net.tres") as NetTuning)
@@ -242,7 +242,7 @@ func _online() -> void:
 	_menu.host_opened.connect(online.open_host)
 	_menu.online_closed.connect(func() -> void: online.close())
 	_menu.show_online(online)
-	_menu._show(Menu.Page.ONLINE)
+	_menu.open_main()
 	for i: int in 3:
 		var who := Friend.new(100 + i)
 		who.name = ["BEN", "MIKE", "BIG TOMMY"][i]
@@ -250,25 +250,19 @@ func _online() -> void:
 		who.kept = true
 		_menu._online.phone.book.friends.append(who)
 	_menu.show_online(_menu._online)
-	var page: OnlinePage = _menu._online_page
-	var where := func() -> int: return page._at if page._at != OnlinePage.Spot.FRIENDS else 10 + page._list.at
-	var found: Array = _reach(page.steer, where, func(to: int) -> void:
-		if to >= 10:
-			page._point_at_friend(to - 10)
-		else:
-			page._point_at(to as OnlinePage.Spot))
-	_check(found.size() == 7, "online: %d of 7" % found.size())
-	page._point_at_friend(1)
-	await _press(JOY_BUTTON_X)
-	_check(_menu._online.phone.friends().size() == 3, "one press removes nobody")
-	await _press(JOY_BUTTON_X)
-	_check(_menu._online.phone.friends().size() == 2, "Square twice removes a friend")
-	_menu.host_now()
+	_menu._boxes._point_at_spot(1)
+	await _press(JOY_BUTTON_A)
+	_check(_menu._page == Menu.Page.LOBBY and online.host != null, "+ Invite opens the friends")
 	var lobby: LobbyPage = _menu._lobby
-	found = _reach(lobby.steer, func() -> int: return lobby._at, lobby._go_to)
-	_check(found.size() == 4, "lobby: %d of 4" % found.size())
+	var found: Array = _reach(lobby.steer, func() -> int: return lobby._at, lobby._go_to)
+	_check(found.size() == 5, "friends: %d of 5" % found.size())
+	lobby._go_to(1)
+	await _press(JOY_BUTTON_X)
+	_check(online.phone.friends().size() == 3, "one press removes nobody")
+	await _press(JOY_BUTTON_X)
+	_check(online.phone.friends().size() == 2, "Square twice removes a friend")
 	_menu.go_back()
-	_check(_menu._page == Menu.Page.ONLINE, "back from the lobby")
+	_check(_menu._page == Menu.Page.MAIN and online.host == null, "back from the friends, and nobody was called, so no lobby")
 	for way: Online.Way in Online.Way.values():
 		_menu._online.way = way
 		_menu._online.target = _menu._online.phone.book.friends[0]
@@ -307,7 +301,7 @@ func _ref() -> void:
 	_menu.go_back()
 	_check(_menu._page == Menu.Page.REF, "back from a new ref game")
 	_menu.go_back()
-	_check(_menu._page == Menu.Page.KINDS, "and to the Play screen")
+	_check(_menu._page == Menu.Page.MAIN, "and to the main menu")
 
 
 func _pro() -> void:

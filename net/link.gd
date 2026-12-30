@@ -21,8 +21,10 @@ signal rest_called
 signal lobby_changed
 ## The tournament or season you play with everybody has moved on.
 signal night_changed
+## Somebody else in this match says something.
+signal chirped(who: Person, words: String)
 
-enum Say { HELLO, WELCOME, REFUSE, START, READY, INPUT, SNAPSHOT, PAUSE, BYE, SETUP, STAGE, REPLAY, SEEN, SKIP, PICK, GUEST, PEOPLE, SIDE, REST, LOOKS, NIGHT, CHOOSE, SCORE }
+enum Say { HELLO, WELCOME, REFUSE, START, READY, INPUT, SNAPSHOT, PAUSE, BYE, SETUP, STAGE, REPLAY, SEEN, SKIP, PICK, GUEST, PEOPLE, SIDE, REST, LOOKS, NIGHT, CHOOSE, SCORE, CHIRP }
 ## Where somebody is. Loading and paused follow from the match itself.
 enum Stage { LOBBY, READY, PLAYING, RESULTS }
 ## Whether anybody plays against the host.
@@ -37,7 +39,7 @@ const PORT: int = 24816
 const HELLO_MSEC: float = 4000.0
 ## Change this whenever messages or rules change, so two different versions
 ## never try to play each other.
-const PROTOCOL: int = 35
+const PROTOCOL: int = 36
 ## Between the two halves: he has no side yet.
 const MIDDLE: int = 2
 const NOBODY: String = "Could not reach the host's game."
@@ -285,6 +287,11 @@ func set_stage(stage: Stage) -> void:
 			myself.in_match = false
 		_say_stage()
 		lobby_changed.emit()
+
+
+## The others in this match read it over your head.
+func chirp(_words: String) -> void:
+	pass
 
 
 ## Something about our own player changed.

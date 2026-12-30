@@ -8,9 +8,6 @@ func _play() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	var which: String = args[0] if not args.is_empty() else "3"
 	if which == "menu":
-		_main.menu._show(Menu.Page.KINDS)
-		_main.menu._kinds.open(PlayPage.Mode.POND)
-		await _shoot("kinds")
 		_main.settings.kind = GameSettings.Kind.POND
 		_main.menu._show(Menu.Page.MATCH)
 		_main.menu._match_list.open()

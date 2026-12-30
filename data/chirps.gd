@@ -19,6 +19,23 @@ const REF: Array[String] = [
 	"I want your manager!", "Zebra, please!", "You're ruining a good game!"]
 
 
+## What your own four say until you change them, in the order of the celly buttons: left, up, down, right.
+const YOURS: Array[String] = ["Pass it!", "Let's go!", "My bad!", "Too slow!"]
+## More of them, for whoever has no keyboard.
+const IDEAS: PackedStringArray = ["Nice pass!", "What a save!", "Shoot it!", "I'm open!", "Get off the ice!", "Drop the gloves!", "Go home, bud!", "Beauty!", "Wake up!", "Is that all?", "Your goalie is a sieve!", "Too easy!", "Good game!", "Hit somebody!"]
+## The longest one that fits in the bubble.
+const LETTERS: int = 32
+
+
+## Whatever somebody typed, or sent, as one line. It may be empty.
+static func clean(words: String) -> String:
+	var kept: String = ""
+	for letter: String in words:
+		if letter.unicode_at(0) >= 32 and letter.unicode_at(0) != 127:
+			kept += letter
+	return kept.strip_edges().left(LETTERS).strip_edges()
+
+
 static func to_the_ref(tick: int) -> String:
 	return REF[absi(hash(tick)) % REF.size()]
 

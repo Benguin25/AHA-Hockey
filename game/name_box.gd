@@ -88,6 +88,12 @@ func ask(title: String, help: String, words: String, ideas: PackedStringArray, s
 		_field.select_all()
 
 
+## Longer lines need smaller letters.
+func take_letters(most: int, size_of_them: int) -> void:
+	_field.max_length = most
+	_field.add_theme_font_size_override("font_size", size_of_them)
+
+
 func say(help: String) -> void:
 	_help.text = help
 

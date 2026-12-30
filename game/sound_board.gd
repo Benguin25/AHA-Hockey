@@ -288,6 +288,9 @@ func on_event(e: SimEvent, our_team: int) -> void:
 			react("boo", 1.0 if e.team != 1 - our_team else 0.55)
 		SimEvent.REF_MISSED:
 			react("boo", 0.7 if e.team != our_team else 0.35)
+		SimEvent.REF_HIT:
+			play("hit_big", 1.0, 0.05, e.pos)
+			react("ooh", 0.8)
 		SimEvent.REF_DOWN:
 			play("hit_big", 1.0, 0.05, e.pos)
 			react("ooh", 0.9)

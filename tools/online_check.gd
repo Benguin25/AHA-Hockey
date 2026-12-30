@@ -117,7 +117,7 @@ func _run() -> void:
 		await _shot("lobby_ready")
 		_main.menu.host_started.emit()
 	else:
-		_main.menu._show(Menu.Page.ONLINE)
+		_main.menu.open_main()
 		await _shot("online")
 		_main.online.player_name = NAMES[_args[0]]
 		_main.online.looking = true

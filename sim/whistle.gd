@@ -145,6 +145,18 @@ func _add(play: Play) -> void:
 	open.append(play)
 
 
+## The computer's men are hot-headed when a person is the referee: now and then one goes for the
+## nearest man, puck or not. How that ends decides what it is.
+func tempt(sim: MatchSim, s: SkaterState, input: SkaterInput) -> void:
+	if s.check_wait > 0.0 or s.stun_left > 0.0 or sim.phase != MatchSim.Phase.PLAY or sim.team_in_control() == s.team or sim.rng.randf() > tuning.hot_heads * MatchSim.DT:
+		return
+	var foe: SkaterState = IceSense.nearest_opponent(sim, s.pos, s.team)
+	if foe == null or foe.down or foe.steady_left > 0.0 or foe.pos.distance_to(s.pos) > sim.tuning.check_assist_range:
+		return
+	input.aim = Vector3(foe.pos.x, 0.0, foe.pos.y)
+	input.shoot = true
+
+
 # ---- every tick ----
 
 ## Before anything else moves. True if everything stands still until he has answered.
@@ -198,6 +210,7 @@ func step(sim: MatchSim, input: RefInput) -> void:
 	_wait = maxf(_wait - MatchSim.DT, 0.0)
 	_safe = maxf(_safe - MatchSim.DT, 0.0)
 	angry_left = maxf(angry_left - MatchSim.DT, 0.0)
+	_lunge(sim, input.skate)
 	_skate(sim, input.skate)
 	var pressed: bool = input.whistle and not _whistle_was
 	_whistle_was = input.whistle
@@ -359,6 +372,36 @@ func steer(sim: MatchSim, inputs: Array[SkaterInput]) -> void:
 			_fall(sim, s, way.normalized() * tuning.knock_speed, "shove")
 
 
+## He can throw a check like anybody else, and nobody can send him off for it.
+func _lunge(sim: MatchSim, input: SkaterInput) -> void:
+	body.check_left = maxf(body.check_left - MatchSim.DT, 0.0)
+	body.check_wait = maxf(body.check_wait - MatchSim.DT, 0.0)
+	if input.shoot and not body.shoot_was_down and body.check_wait == 0.0 and not body.down:
+		var way: Vector2 = input.move if input.move.length() > 0.1 else body.vel if body.vel.length() > 1.0 else body.facing_dir()
+		input.aim = Vector3(body.pos.x + way.x * 5.0, 0.0, body.pos.y + way.y * 5.0)
+		Contact._lunge(sim, body, input)
+	body.shoot_was_down = input.shoot
+
+
+## Down he goes. The puck is loose if he had it.
+func _flatten(sim: MatchSim, s: SkaterState, way: Vector2) -> void:
+	body.check_left = 0.0
+	if s.steady_left > 0.0 or s.stun_left > 0.0:
+		return
+	var force: float = maxf((body.vel - s.vel).dot(way), sim.tuning.knock_down_force)
+	if sim.puck.carrier == s.id:
+		sim.lose_puck(s)
+	s.down = true
+	s.flying = true
+	s.flew = 0.0
+	s.stun_left = sim.tuning.down_time
+	s.vel += way * force * sim.tuning.hit_push
+	s.check_left = 0.0
+	s.poke_left = 0.0
+	_safe = maxf(_safe, tuning.down_time)
+	sim.emit(SimEvent.REF_HIT, sim.on_ice(s.pos), s.id, force, "", s.team)
+
+
 func _skate(sim: MatchSim, input: SkaterInput) -> void:
 	if body.down:
 		body.stun_left = maxf(body.stun_left - MatchSim.DT, 0.0)
@@ -374,6 +417,9 @@ func _skate(sim: MatchSim, input: SkaterInput) -> void:
 		if gap.length() >= room or body.down or s.down:
 			continue
 		var way: Vector2 = gap.normalized() if gap.length() > 0.01 else Vector2.RIGHT
+		if body.check_left > 0.0 and sim.phase in [MatchSim.Phase.PLAY, MatchSim.Phase.DEAD]:
+			_flatten(sim, s, -way)
+			continue
 		if (s.vel - body.vel).dot(way) > tuning.knock_speed and _safe == 0.0 and sim.phase == MatchSim.Phase.PLAY:
 			_fall(sim, s, s.vel, "hit")
 		else:

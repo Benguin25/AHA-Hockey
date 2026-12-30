@@ -15,12 +15,15 @@ var pass_from: int = NOBODY
 ## Whose pass it is. A goalie passes too, and he is no skater.
 var pass_team: int = -1
 var pass_target: int = NOBODY
+## It is a saucer pass, so it goes over sticks and skates.
+var lobbed: bool = false
 
 
 func clear_pass() -> void:
 	pass_from = NOBODY
 	pass_team = -1
 	pass_target = NOBODY
+	lobbed = false
 
 
 func flat_pos() -> Vector2:
@@ -35,3 +38,4 @@ func copy_from(other: PuckState) -> void:
 	pass_from = other.pass_from
 	pass_team = other.pass_team
 	pass_target = other.pass_target
+	lobbed = other.lobbed

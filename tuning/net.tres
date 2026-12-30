@@ -24,3 +24,4 @@ good_gap = 110.0
 bad_ping = 180.0
 bad_gap = 250.0
 puck_blend_rate = 8.0
+chirp_wait = 2.0

@@ -1,19 +1,19 @@
 class_name LobbyPage
 extends Control
-## The online lobby: everybody who is in stands on the ice, with his name and whether he is ready
-## over his head. The host has his friends on the right, to invite them, and everybody he waits for has a spot.
+## You and your friends: everybody who is in stands on the ice with his name over his head. The host
+## has his friends on the right, to invite them or to go to them, and everybody he waits for has a spot.
+## His own friends wait here while he picks what to play.
 
-## Ready for a friend. For the host it is on to the rules.
-signal go_pressed
 signal name_pressed
 signal celly_wanted(kind: int)
 ## The host's: his own code, a friend's code, and a friend from the list.
 signal copy_pressed
 signal code_pressed
 signal friend_pressed(who: Friend)
+signal friend_removed(who: Friend)
 signal back_pressed
-## The host turns to something else to play.
-signal game_turned(way: int)
+## Everybody out.
+signal close_pressed
 
 const PICTURE := "res://assets/menu/lobby.jpg"
 const FOOT: float = 996.0
@@ -59,7 +59,6 @@ class Dashes:
 var _men: LobbyMen
 var _title: Label
 var _status: Label
-var _start: Button
 var _side: Control
 var _list: FriendList
 var _none: Label
@@ -67,15 +66,15 @@ var _copy: Button
 var _code: Button
 var _spinner: Spinner
 var _making: Spinner
-## What Enter presses for the host: 0 is Start, then the friends, then the two about codes.
-var _at: int = -1
+## What Enter presses for the host: the friends, and then the two about codes.
+var _at: int = 0
+## Remove was pressed on him once.
+var _sure: Friend
 var _copied: bool = false
 var _foot: Control
 var _spots: Array[Spot] = []
 var _online: Online
 var _kind: int = 0
-## What the host is going to start.
-var game: String = ""
 var _photo: TextureRect
 ## What the bar at the bottom is about.
 var _said: Array = []
@@ -94,9 +93,6 @@ func build() -> void:
 	_status.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_spinner = Spinner.put(stage, Vector2(94, 148), 48)
-	_start = UiKit.pill(stage, "Start", 52, Rect2(1070, 44, 280, 92), Color.WHITE, UiKit.INK, 10)
-	_start.mouse_entered.connect(func() -> void: _go_to(0))
-	_start.pressed.connect(func() -> void: go_pressed.emit())
 	for i: int in LobbyMen.PLACES:
 		_spots.append(_build_spot(stage, FIRST + i * NEXT))
 	_build_side(stage)
@@ -112,11 +108,11 @@ func _build_side(stage: Control) -> void:
 	_side.size = SIDE.size
 	stage.add_child(_side)
 	UiKit.round_off(UiKit.plate(_side, Rect2(Vector2.ZERO, SIDE.size), Color(0.031, 0.047, 0.086, 0.96), 0.0), 14)
-	UiKit.placed(_side, "Invite friends", 50, Rect2(28, 14, 420, 70), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
+	UiKit.placed(_side, "Friends", 50, Rect2(28, 14, 420, 70), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
 	_list = FriendList.new()
 	_side.add_child(_list)
 	_list.build(Rect2(0, 92, SIDE.size.x, ROWS * FriendList.HIGH + 40), ROWS)
-	_list.pointed.connect(func(row: int) -> void: _go_to(row + 1))
+	_list.pointed.connect(func(row: int) -> void: _go_to(row))
 	_list.pressed.connect(func(who: Friend) -> void: friend_pressed.emit(who))
 	_none = UiKit.paragraph(_side, "Nobody here yet.\nPlay with a friend once, and after that you invite them from here.", 32, Rect2(40, 250, 400, 200), UiKit.SOFT)
 	UiKit.placed(_side, "First time with a friend? Send them\nyour code, or paste theirs. Same thing.", 30, Rect2(28, 736, 424, 90), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
@@ -125,8 +121,8 @@ func _build_side(stage: Control) -> void:
 	_making = Spinner.put(_side, Vector2(56, 874), 40)
 	_code = UiKit.pill(_side, "Paste theirs", 34, Rect2(246, 836, 210, 76), BUTTON, Color.WHITE, 8)
 	_code.pressed.connect(paste_code)
-	_copy.mouse_entered.connect(func() -> void: _go_to(_list.lines.size() + 1))
-	_code.mouse_entered.connect(func() -> void: _go_to(_list.lines.size() + 2))
+	_copy.mouse_entered.connect(func() -> void: _go_to(_list.lines.size()))
+	_code.mouse_entered.connect(func() -> void: _go_to(_list.lines.size() + 1))
 
 
 func _build_spot(stage: Control, x: float) -> Spot:
@@ -157,6 +153,8 @@ func open() -> void:
 	_photo.texture = load(PICTURE) as Texture2D
 	for spot: Spot in _spots:
 		spot.seen = -1
+	_sure = null
+	_at = 0
 	_men.open()
 	if _online != null:
 		refresh(_online)
@@ -180,7 +178,7 @@ func refresh(online: Online, copied: bool = false) -> void:
 	_status.modulate = Color(1.0, 0.62, 0.55) if online.failed else Color.WHITE
 	_status.add_theme_font_size_override("font_size", 40 if making else 32)
 	_status.add_theme_color_override("font_color", UiKit.GOLD if making else UiKit.SOFT)
-	_spinner.visible = hosting and (online.phone.is_making() or not online.expected().is_empty()) and not online.failed
+	_spinner.visible = hosting and (online.phone.is_making() or not online.expected().is_empty()) and not online.failed and _status.text != ""
 	_status.position.x = 134.0 if _spinner.visible else 70.0
 	_title.text = Menu.plain(here[0].title()) + ("'s lobby" if here[0].name != "" else " hosts")
 	_side.visible = hosting and here.size() < Link.MOST_PEOPLE
@@ -192,10 +190,8 @@ func refresh(online: Online, copied: bool = false) -> void:
 		_show_spot(i, here[i] if next < 0 else null, coming[next] if free and next < coming.size() else null, free)
 	if _side.visible:
 		_fill_side()
-	var could: bool = _start.visible
-	_start.visible = hosting and can_go()
-	if _start.visible and not could or not _is_there(_at):
-		_at = 0 if _start.visible else 1 if not _list.lines.is_empty() else _list.lines.size() + 1
+	if not _is_there(_at):
+		_at = 0
 	_show_choice()
 	name_keys()
 
@@ -216,8 +212,13 @@ func _fill_side() -> void:
 			line.words = "Invited"
 			line.button = "Cancel"
 			line.spins = true
+		elif who.can_be_joined() and not _online.connected():
+			line.button = "Join"
+			line.bright = true
 		elif who.is_on():
 			line.button = "Invite"
+		if who == _sure:
+			line.words = "Press again to remove"
 		lines.append(line)
 	_list.fill(lines)
 	_none.visible = lines.is_empty() and inside.is_empty()
@@ -242,14 +243,16 @@ func _show_spot(i: int, who: Person, coming: Friend, free: bool) -> void:
 			spot.name.text = Menu.plain(coming.name) if coming.name != "" else "Your friend"
 			UiKit.shrink(spot.name, NAME_ROOM, 54)
 			spot.crest.texture = League.club(coming.club).crest if coming.name != "" else null
+			spot.state.visible = true
 			_tag(spot, "INVITED" if coming.invited else "CALLING", UiKit.GOLD, UiKit.INK)
 		return
 	var you: bool = who == _online.link().myself
 	spot.name.text = Menu.plain(who.title())
 	UiKit.shrink(spot.name, NAME_ROOM, 54)
 	var status: String = who.status()
-	var fine: bool = status == "READY"
-	_tag(spot, status, UiKit.GREEN if fine else QUIET, UiKit.INK if fine else UiKit.SOFT)
+	# Nobody has to be ready for anything in here.
+	spot.state.visible = status not in ["READY", "NOT READY"]
+	_tag(spot, status, QUIET, UiKit.SOFT)
 	(spot.line.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = SkaterView.YOUR_RING if you else SkaterView.FRIEND_RINGS[who.place]
 	spot.below.text = "Host" if who.place == 0 else "%d ms" % who.ping
 	if spot.seen >= 0 and spot.seen != who.cellies and who.celly > 0:
@@ -272,15 +275,16 @@ func _tag(spot: Spot, words: String, colour: Color, ink: Color) -> void:
 # ---- the host's choice ----
 
 func _is_there(which: int) -> bool:
-	if which == 0:
-		return _start.visible
-	return _side.visible and which > 0 and which <= _list.lines.size() + 2
+	return _side.visible and which >= 0 and which <= _list.lines.size() + 1
 
 
 func _go_to(which: int) -> void:
 	if which == _at or not _is_there(which):
 		return
 	_at = which
+	if _sure != null:
+		_sure = null
+		_fill_side()
 	UiKit.tick()
 	_show_choice()
 	name_keys()
@@ -288,26 +292,20 @@ func _go_to(which: int) -> void:
 
 func _show_choice() -> void:
 	var friends: int = _list.lines.size()
-	_list.go_to(_at - 1 if _at >= 1 and _at <= friends else -1)
-	for pair: Array in [[_copy, friends + 1], [_code, friends + 2], [_start, 0]]:
+	_list.go_to(_at if _at < friends else -1)
+	for pair: Array in [[_copy, friends], [_code, friends + 1]]:
 		var on: bool = _at == pair[1]
-		UiKit.tint(pair[0], Color.WHITE if on else BUTTON, UiKit.INK if on else Color.WHITE, 8 if pair[0] != _start else 10)
+		UiKit.tint(pair[0], Color.WHITE if on else BUTTON, UiKit.INK if on else Color.WHITE, 8)
 	_copy.modulate.a = 0.5 if _copy.disabled and not _making.visible else 1.0
-
-
-## Pressed while nobody is ready it does nothing.
-func can_go() -> bool:
-	if _online == null or _online.link() == null:
-		return false
-	return _online.host == null or _online.host.all_ready()
 
 
 func name_keys() -> void:
 	# A key that is being clicked has to stay where it is, so only when something is different.
 	var hosting: bool = _online != null and _online.host != null
-	var ready_now: bool = _online != null and _online.link() != null and _online.link().myself.stage == Link.Stage.READY
-	var presses: String = _choice_words() if hosting else "" if not can_go() else "Not ready" if ready_now else "Ready"
-	var now: Array = [Pad.on, presses, _side.visible, hosting, Pad.back_name(), game]
+	var presses: String = _choice_words() if _side.visible else ""
+	var on_friend: bool = _side.visible and _at < _list.lines.size()
+	var crowd: bool = hosting and _online.connected()
+	var now: Array = [Pad.on, presses, _side.visible, on_friend, crowd, hosting, Pad.back_name()]
 	if now == _said:
 		return
 	_said = now
@@ -320,39 +318,27 @@ func name_keys() -> void:
 	var x: float = 70.0
 	if presses != "":
 		x = UiKit.hint(_foot, FOOT, x, Pad.name_of(Pad.ACCEPT) if pad else "Enter", presses, accept)
-	if _side.visible:
-		x = UiKit.hint(_foot, FOOT, x, Pad.name_of(JOY_BUTTON_X) if pad else "C", "Copy my code", copy)
-		x = UiKit.hint(_foot, FOOT, x, Pad.name_of(JOY_BUTTON_RIGHT_SHOULDER) if pad else "V", "Paste their code", paste_code)
-	if hosting:
-		x = UiKit.hint(_foot, FOOT, x, Pad.name_of(JOY_BUTTON_LEFT_SHOULDER) if pad else "Q", "Playing: %s" % game, func() -> void: game_turned.emit(1))
+	if on_friend:
+		x = UiKit.hint(_foot, FOOT, x, Pad.name_of(JOY_BUTTON_X) if pad else "X", "Remove", press_remove)
+	if crowd:
+		x = UiKit.hint(_foot, FOOT, x, Pad.name_of(JOY_BUTTON_LEFT_SHOULDER) if pad else "Q", "Send everybody home", close_down)
 	x = UiKit.hint(_foot, FOOT, x, Pad.name_of(JOY_BUTTON_Y) if pad else "N", "Change name", ask_name)
 	x = UiKit.hint(_foot, FOOT, x, "\u2190 \u2192", "Celly", func() -> void: steer(Vector2i.RIGHT))
-	UiKit.hint(_foot, FOOT, x, Pad.back_name(), "Leave", func() -> void: back_pressed.emit())
+	UiKit.hint(_foot, FOOT, x, Pad.back_name(), "Back" if hosting else "Leave", func() -> void: back_pressed.emit())
 
 
 func _choice_words() -> String:
-	if _at == 0:
-		return "Start"
 	var friends: int = _list.lines.size()
-	if _at >= 1 and _at <= friends:
-		return _list.lines[_at - 1].button
-	return ""
+	return _list.lines[_at].button if _at < friends else "Copy" if _at == friends else "Paste"
 
 
 func accept() -> void:
-	if _online == null or _online.host == null:
-		if can_go():
-			go_pressed.emit()
+	if not _side.visible:
 		return
 	var friends: int = _list.lines.size()
-	if _at == 0:
-		if can_go():
-			go_pressed.emit()
-	elif not _side.visible:
-		return
-	elif _at <= friends:
+	if _at < friends:
 		_list.press()
-	elif _at == friends + 1:
+	elif _at == friends:
 		copy()
 	else:
 		paste_code()
@@ -362,21 +348,42 @@ func accept() -> void:
 ## and everybody sees it.
 func steer(way: Vector2i) -> void:
 	var friends: int = _list.lines.size()
-	if way.y != 0 and _online != null and _online.host != null:
-		if _at > friends + 1 and way.y < 0:
-			# The two about codes are side by side.
-			_go_to(friends if friends > 0 else 0)
-		elif _at <= friends:
-			_go_to(_at + way.y)
-		elif way.y < 0:
-			_go_to(friends if friends > 0 else 0)
+	if way.y != 0 and _side.visible:
+		# The two about codes are side by side.
+		_go_to(mini(_at + 1, friends) if way.y > 0 and _at < friends else friends - 1 if way.y < 0 and _at > friends else _at + mini(way.y, 0))
 		return
-	if way.x != 0 and _side.visible and _at > friends:
-		_go_to(friends + (2 if way.x > 0 else 1))
+	if way.x != 0 and _side.visible and _at >= friends:
+		_go_to(friends + (1 if way.x > 0 else 0))
 		return
 	var turn: int = way.x if way.x != 0 else way.y
 	_kind = posmod(_kind - 1 + turn, Celly.COUNT) + 1 if _kind > 0 else 1
 	celly_wanted.emit(_kind)
+
+
+## Two presses take the chosen friend off the list.
+func press_remove() -> void:
+	var who: Friend = _list.chosen()
+	if not _side.visible or who == null:
+		return
+	if _sure == who:
+		_sure = null
+		friend_removed.emit(who)
+		return
+	_sure = who
+	_fill_side()
+
+
+## Square is for whatever he is on.
+func press_square() -> void:
+	if _side.visible and _at < _list.lines.size():
+		press_remove()
+	else:
+		copy()
+
+
+func close_down() -> void:
+	if _online != null and _online.host != null and _online.connected():
+		close_pressed.emit()
 
 
 func copy() -> void:

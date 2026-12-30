@@ -35,6 +35,9 @@ var hand: Hand = Hand.KEYS
 var ping: int = 0
 var line: LineQuality.Level = LineQuality.Level.GOOD
 
+## Host: until then he has said enough (ms).
+var quiet_until: float = 0.0
+
 ## Only he and the host know it. With it he gets his own place back after a broken connection.
 var ticket: int = 0
 

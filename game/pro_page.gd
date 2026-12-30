@@ -336,6 +336,8 @@ func refresh() -> void:
 	_more.visible = _less.visible
 	for i: int in _views.size():
 		_views[i].visible = i != View.TABLE or career.drafted
+		if i == View.TABLE and career.drafted:
+			_views[i].text = "Playoffs" if career.in_worlds() or career.season.in_playoffs() else VIEWS[i]
 		UiKit.tint(_views[i], Color.WHITE if i == view else GREY, UiKit.INK if i == view else Color.WHITE, 40)
 	for i: int in _buys.size():
 		_buys[i].visible = view == View.SKILLS and career.drafted
@@ -566,6 +568,9 @@ func _draw_career() -> void:
 func _draw_table() -> void:
 	if career.in_worlds():
 		SeasonPage.draw_bracket(_sheet, career.worlds, Vector2(RIGHT, TOP))
+		return
+	if career.season.in_playoffs():
+		SeasonPage.draw_bracket(_sheet, career.season, Vector2(RIGHT, TOP))
 		return
 	SeasonPage.draw_table(_sheet, career.season, Rect2(RIGHT, TOP, WIDE, 0))
 

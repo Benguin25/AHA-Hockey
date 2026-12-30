@@ -290,8 +290,19 @@ func tick(given: Array[SkaterInput], calls: RefInput = null) -> void:
 		s.one_hand_was_down = inputs[s.id].one_hand
 
 
+## He asked to go off, so he skates to the bench by himself. The button still works: then he stays.
+func _go_off(s: SkaterState, his: SkaterInput) -> SkaterInput:
+	var input: SkaterInput = _brains[s.id].think(self, s)
+	input.change = his.change
+	return input
+
+
 func _fill_inputs(given: Array[SkaterInput]) -> Array[SkaterInput]:
 	var inputs: Array[SkaterInput] = given.duplicate()
+	if shifts != null and phase == Phase.PLAY:
+		for s: SkaterState in active:
+			if s.wants_off and given[s.id] != null:
+				inputs[s.id] = _go_off(s, given[s.id])
 	if null not in given:
 		return inputs
 	for plan: TeamPlan in plans:
@@ -300,6 +311,8 @@ func _fill_inputs(given: Array[SkaterInput]) -> Array[SkaterInput]:
 		if inputs[i] == null:
 			var out_there: bool = skaters[i].place == SkaterState.Place.ICE
 			inputs[i] = _brains[i].think(self, skaters[i]) if out_there else SkaterInput.new()
+			if whistle != null and out_there:
+				whistle.tempt(self, skaters[i], inputs[i])
 	return inputs
 
 
@@ -956,13 +969,15 @@ func _pass(s: SkaterState, aim: Vector3, speed: float, saucer: bool) -> void:
 	puck.pass_from = s.id
 	puck.pass_team = s.team
 	puck.pass_target = mate.id if mate != null else PuckState.NOBODY
+	puck.lobbed = saucer
 	emit(SimEvent.PASS, puck.pos, s.id, speed, "saucer" if saucer else "pass", s.team, puck.pass_target)
 
 
 func _move_loose_puck() -> void:
 	var blockers: Array[SkaterState] = []
 	for s: SkaterState in active:
-		if s.pickup_wait <= 0.0:
+		# The man it is for takes it with his stick, not with his shins.
+		if s.pickup_wait <= 0.0 and (puck.pass_target != s.id or s.fumble_left > 0.0 or s.stickless):
 			blockers.append(s)
 	_physics.move(puck, DT, tick_count, blockers, goalies)
 	_report_hits()
@@ -1059,7 +1074,7 @@ func _short_of_net(from: Vector2, to: Vector2, room: float) -> Vector2:
 ## A stick near a loose puck. Slow pucks and good passes stick to it. The faster
 ## it comes, the more likely it jumps off or slips by.
 func _try_pickup(before: Vector2, inputs: Array[SkaterInput]) -> void:
-	if puck.pos.y > tuning.pickup_height:
+	if puck.pos.y > maxf(tuning.pickup_height, tuning.receive_height):
 		return
 	var best: SkaterState = null
 	var best_gap: float = INF
@@ -1069,13 +1084,15 @@ func _try_pickup(before: Vector2, inputs: Array[SkaterInput]) -> void:
 		if s.pickup_wait > 0.0 or s.fumble_left > 0.0 or s.stun_left > 0.0 or s.lifted_left > 0.0 or s.stickless:
 			continue
 		var meant: bool = puck.pass_target == s.id
+		if puck.pos.y > (tuning.receive_height if meant else tuning.saucer_clear if puck.lobbed else tuning.pickup_height):
+			continue
 		var closing: float = (speed - s.vel).length()
 		if closing > (tuning.receive_max_speed if meant else tuning.pickup_max_speed):
 			continue
 		# Nobody gets in the way of a shot by his own team.
 		if _shot_live and closing > tuning.intercept_speed and skaters[puck.last_touch].team == s.team:
 			continue
-		var reach: float = tuning.receive_radius if meant else lerpf(tuning.pickup_radius, tuning.intercept_radius,
+		var reach: float = (tuning.saucer_radius if puck.lobbed else tuning.receive_radius) if meant else lerpf(tuning.pickup_radius, tuning.intercept_radius,
 			clampf(inverse_lerp(tuning.intercept_speed, tuning.intercept_hard_speed, closing), 0.0, 1.0))
 		var blade: Vector2 = Skating.blade(s, tuning)
 		if meant or closing <= tuning.intercept_speed:

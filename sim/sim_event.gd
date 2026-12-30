@@ -103,6 +103,8 @@ const REF_CALL := &"ref_call"
 ## Somebody yells at him, and somebody knocked him over: "hit" or "shove".
 const REF_YELL := &"ref_yell"
 const REF_DOWN := &"ref_down"
+## The referee flattened a player.
+const REF_HIT := &"ref_hit"
 
 var type: StringName
 var tick: int

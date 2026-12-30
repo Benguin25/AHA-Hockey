@@ -26,25 +26,21 @@ func _as_host() -> void:
 	_main.settings.player_name = "BEN"
 	_main._use_settings()
 	var online: Online = _main.online
-	_menu._open_online()
-	await _wait(0.2)
-	_menu.show_online(online)
-	await _shot("online_nobody")
-	_menu.host_now()
+	_menu.open_friends()
 	await _wait(0.4)
 	await _shot("lobby_nobody")
 	online.close()
 	var all: Array[Friend] = [_friend(0, "ZACH", 19), _friend(1, "MIKE", 26), _friend(2, "BIG TOMMY", 13), _friend(3, "DANNY", 15), _friend(4, "STEVE", 27),
 		_friend(5, "LUCAS", 2), _friend(6, "THE GOALIE", 8), _friend(7, "OWEN", 11)]
-	_menu._open_online()
+	_menu.open_friends()
 	await _wait(0.2)
 	_on(all[0], Friend.Doing.LOBBY, 2)
 	_on(all[1], Friend.Doing.MENU)
 	_on(all[2], Friend.Doing.PLAYING)
 	_menu.show_online(online)
 	await _shot("online_page")
-	_menu._online_page._point_at_friend(1)
-	_menu._online_page.press_square()
+	_menu._lobby._go_to(1)
+	_menu._lobby.press_square()
 	online._read_code("not a code")
 	await _shot("online_wrong")
 	var code: String = online.phone.code
@@ -53,7 +49,7 @@ func _as_host() -> void:
 	online.phone._asking = true
 	online.phone.is_open = false
 	online._tell("")
-	_menu._online_page.open()
+	_menu.show_online(online)
 	await _shot("online_making")
 	online.phone._asking = false
 	online.phone.code = code
@@ -65,7 +61,7 @@ func _as_host() -> void:
 		_menu.open_join()
 		await _shot("way_%d" % way)
 	online.close()
-	_menu.host_now()
+	_menu.open_friends()
 	_pal(0, online.phone.code)
 	await _wait(0.6)
 	all[1].invited = true
@@ -73,6 +69,9 @@ func _as_host() -> void:
 	online._fetching.append(all[4])
 	online._say_where_we_are()
 	await _shot("lobby_invites")
+	_menu.go_back()
+	await _shot("main_invites")
+	_menu.open_friends()
 	online.phone.is_open = false
 	online.phone._opener = PortOpener.new()
 	online.phone._asking = true
@@ -91,5 +90,11 @@ func _as_host() -> void:
 	await _shot("ring_invite")
 	online._on_rang(all[1], true)
 	_menu._open_settings()
-	_menu._settings_list.go_to_section(3)
+	_menu._settings_list.go_to_section(4)
 	await _shot("ring_asks")
+	online.refuse_ring()
+	online.refuse_ring()
+	_menu._settings_list.go_to_section(3)
+	await _shot("chirps")
+	_menu._ask_chirp(1)
+	await _shot("chirp_typed")

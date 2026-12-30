@@ -25,6 +25,8 @@ extends Resource
 
 ## The players' sticks are this many times as careless as usual, so there is something to call.
 @export var foul_factor: float
+## How often in a second a man goes for whoever is next to him, puck or not.
+@export var hot_heads: float
 
 @export_group("Being asked")
 ## Seconds between the play and the question, and at least between two questions.

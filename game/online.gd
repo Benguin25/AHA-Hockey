@@ -177,12 +177,14 @@ func _say_where_we_are() -> void:
 			changed.emit()
 	elif setup() != null and setup().step == LobbySetup.Step.SIDES and not link().myself.seated:
 		_tell("Go left or right to pick a side.")
+	elif join != null and join.host_person().stage in [Link.Stage.PLAYING, Link.Stage.RESULTS]:
+		_tell("%s is in a game. You can play in the next one." % join.host_person().title())
+	elif setup() == null or setup().step == LobbySetup.Step.LOBBY:
+		_tell("" if host != null else "%s is picking what to play." % join.host_person().title())
 	elif not link().fits():
 		_tell("Too many people on one side. Somebody has to switch.")
 	elif host != null:
 		_tell(_say_as_host())
-	elif join.host_person().stage in [Link.Stage.PLAYING, Link.Stage.RESULTS]:
-		_tell("%s is in a game. You can play in the next one." % join.host_person().title())
 	elif join.myself.stage == Link.Stage.READY:
 		_tell("Waiting for %s to start." % join.host_person().title())
 	else:

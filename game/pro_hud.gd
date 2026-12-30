@@ -152,7 +152,7 @@ func show_state(night: ProNight, seat: ProSeat, sim: MatchSim, showing: CameraSh
 		(_energy.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = UiKit.GREEN if me.energy > 0.5 else UiKit.GOLD if me.energy > 0.25 else UiKit.RED
 	if off:
 		var late: bool = me.called_for > night.tuning.late_after
-		_called_words.text = "GET OFF THE ICE! HE'S FURIOUS" if late else "COACH WANTS YOU OFF" if me.called else Hud._caps("Go to the bench    ({call_puck}  stay on)")
+		_called_words.text = "GET OFF THE ICE! HE'S FURIOUS" if late else "COACH WANTS YOU OFF" if me.called else Hud._caps("Off to the bench    ({call_puck}  stay on)")
 		_called_words.add_theme_color_override("font_color", UiKit.RED if late else UiKit.GOLD)
 		_called.position = Vector2(size.x * 0.5, 92.0)
 		_pointer.at = gate

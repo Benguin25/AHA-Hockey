@@ -72,6 +72,7 @@ static func write(p: Packet, sim: MatchSim, seat_ids: Array[int], used: int, pla
 	for id: int in [sim.puck.carrier, sim.puck.last_touch, sim.puck.pass_from, sim.puck.pass_target]:
 		p.put_i8(id)
 	p.put_i8(sim.puck.pass_team)
+	p.put_u8(int(sim.puck.lobbed))
 	for s: SkaterState in sim.skaters:
 		_write_skater(p, s)
 	for g: GoalieState in sim.goalies:
@@ -278,6 +279,7 @@ static func read(p: Packet, side: Side, tuning: SimTuning) -> Snapshot:
 	for i: int in 4:
 		ids.append(p.get_i8())
 	var passing: int = p.get_i8()
+	n.puck.lobbed = p.get_u8() == 1
 	n.skaters.resize(side.count())
 	for i: int in side.count():
 		var s: SkaterState = _read_skater(p, side)

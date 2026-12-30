@@ -95,6 +95,27 @@ func test_a_wrong_call_counts_too_and_they_come_to_yell() -> void:
 	check(yelled and near < 4.0, "nobody comes to yell at him: %.1f m" % near)
 
 
+## He can flatten a player, and it costs him nothing.
+func test_he_hits_a_player() -> void:
+	var sim: MatchSim = game(Whistle.Style.SKATE, false, 5)
+	until(sim, MatchSim.Phase.PLAY)
+	var man: SkaterState = sim.active[1]
+	man.vel = Vector2.ZERO
+	sim.whistle.body.pos = man.pos + Vector2(0.0, 2.0)
+	sim.whistle.body.vel = Vector2(0.0, -7.0)
+	var before: Array[int] = [sim.whistle.right, sim.whistle.wrong]
+	var input := RefInput.new()
+	input.skate.move = Vector2.UP
+	input.skate.shoot = true
+	var hit: bool = false
+	for i: int in 30:
+		sim.tick(nobody(sim), input)
+		hit = hit or sim.events.any(func(e: SimEvent) -> bool: return e.type == SimEvent.REF_HIT and e.skater == man.id)
+		input.skate.shoot = i < 1
+	check(hit, "he went right past him")
+	check(sim.whistle.right == before[0] and sim.whistle.wrong == before[1] and sim.phase == MatchSim.Phase.PLAY, "it counted as a call")
+
+
 func test_he_gets_knocked_over() -> void:
 	var sim: MatchSim = game(Whistle.Style.SKATE, false, 5)
 	until(sim, MatchSim.Phase.PLAY)

@@ -407,6 +407,7 @@ func _place_puck(ahead: MatchSim, me: int, playing: bool, shifts: Array[Vector2]
 		there.pass_from = here.pass_from
 		there.pass_team = here.pass_team
 		there.pass_target = here.pass_target
+		there.lobbed = here.lobbed
 	var slide := Vector3(_slide[me].x, 0.0, _slide[me].y) if there.carrier == me else Vector3.ZERO
 	there.pos = there.pos.lerp(here.pos + slide, _puck_mine)
 	there.vel = there.vel.lerp(here.vel, _puck_mine)
@@ -492,6 +493,8 @@ func _hear(what: int, p: Packet) -> void:
 		Say.SNAPSHOT:
 			if playback != null and myself.in_match and p.get_u8() == match_number:
 				_read_snapshot(p)
+		Say.CHIRP:
+			_hear_chirp(p)
 		Say.NIGHT:
 			var heard: Night = Night.read(p)
 			if heard != null:
@@ -598,6 +601,25 @@ func _say_stage() -> void:
 		p.put_u8(value)
 	Person.write_name(p, myself.name)
 	net.send(p.bytes, true)
+
+
+func chirp(words: String) -> void:
+	var p := Packet.new()
+	p.put_u8(Say.CHIRP)
+	p.put_u8(match_number)
+	p.put_text(words)
+	net.send(p.bytes, true)
+
+
+func _hear_chirp(p: Packet) -> void:
+	var number: int = p.get_u8()
+	var place: int = p.get_u8()
+	var words: String = Chirps.clean(p.get_text())
+	if p.bad or number != match_number or not myself.in_match or words == "":
+		return
+	for who: Person in crew:
+		if who.place == place and who != myself:
+			chirped.emit(who, words)
 
 
 func _say_looks() -> void:

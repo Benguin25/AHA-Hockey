@@ -246,6 +246,32 @@ func _ask_again() -> void:
 			who.stage = Stage.LOBBY
 
 
+func chirp(words: String) -> void:
+	_send_chirp(myself, words)
+
+
+func _send_chirp(who: Person, words: String) -> void:
+	var p := Packet.new()
+	for value: int in [Say.CHIRP, match_number, who.place]:
+		p.put_u8(value)
+	p.put_text(words)
+	for g: Guest in guests:
+		if g.person != null and g.person != who and g.person.in_match:
+			g.net.send(p.bytes, true)
+
+
+## One at a time, whatever his game sends.
+func _hear_chirp(who: Person, p: Packet) -> void:
+	var number: int = p.get_u8()
+	var words: String = Chirps.clean(p.get_text())
+	if p.bad or number != match_number or not who.in_match or words == "" or _now < who.quiet_until:
+		return
+	# A little less than he waits himself, for messages that come close together.
+	who.quiet_until = _now + tuning.chirp_wait * 800.0
+	_send_chirp(who, words)
+	chirped.emit(who, words)
+
+
 func _say_looks() -> void:
 	_changed = true
 	lobby_changed.emit()
@@ -459,6 +485,8 @@ func _hear(g: Guest, what: int, p: Packet) -> void:
 				send_night()
 		Say.SCORE:
 			_hear_score(who, p)
+		Say.CHIRP:
+			_hear_chirp(who, p)
 		Say.LOOKS:
 			who.read_looks(p)
 			_say_looks()

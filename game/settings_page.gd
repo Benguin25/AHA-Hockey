@@ -96,7 +96,7 @@ class Row:
 
 	func value() -> String:
 		if open.is_valid():
-			return ""
+			return shown.call(0) if shown.is_valid() else ""
 		return shown.call(int(now.call())) if shown.is_valid() else str(now.call())
 
 	func change(way: int) -> void:

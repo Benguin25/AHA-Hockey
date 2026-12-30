@@ -716,6 +716,9 @@ static func act(e: SimEvent, sim: MatchSim, views: Array[SkaterView]) -> void:
 			var victim: SkaterState = sim.skaters[e.other]
 			views[e.skater].play(&"cross" if e.detail == "cross" else &"hit", sim.skaters[e.skater].facing, victim.pos - sim.skaters[e.skater].pos)
 			views[e.other].knocked(victim.vel, victim.facing, e, maxf(victim.stun_left, 0.8))
+		SimEvent.REF_HIT:
+			var man: SkaterState = sim.skaters[e.skater]
+			views[e.skater].knocked(man.vel, man.facing, SimEvent.new(SimEvent.HIT, e.tick, e.pos, -1, e.power, "down", e.team, e.skater), man.stun_left)
 		SimEvent.FIGHT_OVER:
 			views[e.skater].celebrate(true, 1)
 			views[e.skater]._run([ClipPlayer.take("rallying", 0.0, 0.0, 1.0, ClipPlayer.Stick.GONE, true)])

@@ -48,6 +48,8 @@ var _down: Dictionary[StringName, bool] = {}
 ## Remembers a press so quick it starts and ends between two ticks, on any key.
 var _tapped: Dictionary[StringName, bool] = {}
 var _switch_pressed: bool = false
+## Which of the four chirps was asked for, or -1.
+var _chirp: int = -1
 var _tuning: PadTuning = load(PAD_FILE) as PadTuning
 var _skill := SkillStick.new(_tuning)
 var _device: int = -1
@@ -191,6 +193,7 @@ func forget() -> void:
 	_down.clear()
 	_tapped.clear()
 	_switch_pressed = false
+	_chirp = -1
 	_skill.forget()
 
 
@@ -198,6 +201,13 @@ func forget() -> void:
 func take_switch() -> bool:
 	var pressed: bool = _switch_pressed
 	_switch_pressed = false
+	return pressed
+
+
+## The same for the four chirps: 0 to 3, or -1.
+func take_chirp() -> int:
+	var pressed: int = _chirp
+	_chirp = -1
 	return pressed
 
 
@@ -255,6 +265,8 @@ func read(aim: Vector3, attack_dir: float) -> SkaterInput:
 	for i: int in cellies.size():
 		if _is_on("celly_%d" % (i + 1)):
 			input.celly = cellies[i]
+		if _tapped.has("celly_%d" % (i + 1)):
+			_chirp = i
 	if on_pad():
 		_add_sticks(input, attack_dir)
 	_tapped.clear()

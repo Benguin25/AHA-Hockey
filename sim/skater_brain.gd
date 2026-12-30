@@ -53,7 +53,7 @@ func think(sim: MatchSim, s: SkaterState) -> SkaterInput:
 		_carry(input, sim, s)
 		return input
 	_had_puck = false
-	if sim.shifts != null and sim.shifts.is_leaving(s.id):
+	if sim.shifts != null and (s.wants_off or sim.shifts.is_leaving(s.id)):
 		var gate: Vector2 = sim.bench_spot(s)
 		_go(input, sim, s, gate)
 		input.sprint = s.pos.distance_to(gate) > sim.ai.sprint_distance * 0.5
@@ -379,7 +379,7 @@ func _pressure(input: SkaterInput, sim: MatchSim, s: SkaterState) -> void:
 	if gap < ai.check_distance and s.check_wait == 0.0 and (foe.pos - s.pos).dot(s.vel - foe.vel) > 0.0:
 		# He knows what the referee thinks of a hit in the back.
 		var dirty: bool = (foe.pos - s.pos).normalized().dot(foe.facing_dir()) > ai.dirty_hit_angle or s.run_up > sim.tuning.charge_time
-		var care: float = ai.dirty_hit_share if dirty and sim.config.ref_strictness > 0.0 else 1.0
+		var care: float = ai.dirty_hit_share if dirty and sim.config.ref_strictness > 0.0 and sim.whistle == null else 1.0
 		input.shoot = sim.rng.randf() < level.check_rate * care * MatchSim.DT
 	if s.pos.distance_to(puck) < sim.tuning.stick_reach + sim.tuning.poke_reach and s.poke_wait == 0.0:
 		input.deke = sim.rng.randf() < level.poke_rate * MatchSim.DT

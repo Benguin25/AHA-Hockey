@@ -120,6 +120,8 @@ var starring: int = -1
 var taught: bool = false
 ## The four on the keys, as Celly.Kind. Never the same one twice.
 var cellies: Array[int] = [1, 2, 3, 4]
+## What the same four buttons say while the game is on.
+var chirps: Array[String] = Chirps.YOURS.duplicate()
 
 
 ## Your own created player, or null.
@@ -502,6 +504,10 @@ func read() -> void:
 			lengths[i] = long
 	auto_shooter = _yes(file, "game", "auto_shooter", auto_shooter)
 	var picked: Array[int] = []
+	for i: int in chirps.size():
+		var said: Variant = file.get_value("game", "chirp_%d" % (i + 1), chirps[i])
+		if said is String and Chirps.clean(said as String) != "":
+			chirps[i] = Chirps.clean(said as String)
 	for i: int in cellies.size():
 		var kept: int = _whole(file, "game", "celly_%d" % (i + 1), cellies[i])
 		if kept >= 1 and kept <= Celly.COUNT and kept not in picked:
@@ -651,6 +657,8 @@ func write() -> void:
 	for i: int in lengths.size():
 		file.set_value("game", "length_%d" % i, lengths[i])
 	file.set_value("game", "auto_shooter", auto_shooter)
+	for i: int in chirps.size():
+		file.set_value("game", "chirp_%d" % (i + 1), chirps[i])
 	for i: int in cellies.size():
 		file.set_value("game", "celly_%d" % (i + 1), cellies[i])
 	file.set_value("players", "starring", starring)

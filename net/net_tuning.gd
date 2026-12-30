@@ -49,3 +49,5 @@ extends Resource
 @export_range(50, 1000, 5) var bad_gap: float
 ## How fast the puck can change between the two, per second.
 @export_range(1, 30, 0.5) var puck_blend_rate: float
+## Seconds between two chirps of the same man.
+@export_range(0, 10, 0.1) var chirp_wait: float

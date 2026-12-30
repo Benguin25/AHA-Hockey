@@ -284,6 +284,7 @@ func _ready() -> void:
 			online.host.friend_left.connect(_on_friend_left)
 			online.host.friend_back.connect(_on_friend_back)
 			online.host.friend_paused.connect(_on_friend_paused)
+			online.host.chirped.connect(_hear_chirp)
 			online.host.friend_picked.connect(func(team: int, jersey: int) -> void:
 				if _demo:
 					menu.friend_picked(team, jersey)))
@@ -313,6 +314,7 @@ func _listen_to_host(made: JoinLink) -> void:
 	made.friend_back.connect(_on_friend_back)
 	made.host_lost.connect(_on_host_lost)
 	made.friend_paused.connect(_on_friend_paused)
+	made.chirped.connect(_hear_chirp)
 	made.replay_called.connect(_on_replay_called)
 	made.rest_called.connect(_begin_rest)
 	made.truth_moved.connect(_record_truth)
@@ -846,7 +848,7 @@ func start_ref_game() -> void:
 	hud.set_playing(false)
 	menu.ref_game = true
 	_keys.cellies = FIRST_FOUR
-	hud.notice(Keys.fill("SEE A FOUL?  {shoot} BLOWS THE WHISTLE" if job.style == Whistle.Style.SKATE else "WATCH CLOSELY. YOU WILL BE ASKED"), 8.0, true)
+	hud.notice(Keys.fill("SEE A FOUL?  {pass_puck} BLOWS THE WHISTLE" if job.style == Whistle.Style.SKATE else "WATCH CLOSELY. YOU WILL BE ASKED"), 8.0, true)
 
 
 func _refs() -> bool:
@@ -859,7 +861,7 @@ func _read_calls() -> RefInput:
 	_keys.play = SkillStick.Play.LOOSE
 	calls.skate = _keys.read(Vector3.ZERO, -1.0)
 	calls.skate.move = calls.skate.move.rotated(camera.ahead() + PI * 0.5)
-	calls.whistle = calls.skate.shoot or calls.skate.pass_puck
+	calls.whistle = calls.skate.pass_puck
 	calls.choice = calls.skate.celly
 	return calls
 
@@ -1261,6 +1263,7 @@ func _physics_process(_delta: float) -> void:
 		_begin_rest()
 		return
 	_remember()
+	_say_chirps()
 	if online.join != null and not _demo:
 		_follow_host()
 		return
@@ -1324,6 +1327,30 @@ func _physics_process(_delta: float) -> void:
 	_step(inputs)
 	if lessons != null:
 		lessons.watch()
+
+
+## The four celly buttons talk while there is no celly to pick.
+func _say_chirps() -> void:
+	if _demo or _refs():
+		return
+	for one: LocalPlayer in _everybody():
+		var which: int = one.keys.take_chirp()
+		if which < 0 or hud.asks_celly() or Celly.is_on(sim) or Time.get_ticks_msec() < one.quiet_until or one.me().place != SkaterState.Place.ICE:
+			continue
+		one.quiet_until = Time.get_ticks_msec() + roundi(_net_tuning.chirp_wait * 1000.0)
+		hud.chirp.say(one.seat.skater, settings.chirps[which])
+		if online.connected():
+			online.link().chirp(settings.chirps[which])
+
+
+## A friend said something: over the head of whoever he plays.
+func _hear_chirp(who: Person, words: String) -> void:
+	if _demo or sim == null or online.link() == null:
+		return
+	var everybody: Array[HumanSeat] = _seats if online.host != null else online.join.forecast.seats
+	var at: int = online.link().crew.find(who)
+	if at >= 0 and at < everybody.size():
+		hud.chirp.say(everybody[at].skater, words)
 
 
 ## Everybody's game starts together, and one pause stops them all.
@@ -2153,6 +2180,11 @@ func _show_event(e: SimEvent) -> void:
 			if e.detail != "wrist":
 				camera.shake(0.35)
 		SimEvent.REF_YELL:
+			hud.chirp.say(e.skater, Chirps.to_the_ref(e.tick))
+		SimEvent.REF_HIT:
+			effects.burst(e.pos, 1.0)
+			camera.shake(0.85)
+			_freeze(0.5)
 			hud.chirp.say(e.skater, Chirps.to_the_ref(e.tick))
 		SimEvent.REF_DOWN:
 			officials.flatten(sim.whistle, e.tick)

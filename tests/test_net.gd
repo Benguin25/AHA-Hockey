@@ -79,8 +79,8 @@ func test_snapshot_says_what_the_host_has() -> void:
 			var stick: Vector2 = Skating.blade(there, sim.tuning)
 			check(stick.distance_to(side.flat(Skating.blade(s, sim.tuning))) < 0.01, "the stick is on the wrong side")
 			for name: StringName in Snapshot.SKATER_TIMERS:
-				# Sent as half floats, which are good to one part in 2048.
-				var close: float = maxf(0.002, absf(float(s.get(name))) / 2048.0)
+				# Sent as half floats. Godot cuts off what does not fit, so they are good to one part in 1024.
+				var close: float = maxf(0.002, absf(float(s.get(name))) / 1023.0)
 				check(absf(float(there.get(name)) - float(s.get(name))) < close, "%s changed" % name)
 			for name: StringName in Snapshot.SKATER_FLAGS:
 				check(there.get(name) == s.get(name), "%s changed" % name)

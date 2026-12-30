@@ -136,7 +136,7 @@ func _hit_boards(p: PuckState, tick: int) -> void:
 
 
 func _hit_bodies(p: PuckState, blockers: Array[SkaterState], tick: int) -> void:
-	if p.pos.y > _t.skater_height:
+	if p.pos.y > (_t.saucer_clear if p.lobbed else _t.skater_height):
 		return
 	for s: SkaterState in blockers:
 		var away: Vector2 = p.flat_pos() - s.pos

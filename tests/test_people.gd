@@ -167,6 +167,25 @@ func test_looks_and_new_names_reach_everybody() -> void:
 	check(seen[0].club == 2 and seen[0].celly == 3, "nor did the host's")
 
 
+## Everybody in the match reads it, once, and nobody can flood the others.
+func test_a_chirp_reaches_everybody_else() -> void:
+	var m := NetMatch.new(40.0, 0.0, 0.0, Link.Mode.VERSUS, 1, GameSettings.new().rules(), null, [1, 0] as Array[int])
+	var read: Array[PackedStringArray] = [PackedStringArray(), PackedStringArray(), PackedStringArray()]
+	m.host.chirped.connect(func(who: Person, words: String) -> void: read[0].append("%d %s" % [who.place, words]))
+	for i: int in 2:
+		m.pals[i].link.chirped.connect(func(who: Person, words: String) -> void: read[i + 1].append("%d %s" % [who.place, words]))
+	for i: int in 30:
+		m.tick()
+	for i: int in 5:
+		m.pals[0].link.chirp("Too\nslow!  ")
+	m.host.chirp("x".repeat(90))
+	for i: int in 60:
+		m.tick()
+	check(read[0] == PackedStringArray(["1 Tooslow!"]), "the host read %s" % read[0])
+	check(read[1] == PackedStringArray(["0 " + "x".repeat(Chirps.LETTERS)]), "he who said it read %s" % read[1])
+	check(read[2].size() == 2 and "1 Tooslow!" in read[2], "the other friend read %s" % read[2])
+
+
 func test_who_comes_late_waits_in_the_lobby() -> void:
 	var l := Lobby.new(1, Link.Mode.VERSUS)
 	l.all_ready()

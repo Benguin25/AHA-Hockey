@@ -16,9 +16,6 @@ const EDGE: float = 7.0
 
 var _edge: Panel
 var _photo: TextureRect
-## The words, and how high they usually are.
-var _words: Array[Label] = []
-var _heights: Array[float] = []
 
 
 ## Under the word there is room for a line of help.
@@ -38,11 +35,9 @@ func build(words: String, picture: String, box: Rect2, letters: int, help: Strin
 	UiKit.fade(self, whole, Vector2.DOWN, Vector2(0, 0.54 if help == "" else 0.3), Color(0, 0.015, 0.055, 0.0), Color(0, 0.015, 0.055, 0.92))
 	var high: float = letters * 1.05
 	var below: float = 26.0 if help == "" else 88.0
-	_words.append(UiKit.placed(self, words, letters, Rect2(29, box.size.y - below - high, box.size.x - 40, high), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT))
+	UiKit.placed(self, words, letters, Rect2(29, box.size.y - below - high, box.size.x - 40, high), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
 	if help != "":
-		_words.append(UiKit.placed(self, help, 34, Rect2(32, box.size.y - 84, box.size.x - 40, 52), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT))
-	for label: Label in _words:
-		_heights.append(label.position.y)
+		UiKit.placed(self, help, 34, Rect2(32, box.size.y - 84, box.size.x - 40, 52), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
 	var button: Button = UiKit.clear_button(self, words, whole)
 	button.mouse_entered.connect(func() -> void: pointed.emit())
 	button.pressed.connect(func() -> void: pressed.emit())
@@ -58,10 +53,9 @@ func show_from(top: float) -> void:
 	_photo.texture = cut
 
 
-## Makes room for something under the words.
-func lift(by: float) -> void:
-	for i: int in _words.size():
-		_words[i].position.y = _heights[i] - by
+## Cannot be picked right now.
+func shut(on: bool) -> void:
+	modulate = Color(0.32, 0.34, 0.38) if on else Color.WHITE
 
 
 func light(on: bool, at_once: bool = false) -> void:

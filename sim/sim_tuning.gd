@@ -156,6 +156,8 @@ extends Resource
 ## Share of the distance a saucer pass flies before it lands.
 @export_range(0.1, 1, 0.01) var saucer_flight: float
 @export_range(0.2, 3, 0.05) var saucer_max_height: float
+## Higher than this it goes over everybody it is not meant for.
+@export_range(0, 2, 0.01) var saucer_clear: float
 ## How strongly a human is steered onto a pass meant for him.
 @export_range(0, 1, 0.01) var receive_assist: float
 ## A shoot or pass press this long before the puck arrives still counts.
@@ -168,6 +170,9 @@ extends Resource
 @export_range(10, 60, 1) var receive_max_speed: float
 @export_range(0, 1, 0.01) var receive_hard_chance: float
 @export_range(0.2, 2, 0.05) var receive_radius: float
+## The same for a saucer pass, and how high he takes a pass out of the air.
+@export_range(0.2, 2, 0.05) var saucer_radius: float
+@export_range(0.2, 2, 0.05) var receive_height: float
 ## A puck from behind him counts as this much faster.
 @export_range(0, 2, 0.05) var behind_penalty: float
 ## Anyone holds on to a loose puck up to this speed, and seldom from the hard speed up.
