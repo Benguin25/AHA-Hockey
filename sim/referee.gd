@@ -69,11 +69,16 @@ static func is_from_behind(sim: MatchSim, hitter: SkaterState, victim: SkaterSta
 
 ## A hit is clean on the man with the puck, or who just had it, from the front
 ## or side, without a long run at him.
+## He has the puck, just had it, or is fighting for it.
+static func is_fair_game(sim: MatchSim, s: SkaterState) -> bool:
+	return sim.puck.carrier == s.id or s.since_puck < sim.tuning.finish_check_time or s.pos.distance_to(sim.puck.flat_pos()) < sim.tuning.battle_distance
+
+
 static func check_hit(sim: MatchSim, hitter: SkaterState, victim: SkaterState, force: float, had_puck: bool, cross: bool = false) -> void:
 	var t: SimTuning = sim.tuning
 	var from_behind: bool = is_from_behind(sim, hitter, victim)
 	var by_the_boards: bool = sim.rink.boards_distance(victim.pos) > -t.boarding_distance
-	var fair: bool = had_puck or victim.since_puck < t.finish_check_time or victim.pos.distance_to(sim.puck.flat_pos()) < t.battle_distance
+	var fair: bool = had_puck or is_fair_game(sim, victim)
 	if from_behind and by_the_boards:
 		sim.ref.foul(sim, "boarding", hitter, victim, had_puck, force > t.major_force)
 	elif cross:

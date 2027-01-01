@@ -27,6 +27,8 @@ const SIDE_WIDE: float = 600.0
 var _season: Season
 ## Whose games these are. A pro may have been traded since.
 var _club: int = 0
+## The team he was on in each game, if that changed on the way.
+var _teams: Dictionary[Season.Game, int] = {}
 var _games: Array[Season.Game] = []
 var _story: SimStory
 ## Where the clock is, in minutes of the game.
@@ -109,9 +111,10 @@ func build() -> void:
 
 
 ## The games have been worked out already. Yours only. A story is only told of a single game.
-func open(season: Season, games: Array[Season.Game], club: int, story: SimStory = null) -> void:
+func open(season: Season, games: Array[Season.Game], club: int, story: SimStory = null, teams: Dictionary[Season.Game, int] = {}) -> void:
 	_season = season
 	_club = club
+	_teams = teams
 	_games = games
 	_over = false
 	_which = 0
@@ -273,9 +276,13 @@ func _run_games(dt: float) -> void:
 		_finish()
 
 
+func _won(game: Season.Game) -> bool:
+	return game.winner() == _teams.get(game, _club)
+
+
 func _show_result(which: int) -> void:
 	var game: Season.Game = _games[which]
-	var won: bool = game.winner() == _club
+	var won: bool = _won(game)
 	_score = game.score
 	_write_score()
 	for side: int in 2:
@@ -316,14 +323,14 @@ func _finish() -> void:
 		_pop = minf(_pop, 0.3)
 		for side: int in 2:
 			_numbers[side].modulate.a = 1.0 if _games[0].clubs[side] == _games[0].winner() else 0.55
-		heard.emit("cheer" if _games[0].winner() == _club else "groan", 0.6)
+		heard.emit("cheer" if _won(_games[0]) else "groan", 0.6)
 		return
 	for child: Node in _dots.get_children():
 		_dots.remove_child(child)
 		child.queue_free()
 	var tally := Vector3i.ZERO
 	for i: int in _games.size():
-		var won: bool = _games[i].winner() == _club
+		var won: bool = _won(_games[i])
 		_mark(i, won)
 		tally += Vector3i(int(won), int(not won and not _games[i].late), int(not won and _games[i].late))
 	_show_last()
@@ -342,7 +349,7 @@ func _show_last() -> void:
 	_write_score()
 	for side: int in 2:
 		_numbers[side].modulate.a = 1.0 if game.clubs[side] == game.winner() else 0.55
-	_clock.text = ("Win" if game.winner() == _club else "Loss") + (" in OT" if game.late else "")
+	_clock.text = ("Win" if _won(game) else "Loss") + (" in OT" if game.late else "")
 	_period.text = "Last game"
 
 

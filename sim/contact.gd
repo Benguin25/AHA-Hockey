@@ -9,6 +9,9 @@ static func start_moves(sim: MatchSim, s: SkaterState, input: SkaterInput) -> vo
 	var dt: float = MatchSim.DT
 	s.check_left = maxf(s.check_left - dt, 0.0)
 	s.check_wait = maxf(s.check_wait - dt, 0.0)
+	s.check_hold = maxf(s.check_hold - dt, 0.0)
+	if not input.shoot or s.stun_left > 0.0 or sim.phase != MatchSim.Phase.PLAY or sim.team_in_control() == s.team:
+		s.check_hold = 0.0
 	s.poke_left = maxf(s.poke_left - dt, 0.0)
 	s.poke_wait = maxf(s.poke_wait - dt, 0.0)
 	s.lift_wait = maxf(s.lift_wait - dt, 0.0)
@@ -35,6 +38,11 @@ static func start_moves(sim: MatchSim, s: SkaterState, input: SkaterInput) -> vo
 	# While your own team has the puck, the shoot button means one-timer.
 	if input.shoot and not s.shoot_was_down and s.check_wait == 0.0 and sim.team_in_control() != s.team:
 		_lunge(sim, s, input)
+		s.check_hold = t.check_hold_time
+	elif s.check_hold > 0.0 and s.check_left == 0.0 and _can_reach_one(sim, s):
+		# Held since before the other man got here. It works once.
+		_lunge(sim, s, input)
+		s.check_hold = 0.0
 	if s.stickless:
 		return
 	if input.deke and not s.deke_was_down and s.poke_wait == 0.0:
@@ -43,6 +51,20 @@ static func start_moves(sim: MatchSim, s: SkaterState, input: SkaterInput) -> vo
 		s.poke_used = false
 	if input.saucer and not s.saucer_was_down and s.lift_wait == 0.0:
 		_lift(sim, s)
+
+
+## Somebody it is fair to hit is in front of him, near enough for a lunge to get there.
+static func _can_reach_one(sim: MatchSim, s: SkaterState) -> bool:
+	var t: SimTuning = sim.tuning
+	var going: Vector2 = s.vel if s.vel.length() > 1.0 else s.facing_dir()
+	for foe: SkaterState in sim.active:
+		if foe.team == s.team or foe.down or foe.stun_left > 0.0 or foe.steady_left > 0.0 or not Referee.is_fair_game(sim, foe):
+			continue
+		var to_foe: Vector2 = foe.pos - s.pos
+		var closing: float = (s.vel - foe.vel).dot(to_foe.normalized()) + t.check_burst
+		if to_foe.dot(going) > 0.0 and closing > t.check_min_speed and to_foe.length() - t.skater_radius * 2.0 < minf(closing * t.check_time, t.check_assist_range):
+			return true
+	return false
 
 
 static func _lunge(sim: MatchSim, s: SkaterState, input: SkaterInput) -> void:
@@ -66,8 +88,8 @@ static func _lunge(sim: MatchSim, s: SkaterState, input: SkaterInput) -> void:
 ## Two opponents ran into each other at this closing speed.
 static func collide(sim: MatchSim, a: SkaterState, b: SkaterState, closing: float) -> void:
 	var t: SimTuning = sim.tuning
-	var a_checks: bool = (a.check_left > 0.0 or Powers.is_unstoppable(a)) and a.stun_left == 0.0
-	var b_checks: bool = (b.check_left > 0.0 or Powers.is_unstoppable(b)) and b.stun_left == 0.0
+	var a_checks: bool = (a.check_left > 0.0 or a.check_hold > 0.0 and Referee.is_fair_game(sim, b) or Powers.is_unstoppable(a)) and a.stun_left == 0.0
+	var b_checks: bool = (b.check_left > 0.0 or b.check_hold > 0.0 and Referee.is_fair_game(sim, a) or Powers.is_unstoppable(b)) and b.stun_left == 0.0
 	if Powers.is_unstoppable(a) != Powers.is_unstoppable(b):
 		# Whoever ran into whom.
 		a_checks = Powers.is_unstoppable(a)
@@ -88,6 +110,7 @@ static func collide(sim: MatchSim, a: SkaterState, b: SkaterState, closing: floa
 static func _hit(sim: MatchSim, hitter: SkaterState, victim: SkaterState, closing: float) -> void:
 	var t: SimTuning = sim.tuning
 	hitter.check_left = 0.0
+	hitter.check_hold = 0.0
 	var mighty: bool = Powers.is_unstoppable(hitter)
 	if victim.steady_left > 0.0 or victim.stun_left > 0.0:
 		return

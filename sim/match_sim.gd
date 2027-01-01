@@ -1014,8 +1014,8 @@ func _pass(s: SkaterState, aim: Vector3, speed: float, saucer: bool) -> void:
 func _move_loose_puck() -> void:
 	var blockers: Array[SkaterState] = []
 	for s: SkaterState in active:
-		# The man it is for takes it with his stick, not with his shins.
-		if s.pickup_wait <= 0.0 and (puck.pass_target != s.id or s.fumble_left > 0.0 or s.stickless):
+		# A pass by his own team he takes with his stick, not with his shins, whoever it is for.
+		if s.pickup_wait <= 0.0 and (not pass_coming_to(s) or s.fumble_left > 0.0 or s.stickless):
 			blockers.append(s)
 	_physics.move(puck, DT, tick_count, blockers, goalies)
 	_report_hits()
@@ -1133,7 +1133,7 @@ func _try_pickup(before: Vector2, inputs: Array[SkaterInput]) -> void:
 		var reach: float = (tuning.saucer_radius if puck.lobbed else tuning.receive_radius) if meant else lerpf(tuning.pickup_radius, tuning.intercept_radius,
 			clampf(inverse_lerp(tuning.intercept_speed, tuning.intercept_hard_speed, closing), 0.0, 1.0))
 		var blade: Vector2 = Skating.blade(s, tuning)
-		if meant or closing <= tuning.intercept_speed:
+		if pass_coming_to(s) or closing <= tuning.intercept_speed:
 			# His own pass or a slow one at his feet counts too: anywhere along the stick will do.
 			blade = Geometry2D.get_closest_point_to_segment(puck.flat_pos(), s.pos, blade)
 		# The whole path this tick counts, so a crisp pass never skips a stick.
@@ -1157,12 +1157,13 @@ func _try_pickup(before: Vector2, inputs: Array[SkaterInput]) -> void:
 
 ## How likely he is to keep a puck coming at him this fast.
 func _holds_on(s: SkaterState, coming: Vector2) -> float:
-	var speed: float = coming.length() * (1.0 + tuning.behind_penalty * maxf(coming.normalized().dot(s.facing_dir()), 0.0))
+	var speed: float = coming.length()
 	var holds: float
-	if puck.pass_target == s.id:
+	if pass_coming_to(s):
 		holds = lerpf(1.0, tuning.receive_hard_chance,
 			clampf(inverse_lerp(tuning.receive_easy_speed, tuning.receive_max_speed, speed), 0.0, 1.0))
 	else:
+		speed *= 1.0 + tuning.behind_penalty * maxf(coming.normalized().dot(s.facing_dir()), 0.0)
 		holds = lerpf(1.0, tuning.intercept_chance,
 			clampf(inverse_lerp(tuning.intercept_speed, tuning.intercept_hard_speed, speed), 0.0, 1.0))
 	return 1.0 - (1.0 - holds) * (1.0 - Skills.edge(s.skills, Skills.Skater.HANDS, tuning) * tuning.skill_hands)

@@ -2,7 +2,7 @@ class_name SkillStick
 extends RefCounted
 ## The right stick. For shots forward is the way he attacks, so for a man who goes down
 ## the screen it is down. Hits are always up on the screen. With the puck: pull it back and push it forward to shoot, straight forward for
-## a quick wrist shot, and to the side to carry the puck there, forehand to backhand. Without it a flick up or to the side is a body check, and
+## a quick wrist shot, and to the side to carry the puck there, forehand to backhand. Without it a flick up or to the side is a body check, held it waits for somebody to hit, and
 ## in a fight a punch. While a pass is on its way, holding it is a one-timer.
 
 ## What a flick means right now.
@@ -23,6 +23,8 @@ var _spent: bool = false
 var _turned: bool = false
 var _slack: float = 0.0
 var _shoot_ticks: int = 0
+## Still holding the stick where he flicked it for a hit.
+var _hitting: bool = false
 
 
 func _init(tuning: PadTuning) -> void:
@@ -33,6 +35,7 @@ func _init(tuning: PadTuning) -> void:
 func forget() -> void:
 	_pulled = false
 	_spent = true
+	_hitting = false
 	_shoot_ticks = 0
 
 
@@ -51,6 +54,8 @@ func read(at: Vector2, play: Play, dt: float, down_ice: bool = false) -> void:
 		_spent = false
 	_shoot_ticks = maxi(_shoot_ticks - 1, 0)
 	var flicked: bool = moved and _zone != Zone.REST
+	if play != Play.LOOSE or _zone in [Zone.REST, Zone.DOWN]:
+		_hitting = false
 	match play:
 		Play.PUCK:
 			_with_puck(at, flicked, dt)
@@ -61,11 +66,12 @@ func read(at: Vector2, play: Play, dt: float, down_ice: bool = false) -> void:
 			_pulled = false
 			if flicked and _zone != Zone.DOWN:
 				_shoot_ticks = _t.flick_ticks
+				_hitting = true
 		Play.ANY_FLICK:
 			_pulled = false
 			if flicked:
 				_shoot_ticks = _t.flick_ticks
-	shoot = _pulled or _shoot_ticks > 0
+	shoot = _pulled or _hitting or _shoot_ticks > 0
 	var far: float = (absf(at.x) - _t.dead) / (_t.carry - _t.dead)
 	across = signf(at.x) * clampf(far, 0.0, 1.0) if play == Play.PUCK and not _pulled else 0.0
 

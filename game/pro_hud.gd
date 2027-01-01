@@ -169,12 +169,12 @@ func show_state(night: ProNight, seat: ProSeat, sim: MatchSim, showing: CameraSh
 	_box.position = Vector2(size.x * 0.5, size.y - 250.0)
 	if _box.visible:
 		_box_words.text = "IN THE BOX   %d:%02d" % [ceili(sits) / 60, ceili(sits) % 60]
-		_box_key.text = Hud._caps("{stick_move}   skip your penalty") if seat.can_skip_box(sim) else "GET READY"
+		_box_key.text = Hud._caps(_skip_key() + "   skip your penalty") if seat.can_skip_box(sim) else "GET READY"
 	_skip.visible = skipping
 	_skip_note.text = "TO THE END OF YOUR PENALTY" if seat.out else "ON TO YOUR NEXT SHIFT"
 	_skip.position = Vector2(size.x * 0.5, size.y * 0.42)
 	_skip_words.text = "%s   %s" % [Hud.period_name(sim), Hud.clock_text(sim)]
-	var wanted: String = "bench %d %d %s" % [night.count("shifts"), _news.size(), sim.score] if _bench.visible else "ice %s" % [night.counts]
+	var wanted: String = "bench %d %d %s %s" % [night.count("shifts"), _news.size(), sim.score, Pad.on] if _bench.visible else "ice %s" % [night.counts]
 	if wanted == _shown:
 		return
 	if _bench.visible:
@@ -184,6 +184,11 @@ func show_state(night: ProNight, seat: ProSeat, sim: MatchSim, showing: CameraSh
 	else:
 		return
 	_shown = wanted
+
+
+## X on a controller, as everywhere else that something is skipped.
+static func _skip_key() -> String:
+	return "{skip}" if Pad.on else "{stick_move}"
 
 
 ## The coach's goals, top right.
@@ -229,4 +234,4 @@ func _build_bench(night: ProNight, seat: ProSeat, sim: MatchSim, size: Vector2) 
 	UiKit.placed(_bench, line, 28, Rect2(36, 338, PANEL_WIDE - 60, 40), UiKit.SOFT, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
 	UiKit.placed(_bench, "COACH'S GOALS", 26, Rect2(36, 392, 300, 36), UiKit.GOLD, UiKit.BOLD, HORIZONTAL_ALIGNMENT_LEFT)
 	_tasks(_bench, night, 36.0, 430.0, PANEL_WIDE - 72.0, 40.0, 30)
-	UiKit.placed(_bench, Hud._caps("{stick_move}   " + ("skip to the end" if hurt else "skip to your next shift")), 34, Rect2(36, 572, PANEL_WIDE - 60, 50), UiKit.GOLD, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)
+	UiKit.placed(_bench, Hud._caps(_skip_key() + "   " + ("skip to the end" if hurt else "skip to your next shift")), 34, Rect2(36, 572, PANEL_WIDE - 60, 50), UiKit.GOLD, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_LEFT)

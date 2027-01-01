@@ -52,6 +52,37 @@ func test_pass_and_saucer_reach_the_teammate() -> void:
 		check(done >= 38, "saucer %s: %d of 40 arrived" % [saucer, done])
 
 
+## A hard pass up the ice to a man with his back to it, for him or for somebody further on.
+func test_a_pass_from_behind_ends_up_on_his_stick() -> void:
+	for target: int in [1, 2]:
+		var caught: int = 0
+		for i: int in 40:
+			var sim: MatchSim = match_sim(i)
+			sim.phase = MatchSim.Phase.PLAY
+			for s: SkaterState in sim.skaters:
+				s.pos = Vector2(-10 + s.id * 4, 24)
+				s.vel = Vector2.ZERO
+			sim.skaters[1].pos = Vector2(0, 0)
+			sim.skaters[1].facing = -PI * 0.5
+			sim.skaters[2].pos = Vector2(0, -12)
+			sim.puck.carrier = PuckState.NOBODY
+			sim.puck.pos = Vector3(0, sim.tuning.puck_half_height, 7)
+			sim.puck.vel = Vector3(0, 0, -sim.tuning.pass_speed_max)
+			sim.puck.pass_from = 0
+			sim.puck.pass_team = 0
+			sim.puck.pass_target = target
+			var inputs: Array[SkaterInput] = _blank(sim)
+			inputs[1].aim = Vector3(0, 0, -10)
+			for t: int in 40:
+				sim.tick(inputs)
+				for e: SimEvent in sim.events:
+					check(e.type != SimEvent.BODY or e.skater != 1, "for %d: it hit his skates" % target)
+				if sim.puck.carrier == 1:
+					caught += 1
+					break
+		check(caught >= 36, "for %d: he took %d of 40" % [target, caught])
+
+
 ## That is what it is for: a man in the lane gets a flat pass, and a saucer goes over him.
 func test_a_saucer_goes_over_a_man_in_the_way() -> void:
 	var arrived: Array[int] = [0, 0]

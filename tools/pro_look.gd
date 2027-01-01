@@ -176,6 +176,24 @@ func _game() -> void:
 	var powers: bool = "power" in OS.get_cmdline_user_args()
 	if powers:
 		_main.settings.powerups = true
+	if powers:
+		# The bracket says how long a series is.
+		var drafted: ProCareer = menu.career
+		for seed_value: int in range(5, 40):
+			menu.career = ProCareer.begin(him, ProLines.Position.WING, seed_value, 20, 5)
+			while not menu.career.is_resting() and not (menu.career.drafted and menu.career.season.in_playoffs()):
+				menu.career.sim_game()
+				menu.career.cards.clear()
+			if not menu.career.is_resting():
+				break
+		menu.open_pro()
+		menu._pro.view = ProPage.View.TABLE
+		menu._pro.refresh()
+		await _shot("p_playoffs")
+		menu.career = drafted
+		# A controller on this PC would press things in here too.
+		_main.set_process_input(false)
+		_main.set_process_unhandled_input(false)
 	_main.start_pro_game()
 	menu.hide()
 	await _wait(1.0)
@@ -188,6 +206,9 @@ func _game() -> void:
 	_main._skip_shot()
 	await _wait(2.0)
 	await _shot("b_bench")
+	Pad.on = true
+	await _shot("b_bench_pad")
+	Pad.on = false
 	_main._skipping = true
 	while _main._skipping:
 		await get_tree().process_frame

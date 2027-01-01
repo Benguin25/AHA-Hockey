@@ -81,6 +81,28 @@ func _ring(title: String, ring: ButtonRing) -> void:
 	_check(missed.is_empty(), "%s: %d buttons %s" % [title, could, ", ".join(missed)])
 
 
+## Skipping many games in Be a Pro carries on after every card, and shows them all at the end.
+func _sim_through() -> void:
+	for way: int in 3:
+		var him := CreatedPlayer.new()
+		him.name = "TESTY"
+		_menu.career = ProCareer.begin(him, ProLines.Position.WING, 5 + way, 20, 5)
+		_menu.career.sim_game()
+		_menu.career.cards.clear()
+		_menu.open_pro()
+		var page: ProPage = _menu._pro
+		page.count = page._left()
+		var wanted: int = page.count
+		page._skip_games()
+		var cards: int = 0
+		while not page._show.visible and cards < 200:
+			cards += int(page._outcome == "")
+			page._answer(way % 2)
+		var played: int = page._played(_menu.career.season, _menu.career.club).size()
+		_check(page._show._games.size() == wanted and page._run == null, "sim of %d games shows %d, %d played by his team, %d cards on the way" % [wanted, page._show._games.size(), played, cards])
+		page._show.shut()
+
+
 ## That way from a button is one of these.
 func _leads_to(ring: ButtonRing, from: Button, way: Vector2i, to: Array[Button], title: String) -> void:
 	ring.go_to(from)
@@ -363,4 +385,5 @@ func _pro() -> void:
 		page.refresh()
 		_leads_to(page._ring, page._play, Vector2i.RIGHT, page._views, "pro, right from Play with no points")
 		_menu.career.sim_games(1)
+	_sim_through()
 	await _shot("pro")

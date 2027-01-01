@@ -33,6 +33,19 @@ const GREY := Color(0.16, 0.19, 0.24, 0.92)
 const FAINT := Color(1, 1, 1, 0.05)
 const MOST_ANSWERS: int = 3
 
+## Games he skips in one go. Whatever he has to answer on the way only holds it up.
+class Run:
+	extends RefCounted
+	var left: int
+	var season: Season
+	## Every game so far, and the team he was on then.
+	var games: Dictionary[Season.Game, int] = {}
+	## The first one, as it was drawn up, for the story when it stays the only one.
+	var game: Season.Game
+	var kits: Array[TeamData] = []
+	var pro: SimStory.Pro
+
+
 var career: ProCareer
 var view: View = View.SKILLS
 ## How many games Sim goes through.
@@ -58,6 +71,8 @@ var _trade: Button
 var _trade_box: TradeBox
 ## What came of the last answer, until he has read it.
 var _outcome: String = ""
+## The games being skipped, or null.
+var _run: Run
 ## The scoring race, and the last day played when it was worked out.
 var _race: ScoringRace
 var _race_day := Vector2i(-1, -1)
@@ -142,6 +157,11 @@ func _button(words: String, letters: int, box: Rect2, colour: Color, ink: Color,
 
 func open(p_career: ProCareer) -> void:
 	career = p_career
+	_run = null
+	_reopen()
+
+
+func _reopen() -> void:
 	_outcome = ""
 	_race = null
 	count = 1
@@ -179,28 +199,64 @@ func _skip_games() -> void:
 	var club: int = career.tryout.x if tried_out else career.team()
 	var now: Season = career.now_in()
 	var game: Season.Game = career.tryout_game() if tried_out else now.next_game()
-	var before: Array[Season.Game] = _played(now, club)
 	# Drawn up now: the game may get him traded.
 	var sides: League.Matchup = career.matchup()
 	var pro := SimStory.Pro.new()
 	pro.side = 0 if game.clubs.x == club else 1
 	pro.man = career.place_on(sides.squad(0))
-	career.sim_games(count)
+	_run = Run.new()
+	_run.left = count
+	_run.season = career.season if tried_out else now
+	if tried_out:
+		_run.games[game] = club
+	_run.game = game
+	_run.kits = [sides.squad(pro.side), sides.squad(1 - pro.side)]
+	_run.pro = pro
+	_go_on()
+
+
+## On with the games he asked for, until they are over or there is something to answer first.
+func _go_on() -> void:
+	while _run.left > 0 and career.cards.is_empty() and not career.is_resting() and (not career.drafted or career.now_in() == _run.season):
+		var club: int = career.team()
+		var before: Array[Season.Game] = _played(_run.season, club)
+		career.sim_game()
+		_run.left -= 1
+		_note_played(before, club)
 	_cup_due = career.is_champion()
 	# Kept first, so nothing is lost if he quits during the show.
 	moved_on.emit()
-	if not tried_out:
-		view = View.TABLE if now.is_cup else View.STATS
-	open(career)
-	var skipped: Array[Season.Game] = [game]
-	if not tried_out:
-		skipped = _played(now, club).filter(func(one: Season.Game) -> bool: return one not in before)
-		pro.goals = career.last["goals"]
-		pro.assists = career.last["assists"]
-	if skipped.is_empty():
+	var waits: bool = _run.left > 0 and not career.cards.is_empty() and not career.is_resting() and career.now_in() == _run.season
+	if waits:
+		_reopen()
+	else:
+		_end_run()
+
+
+## Those of his team that were played since. Returns how many.
+func _note_played(before: Array[Season.Game], club: int) -> int:
+	var found: int = 0
+	for game: Season.Game in _played(_run.season, club):
+		if game not in before and not _run.games.has(game):
+			_run.games[game] = club
+			found += 1
+	return found
+
+
+## All of them are through: how they went.
+func _end_run() -> void:
+	var run: Run = _run
+	_run = null
+	if career.drafted and not run.games.is_empty():
+		view = View.TABLE if run.season.is_cup else View.STATS
+	_reopen()
+	if run.games.is_empty():
 		return
-	var kits: Array[TeamData] = [sides.squad(pro.side), sides.squad(1 - pro.side)]
-	_show.open(career.season if tried_out else now, skipped, club, SimStory.of(game, career.season.year, kits, pro) if skipped.size() == 1 else null)
+	if career.last.has("goals"):
+		run.pro.goals = career.last["goals"]
+		run.pro.assists = career.last["assists"]
+	var story: SimStory = SimStory.of(run.game, career.season.year, run.kits, run.pro) if run.games.size() == 1 else null
+	_show.open(run.season, run.games.keys(), run.games.values().back(), story, run.games)
 
 
 func _played(of: Season, club: int) -> Array[Season.Game]:
@@ -241,15 +297,24 @@ func _answer(which: int) -> void:
 	if _outcome != "":
 		_outcome = ""
 	else:
+		var club: int = career.team()
+		var before: Array[Season.Game] = _played(_run.season if _run != null else null, club)
 		_outcome = career.answer(which)
+		if _run != null:
+			# Games he sat out hurt are some of those he skips.
+			_run.left = maxi(_run.left - _note_played(before, club), 0)
 		if career.is_champion():
 			# They won it without him, while he was hurt. He still gets the cup.
+			_run = null
 			moved_on.emit()
 			cup_won.emit()
 			return
 		moved_on.emit()
+	if _run != null and not _is_over():
+		_go_on()
+		return
 	var kept: String = _outcome
-	open(career)
+	_reopen()
 	_outcome = kept
 	refresh()
 
@@ -569,9 +634,11 @@ func _draw_career() -> void:
 func _draw_table() -> void:
 	if career.in_worlds():
 		SeasonPage.draw_bracket(_sheet, career.worlds, Vector2(RIGHT, TOP))
+		SeasonPage.draw_length(_sheet, career.worlds)
 		return
 	if career.season.in_playoffs():
 		SeasonPage.draw_bracket(_sheet, career.season, Vector2(RIGHT, TOP))
+		SeasonPage.draw_length(_sheet, career.season)
 		return
 	SeasonPage.draw_table(_sheet, career.season, Rect2(RIGHT, TOP, WIDE, 0))
 

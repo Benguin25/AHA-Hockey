@@ -50,7 +50,7 @@
 
 ## Version 0.38.1: Fair online, friends sidebar, menu stick
 
-Protocol 37, so everybody needs the new file.
+Protocol 38, so everybody needs the new file.
 
 - **Fair online**, off unless the host turns it on: the last line of Game in the rules of a game with friends, and in Settings > Online. His friends see it on their screen of the rules.
 - **What it does:** the host's own buttons wait as long as the ping of the quickest friend against him (`net/fair_wait.gd`, `HostLink.take_own`). Never in co-op, and never when he only watches. It only changes at faceoffs.
@@ -63,6 +63,11 @@ Protocol 37, so everybody needs the new file.
 - **The old lobby screen is gone**, with its men on the ice and the cellies there. `Link.show_looks` still carries a celly, but nothing shows it.
 - **Stick in the menus:** `ButtonRing` goes to what is straight that way, and sideways never to what is more below than beside. A page can say where a button leads (`lead`). In Be a Pro right from Play goes to the skill points, in Season to the calendar. Controls uses the same rule, and Cellies no longer jumps rows. `tools/pad_menus.tscn` checks it.
 - **Be a Pro corner:** the energy and "go off" were drawn over the powerup. Now they are above it, and away while a goal or penalty banner is there. Picture: `tools/pro_look.tscn -- game power`.
+- **Skipping games in Be a Pro** no longer ends at a story, an injury or an offer. He answers, and it goes on with the rest and shows all the games at the end (`ProPage.Run`). Games he sits out hurt count as skipped ones.
+- **Bench in Be a Pro** says X skips to the next shift, not R1. Both work. **Playoffs** in Be a Pro and Season say how long a series is, beside the tabs.
+- **Passes from behind (Ben):** they no longer come off his skates. A pass by his own team is taken with the stick whoever it is for, and `behind_penalty` is only for the other team's passes and loose pucks. Hard passes to a man skating away (`tools/pass_check.gd`, way 2): caught first time 89% to 100%.
+- **Holding a hit (Ben):** hold the right stick forward (or the hit button) and it stays ready for 2 s, so it hits the man with the puck when he gets there. Once per push, and only who is fair to hit. New: `check_hold_time` 2.0. A flick is as before.
+- **40 games after both, Pro vs Pro:** 4.21 goals per team, 77.5% saves (just under the 78% target, within luck), 79.0% passes, puck still 1.63 s, 10.5 hits, 7.9 bobbled passes. Watch the saves next time.
 - **Trap:** a controller that is plugged in steers the windows of `online_check` and `lobby_look` too, so leave it alone while they run.
 
 **Random opponents (Ben's idea, not built):** strangers need a place that finds them and gets them through their routers. Steam does both for free, but a game on Steam costs $100 once. Later, with Steam. Mockup D has the page for it.

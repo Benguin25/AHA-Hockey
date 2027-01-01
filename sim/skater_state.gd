@@ -84,6 +84,8 @@ var one_timer_ready: bool = false
 ## Seconds left in the lunge of a body check, and until the next one.
 var check_left: float = 0.0
 var check_wait: float = 0.0
+## How much longer holding the button hits whoever comes near.
+var check_hold: float = 0.0
 var poke_left: float = 0.0
 var poke_wait: float = 0.0
 ## One poke gets one try at the puck.
@@ -142,6 +144,7 @@ func stand_ready(p_facing: float) -> void:
 	protecting = false
 	one_timer_ready = false
 	check_left = 0.0
+	check_hold = 0.0
 	poke_left = 0.0
 	lifted_left = 0.0
 	stun_left = 0.0
@@ -214,6 +217,7 @@ func copy_from(other: SkaterState) -> void:
 	one_timer_ready = other.one_timer_ready
 	check_left = other.check_left
 	check_wait = other.check_wait
+	check_hold = other.check_hold
 	poke_left = other.poke_left
 	poke_wait = other.poke_wait
 	lift_wait = other.lift_wait

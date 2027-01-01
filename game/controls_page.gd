@@ -26,7 +26,7 @@ const PAD_WITHOUT: Array[Array] = [
 const PAD_ALWAYS: Array[Array] = [
 	["Left stick", "Skate and aim"], ["{sprint}", "Hold it in to sprint"], ["{backwards}", "Skate backwards"], ["D-pad", "Chirp or celly"],
 	["{call_puck}", "New practice puck"], ["{pull_goalie}", "Pull the goalie"], ["{power}", "Use a powerup"], ["{skip_lesson}", "Skip a lesson"], ["{next_song}", "Next song in the menus"], ["{pause}", "Pause"]]
-const PAD_NOTES: String = "Pass coming to you: hold the right stick back for a one-timer, {pass_puck} for a one-touch pass.   Let go of the stick without pushing it to keep the puck.\nFaceoff: flick the right stick right after the puck drops.   Fight: right stick to punch, {pass_puck} to block, {stick_move} to grab.\nBe a Pro: {pass_puck} without the puck calls for a pass, {call_puck} sends you to the bench, {stick_move} skips to your next shift."
+const PAD_NOTES: String = "Pass coming to you: hold the right stick back for a one-timer, {pass_puck} for a one-touch pass.   Let go of the stick without pushing it to keep the puck.\nFaceoff: flick the right stick right after the puck drops.   Fight: right stick to punch, {pass_puck} to block, {stick_move} to grab.\nBe a Pro: {pass_puck} without the puck calls for a pass, {call_puck} sends you to the bench, {skip} skips to your next shift."
 const NOTES: String = "Pass coming to you: hold {shoot} for a one-timer, {pass_puck} for a one-touch pass.\nFaceoff: {shoot} right after the puck drops.   Your goalie has it: {pass_puck} to pass, or he covers it.\nBe a Pro: {pass_puck} without the puck calls for a pass, {call_puck} sends you to the bench, {stick_move} skips to your next shift."
 ## Not keys, so they never change.
 const AIM: StringName = &"aim"

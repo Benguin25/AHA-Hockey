@@ -433,6 +433,14 @@ static func draw_table(sheet: Control, of: Season, box: Rect2) -> void:
 
 func _draw_playoffs() -> void:
 	draw_bracket(_sheet, season, Vector2(RIGHT, TOP))
+	# A cup has it at the top.
+	if not season.is_cup:
+		draw_length(_sheet, season)
+
+
+## How long a series is, beside the tabs.
+static func draw_length(sheet: Control, of: Season) -> void:
+	UiKit.placed(sheet, series_words(of.needed), 40, Rect2(RIGHT + WIDE - 210, 212, 200, 62), Color.WHITE, UiKit.HEAVY, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 ## Every series there has been, round by round. The fewer teams, the bigger.

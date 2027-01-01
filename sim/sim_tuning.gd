@@ -173,7 +173,7 @@ extends Resource
 ## The same for a saucer pass, and how high he takes a pass out of the air.
 @export_range(0.2, 2, 0.05) var saucer_radius: float
 @export_range(0.2, 2, 0.05) var receive_height: float
-## A puck from behind him counts as this much faster.
+## A puck from behind him counts as this much faster, unless his own team passed it.
 @export_range(0, 2, 0.05) var behind_penalty: float
 ## Anyone holds on to a loose puck up to this speed, and seldom from the hard speed up.
 @export_range(1, 30, 0.5) var intercept_speed: float
@@ -230,6 +230,8 @@ extends Resource
 @export_group("Body checks")
 @export_range(0.1, 1, 0.01) var check_time: float
 @export_range(0.1, 4, 0.05) var check_cooldown: float
+## Keep holding the button, and whoever it is fair to hit still gets hit this long after.
+@export_range(0, 5, 0.1) var check_hold_time: float
 ## Extra speed from the lunge.
 @export_range(0, 10, 0.1) var check_burst: float
 ## The lunge homes in on an opponent this close.
