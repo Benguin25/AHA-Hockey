@@ -49,5 +49,8 @@ extends Resource
 @export_range(50, 1000, 5) var bad_gap: float
 ## How fast the puck can change between the two, per second.
 @export_range(1, 30, 0.5) var puck_blend_rate: float
+## Fair online: how much of the ping the host's own keys wait, and never more than this many ticks.
+@export_range(0, 1.5, 0.05) var fair_share: float
+@export_range(0, 12, 1) var fair_most: float
 ## Seconds between two chirps of the same man.
 @export_range(0, 10, 0.1) var chirp_wait: float

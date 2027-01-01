@@ -108,6 +108,8 @@ var graphics: int = 2
 var fullscreen: bool = true
 ## Friends see that your game is open, and can invite you, even while you are not online.
 var seen_online: bool = true
+## When you host, your own keys wait as long as your friends' do.
+var fair_online: bool = false
 ## The team each side had in each league when it looked at the other one.
 var _left_at: Array[Array] = [[-1, -1], [-1, -1]]
 ## Your team and the other one, as League.CLUBS numbers them.
@@ -517,6 +519,7 @@ func read() -> void:
 	player_name = clean_name(str(file.get_value("game", "name", player_name)))
 	taught = _yes(file, "game", "taught", taught)
 	seen_online = _yes(file, "game", "seen_online", seen_online)
+	fair_online = _yes(file, "game", "fair_online", fair_online)
 	kind = clampi(_whole(file, "game", "kind", kind), 0, Kind.size() - 1) as Kind
 	for i: int in lengths.size():
 		var long: int = _whole(file, "game", "length_%d" % i, lengths[i])
@@ -688,6 +691,7 @@ func write() -> void:
 	file.set_value("game", "name", player_name)
 	file.set_value("game", "taught", taught)
 	file.set_value("game", "seen_online", seen_online)
+	file.set_value("game", "fair_online", fair_online)
 	file.set_value("game", "kind", kind)
 	for i: int in lengths.size():
 		file.set_value("game", "length_%d" % i, lengths[i])

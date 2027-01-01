@@ -5,6 +5,9 @@ extends CanvasLayer
 
 const PANEL_WIDE: float = 620.0
 const SIDE_WIDE: float = 470.0
+## The energy is above his name, and above the powerup if there are any.
+const ENERGY_UP: float = 162.0
+const POWER_ROOM: float = 62.0
 
 
 ## Points at the bench, along the edge of the screen when it is out of the picture.
@@ -133,14 +136,15 @@ func tell(news: String) -> void:
 	_shown = ""
 
 
-## showing says which camera is on, and gate is where the bench is on the screen.
-func show_state(night: ProNight, seat: ProSeat, sim: MatchSim, showing: CameraShots.Show, gate: Vector2, skipping: bool, dt: float) -> void:
+## showing says which camera is on, and gate is where the bench is on the screen. A banner takes
+## the corner with the energy.
+func show_state(night: ProNight, seat: ProSeat, sim: MatchSim, showing: CameraShots.Show, gate: Vector2, skipping: bool, banner: bool, dt: float) -> void:
 	_clock += dt
 	var size: Vector2 = get_viewport().get_visible_rect().size
 	var me: SkaterState = sim.skaters[seat.skater]
 	var playing: bool = showing == CameraShots.Show.NONE and seat.out
-	_ice.visible = playing
-	_ice.position = Vector2(40, size.y - 32.0 - 130.0)
+	_ice.visible = playing and not banner
+	_ice.position = Vector2(40, size.y - ENERGY_UP - (POWER_ROOM if sim.powers != null else 0.0))
 	_side.visible = playing
 	_side.position = Vector2(size.x - SIDE_WIDE - 30.0, 28.0)
 	var off: bool = playing and me.place == SkaterState.Place.ICE and sim.phase == MatchSim.Phase.PLAY and (me.called or me.wants_off)

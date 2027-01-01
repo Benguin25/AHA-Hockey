@@ -21,7 +21,7 @@ func _ready() -> void:
 	_menu = _main.menu
 	_t = load("res://tuning/net.tres") as NetTuning
 	# Three connections and the drawing share this PC. Without a graphics card the full size takes seconds a frame.
-	for men: MenuMen in [_menu._men, _menu._lobby._men]:
+	for men: MenuMen in [_menu._men]:
 		men._port.msaa_3d = Viewport.MSAA_DISABLED
 		men._port.size = MenuMen.SIZE / 3
 		men.stretch_shrink = 3
@@ -91,24 +91,26 @@ func _as_host() -> void:
 	_menu._asker.accept()
 	_is(_main.settings.player_name == "ZACH" and not _menu._asker.visible, "it is kept")
 	await _wait(0.3)
-	_is(_menu._page == Menu.Page.LOBBY and _main.online.host != null, "+ Invite opens the friends")
+	_is(_menu._side.visible and _main.online.host != null, "+ Invite opens the friends")
 	await _shot("lobby_alone")
 	for i: int in 3:
 		_pal(i, _main.online.phone.code)
 		await _wait(0.4)
 	await _wait(1.0)
 	_is(_main.online.link().people.size() == 4, "all are in")
-	_pals[1].join.show_looks(5, 2)
-	await _wait(0.8)
 	await _shot("lobby_four")
+	_is(_menu._side._code.disabled, "no more than four")
 	_menu.go_back()
-	_is(_menu._page == Menu.Page.MAIN and _main.online.link().people.size() == 4, "back on the main screen, and they are still in")
+	_is(not _menu._side.visible and _menu._page == Menu.Page.MAIN and _main.online.link().people.size() == 4, "back on the main screen, and they are still in")
 	_is(not _menu._boxes._can(MenuBoxes.Box.PRO) and _menu._boxes._can(MenuBoxes.Box.POND), "no career with friends, but a pond")
 	_is(_pals[0].setup().step == LobbySetup.Step.LOBBY and "picking" in _pals[0].status, "Ben reads '%s'" % _pals[0].status)
 	await _shot("main_four")
 	_menu._boxes._point_at(MenuBoxes.Box.PRO)
 	_menu._boxes.accept()
 	_is(_menu._page == Menu.Page.MAIN, "and that button does nothing")
+	await _wait(0.3)
+	await _wait(0.5)
+	_is(_pals[0].setup().box == MenuBoxes.Box.PRO, "Ben sees what the host points at")
 	_menu._boxes._point_at(MenuBoxes.Box.PLAY)
 	_menu._boxes.accept()
 	await _wait(0.3)
@@ -163,10 +165,11 @@ func _as_friend() -> void:
 		host.host.propose(next))
 	var setup := LobbySetup.new()
 	setup.step = LobbySetup.Step.LOBBY
+	setup.box = MenuBoxes.Box.SEASON
 	host.host.propose(setup)
 	_menu.paste(host.phone.code)
-	await _wait(0.8)
-	_is(_menu._page == Menu.Page.LOBBY, "he is in the lobby")
+	await _wait(1.5)
+	_is(_menu._page == Menu.Page.LOBBY, "he waits, and sees the host on %s" % MenuBoxes.Box.keys()[_menu._wait._boxes.pointed_at()])
 	await _shot("lobby_friend")
 	for step: LobbySetup.Step in [LobbySetup.Step.RULES, LobbySetup.Step.SIDES]:
 		var next: LobbySetup = host.host.setup.copy()

@@ -2,7 +2,7 @@ extends Node
 ## Pictures of Be a Pro, its screens and a game, into screenshots/pro.
 ## Run: godot --path . --windowed --resolution 1920x1080 res://tools/pro_look.tscn
 ## With "pages" only the rosters and the controls, with "game" as an argument only the game, with "menus" only the screens, with "intro"
-## the start of the game too. "new box" is only the penalty box and the letter.
+## the start of the game too, with "power" only the corner with a powerup. "new box" is only the penalty box and the letter.
 
 var _main: Main
 var _out: String = ""
@@ -173,6 +173,9 @@ func _game() -> void:
 	menu.career = ProCareer.begin(him, ProLines.Position.WING, 5, 20, 5)
 	menu.career.sim_game()
 	menu.career.cards.clear()
+	var powers: bool = "power" in OS.get_cmdline_user_args()
+	if powers:
+		_main.settings.powerups = true
 	_main.start_pro_game()
 	menu.hide()
 	await _wait(1.0)
@@ -190,6 +193,15 @@ func _game() -> void:
 		await get_tree().process_frame
 	await _wait(1.0)
 	await _shot("c_on_ice")
+	if powers:
+		_main.sim.powers.ready[0] = Powers.Kind.values()[1]
+		await _shot("p_power")
+		var e := SimEvent.new(SimEvent.PENALTY, 0, Vector3.ZERO, _main.seat.skater)
+		e.power = 36.0
+		e.detail = "roughing"
+		_main.hud._show_penalty(e, _main.sim)
+		await _shot("p_banner")
+		return
 	await _wait(5.0)
 	await _shot("d_playing")
 	_main.sim.skaters[_main.seat.skater].energy = 0.2

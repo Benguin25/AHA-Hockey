@@ -5,6 +5,8 @@ extends Control
 ## out with a white edge.
 
 signal chosen(which: Box)
+## He points at another one.
+signal moved
 
 ## SPOT is one of the four places along the top, whichever _spot says.
 enum Box { PLAY, PRO, SEASON, CUP, DUEL, SHOOTOUT, POND, REF, PLAYERS, PRACTICE, TUTORIAL, SETTINGS, QUIT, SPOT }
@@ -30,6 +32,7 @@ class Spot:
 	var name: Label
 	var below: Label
 	var spinner: Spinner
+	var ring: Color
 
 
 var _at: Box = Box.PLAY
@@ -40,6 +43,8 @@ var _spots: Array[Spot] = []
 ## Friends are in, so some of it has to wait.
 var _together: bool = false
 var _taken: int = 1
+## This is a friend's screen, and only the host picks.
+var waiting: bool = false
 
 
 static func _box_of(which: Box, spot: int = 0) -> Rect2:
@@ -114,13 +119,14 @@ func show_people(here: Array[Person], coming: Array[Friend], you: String = "", s
 			name = you if i == 0 else Menu.plain(here[i].title())
 		elif on_way != null:
 			name = Menu.plain(on_way.name) if on_way.name != "" else "Friend"
+		spot.ring = SkaterView.YOUR_RING if i == 0 or not taken else SkaterView.FRIEND_RINGS[here[i].place]
 		spot.face.visible = taken
 		spot.face.texture = _face_of(name, star if i == 0 else null) if taken else null
 		spot.spinner.visible = on_way != null
 		spot.below.visible = on_way != null
 		spot.below.text = "Invited" if on_way != null and on_way.invited else "Calling"
 		var known: bool = name != ""
-		spot.name.text = name if known else "+ Invite"
+		spot.name.text = name if known else "" if waiting else "+ Invite"
 		spot.name.position = spot.box.position + (Vector2(116, -14 if on_way != null else 0) if known else Vector2.ZERO)
 		var room: float = 162.0 if known else spot.box.size.x
 		spot.name.size = Vector2(room, 96)
@@ -138,7 +144,7 @@ static func _face_of(name: String, star: CreatedPlayer) -> Texture2D:
 
 
 func _can(which: Box) -> bool:
-	return not (_together and which in ALONE)
+	return not waiting and not (_together and which in ALONE)
 
 
 func _point_at(which: Box) -> void:
@@ -146,6 +152,7 @@ func _point_at(which: Box) -> void:
 		_at = which
 		UiKit.tick()
 		_show()
+		moved.emit()
 
 
 func _point_at_spot(i: int) -> void:
@@ -184,6 +191,19 @@ func steer(way: Vector2i) -> void:
 		_point_at(to)
 
 
+func pointed_at() -> Box:
+	return _at
+
+
+## The one the host points at stands out.
+func watch(which: Box) -> void:
+	for i: int in _tiles.size():
+		_tiles[i].shut(i != which)
+	if which != _at:
+		_at = which
+		_show()
+
+
 func accept() -> void:
 	if _can(_at):
 		chosen.emit(_at)
@@ -201,13 +221,13 @@ func _show(at_once: bool = false) -> void:
 		var on: bool = _at == Box.PLAYERS + i
 		UiKit.tint(_buttons[i], Color.WHITE if on else QUIET, UiKit.INK if on else Color.WHITE, 6)
 	for i: int in SPOTS:
-		var on: bool = _at == Box.SPOT and _spot == i
+		var on: bool = _at == Box.SPOT and _spot == i and not waiting
 		var taken: bool = i < _taken
 		var skin: StyleBoxFlat = _spots[i].plate.get_theme_stylebox("panel") as StyleBoxFlat
 		skin.bg_color = Color.WHITE if on else QUIET if taken else Color(QUIET, 0.0)
-		skin.set_border_width_all(0 if taken or on else 3)
+		skin.set_border_width_all(0 if taken or on or waiting else 3)
 		skin.border_color = QUIET.lightened(0.12)
 		if taken:
 			skin.border_width_left = 8
-			skin.border_color = SkaterView.YOUR_RING if i == 0 else SkaterView.FRIEND_RINGS[i]
+			skin.border_color = _spots[i].ring
 		_spots[i].name.add_theme_color_override("font_color", UiKit.INK if on else Color.WHITE if taken else UiKit.SOFT)

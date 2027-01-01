@@ -81,9 +81,36 @@ func _ring(title: String, ring: ButtonRing) -> void:
 	_check(missed.is_empty(), "%s: %d buttons %s" % [title, could, ", ".join(missed)])
 
 
+## That way from a button is one of these.
+func _leads_to(ring: ButtonRing, from: Button, way: Vector2i, to: Array[Button], title: String) -> void:
+	ring.go_to(from)
+	ring.steer(way)
+	_check(ring.at in to, "%s is %s" % [title, ring.at.accessibility_name if ring.at.accessibility_name != "" else ring.at.text])
+
+
+## Nothing sideways leads to another row.
+func _controls() -> void:
+	# With a controller there is only Back.
+	Pad.on = false
+	_menu._open_controls()
+	var page: ControlsPage = _menu._screens[Menu.Page.CONTROLS]
+	var found: Array = _reach(page.steer, func() -> int: return page._at, page._point_at)
+	_check(found.size() == page._spots.size(), "controls: %d of %d" % [found.size(), page._spots.size()])
+	for i: int in page._spots.size():
+		for way: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT]:
+			page._point_at(i)
+			page.steer(way)
+			var gap: Vector2 = page._spots[page._at].box.get_center() - page._spots[i].box.get_center()
+			if absf(gap.y) > absf(gap.x):
+				_check(false, "controls: sideways from %s goes to %s" % [page._spots[i].action, page._spots[page._at].action])
+	_menu.go_back()
+	Pad.on = true
+
+
 func _walk() -> void:
 	await _teams()
 	await _backs()
+	_controls()
 	var boxes: MenuBoxes = _menu._boxes
 	var found: Array = _reach(boxes.steer, func() -> Vector2i: return Vector2i(boxes._at, boxes._spot if boxes._at == MenuBoxes.Box.SPOT else 0), func(to: Vector2i) -> void:
 		boxes._at = to.x as MenuBoxes.Box
@@ -252,8 +279,8 @@ func _online() -> void:
 	_menu.show_online(_menu._online)
 	_menu._boxes._point_at_spot(1)
 	await _press(JOY_BUTTON_A)
-	_check(_menu._page == Menu.Page.LOBBY and online.host != null, "+ Invite opens the friends")
-	var lobby: LobbyPage = _menu._lobby
+	_check(_menu._side.visible and online.host != null, "+ Invite opens the friends")
+	var lobby: FriendsSide = _menu._side
 	var found: Array = _reach(lobby.steer, func() -> int: return lobby._at, lobby._go_to)
 	_check(found.size() == 5, "friends: %d of 5" % found.size())
 	lobby._go_to(1)
@@ -262,7 +289,7 @@ func _online() -> void:
 	await _press(JOY_BUTTON_X)
 	_check(online.phone.friends().size() == 2, "Square twice removes a friend")
 	_menu.go_back()
-	_check(_menu._page == Menu.Page.MAIN and online.host == null, "back from the friends, and nobody was called, so no lobby")
+	_check(_menu._page == Menu.Page.MAIN and not _menu._side.visible and online.host == null, "back from the friends, and nobody was called, so no lobby")
 	for way: Online.Way in Online.Way.values():
 		_menu._online.way = way
 		_menu._online.target = _menu._online.phone.book.friends[0]
@@ -283,6 +310,8 @@ func _season() -> void:
 			if page._views[view].visible:
 				page._views[view].pressed.emit()
 				_ring("season, %d played, view %d" % [played, view], page._ring)
+				if page._play.visible:
+					_leads_to(page._ring, page._play, Vector2i.RIGHT, page._days + page._views, "season, right from Play")
 	_menu._season.view = SeasonPage.View.CALENDAR
 	await _press(JOY_BUTTON_RIGHT_SHOULDER)
 	_check(_menu._season.view == SeasonPage.View.TABLE, "the shoulder buttons turn the season's pages")
@@ -319,7 +348,19 @@ func _pro() -> void:
 				page._views[view].pressed.emit()
 				_ring("pro, %d games, view %d" % [games, view], page._ring)
 		_menu.career.points += 10
+		page.view = ProPage.View.SKILLS
 		page.refresh()
 		_ring("pro, points to spend", page._ring)
+		_leads_to(page._ring, page._play, Vector2i.RIGHT, page._buys if page._buys.any(ButtonRing._can) else page._views, "pro, right from Play")
+		_leads_to(page._ring, page._play, Vector2i.DOWN, [page._less, page._more, page._sim], "pro, down from Play")
+		_leads_to(page._ring, page._sim, Vector2i.RIGHT, page._buys if page._buys.any(ButtonRing._can) else page._views, "pro, right from Sim")
+		if page._buys.any(ButtonRing._can):
+			_leads_to(page._ring, page._views[0], Vector2i.DOWN, page._buys, "pro, down from Skills")
+		for buy: Button in page._buys:
+			if ButtonRing._can(buy):
+				_leads_to(page._ring, buy, Vector2i.LEFT, [page._play, page._sim], "pro, left from a skill")
+		_menu.career.points = 0
+		page.refresh()
+		_leads_to(page._ring, page._play, Vector2i.RIGHT, page._views, "pro, right from Play with no points")
 		_menu.career.sim_games(1)
 	await _shot("pro")

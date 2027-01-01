@@ -39,8 +39,8 @@ func _as_host() -> void:
 	_on(all[2], Friend.Doing.PLAYING)
 	_menu.show_online(online)
 	await _shot("online_page")
-	_menu._lobby._go_to(1)
-	_menu._lobby.press_square()
+	_menu._side._go_to(1)
+	_menu._side.press_remove()
 	online._read_code("not a code")
 	await _shot("online_wrong")
 	var code: String = online.phone.code

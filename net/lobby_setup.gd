@@ -22,6 +22,10 @@ var rules: Array[int] = GameSettings.new().rules()
 var step: Step = Step.SIDES
 ## The host's team is on the right of the screen, and the other one is at home.
 var away: bool = false
+## The host's own keys wait as long as his friends' do.
+var fair: bool = false
+## What the host points at on the main screen, for the friends who wait.
+var box: int = 0
 
 
 func write(p: Packet) -> void:
@@ -45,7 +49,10 @@ static func read(p: Packet) -> LobbySetup:
 	var raw_step: int = p.get_u8()
 	var turned: int = p.get_u8()
 	made.away = turned == 1
-	if p.bad or raw_step >= Step.size() or turned > 1 or raw_mode >= Link.Mode.size() or not good_teams(made.team, made.foe, made.wear) or made.minutes not in GameSettings.MINUTES \
+	var even: int = p.get_u8()
+	made.fair = even == 1
+	made.box = p.get_u8()
+	if p.bad or raw_step >= Step.size() or turned > 1 or even > 1 or made.box >= MenuBoxes.Box.size() or raw_mode >= Link.Mode.size() or not good_teams(made.team, made.foe, made.wear) or made.minutes not in GameSettings.MINUTES \
 			or made.level >= GameSettings.LEVELS.size() or not GameSettings.good_rules(made.rules) or not GameSettings.good_kind(raw_kind, made.length):
 		return null
 	made.mode = raw_mode as Link.Mode
@@ -60,7 +67,7 @@ static func good_teams(ours: int, theirs: int, jerseys: Vector2i) -> bool:
 
 func copy() -> LobbySetup:
 	var made := LobbySetup.new()
-	for name: StringName in [&"mode", &"team", &"foe", &"wear", &"minutes", &"level", &"kind", &"length", &"step", &"away"]:
+	for name: StringName in [&"mode", &"team", &"foe", &"wear", &"minutes", &"level", &"kind", &"length", &"step", &"away", &"fair", &"box"]:
 		made.set(name, get(name))
 	made.rules = rules.duplicate()
 	return made
@@ -93,6 +100,8 @@ func _values() -> Array[int]:
 	all.append_array(rules)
 	all.append(step)
 	all.append(int(away))
+	all.append(int(fair))
+	all.append(box)
 	return all
 
 

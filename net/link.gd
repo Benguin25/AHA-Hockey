@@ -39,7 +39,7 @@ const PORT: int = 24816
 const HELLO_MSEC: float = 4000.0
 ## Change this whenever messages or rules change, so two different versions
 ## never try to play each other.
-const PROTOCOL: int = 36
+const PROTOCOL: int = 37
 ## Between the two halves: he has no side yet.
 const MIDDLE: int = 2
 const NOBODY: String = "Could not reach the host's game."

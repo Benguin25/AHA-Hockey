@@ -44,8 +44,28 @@
 - **Countries, tournament, playoff length, the Play screen, Be a Ref (answers and mockup A from the chat):** version 0.37.0, protocol 35. See below. Waiting to be played.
 - **New opening, over the glass (picked from filmed mockups):** version 0.37.1, protocol 35. See below. Waiting to be seen on a real PC.
 - **One main menu, chirps, powerups, goofy stuff, announcer (the list agreed in the chat):** version 0.38, protocol 36. See below. Waiting to be played.
+- **Fair online, friends sidebar, menu stick, Be a Pro corner (Ben's asks):** version 0.38.1, protocol 37. See below. Waiting to be played, online between two houses.
 - **Steam or Epic:** Ben would probably sell it, but that is for later. The names and the numbers taken from real players would be a legal risk then. He said to leave both as they are for now. What it takes is in `STEAM.md`.
 - **Order from here:** Ben's feedback, the two-house test for 5.
+
+## Version 0.38.1: Fair online, friends sidebar, menu stick
+
+Protocol 37, so everybody needs the new file.
+
+- **Fair online**, off unless the host turns it on: the last line of Game in the rules of a game with friends, and in Settings > Online. His friends see it on their screen of the rules.
+- **What it does:** the host's own buttons wait as long as the ping of the quickest friend against him (`net/fair_wait.gd`, `HostLink.take_own`). Never in co-op, and never when he only watches. It only changes at faceoffs.
+- **Tuning** (`tuning/net.tres`, new): `fair_share` 1.0 (how much of the ping), `fair_most` 5 ticks (83 ms).
+- **Known:** the host sees his own skater answer late, a friend does not, because a friend's game guesses ahead. If it feels too slow for the host, turn `fair_share` down first.
+- Real copies with it on: set `FAIR=1` before `tools/online_check.ps1`.
+
+- **Friends sidebar (Ben picked mockup A):** "+ Invite" slides the friends in over the main screen (`game/friends_side.gd`). One button to invite or join, Copy my code, Paste a friend's code. Square twice removes a friend, L1 closes the lobby.
+- **Friends who are in** wait on the same main screen (`game/wait_page.gd`) with "... is picking a game", and see which mode the host points at (`LobbySetup.box`).
+- **The old lobby screen is gone**, with its men on the ice and the cellies there. `Link.show_looks` still carries a celly, but nothing shows it.
+- **Stick in the menus:** `ButtonRing` goes to what is straight that way, and sideways never to what is more below than beside. A page can say where a button leads (`lead`). In Be a Pro right from Play goes to the skill points, in Season to the calendar. Controls uses the same rule, and Cellies no longer jumps rows. `tools/pad_menus.tscn` checks it.
+- **Be a Pro corner:** the energy and "go off" were drawn over the powerup. Now they are above it, and away while a goal or penalty banner is there. Picture: `tools/pro_look.tscn -- game power`.
+- **Trap:** a controller that is plugged in steers the windows of `online_check` and `lobby_look` too, so leave it alone while they run.
+
+**Random opponents (Ben's idea, not built):** strangers need a place that finds them and gets them through their routers. Steam does both for free, but a game on Steam costs $100 once. Later, with Steam. Mockup D has the page for it.
 
 ## Version 0.38: one main menu, chirps, powerups, goofy stuff, announcer
 
@@ -118,7 +138,7 @@ Waiting for Ben to play it. Protocol 33, so everybody needs this version.
 - **Getting back in (Ben's pick):** when a friend's connection breaks, his game keeps trying by itself for 2 minutes, every 5 seconds (`return_seconds`, `return_every` in `tuning/net.tres`). He gets his own seat back, and nobody waits for him: the computer plays until his first input. The host gives everybody a secret ticket (`Person.ticket`), so nobody else can take the place. With friend codes the host's game calls him again by itself. If he quit, the same invite gets him his place back as long as his game was not closed.
 - **Limits:** a cut without a goodbye is only noticed after up to about 8 seconds. What he counted himself (stats, goals on the sheet) misses the time he was away, so his three stars can be others than on the host's screen. The score is always right. If his whole game crashed, he is a newcomer and waits in the lobby. If the host's connection breaks, the friends try to come back to him.
 - **Checked** with two real copies on one PC (`tools/online_check.tscn`, leaver "drop"), by invite with the line dead for 11 seconds and by friend code. **Not** between two houses.
-- **Fair online** (hold the host's keys back as long as the friends' take): offered. Ben worried it makes both feel laggy, so not now.
+- **Fair online** (hold the host's keys back as long as the friends' take): offered. Ben worried it makes both feel laggy, so not then. Built in 0.38.1.
 
 ## Version 0.34.0: stats, the MVP, the cup and the three stars on the ice
 
@@ -1282,7 +1302,7 @@ Rookie and All-Star moved the same way. Why: the AI played pinball. The puck cha
 - Easier hosting in one house: the game finds the other PC by itself, no invite (Ben asked if it was possible, not for it to be built).
 - A how-to-host page (Ben: later).
 - The game on a PS4 itself (Ben asked, also by USB): a normal PS4 only runs games signed by Sony. A PS4 controller on the PC works.
-- An online season with friends, a trophy room (offered with this list), and Fair online (see 0.35.0).
+- An online season with friends, a trophy room (offered with this list).
 - Getting through routers when neither one opens a port (hole punching or Steam).
 - See-through shot cone from the look reference in `SPEC.md` section 14.
 - The same new look for Online, Rules, Controls, Pause and the final score.

@@ -22,6 +22,7 @@ var _rest_at: float = 0.0
 ## What this match was started with, for whoever comes back to it.
 var _start: PackedByteArray
 var _is_over: bool = false
+var _fair := FairWait.new()
 
 
 func open(port: int, bind: String = "*") -> Error:
@@ -388,6 +389,8 @@ func start_match(teams: League.Matchup, minutes: int, level_here: int, kind: int
 		p.put_float(sim_tuning.get(name))
 	_start = p.bytes
 	_is_over = false
+	_fair = FairWait.new()
+	_fair.wait = fair_ticks()
 	for g: Guest in guests:
 		if g.is_playing():
 			g.begin_match()
@@ -404,6 +407,34 @@ func take_orders() -> Array[PressReader.Order]:
 		if g.is_playing():
 			orders[crew.find(g.person)] = g.take_order()
 	return orders
+
+
+## Fair online is on, and somebody plays against him.
+func is_fair() -> bool:
+	return setup != null and setup.fair and guests.any(_is_foe)
+
+
+func _is_foe(g: Guest) -> bool:
+	return g.is_playing() and g.person.team == 1
+
+
+## The host's own input, after the same wait as his friends'. The wait only changes at a
+## faceoff, so it never feels different in the middle of a play.
+func take_own(input: SkaterInput, switched: bool, at_faceoff: bool) -> PressReader.Order:
+	if at_faceoff:
+		_fair.wait = fair_ticks()
+	return _fair.take(input, switched)
+
+
+## As long as the quickest of those against him, so one bad line does not slow him down.
+func fair_ticks() -> int:
+	if not is_fair():
+		return 0
+	var least: float = INF
+	for g: Guest in guests:
+		if _is_foe(g):
+			least = minf(least, g.net.ping())
+	return FairWait.ticks_for(least, tuning)
 
 
 ## Call after every tick of the sim, with the skater everybody plays: -1 for who left.

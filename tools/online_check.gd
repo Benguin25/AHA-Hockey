@@ -64,6 +64,12 @@ func _ready() -> void:
 	_main._net_tuning.fake_ping = 0.0 if _args[0] == "host" else float(_args[2])
 	_main._net_tuning.fake_jitter = 0.0 if _args[0] == "host" else float(_args[2]) / 8.0
 	_main._net_tuning.fake_loss = 0.0 if _args[0] == "host" else 2.0
+	if OS.has_environment("FAIR"):
+		# The host has to measure the ping himself, so the bad line is at his end.
+		_main.settings.fair_online = true
+		_main._net_tuning.fake_ping = float(_args[2]) if _args[0] == "host" else 0.0
+	else:
+		_main.settings.fair_online = false
 	_run()
 
 
@@ -185,6 +191,8 @@ func _run() -> void:
 	if _args[3] == "drop":
 		await _drop(hosting)
 		return
+	if hosting:
+		_say_fair()
 	# The same moments of the match on both screens.
 	for tick: int in [420, 600, 780, 960, 1140]:
 		while _main.sim.tick_count < tick:
@@ -205,6 +213,8 @@ func _run() -> void:
 		await get_tree().create_timer(1.5).timeout
 	print("%s: score %s, ping %.0f ms, slowest 1%% of frames %.1f ms, playing %s" % [_args[0], _main.sim.score,
 		_main.online.link().ping(), _frames[int(_frames.size() * 0.99)] * 1000.0, _main.online.link().playing()])
+	if hosting:
+		_say_fair()
 	if _args[3] == _args[0]:
 		_main.online.close()
 		get_tree().quit()
@@ -419,3 +429,9 @@ func _shot(title: String) -> void:
 		return
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_jpg("%s/%s_%s.jpg" % [_folder, _args[0], title], 0.9)
+
+
+func _say_fair() -> void:
+	var host: HostLink = _main.online.host
+	var sides: Array = host.guests.map(func(g: Guest) -> String: return "team %d playing %s" % [g.person.team, g.is_playing()])
+	print("host: at tick %d fair is %s, %s, his keys wait %d ticks" % [_main.sim.tick_count, host.setup.fair, sides, host._fair.wait])

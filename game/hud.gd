@@ -1172,6 +1172,11 @@ func _build_power() -> PowerBar:
 	return bar
 
 
+## A goal, a penalty or so, over the corner on the left.
+func has_banner() -> bool:
+	return _banner.visible
+
+
 ## Yours above your name. Against somebody on this screen, his in the other corner.
 func _show_power(sim: MatchSim) -> void:
 	for team: int in 2:

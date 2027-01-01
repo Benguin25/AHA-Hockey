@@ -26,7 +26,7 @@ func _run() -> void:
 		await _until(func() -> bool: return _main.online.host.people.size() == _people() and _main.online.host.others().all(func(who: Person) -> bool: return who.name != ""))
 		for who: Person in _main.online.host.others():
 			print("host: %s is in" % who.name)
-		menu._lobby.go_pressed.emit()
+		menu._host_night()
 		if menu._page != Menu.Page.PICK and menu._page != Menu.Page.NIGHT:
 			_say("sets it up on page %s" % Menu.Page.keys()[menu._page])
 			menu._cup_plan.teams_in = 4

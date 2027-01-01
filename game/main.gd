@@ -276,6 +276,7 @@ func _ready() -> void:
 	UiKit.on_move = func() -> void: sounds.play("move", 1.0)
 	menu.quit_to_menu.connect(_open_main_menu)
 	menu.settings_changed.connect(_use_settings)
+	menu.host_moved.connect(_propose)
 	online.changed.connect(func() -> void:
 		menu.show_online(online)
 		if _rematch and online.can_start():
@@ -464,6 +465,8 @@ func _propose() -> void:
 	next.rules = settings.rules()
 	next.step = menu.step
 	next.away = menu.lineup.away
+	next.fair = settings.fair_online
+	next.box = menu.pointed_at()
 	online.host.propose(next)
 
 
@@ -1308,7 +1311,11 @@ func _physics_process(_delta: float) -> void:
 			seat.skater = sim.puck.carrier
 		_step(inputs, _read_calls())
 		return
-	if _keys.take_switch() and not seat.gone:
+	var own: int = -1
+	if online.host != null and online.connected() and online.host.is_fair() and not seat.gone:
+		own = online.host.crew.find(online.host.myself)
+		orders[own] = online.host.take_own(_read_input(), _keys.take_switch(), sim.phase == MatchSim.Phase.FACEOFF)
+	elif _keys.take_switch() and not seat.gone:
 		seat.switch_player(sim)
 	if _tell_who:
 		_say_who()
@@ -1331,7 +1338,7 @@ func _physics_process(_delta: float) -> void:
 	if _watching and sim.puck.carrier >= 0:
 		# He sees whoever has the puck.
 		seat.skater = sim.puck.carrier
-	if not seat.gone:
+	if not seat.gone and own < 0:
 		inputs[seat.skater] = _read_input()
 		seat.assist(inputs[seat.skater], sim)
 	if night != null:
@@ -2543,7 +2550,7 @@ func _process(delta: float) -> void:
 	hud.show_fight(-1 if _refs() else fighter if night == null or (seat as ProSeat).out else -1, sim, shots.second_on_right())
 	if night != null:
 		var gate := Vector3(sim.rink.bench_x(0.0), 1.0, sim.bench_spot(me).y)
-		pro_hud.show_state(night, seat as ProSeat, sim, shots.showing, camera.unproject_position(gate), _skipping, delta)
+		pro_hud.show_state(night, seat as ProSeat, sim, shots.showing, camera.unproject_position(gate), _skipping, hud.has_banner(), delta)
 		var heard: int = pro_hud.heard_by()
 		var above := Vector3(0, 2.15, 0) + _skater_views[maxi(heard, 0)].global_position
 		pro_hud.show_heard(camera.unproject_position(above), delta)
