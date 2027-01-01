@@ -234,3 +234,34 @@ func test_nonsense_is_not_a_season() -> void:
 		one[part] = bad[part]
 		check(Season.from_save(one) == null, "%s was believed" % part)
 	check(Season.from_save({}) == null, "nothing is a season")
+
+
+## Two wins out of three, while another series still needs its third game: that is the next round, not the end.
+func test_through_early_is_not_out() -> void:
+	var waited: int = 0
+	for seed_value: int in 60:
+		var season: Season = Season.begin(seed_value % 32, 10, seed_value)
+		while not season.is_over():
+			season.sim_day()
+			if season.is_waiting():
+				waited += 1
+				season.sim_wait()
+				check(season.next_game() != null, "seed %d: won his series and has no game" % seed_value)
+	check(waited > 5, "it only came up %d times" % waited)
+
+
+func test_a_pro_plays_on_until_he_loses_a_series() -> void:
+	var through: int = 0
+	for seed_value: int in 12:
+		var him := CreatedPlayer.new()
+		var career: ProCareer = ProCareer.begin(him, ProLines.Position.WING, 5, 20, seed_value)
+		while career.history.is_empty():
+			career.sim_game()
+			career.cards.clear()
+		var fight: Season.Series = career.season.own_series()
+		if fight == null:
+			continue
+		through += int(fight.round > 0)
+		var missed: int = career.season.own_games().filter(func(game: Season.Game) -> bool: return game.played()).size() - int(career.history[0]["games"])
+		check(missed == 0, "seed %d: his team played %d games after his season was over" % [seed_value, missed])
+	check(through > 0, "nobody ever got past the first round")

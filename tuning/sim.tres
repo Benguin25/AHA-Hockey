@@ -52,6 +52,7 @@ stick_seek_range = 3.0
 stick_seek_swing = 120.0
 carry_tightness = 20.0
 lose_distance = 0.9
+gather_time = 0.25
 fumble_speed = 5.0
 pickup_radius = 0.7
 pickup_max_speed = 36.0

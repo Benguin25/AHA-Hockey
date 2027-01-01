@@ -67,6 +67,11 @@ func _try(number: int, saucer: bool, behind: bool, tweaks: PackedStringArray) ->
 		sim.tick(inputs)
 		for e: SimEvent in sim.events:
 			if e.type == SimEvent.PASS_DONE and e.other == 1:
+				# It only counts if he still has it a moment later.
+				for later: int in 20:
+					sim.tick(inputs)
+				if sim.puck.carrier != 1:
+					return "lost right after the catch"
 				return "caught" if touched == "past him" else "caught after " + touched
 			if e.skater == 1 and e.type in [SimEvent.TOUCH, SimEvent.BODY] and touched == "past him":
 				touched = "off his " + ("body" if e.type == SimEvent.BODY else "stick")

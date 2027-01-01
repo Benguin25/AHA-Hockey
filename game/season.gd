@@ -258,6 +258,17 @@ func next_game() -> Game:
 	return null
 
 
+## You won your series, and others are still going: your next game is not drawn up yet.
+func is_waiting() -> bool:
+	return next_game() == null and not is_over() and in_playoffs() and own_series() != null and _winner_of(own_series()) == club
+
+
+## The others finish, until you have a game again.
+func sim_wait() -> void:
+	while is_waiting():
+		sim_day()
+
+
 ## The next day anybody plays, or -1 when it is all over.
 func next_day() -> int:
 	for game: Game in games:

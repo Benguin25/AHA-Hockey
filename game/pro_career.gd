@@ -335,6 +335,7 @@ func finish_game(night: ProNight, score: Vector2i, late: bool, men: Dictionary[V
 	if in_worlds():
 		var match_up: Season.Game = worlds.next_game()
 		worlds.play(score if match_up.clubs.x == country else Vector2i(score.y, score.x), late)
+		worlds.sim_wait()
 		_after_worlds(night.counts, grade, _worth(grade))
 		last = _look_back(grade, night, score, last["points"])
 		return
@@ -346,6 +347,8 @@ func finish_game(night: ProNight, score: Vector2i, late: bool, men: Dictionary[V
 	var game: Season.Game = season.next_game()
 	var home: bool = game.clubs.x == club
 	season.play(score if home else Vector2i(score.y, score.x), late)
+	# Through to the next round is not out.
+	season.sim_wait()
 	var gained: float = _worth(grade) + night.task_points() * _season_share()
 	_take_in(night.counts, grade, gained, night.task_points())
 	last = _look_back(grade, night, score, last.get("points", 0))
@@ -411,6 +414,7 @@ func _sit_out() -> void:
 	var before: Array[Season.Game] = season.own_games().filter(func(game: Season.Game) -> bool: return not game.played())
 	while out_games > 0 and season.next_game() != null:
 		season.sim_to(season.next_game().day)
+		season.sim_wait()
 		out_games -= 1
 	out_games = 0
 	var won: int = 0
@@ -862,6 +866,7 @@ func sim_game() -> void:
 	var game: Season.Game = now_in().next_game()
 	var ours_is: int = team()
 	now_in().sim_day()
+	now_in().sim_wait()
 	var better: float = tuning.line_worth[line] * exp((able - 72) * tuning.skill_worth)
 	var counts: Dictionary[String, int] = {}
 	var ours: int = game.goals_of(ours_is)

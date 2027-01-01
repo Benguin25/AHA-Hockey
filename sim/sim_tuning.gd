@@ -82,6 +82,8 @@ extends Resource
 @export_range(0, 180, 1) var stick_seek_swing: float
 @export_range(2, 60, 1) var carry_tightness: float
 @export_range(0.2, 3, 0.05) var lose_distance: float
+## Just after he gets it, it may be further off than that for this long.
+@export_range(0, 1, 0.05) var gather_time: float
 ## Fastest a puck slides away when a carrier loses it.
 @export_range(0, 20, 0.5) var fumble_speed: float
 @export_range(0.2, 2.5, 0.05) var pickup_radius: float

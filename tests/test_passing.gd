@@ -78,7 +78,10 @@ func test_a_pass_from_behind_ends_up_on_his_stick() -> void:
 				for e: SimEvent in sim.events:
 					check(e.type != SimEvent.BODY or e.skater != 1, "for %d: it hit his skates" % target)
 				if sim.puck.carrier == 1:
-					caught += 1
+					# He has to get it from his skates to the blade too.
+					for later: int in 20:
+						sim.tick(inputs)
+					caught += int(sim.puck.carrier == 1)
 					break
 		check(caught >= 36, "for %d: he took %d of 40" % [target, caught])
 

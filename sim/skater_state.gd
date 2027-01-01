@@ -48,6 +48,8 @@ var pickup_wait: float = 0.0
 ## The puck just bounced off his stick or body: he cannot hold it yet, but he is
 ## still in its way.
 var fumble_left: float = 0.0
+## Just got it, maybe by his skates: this long to bring it to the blade before it counts as lost.
+var gather_left: float = 0.0
 ## Seconds the pass button has been held with the puck.
 var pass_charge: float = 0.0
 ## The same for a saucer pass.
@@ -155,6 +157,7 @@ func stand_ready(p_facing: float) -> void:
 	wall_speed = 0.0
 	pickup_wait = 0.0
 	fumble_left = 0.0
+	gather_left = 0.0
 	early_shot = 0.0
 	early_pass = 0.0
 	backskating = false
@@ -192,6 +195,7 @@ func copy_from(other: SkaterState) -> void:
 	shoot_was_down = other.shoot_was_down
 	pickup_wait = other.pickup_wait
 	fumble_left = other.fumble_left
+	gather_left = other.gather_left
 	pass_charge = other.pass_charge
 	saucer_charge = other.saucer_charge
 	pass_was_down = other.pass_was_down

@@ -344,6 +344,7 @@ func _move_skater(s: SkaterState, input: SkaterInput) -> void:
 	var has_puck: bool = puck.carrier == s.id
 	s.pickup_wait = maxf(s.pickup_wait - DT, 0.0)
 	s.fumble_left = maxf(s.fumble_left - DT, 0.0)
+	s.gather_left = maxf(s.gather_left - DT, 0.0)
 	s.since_puck = 0.0 if has_puck else s.since_puck + DT
 	s.run_up = s.run_up + DT if s.sprinting and s.vel.length() > tuning.charge_speed else 0.0
 	s.deke_wait = maxf(s.deke_wait - DT, 0.0)
@@ -1075,7 +1076,9 @@ func _move_carried_puck() -> void:
 	# as long as he could still reach it.
 	var free: bool = spot == Skating.blade(s, tuning)
 	var far: float = puck.flat_pos().distance_to(spot if free else s.pos)
-	if far > tuning.lose_distance + (0.0 if free else tuning.stick_reach * Powers.size_of(s, tuning)):
+	if far <= tuning.lose_distance + (0.0 if free else tuning.stick_reach * Powers.size_of(s, tuning)):
+		s.gather_left = 0.0
+	elif s.gather_left == 0.0:
 		lose_puck(s)
 
 
@@ -1196,6 +1199,7 @@ func _take_puck(s: SkaterState, input: SkaterInput) -> void:
 	var one_touch: bool = completed and s.early_pass > 0.0
 	s.early_shot = 0.0
 	s.early_pass = 0.0
+	s.gather_left = tuning.gather_time
 	puck.carrier = s.id
 	puck.last_touch = s.id
 	puck.clear_pass()

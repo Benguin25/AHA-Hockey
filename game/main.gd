@@ -810,6 +810,7 @@ func _keep_season_game() -> void:
 	var home: int = _matchup.home
 	var now: Season = menu.now_in()
 	now.play(Vector2i(sim.score[home], sim.score[1 - home]), sim.is_overtime() or sim.shootout != null)
+	now.sim_wait()
 	menu.keep_season()
 	_cup_due = now.champion() == now.club
 

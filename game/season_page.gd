@@ -201,6 +201,8 @@ func _skip_games() -> void:
 		match count:
 			Skip.GAME:
 				season.sim_day()
+				# Through to the next round is not out.
+				season.sim_wait()
 			Skip.ROUND:
 				season.sim_round()
 			_:
