@@ -244,7 +244,18 @@ func refresh() -> void:
 			_draw_table()
 		View.PLAYOFFS:
 			_draw_playoffs()
+	_lead()
 	_ring.refresh(_first())
+
+
+## The card on the left and the page on the right are beside each other, whatever the rows are.
+func _lead() -> void:
+	var page: Array[Button] = [_views[view]]
+	for button: Button in [_play, _more, _sim]:
+		_ring.lead(button, Vector2i.RIGHT, page)
+	_ring.lead(_views[0], Vector2i.LEFT, [_play, _sim])
+	for day: Button in _days:
+		_ring.lead(day, Vector2i.LEFT, [_play, _sim])
 
 
 func _say(words: String, letters: int, box: Rect2, colour := Color.WHITE, face: String = UiKit.BOLD, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:

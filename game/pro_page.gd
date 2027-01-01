@@ -359,6 +359,7 @@ func refresh() -> void:
 			_draw_career()
 		View.TABLE:
 			_draw_table()
+	_lead()
 	_ring.refresh(_play)
 	_draw_card()
 
@@ -573,6 +574,27 @@ func _draw_table() -> void:
 		SeasonPage.draw_bracket(_sheet, career.season, Vector2(RIGHT, TOP))
 		return
 	SeasonPage.draw_table(_sheet, career.season, Rect2(RIGHT, TOP, WIDE, 0))
+
+
+## The card on the left and the page on the right are beside each other, whatever the rows are.
+func _lead() -> void:
+	var skills: Array[Button] = _buys.duplicate()
+	skills.append(_views[view])
+	for i: int in _views.size():
+		_ring.lead(_views[i], Vector2i.DOWN, _buys, true)
+	_ring.lead(_views[0], Vector2i.LEFT, [_play])
+	for buy: Button in _buys:
+		_ring.lead(buy, Vector2i.LEFT, [_play])
+	for button: Button in [_play, _more, _sim]:
+		_ring.lead(button, Vector2i.RIGHT, _nearest_first(button, skills))
+
+
+## By how far up or down they are. The page itself stays the last.
+static func _nearest_first(from: Button, all: Array[Button]) -> Array[Button]:
+	var found: Array[Button] = all.slice(0, -1)
+	found.sort_custom(func(a: Button, b: Button) -> bool: return absf(a.position.y - from.position.y) < absf(b.position.y - from.position.y))
+	found.append(all[-1])
+	return found
 
 
 ## The controller was picked up, or put down.

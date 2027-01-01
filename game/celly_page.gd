@@ -213,9 +213,7 @@ func steer(way: Vector2i) -> void:
 		return
 	var column: int = at % COLUMNS
 	if way.x != 0:
-		if way.x > 0 and column == COLUMNS - 1:
-			_go_to(_cards.size())
-		elif way.x > 0 or column > 0:
+		if column + way.x >= 0 and column + way.x < COLUMNS and at + way.x < _cards.size():
 			_go_to(at + way.x)
 	elif way.y < 0 and at < COLUMNS:
 		_go_to(_cards.size())

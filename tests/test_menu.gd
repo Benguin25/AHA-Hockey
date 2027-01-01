@@ -84,3 +84,14 @@ func test_saving_a_preset_on_the_screen() -> void:
 	page._box.removed.emit()
 	check(settings.saved.is_empty() and page._preset.text == "Custom", "it is still there")
 	page.free()
+
+
+func test_the_stick_goes_to_what_is_beside_and_not_below() -> void:
+	var from := Rect2(100, 100, 400, 100)
+	var below := Rect2(300, 220, 200, 80)
+	var beside := Rect2(900, 130, 200, 60)
+	var far_down := Rect2(900, 700, 200, 60)
+	check(ButtonRing.next_to(from, [below, beside], Vector2i.RIGHT, true) == 1, "right does not go to what is beside it")
+	check(ButtonRing.next_to(from, [below], Vector2i.RIGHT, true) < 0 and ButtonRing.next_to(from, [below], Vector2i.RIGHT, false) < 0, "right goes to what is below")
+	check(ButtonRing.next_to(from, [far_down], Vector2i.RIGHT, false) < 0, "right goes far down")
+	check(ButtonRing.next_to(from, [beside, below], Vector2i.DOWN, true) == 1, "down does not go to what is below it")

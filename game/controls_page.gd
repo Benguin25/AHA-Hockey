@@ -325,19 +325,15 @@ func steer(way: Vector2i) -> void:
 			_show_answer()
 			UiKit.tick()
 		return
-	var from: Vector2 = _spots[_at].box.get_center()
-	var best: int = -1
-	var least: float = INF
-	for i: int in _spots.size():
-		var gap: Vector2 = _spots[i].box.get_center() - from
-		var ahead: float = gap.dot(Vector2(way))
-		if i == _at or ahead < 4.0:
-			continue
-		# Straight ahead before nearby.
-		var off: float = ahead + absf(gap.dot(Vector2(way.y, way.x))) * 3.0
-		if off < least:
-			least = off
-			best = i
+	var boxes: Array[Rect2] = []
+	for spot: Spot in _spots:
+		boxes.append(spot.box)
+	var from: Rect2 = boxes[_at]
+	# Itself is nowhere.
+	boxes[_at] = Rect2(-Vector2(way) * 1e6, Vector2.ZERO)
+	var best: int = ButtonRing.next_to(from, boxes, way, true)
+	if best < 0:
+		best = ButtonRing.next_to(from, boxes, way, false)
 	if best >= 0:
 		_point_at(best)
 

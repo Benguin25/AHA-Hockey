@@ -5,10 +5,30 @@ extends RefCounted
 
 const EDGE: float = 8.0
 
+
+## Where a button goes if the screen says so.
+class Lead:
+	extends RefCounted
+	var to: Array[Button]
+	var at_once: bool
+
+	func _init(p_to: Array[Button], p_at_once: bool) -> void:
+		to = p_to
+		at_once = p_at_once
+
+	func first() -> Button:
+		for button: Button in to:
+			if ButtonRing._can(button):
+				return button
+		return null
+
+
 var at: Button
 var _all: Array[Button] = []
 var _edge: Panel
 var _opened_at: int = 0
+## By button and way.
+var _leads: Dictionary[Array, Lead] = {}
 
 
 func _init(stage: Control) -> void:
@@ -53,25 +73,54 @@ static func _can(button: Button) -> bool:
 	return button.visible and not button.disabled
 
 
-## The nearest one that way.
+## Where to go from a button if nothing lies straight that way: the first of these that can be
+## pressed. With at_once it goes before what lies straight that way, too.
+func lead(from: Button, way: Vector2i, to: Array[Button], at_once: bool = false) -> void:
+	_leads[[from, way]] = Lead.new(to, at_once)
+
+
+## What lies straight that way, then where this button leads, then whatever else is over there.
 func steer(way: Vector2i) -> void:
 	if at == null:
 		return
-	var from: Vector2 = at.position + at.size * 0.5
-	var best: Button = null
-	var near: float = INF
+	var lead: Lead = _leads.get([at, way])
+	var led: Button = lead.first() if lead != null else null
+	var there: Array[Button] = []
+	var boxes: Array[Rect2] = []
 	for button: Button in _all:
-		var off: Vector2 = button.position + button.size * 0.5 - from
-		var along: float = off.dot(Vector2(way))
-		if button == at or not _can(button) or along < 20.0:
+		if button != at and _can(button):
+			there.append(button)
+			boxes.append(Rect2(button.position, button.size))
+	var from := Rect2(at.position, at.size)
+	var best: int = next_to(from, boxes, way, true)
+	if led != null and (best < 0 or lead.at_once):
+		best = there.find(led)
+	elif best < 0:
+		best = next_to(from, boxes, way, false)
+	if best >= 0:
+		UiKit.tick()
+		go_to(there[best])
+
+
+## Which of these boxes is the next one that way, or -1. Straight means that it shares some of the
+## row or column. Without straight, sideways still never goes to what lies more above or below than beside.
+static func next_to(from: Rect2, boxes: Array[Rect2], way: Vector2i, straight: bool) -> int:
+	var best: int = -1
+	var near: float = INF
+	var along: int = 0 if way.x != 0 else 1
+	var across: int = 1 - along
+	for i: int in boxes.size():
+		var box: Rect2 = boxes[i]
+		var ahead: float = box.position[along] - from.end[along] if way[along] > 0 else from.position[along] - box.end[along]
+		var aside: float = maxf(maxf(box.position[across] - from.end[across], from.position[across] - box.end[across]), 0.0)
+		if ahead < -1.0 or straight and aside > 0.0 or not straight and along == 0 and aside > ahead:
 			continue
-		var far: float = along + 2.0 * absf(off.dot(Vector2(way.y, way.x)))
+		# Of two as close, the one more in line.
+		var far: float = ahead + 2.0 * aside + 0.1 * absf(box.get_center()[across] - from.get_center()[across])
 		if far < near:
 			near = far
-			best = button
-	if best != null:
-		UiKit.tick()
-		go_to(best)
+			best = i
+	return best
 
 
 func accept() -> void:
